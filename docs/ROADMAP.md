@@ -1997,7 +1997,10 @@ Release needs a migration (check constraints only; no row is changed on the serv
 Decided by the developer on 1405/08/28 (2026-11-19): a guest who is to be a trainer's student must
 be a member with sessions, so the Owner gives such a person a plan at price 0 with a reason, and
 it stays out of every figure about selling. BUSINESS_RULES.md §1, §4 *Free plan*, §6, §10, §12
-(*Free plans* is new) and §15 updated. The panel was closed (Phase 15); this reopens it at the
+(*Free plans* is new) and §15 updated. Held out of the 2026-11-20 release (15.7l to 15.7o) by the
+developer; the same night they set down the two kinds of guest in §4 *Free plan*: the passing
+guest (a guest visit, no phone) and the free-plan guest (registered, for a running account or a
+trainer). The panel was closed (Phase 15); this reopens it at the
 Owner's request, on its own branch from `main`, so it is released on its own or with 16.4 and 16.9,
 as the developer chooses.
 

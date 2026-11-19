@@ -364,6 +364,16 @@ free for a while, like the first-degree relatives a guest visit is for (§7 *Gue
 still be a member: someone who checks in on their own sessions and can be a trainer's student
 (§15). A guest visit is a name on one visit and can be neither.
 
+**Two kinds of guest** (the developer, 1405/08/29, 2026-11-20):
+- **The passing guest** (§7 *Guest visit*): someone who may come once and never again. No phone
+  number is taken and nothing is registered: a name on one visit.
+- **The free-plan guest** (this section): someone who comes for free for a while but has to be
+  managed. Some keep a running account at the desk (حساب دفتری) and some train with a trainer;
+  both need a member's account (a guest visit has no account and leaves no debt behind, §7), so
+  this guest gives a phone number, is registered as a member and is given a free plan. Their
+  visits, what they owe and their trainer are then on one profile, which is why the developer
+  prefers it.
+
 - **A free plan is an ordinary membership plan at price 0**, marked free (`IsFree`), with the
   reason it was given: 5 to 30 sessions for the days the §3 table gives them, starting today or
   queued behind what the member holds (above). There is no free single visit.
@@ -1008,7 +1018,9 @@ looked like a broken locker to the next shift, was never freed at midnight, and 
 locker's history.
 - **Who it is for:** people the gym lets in for free, such as the first-degree relatives of the
   gym's people. They take a key and hold a locker, but they have no plan, pay nothing for the gym and
-  are not registered.
+  are not registered. This is the passing guest; a guest who keeps a running account (حساب دفتری)
+  or trains with a trainer is registered and given a free plan instead (§4 *Free plan*, *Two kinds
+  of guest*).
 - **A guest visit is an attendance with no member and no subscription**, only the guest's **full
   name**. The name is required, with the same length limit and normalization as a member's name
   (§2, §13). No phone number is asked, no member record is created, no session is consumed and
