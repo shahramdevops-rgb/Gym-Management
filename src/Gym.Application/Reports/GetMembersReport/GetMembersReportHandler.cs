@@ -12,7 +12,9 @@ namespace Gym.Application.Reports.GetMembersReport;
 /// <remarks>
 /// <para>
 /// Only membership plans count. A single visit is one day for one visit (§4): it is not renewed and
-/// it does not make anyone a member.
+/// it does not make anyone a member. Only paid ones count either (§4 <i>Free plan</i>, task 6.5.39):
+/// a free plan is in none of these figures, on either side of a renewal or a conversion, and a
+/// member is new on the day of their first paid plan.
 /// </para>
 /// <para>
 /// Whether a plan was renewed depends on when the next one was sold, as a day in the gym's time
@@ -81,7 +83,7 @@ public sealed class GetMembersReportHandler(IAppDbContext db, IGymCalendar calen
 
         var plans = await db.Subscriptions
             .AsNoTracking()
-            .Where(plan => !plan.IsSingleSession && plan.CancelledAt == null && plan.FrozenSince == null &&
+            .Where(plan => !plan.IsSingleSession && !plan.IsFree && plan.CancelledAt == null && plan.FrozenSince == null &&
                 plan.EndDate >= from && plan.EndDate <= lastEnded)
             .Select(plan => new { plan.MemberId, plan.StartDate, plan.EndDate })
             .ToListAsync(cancellationToken);
@@ -89,7 +91,7 @@ public sealed class GetMembersReportHandler(IAppDbContext db, IGymCalendar calen
         var memberIds = plans.Select(plan => plan.MemberId).Distinct().ToList();
         var others = await db.Subscriptions
             .AsNoTracking()
-            .Where(plan => !plan.IsSingleSession && plan.CancelledAt == null && memberIds.Contains(plan.MemberId))
+            .Where(plan => !plan.IsSingleSession && !plan.IsFree && plan.CancelledAt == null && memberIds.Contains(plan.MemberId))
             .Select(plan => new { plan.MemberId, plan.StartDate, plan.CreatedAt })
             .ToListAsync(cancellationToken);
         var othersByMember = others.ToLookup(plan => plan.MemberId);
@@ -107,8 +109,9 @@ public sealed class GetMembersReportHandler(IAppDbContext db, IGymCalendar calen
     }
 
     /// <summary>
-    /// The day each new member's first plan was sold («تاریخ فروش», §4), for the members whose first
-    /// falls in the range. A plan sold by mistake and cancelled made nobody a member.
+    /// The day each new member's first paid plan was sold («تاریخ فروش», §4), for the members whose
+    /// first falls in the range. A plan sold by mistake and cancelled made nobody a member, nor did a
+    /// free one (§4 <i>Free plan</i>): the member is new when they first pay, even after one.
     /// </summary>
     private async Task<List<DateOnly>> NewMembersAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
@@ -117,7 +120,7 @@ public sealed class GetMembersReportHandler(IAppDbContext db, IGymCalendar calen
 
         var firsts = await db.Subscriptions
             .AsNoTracking()
-            .Where(plan => !plan.IsSingleSession && plan.CancelledAt == null)
+            .Where(plan => !plan.IsSingleSession && !plan.IsFree && plan.CancelledAt == null)
             .GroupBy(plan => plan.MemberId)
             .Select(plans => plans.Min(plan => plan.CreatedAt))
             .Where(first => first >= start && first < end)
@@ -154,7 +157,7 @@ public sealed class GetMembersReportHandler(IAppDbContext db, IGymCalendar calen
         var memberIds = firsts.Select(first => first.MemberId).ToList();
         var plans = await db.Subscriptions
             .AsNoTracking()
-            .Where(plan => !plan.IsSingleSession && plan.CancelledAt == null && memberIds.Contains(plan.MemberId))
+            .Where(plan => !plan.IsSingleSession && !plan.IsFree && plan.CancelledAt == null && memberIds.Contains(plan.MemberId))
             .Select(plan => new { plan.MemberId, plan.CreatedAt })
             .ToListAsync(cancellationToken);
         var plansByMember = plans.ToLookup(plan => plan.MemberId);

@@ -29,11 +29,17 @@ export type RenewalDue = { kind: "sessions"; left: number } | { kind: "days"; le
  * the member feels at the door.
  *
  * Never for a single visit (spent by design and expiring tonight, §7), never for a member who
- * has already bought the next subscription: they have renewed, and never for a guest, who has no
- * plan (§7 *Guest visit*).
+ * has already bought the next subscription: they have renewed, never for a guest, who has no
+ * plan (§7 *Guest visit*), and never for a free plan, which nobody is told to renew (§4 *Free
+ * plan*, task 6.5.39). The board still marks a free plan running out like any plan.
  */
 export function renewalDue(visit: CurrentlyInside, today: string): RenewalDue | null {
-  if (visit.isSingleSession || visit.hasQueuedRenewal || visit.subscriptionEndDate === null) {
+  if (
+    visit.isSingleSession ||
+    visit.isFreePlan ||
+    visit.hasQueuedRenewal ||
+    visit.subscriptionEndDate === null
+  ) {
     return null;
   }
 

@@ -49,6 +49,7 @@ import {
   useAbsenceSmsEffect,
   useAttendanceReport,
   useFinancialReport,
+  useFreePlans,
   useMembersReport,
   useNeedsAttention,
   useReceivables,
@@ -59,6 +60,7 @@ import {
 } from "../api";
 import { AttendanceHeatmap } from "../components/AttendanceHeatmap";
 import { BarListChart, type BarListItem } from "../components/BarListChart";
+import { FreePlansList } from "../components/FreePlansList";
 import { MonthlyChart } from "../components/MonthlyChart";
 import { NeedsAttentionPanel } from "../components/NeedsAttentionPanel";
 import { RangePicker, type RangeDraft } from "../components/RangePicker";
@@ -155,6 +157,7 @@ export function DashboardPage() {
   const financial = useFinancialReport(range, { enabled: canAsk });
   const attendance = useAttendanceReport(range, { enabled: canAsk });
   const members = useMembersReport(range, { enabled: canAsk });
+  const freePlans = useFreePlans(range, { enabled: canAsk });
   const cafeProducts = useTopCafeProducts(range, { enabled: canAsk });
   const absenceSms = useAbsenceSmsEffect();
   const receivables = useReceivables();
@@ -165,6 +168,7 @@ export function DashboardPage() {
     financial,
     attendance,
     members,
+    freePlans,
     cafeProducts,
     absenceSms,
     receivables,
@@ -305,7 +309,7 @@ export function DashboardPage() {
                   label="اعضای جدید"
                   icon={UserPlus}
                   value={formatNumber(Number(members.data.newMembers))}
-                  hint="عضوهایی که اولین پلن عضویتشان در این بازه فروخته شده"
+                  hint="عضوهایی که اولین پلن پولی‌شان در این بازه فروخته شده"
                 />
                 <RenewalCard
                   renewed={Number(members.data.renewed)}
@@ -320,6 +324,8 @@ export function DashboardPage() {
               </>
             )}
           </dl>
+          {/* Left out of every figure above (§12 Free plans, 6.5.39), so listed on their own. */}
+          {freePlans.isSuccess && <FreePlansList data={freePlans.data} />}
         </section>
       )}
 
@@ -443,7 +449,7 @@ export function DashboardPage() {
                 <>
                   <MonthlyChart
                     title="اعضای جدید در هر ماه"
-                    description="عضوهایی که اولین پلن عضویتشان در این ماه فروخته شده"
+                    description="عضوهایی که اولین پلن پولی‌شان در این ماه فروخته شده"
                     valueName="اعضای جدید"
                     icon={UserPlus}
                     tone="pink"

@@ -312,6 +312,127 @@ public sealed class OperationalReportsTests(DatabaseFixture fixture) : DatabaseT
         report.TrialsWaiting.ShouldBe(0);
     }
 
+    // ---- Free plans (§4 Free plan, task 6.5.39): in none of the figures above ----
+
+    [Fact]
+    public async Task NeedsAttention_RunningOut_LeavesOutAFreePlanAndCountsAQueuedOneAsTheNext()
+    {
+        var freeRunningOut = await AddMemberAsync("علی رایگان");
+        await AddPlanEndingAsync(freeRunningOut.Id, Today.AddDays(2), free: true);
+        var paidThenFree = await AddMemberAsync("مریم پولی بعد رایگان");
+        await AddPlanEndingAsync(paidThenFree.Id, Today.AddDays(2));
+        await AddPlanEndingAsync(paidThenFree.Id, Today.AddDays(32), free: true);
+        var paid = await AddMemberAsync("رضا پولی");
+        await AddPlanEndingAsync(paid.Id, Today.AddDays(2));
+
+        var runningOut = (await NeedsAttentionAsync()).RunningOut;
+
+        runningOut.Select(row => row.MemberId).ShouldBe([paid.Id]);
+    }
+
+    [Fact]
+    public async Task NeedsAttention_Left_LeavesOutALastFreePlanButNotAPaidOneAfterAFreeOne()
+    {
+        var lastFree = await AddMemberAsync("علی آخری رایگان");
+        await AddPlanEndingAsync(lastFree.Id, Today.AddDays(-1), free: true);
+        var paidThenFree = await AddMemberAsync("مریم پولی بعد رایگان");
+        await AddPlanEndingAsync(paidThenFree.Id, Today.AddDays(-1));
+        await AddPlanEndingAsync(paidThenFree.Id, Today.AddDays(29), free: true);
+        var freeThenPaid = await AddMemberAsync("رضا رایگان بعد پولی");
+        await AddPlanEndingAsync(freeThenPaid.Id, Today.AddDays(-31), free: true);
+        await AddPlanEndingAsync(freeThenPaid.Id, Today.AddDays(-1));
+
+        var left = (await NeedsAttentionAsync()).Left;
+
+        left.Select(row => row.MemberId).ShouldBe([freeThenPaid.Id]);
+    }
+
+    [Fact]
+    public async Task NeedsAttention_Absent_ListsAFreePlansMemberLikeAnyone()
+    {
+        // «نیامده» is about coming, not renewing (§4 Free plan).
+        var member = await AddMemberAsync("علی رایگان نیامده");
+        await AddPlanStartingAsync(member.Id, Today.AddDays(-12), free: true);
+
+        (await NeedsAttentionAsync()).Absent.Select(row => row.MemberId).ShouldBe([member.Id]);
+    }
+
+    [Fact]
+    public async Task Snapshot_LeavesOutFreePlans()
+    {
+        await AddPlanEndingAsync((await AddMemberAsync("علی پولی")).Id, Today.AddDays(5));
+        await AddPlanEndingAsync((await AddMemberAsync("مریم رایگان")).Id, Today.AddDays(5), free: true);
+        await AddPlanEndingAsync((await AddMemberAsync("رضا رایگان فریز")).Id, Today.AddDays(20), frozenSince: Today.AddDays(-2), free: true);
+
+        var snapshot = await SnapshotAsync();
+
+        snapshot.ShouldBe(new SubscriptionsSnapshotResponse(Today, Active: 1, Frozen: 0, ExpiringSoon: 1, LowSessions: 0));
+    }
+
+    [Fact]
+    public async Task Members_NewMembers_AFreePlanMakesNobodyNewUntilTheirFirstPaidOne()
+    {
+        var freeThenPaid = await AddMemberAsync("علی رایگان بعد پولی");
+        await AddPlanStartingAsync(freeThenPaid.Id, Today.AddDays(-38), soldOn: Today.AddDays(-8), free: true);
+        await AddPlanStartingAsync(freeThenPaid.Id, Today.AddDays(-3), soldOn: Today.AddDays(-3));
+        await AddPlanStartingAsync((await AddMemberAsync("مریم فقط رایگان")).Id, Today.AddDays(-5), free: true);
+
+        var report = await MembersAsync(Today.AddDays(-10), Today);
+
+        report.NewMembers.ShouldBe(1);
+        Day(report, Today.AddDays(-3)).NewMembers.ShouldBe(1);
+        Day(report, Today.AddDays(-8)).NewMembers.ShouldBe(0);
+        Day(report, Today.AddDays(-5)).NewMembers.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Members_Renewal_LeavesFreePlansOutOnBothSides()
+    {
+        var fiftyDaysAgo = Today.AddDays(-50);
+
+        // A free plan that ended is not a plan that ended; the paid one after it is no renewal.
+        var freeThenPaid = await AddMemberAsync("علی رایگان بعد پولی");
+        await AddPlanEndingAsync(freeThenPaid.Id, fiftyDaysAgo, free: true);
+        await AddPlanStartingAsync(freeThenPaid.Id, fiftyDaysAgo.AddDays(1), soldOn: fiftyDaysAgo.AddDays(1));
+
+        // A free plan after a paid one is no renewal of it.
+        var paidThenFree = await AddMemberAsync("مریم پولی بعد رایگان");
+        await AddPlanEndingAsync(paidThenFree.Id, fiftyDaysAgo);
+        await AddPlanStartingAsync(paidThenFree.Id, fiftyDaysAgo.AddDays(1), soldOn: fiftyDaysAgo.AddDays(1), free: true);
+
+        var report = await MembersAsync(Today.AddDays(-60), Today.AddDays(-40));
+
+        report.Ended.ShouldBe(1);
+        report.Renewed.ShouldBe(0);
+        report.Waiting.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Members_Trials_AFreePlanIsNotWhatASingleVisitBecomes()
+    {
+        var visitThenFree = await AddMemberAsync("علی تک‌جلسه بعد رایگان");
+        await AddSingleVisitAsync(visitThenFree.Id, Today.AddDays(-40));
+        await AddPlanStartingAsync(visitThenFree.Id, Today.AddDays(-35), soldOn: Today.AddDays(-35), free: true);
+
+        var report = await MembersAsync(Today.AddDays(-60), Today);
+
+        report.Trials.ShouldBe(1);
+        report.TrialsConverted.ShouldBe(0);
+        report.TrialsWaiting.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Attendance_VisitOnAFreePlan_CountsLikeAnyMembersVisit()
+    {
+        var member = await AddMemberAsync("علی رایگان");
+        var plan = await AddPlanStartingAsync(member.Id, Today.AddDays(-5), free: true);
+        await AddVisitAsync(member.Id, plan, At(Today, 9));
+
+        var report = await AttendanceAsync(Today, Today);
+
+        report.Visits.ShouldBe(1);
+    }
+
     // ---- Attendance ----
 
     [Fact]
@@ -428,12 +549,14 @@ public sealed class OperationalReportsTests(DatabaseFixture fixture) : DatabaseT
         int used = 0,
         DateOnly? soldOn = null,
         DateOnly? frozenSince = null,
-        bool cancelled = false) =>
-            AddPlanStartingAsync(memberId, endDate.AddDays(-29), used, soldOn, frozenSince, cancelled);
+        bool cancelled = false,
+        bool free = false) =>
+            AddPlanStartingAsync(memberId, endDate.AddDays(-29), used, soldOn, frozenSince, cancelled, free);
 
     /// <summary>
     /// A 10-session, 30-day plan starting on <paramref name="startDate"/>, sold at noon on
-    /// <paramref name="soldOn"/> (its start, when not given), with what has happened to it since.
+    /// <paramref name="soldOn"/> (its start, when not given), with what has happened to it since;
+    /// given free by the Owner when <paramref name="free"/> (§4 <i>Free plan</i>).
     /// </summary>
     private async Task<Guid> AddPlanStartingAsync(
         Guid memberId,
@@ -441,9 +564,12 @@ public sealed class OperationalReportsTests(DatabaseFixture fixture) : DatabaseT
         int used = 0,
         DateOnly? soldOn = null,
         DateOnly? frozenSince = null,
-        bool cancelled = false)
+        bool cancelled = false,
+        bool free = false)
     {
-        var plan = Subscription.CreateMembership(memberId, sessionCount: 10, sessionPrice: 90_000m, startDate).Value;
+        var plan = free
+            ? Subscription.CreateFreeMembership(memberId, sessionCount: 10, "بستگان درجه یک", startDate).Value
+            : Subscription.CreateMembership(memberId, sessionCount: 10, sessionPrice: 90_000m, startDate).Value;
 
         return await SaveAsync(plan, used, soldOn ?? startDate, frozenSince, cancelled);
     }

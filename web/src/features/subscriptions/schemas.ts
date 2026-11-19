@@ -76,6 +76,28 @@ export const emptyAssignSubscriptionValues: AssignSubscriptionValues = {
   sessionCount: "",
 };
 
+/** BUSINESS_RULES.md §4 *Free plan*: the Owner's reason is required, at most 500 characters. */
+export const freeReasonMaxLength = 500;
+
+/**
+ * The free plan the Owner gives (BUSINESS_RULES.md §4 *Free plan*, task 6.5.39): its sessions, as
+ * any plan's, and why it is free. No price: it is 0.
+ */
+export const freePlanSchema = assignSubscriptionSchema.extend({
+  reason: z
+    .string()
+    .trim()
+    .min(1, message("Subscriptions.FreeReasonRequired"))
+    .max(freeReasonMaxLength, message("Subscriptions.FreeReasonTooLong")),
+});
+
+export type FreePlanValues = z.infer<typeof freePlanSchema>;
+
+export const emptyFreePlanValues: FreePlanValues = {
+  sessionCount: "",
+  reason: "",
+};
+
 export const cancelSubscriptionSchema = z.object({
   reason: z
     .string()

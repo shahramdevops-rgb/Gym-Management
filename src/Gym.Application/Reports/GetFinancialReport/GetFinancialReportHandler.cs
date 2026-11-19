@@ -144,11 +144,23 @@ public sealed class GetFinancialReportHandler(
                     .Sum(payment => payment.Kind == PaymentKind.Payment ? payment.Amount : -payment.Amount))
                 .SumAsync(cancellationToken));
 
+        // A free plan is not a sale (§4 Free plan, task 6.5.39): it is taken off the count of plans
+        // sold, with the union's own rule. Its amount and what is paid on it are 0, so the money is
+        // the same either way.
+        var freePlansSold = await db.Subscriptions
+            .AsNoTracking()
+            .CountAsync(
+                subscription => subscription.IsFree &&
+                    subscription.CancelledAt == null &&
+                    subscription.CreatedAt >= start &&
+                    subscription.CreatedAt < end,
+                cancellationToken);
+
         var plansSold = soldByKind.GetValueOrDefault(SaleSource.Subscription) ?? Sold.None;
         var sold = new Dictionary<RevenueSource, Sold>
         {
             [RevenueSource.Membership] = new(
-                plansSold.Count - singleVisitsSold.Count,
+                plansSold.Count - singleVisitsSold.Count - freePlansSold,
                 plansSold.Amount - singleVisitsSold.Amount,
                 plansSold.Paid - singleVisitsSold.Paid),
             [RevenueSource.SingleSession] = singleVisitsSold,

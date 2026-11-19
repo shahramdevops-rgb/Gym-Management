@@ -192,18 +192,19 @@ internal static class SmsCandidates
 
     /// <summary>
     /// The plans that can be running out today, with their member's name and number: not a single
-    /// visit, not cancelled or frozen, started and not ended, sessions left; the member active and not
-    /// renewed (§10); no message of this kind yet.
+    /// visit, not free (§4 <i>Free plan</i>), not cancelled or frozen, started and not ended, sessions
+    /// left; the member active and not renewed (§10); no message of this kind yet.
     /// </summary>
     /// <remarks>
     /// "Renewed" is the desk's own test (§6 <i>The desk panel</i>): another subscription of the member,
-    /// not cancelled, not frozen, not a single visit, that starts after today. Once it is cancelled the
-    /// member counts as not renewed again.
+    /// not cancelled, not frozen, not a single visit, that starts after today. A free one counts: the
+    /// member has their next plan. Once it is cancelled the member counts as not renewed again.
     /// </remarks>
     private static IQueryable<PlanRow> ActivePlansOfActiveMembers(IAppDbContext db, DateOnly today, NotificationKind kind) =>
         db.Subscriptions
             .AsNoTracking()
             .Where(subscription => !subscription.IsSingleSession
+                && !subscription.IsFree
                 && subscription.CancelledAt == null
                 && subscription.FrozenSince == null
                 && subscription.StartDate <= today

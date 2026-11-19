@@ -94,6 +94,15 @@ public static class SubscriptionErrors
         "Subscriptions.CancelReasonTooLong",
         "The cancellation reason is too long.");
 
+    /// <summary>BUSINESS_RULES.md §4 <i>Free plan</i>: the Owner says why a plan is given free.</summary>
+    public static readonly Error FreeReasonRequired = Error.Validation(
+        "Subscriptions.FreeReasonRequired",
+        "A reason is required to give a free plan.");
+
+    public static readonly Error FreeReasonTooLong = Error.Validation(
+        "Subscriptions.FreeReasonTooLong",
+        "The free plan's reason is too long.");
+
     /// <summary>
     /// BUSINESS_RULES.md §4 Cancel: a subscription with at least one used session is not un-sold.
     /// A visit recorded by mistake is undone with cancel check-in instead, which restores the

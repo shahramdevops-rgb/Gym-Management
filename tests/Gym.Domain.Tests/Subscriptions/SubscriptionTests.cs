@@ -117,6 +117,90 @@ public sealed class SubscriptionTests
     public void DurationTable_LastRow_EndsAtTheMaximumSessionCount() =>
         Subscription.DurationTable[^1].MaxSessions.ShouldBe(Subscription.MaxSessionCount);
 
+    [Fact]
+    public void CreateMembership_AnyPlan_IsNotFree()
+    {
+        // A plan sold while the session price is 0 costs nothing, but it is still a sale (§4 Free plan).
+        var subscription = Subscription.CreateMembership(MemberId, 12, 0m, Start).Value;
+
+        subscription.IsFree.ShouldBeFalse();
+        subscription.FreeReason.ShouldBeNull();
+    }
+
+    // ---- CreateFreeMembership (BUSINESS_RULES.md §4 Free plan, task 6.5.39) ----
+
+    [Fact]
+    public void CreateFreeMembership_ValidPlan_IsAFreePlanAtZero()
+    {
+        var subscription = Subscription.CreateFreeMembership(MemberId, 12, "بستگان درجه یک", Start).Value;
+
+        subscription.MemberId.ShouldBe(MemberId);
+        subscription.IsFree.ShouldBeTrue();
+        subscription.FreeReason.ShouldBe("بستگان درجه یک");
+        subscription.Price.ShouldBe(0m);
+        subscription.TotalSessions.ShouldBe(12);
+        subscription.UsedSessions.ShouldBe(0);
+        subscription.IsSingleSession.ShouldBeFalse();
+        subscription.StartDate.ShouldBe(Start);
+    }
+
+    [Theory]
+    [InlineData(5, 30)]
+    [InlineData(12, 45)]
+    [InlineData(30, 70)]
+    public void CreateFreeMembership_SessionCount_DaysFollowTheTable(int sessions, int expectedDays)
+    {
+        var subscription = Subscription.CreateFreeMembership(MemberId, sessions, "مربی باشگاه", Start).Value;
+
+        subscription.DurationDays.ShouldBe(expectedDays);
+        subscription.EndDate.ShouldBe(Start.AddDays(expectedDays - 1));
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(31)]
+    public void CreateFreeMembership_SessionsOutsideTheTable_FailsLikeAnyPlan(int sessions)
+    {
+        var error = Subscription.CreateFreeMembership(MemberId, sessions, "مربی باشگاه", Start).Error;
+
+        error.ShouldBe(sessions < Subscription.MinSessionCount
+            ? SubscriptionErrors.SessionCountTooLow
+            : SubscriptionErrors.SessionCountTooHigh);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void CreateFreeMembership_NoReason_FailsWithFreeReasonRequired(string reason) =>
+        Subscription.CreateFreeMembership(MemberId, 12, reason, Start)
+            .Error.ShouldBe(SubscriptionErrors.FreeReasonRequired);
+
+    [Fact]
+    public void CreateFreeMembership_ReasonTooLong_FailsWithFreeReasonTooLong() =>
+        Subscription.CreateFreeMembership(MemberId, 12, new string('ا', Subscription.FreeReasonMaxLength + 1), Start)
+            .Error.ShouldBe(SubscriptionErrors.FreeReasonTooLong);
+
+    [Fact]
+    public void CreateFreeMembership_ReasonAtTheLimitWithSpaces_IsTrimmedAndKept()
+    {
+        var reason = new string('ا', Subscription.FreeReasonMaxLength);
+
+        var subscription = Subscription.CreateFreeMembership(MemberId, 12, $"  {reason}  ", Start).Value;
+
+        subscription.FreeReason.ShouldBe(reason);
+    }
+
+    [Fact]
+    public void CreateFreeMembership_UsedLikeAnyPlan_ConsumesItsSessions()
+    {
+        var subscription = Subscription.CreateFreeMembership(MemberId, 5, "بستگان درجه یک", Start).Value;
+
+        subscription.ConsumeSession(Mid).IsSuccess.ShouldBeTrue();
+
+        subscription.UsedSessions.ShouldBe(1);
+        subscription.GetStatus(Mid).ShouldBe(SubscriptionStatus.Active);
+    }
+
     // ---- CreateSingleVisit (BUSINESS_RULES.md §4 Single-session subscriptions) ----
 
     [Fact]

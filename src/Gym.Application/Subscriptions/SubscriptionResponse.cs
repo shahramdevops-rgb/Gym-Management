@@ -9,6 +9,9 @@ namespace Gym.Application.Subscriptions;
 /// <param name="IsSingleSession">One visit, today only (BUSINESS_RULES.md §4). The front desk shows
 /// "تک‌جلسه‌ای" instead of a session count for these, because 1 of 1 is not progress worth a bar.
 /// A plan has no name (§3): the frontend labels it from its days and sessions.</param>
+/// <param name="IsFree">Given free by the Owner (BUSINESS_RULES.md §4 <i>Free plan</i>, task 6.5.39);
+/// the profile shows «رایگان» instead of what is paid.</param>
+/// <param name="FreeReason">The Owner's reason for a free plan; <c>null</c> for any other.</param>
 /// <param name="NetPaid">Payments minus refunds for this subscription (BUSINESS_RULES.md §4).</param>
 /// <param name="PaymentStatus">Calculated from <see cref="NetPaid"/> and <see cref="Price"/>; never stored.</param>
 public sealed record SubscriptionResponse(
@@ -27,6 +30,8 @@ public sealed record SubscriptionResponse(
     DateTimeOffset? CancelledAt,
     string? CancellationReason,
     bool IsSingleSession,
+    bool IsFree,
+    string? FreeReason,
     uint Version,
     DateTimeOffset CreatedAt,
     decimal NetPaid,
@@ -52,6 +57,8 @@ public sealed record SubscriptionResponse(
             subscription.CancelledAt,
             subscription.CancellationReason,
             subscription.IsSingleSession,
+            subscription.IsFree,
+            subscription.FreeReason,
             subscription.Version,
             subscription.CreatedAt,
             netPaid,

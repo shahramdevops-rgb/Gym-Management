@@ -9,6 +9,7 @@ using Gym.Application.Subscriptions.FreezeSubscription;
 using Gym.Application.Subscriptions.GetSubscription;
 using Gym.Application.Subscriptions.ListMemberSubscriptions;
 using Gym.Application.Subscriptions.RenewSubscription;
+using Gym.Application.Subscriptions.SellFreeSubscription;
 using Gym.Application.Subscriptions.SellSingleVisit;
 using Gym.Application.Subscriptions.UnfreezeSubscription;
 
@@ -16,7 +17,8 @@ namespace Gym.Api.Endpoints;
 
 /// <summary>
 /// Selling subscriptions. Front-desk work, so both roles (BUSINESS_RULES.md §1, permissions:
-/// "Assign or renew subscriptions"). Freeze, unfreeze and cancel are Owner only (task 4.3).
+/// "Assign or renew subscriptions"). Freeze, unfreeze and cancel are Owner only (task 4.3), and so
+/// is giving a free plan (task 6.5.39).
 /// </summary>
 /// <remarks>
 /// A sale belongs to a member, so it is posted under the member; once it exists, a subscription
@@ -62,6 +64,20 @@ public static class SubscriptionsEndpoints
             .RequireAuthorization(Policies.StaffOrOwner)
             .WithName("SellSingleVisit")
             .Produces<SubscriptionResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        // A free plan (BUSINESS_RULES.md §4 Free plan, task 6.5.39): Owner only. The group lets Staff
+        // in, so this endpoint narrows it; authorization runs every policy, the group's and its own,
+        // and Staff fail the second.
+        sales.MapPost("/free", async (Guid memberId, SellFreeSubscriptionCommand command, SellFreeSubscriptionHandler handler, CancellationToken ct) =>
+                (await handler.Handle(memberId, command, ct)).ToHttpResult(Created))
+            .RequireAuthorization(Policies.OwnerOnly)
+            .AddEndpointFilter<ValidationFilter<SellFreeSubscriptionCommand>>()
+            .WithName("SellFreeSubscription")
+            .Produces<SubscriptionResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);

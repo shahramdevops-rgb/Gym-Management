@@ -13,7 +13,8 @@ namespace Gym.Application.Reports.GetSubscriptionsSnapshot;
 /// are written out here as SQL the database can count: not cancelled, not frozen, started, not
 /// ended, a session left. A plan that is running out is still counted as active; these figures
 /// describe plans, and whether the member has already renewed is the «نیاز به اقدام» lists'
-/// question, not this one's.
+/// question, not this one's. Free plans are left out (§4 <i>Free plan</i>, task 6.5.39): they are
+/// counted on their own list, not here.
 /// </remarks>
 public sealed class GetSubscriptionsSnapshotHandler(IAppDbContext db, IGymCalendar calendar)
 {
@@ -25,7 +26,7 @@ public sealed class GetSubscriptionsSnapshotHandler(IAppDbContext db, IGymCalend
         // Grouping on a constant turns the counts into one SELECT; no plan at all means no group.
         var counts = await db.Subscriptions
             .AsNoTracking()
-            .Where(subscription => !subscription.IsSingleSession && subscription.CancelledAt == null)
+            .Where(subscription => !subscription.IsSingleSession && !subscription.IsFree && subscription.CancelledAt == null)
             .GroupBy(subscription => 1)
             .Select(plans => new
             {

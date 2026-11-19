@@ -25,22 +25,29 @@ public static class SmsAudience
 {
     /// <summary>
     /// An active subscription (not frozen, not queued, not used up) ending within
-    /// <paramref name="daysBefore"/> days, today included. A single visit never gets one.
+    /// <paramref name="daysBefore"/> days, today included. A single visit never gets one, nor a free
+    /// plan: the message invites a paid renewal (§4 <i>Free plan</i>, task 6.5.39).
     /// </summary>
     public static bool IsRunningOut(Subscription subscription, DateOnly today, int daysBefore)
     {
         ArgumentNullException.ThrowIfNull(subscription);
 
         return IsActivePlan(subscription, today)
+            && !subscription.IsFree
             && subscription.EndDate.DayNumber - today.DayNumber <= daysBefore;
     }
 
-    /// <summary>An active subscription with at most <paramref name="threshold"/> sessions left. A single visit never gets one.</summary>
+    /// <summary>
+    /// An active subscription with at most <paramref name="threshold"/> sessions left. A single visit
+    /// never gets one, nor a free plan, for the same reason as <see cref="IsRunningOut"/>.
+    /// </summary>
     public static bool HasFewSessionsLeft(Subscription subscription, DateOnly today, int threshold)
     {
         ArgumentNullException.ThrowIfNull(subscription);
 
-        return IsActivePlan(subscription, today) && subscription.RemainingSessions <= threshold;
+        return IsActivePlan(subscription, today)
+            && !subscription.IsFree
+            && subscription.RemainingSessions <= threshold;
     }
 
     /// <summary>

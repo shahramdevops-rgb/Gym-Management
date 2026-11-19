@@ -3,6 +3,7 @@ import type {
   AttendanceReport,
   FinancialPeriod,
   FinancialReport,
+  FreePlans,
   MembersReport,
   NeedsAttention,
   Receivables,
@@ -288,11 +289,36 @@ export const absenceSmsEffect: AbsenceSmsEffect = {
   ],
 };
 
+/**
+ * One free plan given in the range (BUSINESS_RULES.md §12 *Free plans*, task 6.5.39): 3 of its 12
+ * sessions used, ending 1405/09/07.
+ */
+export const freePlans: FreePlans = {
+  from: "2026-09-23",
+  to: "2026-10-04",
+  plans: [
+    {
+      subscriptionId: "0199a000-0000-7000-8000-0000000000f9",
+      memberId: "0199a000-0000-7000-8000-0000000000d9",
+      fullName: "سارا امینی",
+      phoneNumber: "+989121112233",
+      totalSessions: 12,
+      usedSessions: 3,
+      startDate: "2026-10-14",
+      endDate: "2026-11-27",
+      status: "Active",
+      reason: "بستگان درجه یک",
+      givenAt: "2026-10-14T07:00:00Z",
+    },
+  ],
+};
+
 /** Every report the dashboard asks for, answering with the figures above. */
 export const reportHandlers = {
   "GET /api/reports/financial": () => json(200, financialReport),
   "GET /api/reports/attendance": () => json(200, attendanceReport),
   "GET /api/reports/members": () => json(200, membersReport),
+  "GET /api/reports/free-plans": () => json(200, freePlans),
   "GET /api/reports/absence-sms": () => json(200, absenceSmsEffect),
   "GET /api/reports/cafe-products": () => json(200, topCafeProducts),
   "GET /api/reports/receivables": () => json(200, receivables),

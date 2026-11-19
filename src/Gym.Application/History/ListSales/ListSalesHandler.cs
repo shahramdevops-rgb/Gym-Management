@@ -58,6 +58,8 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 subscription.Id,
                 subscription.MemberId,
                 Plan = new PlanSummary(subscription.DurationDays, subscription.TotalSessions, subscription.IsSingleSession),
+                subscription.IsFree,
+                subscription.FreeReason,
                 // Whoever was logged in when it was sold: the audit column every entity carries (§4).
                 subscription.CreatedBy,
                 subscription.CancellationReason,
@@ -65,7 +67,11 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
             .ToDictionaryAsync(
                 subscription => subscription.Id,
                 subscription => new Detail(
-                    subscription.MemberId, null, subscription.Plan, null, null, null, subscription.CreatedBy, subscription.CancellationReason),
+                    subscription.MemberId, null, subscription.Plan, null, null, null, subscription.CreatedBy, subscription.CancellationReason)
+                {
+                    IsFreePlan = subscription.IsFree,
+                    FreeReason = subscription.FreeReason,
+                },
                 cancellationToken);
 
         // A guest's charge, like a guest's cafe order below, has no member: the name is on the visit.
@@ -152,7 +158,14 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
         int? Quantity,
         IReadOnlyList<HistorySaleCafeItem>? CafeItems,
         Guid? RecordedByUserId,
-        string? UndoReason);
+        string? UndoReason)
+    {
+        /// <summary>A plan given free (§4 <i>Free plan</i>); only a subscription can be one.</summary>
+        public bool IsFreePlan { get; init; }
+
+        /// <summary>The Owner's reason for a free plan.</summary>
+        public string? FreeReason { get; init; }
+    }
 
     private sealed record PageDetails(
         Dictionary<Guid, Detail> ById,
@@ -170,6 +183,8 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 detail.MemberId is { } memberId ? MemberNames.GetValueOrDefault(memberId) : null,
                 detail.GuestName,
                 detail.Plan,
+                detail.IsFreePlan,
+                detail.FreeReason,
                 detail.Description,
                 detail.Quantity,
                 detail.CafeItems,

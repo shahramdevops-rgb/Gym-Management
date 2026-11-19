@@ -13,6 +13,10 @@ namespace Gym.Application.SiteRecords;
 /// </summary>
 /// <param name="Status">Calculated for the gym's today, as in the panel.</param>
 /// <param name="IsSingleSession">A plan has no name (§3): the app labels it from its days and sessions.</param>
+/// <param name="IsFree">
+/// Given free (§4 <i>Free plan</i>, task 6.5.39): the app reads «رایگان» where it shows what is paid.
+/// The Owner's reason is left out, like a cancel reason.
+/// </param>
 public sealed record SitePlanResponse(
     Guid Id,
     decimal Price,
@@ -27,6 +31,7 @@ public sealed record SitePlanResponse(
     int TotalFrozenDays,
     DateTimeOffset? CancelledAt,
     bool IsSingleSession,
+    bool IsFree,
     decimal NetPaid,
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentStatus>))] PaymentStatus PaymentStatus)
 {
@@ -48,6 +53,7 @@ public sealed record SitePlanResponse(
             plan.TotalFrozenDays,
             plan.CancelledAt,
             plan.IsSingleSession,
+            plan.IsFree,
             plan.NetPaid,
             plan.PaymentStatus);
     }

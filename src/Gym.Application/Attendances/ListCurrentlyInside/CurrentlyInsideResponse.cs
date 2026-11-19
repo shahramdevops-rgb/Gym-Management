@@ -34,6 +34,11 @@ namespace Gym.Application.Attendances.ListCurrentlyInside;
 /// session bar that would always read "۱ از ۱", and never marks it as running out: it is spent by
 /// design and expires tonight, so both marks would fire on every such row and mean nothing.
 /// </param>
+/// <param name="IsFreePlan">
+/// The visit's plan was given free (§4 <i>Free plan</i>, task 6.5.39). The desk panel leaves it out
+/// of its renewal list, since nobody is told to renew one (§6 <i>The desk panel</i>); the board
+/// still marks it running out like any plan.
+/// </param>
 /// <param name="ServiceCharges">
 /// The visit's non-voided charges (BUSINESS_RULES.md §7 <i>Gym services</i>), so the board can
 /// show and take a هوازی amount without opening the member's profile. Attached by
@@ -70,6 +75,7 @@ public sealed record CurrentlyInsideResponse(
     int? RemainingSessions,
     DateOnly? SubscriptionEndDate,
     bool IsSingleSession,
+    bool IsFreePlan,
     IReadOnlyList<ServiceChargeResponse> ServiceCharges,
     IReadOnlyList<CafeOrderResponse> CafeOrders,
     DateOnly? MemberBirthDate,
@@ -110,6 +116,7 @@ public sealed record CurrentlyInsideResponse(
             subscriptions.Where(s => s.Id == attendance.SubscriptionId).Select(s => (int?)(s.TotalSessions - s.UsedSessions)).FirstOrDefault(),
             subscriptions.Where(s => s.Id == attendance.SubscriptionId).Select(s => (DateOnly?)s.EndDate).FirstOrDefault(),
             subscriptions.Where(s => s.Id == attendance.SubscriptionId).Select(s => s.IsSingleSession).FirstOrDefault(),
+            subscriptions.Where(s => s.Id == attendance.SubscriptionId).Select(s => s.IsFree).FirstOrDefault(),
             new List<ServiceChargeResponse>(),
             new List<CafeOrderResponse>(),
             members.Where(m => m.Id == attendance.MemberId).Select(m => (DateOnly?)m.BirthDate).FirstOrDefault(),

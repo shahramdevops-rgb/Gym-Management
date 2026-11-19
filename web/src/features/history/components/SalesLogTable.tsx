@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/table";
 import { PaymentStatusBadge } from "@/features/payments/components/PaymentStatusBadge";
 import { serviceChargeLabel } from "@/features/serviceCharges/api";
+import { FreePlanBadge } from "@/features/subscriptions/components/FreePlanBadge";
 import { planLabel } from "@/features/subscriptions/planLabel";
 import { emptyValue, formatDateTime, formatMoney, toPersianDigits } from "@/lib/format";
 
@@ -56,16 +57,23 @@ export function SalesLogTable({ items }: { items: HistorySale[] }) {
                   </Badge>
                 )}
               </div>
+              {/* A plan the Owner gave free (§4 Free plan): its reason under it, as on the profile. */}
+              {item.isFreePlan && item.freeReason !== null && (
+                <p className="text-muted-foreground">{item.freeReason}</p>
+              )}
               {item.undoneAt !== null && item.undoReason !== null && (
                 <p className="text-muted-foreground">{item.undoReason}</p>
               )}
             </TableCell>
             <TableCell label="مبلغ">{formatMoney(item.amount)}</TableCell>
             <TableCell label="پرداخت">
-              {item.undoneAt === null ? (
-                <PaymentStatusBadge status={item.paymentStatus} />
-              ) : (
+              {item.undoneAt !== null ? (
                 emptyValue
+              ) : item.isFreePlan ? (
+                // Nothing was paid on it, so «رایگان» rather than «پرداخت‌شده», as on the profile.
+                <FreePlanBadge />
+              ) : (
+                <PaymentStatusBadge status={item.paymentStatus} />
               )}
             </TableCell>
             <TableCell label="ثبت توسط">{item.recordedByFullName ?? emptyValue}</TableCell>

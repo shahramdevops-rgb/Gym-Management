@@ -78,6 +78,24 @@ public sealed class SmsAudienceTests
         SmsAudience.IsRunningOut(visit, Today, daysBefore: 30).ShouldBeFalse();
     }
 
+    [Fact]
+    public void IsRunningOut_FreePlan_IsFalse()
+    {
+        // §4 Free plan (task 6.5.39): the message invites a paid renewal.
+        var free = FreeEndingIn(2);
+
+        SmsAudience.IsRunningOut(free, Today, daysBefore: 3).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRunningOut_PaidPlanPricedAtZero_IsTrue()
+    {
+        // Only the Owner's free plan is left out: a plan sold while the session price was 0 is a sale.
+        var pricedAtZero = Subscription.CreateMembership(MemberId, Sessions, 0m, Today.AddDays(2 - Days + 1)).Value;
+
+        SmsAudience.IsRunningOut(pricedAtZero, Today, daysBefore: 3).ShouldBeTrue();
+    }
+
     // ---- Few sessions left ----
 
     [Theory]
@@ -115,6 +133,18 @@ public sealed class SmsAudienceTests
         var visit = Subscription.CreateSingleVisit(MemberId, 1m, Today).Value;
 
         SmsAudience.HasFewSessionsLeft(visit, Today, threshold: 10).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void HasFewSessionsLeft_FreePlan_IsFalse()
+    {
+        var free = FreeEndingIn(20);
+        for (var i = 0; i < Sessions - 1; i++)
+        {
+            free.ConsumeSession(Today).IsSuccess.ShouldBeTrue();
+        }
+
+        SmsAudience.HasFewSessionsLeft(free, Today, threshold: 2).ShouldBeFalse();
     }
 
     // ---- Birthday ----
@@ -445,6 +475,24 @@ public sealed class SmsAudienceTests
         SmsAudience.IsFirstPlan(free, [free]).ShouldBeTrue();
     }
 
+    [Fact]
+    public void IsFirstPlan_FreePlan_IsTrue()
+    {
+        // §10 The welcome (task 6.5.39): a free plan earns the welcome like any first plan.
+        var free = SoldAt(FreeEndingIn(20), 0);
+
+        SmsAudience.IsFirstPlan(free, [free]).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsFirstPlan_PaidPlanAfterAFreeOne_IsFalse()
+    {
+        var free = SoldAt(FreeEndingIn(20), 0);
+        var paid = SoldAt(Subscription.CreateMembership(MemberId, Sessions, 1m, free.EndDate.AddDays(1)).Value, 1);
+
+        SmsAudience.IsFirstPlan(paid, [free, paid]).ShouldBeFalse();
+    }
+
     // ---- The debt reminder (task 10.11) ----
 
     [Theory]
@@ -750,6 +798,10 @@ public sealed class SmsAudienceTests
     /// <summary>A plan of 10 sessions, none used, whose last day is <paramref name="daysLeft"/> days from today.</summary>
     private static Subscription EndingIn(int daysLeft) =>
         Subscription.CreateMembership(MemberId, Sessions, 1m, Today.AddDays(daysLeft - Days + 1)).Value;
+
+    /// <summary>The same plan given free by the Owner (§4 <i>Free plan</i>).</summary>
+    private static Subscription FreeEndingIn(int daysLeft) =>
+        Subscription.CreateFreeMembership(MemberId, Sessions, "بستگان درجه یک", Today.AddDays(daysLeft - Days + 1)).Value;
 
     /// <summary>A plan started today with <paramref name="left"/> of its 10 sessions left.</summary>
     private static Subscription WithSessionsLeft(int left, int daysLeft = 20)

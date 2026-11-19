@@ -1993,6 +1993,47 @@ Done when: the desk types 31 and sees the friendly message, and nothing is sent.
 
 Release needs a migration (check constraints only; no row is changed on the server).
 
+### 6.5.39 A free plan, given by the Owner (پلن رایگان)
+Decided by the developer on 1405/08/28 (2026-11-19): a guest who is to be a trainer's student must
+be a member with sessions, so the Owner gives such a person a plan at price 0 with a reason, and
+it stays out of every figure about selling. BUSINESS_RULES.md §1, §4 *Free plan*, §6, §10, §12
+(*Free plans* is new) and §15 updated. The panel was closed (Phase 15); this reopens it at the
+Owner's request, on its own branch from `main`, so it is released on its own or with 16.4 and 16.9,
+as the developer chooses.
+
+- [x] **Domain.** `Subscription.CreateFreeMembership` (the §3 table, price 0, a reason of at most
+      500), `IsFree` and `FreeReason`; `Subscriptions.FreeReasonRequired` and
+      `Subscriptions.FreeReasonTooLong`; neither renewal SMS for a free plan (`SmsAudience`)
+- [x] **Database.** Columns `is_free` (false for every row before) and `free_reason`, and
+      `ck_subscriptions_free`: free ⇔ price 0, a reason, not a single visit; not free ⇒ no reason.
+      Migration `AddFreePlans`; no row is refused or changed
+- [x] **API.** `POST /api/members/{id}/subscriptions/free`, `OwnerOnly`; `GET
+      /api/reports/free-plans`, `OwnerOnly`; `isFree`/`freeReason` on the subscription, the sales
+      history row, the board row (`isFreePlan`) and the site's plan (`isFree`, no reason)
+- [x] **Left out** of new members, the renewal and conversion rates, plans today, the plans sold
+      (dashboard, daily report SMS, today's summary), the desk's «فرصت تمدید» and «نیاز به
+      اقدام»'s «رو به اتمام» and «رفته»; the welcome still goes
+- [x] **Web.** «پلن رایگان» on the profile for the Owner (with «جدید»), sessions and reason;
+      «رایگان» where the payment would be, with the reason, on the plan card, the subscription
+      history and the sales history; «پلن‌های رایگان» under the dashboard's «خلاصهٔ بازه»;
+      «رایگان» in the site app; «پلن رایگان» and «دلیل رایگان بودن» on the audit screen
+- [x] Tests (domain): the free plan's numbers, its reason, the renewal SMS rules, the welcome
+- [x] Tests (integration): Owner 201, Staff 403 (a site token 401 by `SchemeSeparationTests`); the
+      check constraint; queued behind a paid plan; renew sells a paid plan; check-in uses its
+      session; the welcome; every report and list it is left out of; the free plans list; the
+      migration keeps every row before as a paid plan
+- [x] Tests (frontend): the button for the Owner only, the reason required, «رایگان» shown, the
+      desk panel, the sales history, the dashboard and the site app
+- [x] The screens walked in a browser against a scratch database with the fake SMS sender:
+      given, checked in on, on the dashboard and in the sales history; at a phone's width too
+- [ ] **At release:** set `freePlanNewUntil` (`CurrentSubscriptionCard.tsx`, now 2026-12-03) to a
+      week after the release night, then `./backup.sh run` before the migration
+
+Done when: the Owner gives a member 12 free sessions with a reason, the member checks in on them,
+and the dashboard counts the plan only under «پلن‌های رایگان».
+
+Release needs a migration (two columns and a check constraint; every row before stays a paid plan).
+
 #### Housekeeping before Phase 9 (2026-10-04)
 Phase 6.5 closed with a check of the whole repository, so the next task starts clean:
 - [x] Full suite on `6b3159e`: 1509 backend and 785 frontend tests green, `dotnet build` with zero

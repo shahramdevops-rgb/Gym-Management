@@ -143,6 +143,30 @@ export function useAssignSubscription() {
   );
 }
 
+/** A free plan, given by the Owner (BUSINESS_RULES.md §4 *Free plan*); the API refuses Staff. */
+export function useSellFreeSubscription() {
+  return useSubscriptionMutation(
+    async ({
+      memberId,
+      sessionCount,
+      reason,
+    }: {
+      memberId: string;
+      sessionCount: number;
+      reason: string;
+    }) => {
+      const { data, error } = await api.POST("/api/members/{memberId}/subscriptions/free", {
+        params: { path: { memberId } },
+        body: { sessionCount, reason },
+      });
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  );
+}
+
 export function useRenewSubscription() {
   return useSubscriptionMutation(async ({ memberId }: { memberId: string }) => {
     const { data, error } = await api.POST("/api/members/{memberId}/subscriptions/renew", {

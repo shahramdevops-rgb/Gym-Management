@@ -111,6 +111,7 @@ export function insideRow(
       | "remainingSessions"
       | "subscriptionEndDate"
       | "isSingleSession"
+      | "isFreePlan"
       | "cafeOrders"
       | "memberBirthDate"
       | "hasQueuedRenewal"
@@ -134,6 +135,7 @@ export function insideRow(
     remainingSessions: 8,
     subscriptionEndDate: "2026-12-31",
     isSingleSession: false,
+    isFreePlan: false,
     serviceCharges: attendance.serviceCharges,
     cafeOrders: [],
     memberBirthDate: null,

@@ -21,6 +21,7 @@ import { useFreezeSubscription, useUnfreezeSubscription, type Subscription } fro
 import { planLabel } from "../planLabel";
 import { CancelSubscriptionForm } from "./CancelSubscriptionForm";
 import { ConfirmFreezeDialog, type FreezeAction } from "./ConfirmFreezeDialog";
+import { FreePlanBadge } from "./FreePlanBadge";
 import { SubscriptionStatusBadge } from "./SubscriptionStatusBadge";
 
 type RowAction = "payment" | "cancel" | null;
@@ -104,8 +105,14 @@ export function SubscriptionHistoryRow({
   return (
     <>
       <TableRow joins={hasPanel ? "below" : undefined}>
-        {/* Edged at its start in the page's tone, like the history's rows (13.2j). */}
-        <TableCell className="tone-row-edge">{label}</TableCell>
+        {/* Edged at its start in the page's tone, like the history's rows (13.2j). A free plan
+            carries the Owner's reason under it (§4 Free plan). */}
+        <TableCell className="tone-row-edge">
+          {label}
+          {subscription.isFree && (
+            <div className="text-xs text-muted-foreground">{subscription.freeReason}</div>
+          )}
+        </TableCell>
         {/* When it was sold, paid or not: payments carry their own times in «پرداخت‌ها». */}
         <TableCell label="تاریخ فروش">{formatDateTime(subscription.createdAt)}</TableCell>
         {queued ? (
@@ -134,12 +141,16 @@ export function SubscriptionHistoryRow({
           <SubscriptionStatusBadge status={subscription.status} />
         </TableCell>
         <TableCell label="پرداخت">
-          <div className="flex items-center gap-2">
-            <PaymentStatusBadge status={subscription.paymentStatus} />
-            <span className="whitespace-nowrap text-muted-foreground">
-              {formatMoney(subscription.netPaid)}
-            </span>
-          </div>
+          {subscription.isFree ? (
+            <FreePlanBadge />
+          ) : (
+            <div className="flex items-center gap-2">
+              <PaymentStatusBadge status={subscription.paymentStatus} />
+              <span className="whitespace-nowrap text-muted-foreground">
+                {formatMoney(subscription.netPaid)}
+              </span>
+            </div>
+          )}
         </TableCell>
         <TableCell>
           {/* Edged at their end in a state's colour, like the cafe's orders (13.2j): green to pay,
@@ -203,9 +214,15 @@ export function SubscriptionHistoryRow({
               {queued
                 ? `بعد از پلن قبلی (فعلاً از ${formatDate(subscription.startDate)})`
                 : `از ${formatDate(subscription.startDate)} تا ${formatDate(subscription.endDate)}`}{" "}
-              — قیمت {formatMoney(subscription.price)}، پرداخت‌شده{" "}
-              {formatMoney(subscription.netPaid)}
-              {isPositiveMoney(remaining) && <> — مانده {formatMoney(remaining)}</>}
+              {subscription.isFree ? (
+                <>— رایگان: {subscription.freeReason}</>
+              ) : (
+                <>
+                  — قیمت {formatMoney(subscription.price)}، پرداخت‌شده{" "}
+                  {formatMoney(subscription.netPaid)}
+                  {isPositiveMoney(remaining) && <> — مانده {formatMoney(remaining)}</>}
+                </>
+              )}
             </p>
             {error !== null && <Alert variant="destructive">{error}</Alert>}
             {action === "payment" && (

@@ -2532,3 +2532,15 @@ The question that started this was whether a gym that is entirely internal — I
 - **The gym's day, not the browser's UTC.** At 00:30 in Tehran it is still the previous day in UTC; the test pins that moment to prove the badge goes at the gym's midnight.
 - **`aria-hidden` for decoration inside a link.** A screen reader would read "کاربران سایت جدید" and every test and e2e that finds the link by its name would break; the badge is a visual hint, so it stays out of the accessible name.
 - **My notes:**
+
+## 6.5.39 — A free plan, given by the Owner (پلن رایگان)
+
+- **Store the meaning, not a symptom.** A free plan has price 0, but so does a plan sold while the session price was 0. The `is_free` flag says what the Owner did; the reports read the flag, never `price = 0`, so a cheap sale is never mistaken for a gift.
+- **A second factory instead of a parameter.** `Subscription.CreateFreeMembership` sits beside `CreateMembership`: each says plainly what it makes (one needs a price list, the other a reason), and neither grows an `isFree` switch that every caller must think about.
+- **One check constraint for a pair of columns.** `(is_free AND price = 0 AND reason) OR (NOT is_free AND reason IS NULL)` keeps the flag and its reason from ever disagreeing, whoever writes the row; the old rows pass because the new column's default is `false` and their reason is empty.
+- **Narrowing a group's policy on one endpoint.** The sales group admits Staff and Owner; `.RequireAuthorization(Policies.OwnerOnly)` on the free endpoint adds a second policy, and ASP.NET Core requires every policy it finds, so Staff get 403 there and nowhere else.
+- **"Left out" is a rule per figure, written in the query.** New members, renewals, conversions, plans today and plans sold each got `!plan.IsFree` where they read plans; the reminders kept counting a queued free plan as "the next plan", because there the question is "has the member something after this one", not "did they pay".
+- **The latest of a group, by its own aggregate.** «رفته» needs "was the member's latest plan a free one": since a member's plans never overlap, the latest end date belongs to one plan, so comparing `MAX(end_date)` with the latest end date among the free ones answers it inside the same `GROUP BY`.
+- **A migration test from the day before.** `AddFreePlansMigrationTests` migrates a fresh database to the previous migration, writes that day's rows in plain SQL, then runs the new one: the proof that the server's real plans come through unchanged.
+- **Your own API next to someone else's.** With the developer's API holding the Debug build and port 5134, this task's API ran from the Release build on 5144 against a scratch database with the fake SMS sender, and the types were generated from it: nothing reached the real database or a real phone.
+- **My notes:**

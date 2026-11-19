@@ -65,4 +65,16 @@ describe("renewalDue", () => {
 
     expect(renewalDue(row, today)).toBeNull();
   });
+
+  it("renewalDue_FreePlanRunningOut_ReturnsNull", () => {
+    // §4 Free plan (6.5.39): nobody is told to renew one.
+    const row = insideRow("رضا", visit, {
+      usedSessions: 11,
+      remainingSessions: 1,
+      subscriptionEndDate: today,
+      isFreePlan: true,
+    });
+
+    expect(renewalDue(row, today)).toBeNull();
+  });
 });

@@ -55,6 +55,50 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
     }
 
     /// <summary>
+    /// A free plan the Owner gives (BUSINESS_RULES.md §4 <i>Free plan</i>, task 6.5.39): placed in the
+    /// member's calendar like any plan, at price 0. A sale on its own only: the locker box's sale at
+    /// check-in does not offer it. Its welcome is asked for as any first plan's.
+    /// </summary>
+    public async Task<Result<SubscriptionResponse>> SellFreeMembershipAsync(
+        Member member, int sessionCount, string reason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(reason);
+
+        // The same lock and order as a paid sale: a free plan and a paid one for the same member at
+        // the same moment still queue one after the other.
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        await db.LockMemberAsync(member.Id, cancellationToken);
+
+        var today = calendar.Today();
+
+        var canReceive = member.EnsureCanReceiveSubscription();
+        if (canReceive.IsFailure)
+        {
+            return Result.Failure<SubscriptionResponse>(canReceive.Error);
+        }
+
+        var startDate = await NextPlanStartAsync(member.Id, today, cancellationToken);
+
+        var created = Subscription.CreateFreeMembership(member.Id, sessionCount, reason, startDate);
+        if (created.IsFailure)
+        {
+            return Result.Failure<SubscriptionResponse>(created.Error);
+        }
+
+        db.Subscriptions.Add(created.Value);
+
+        var saved = await SaveAsync(created.Value, transaction, today, cancellationToken);
+
+        if (saved.IsSuccess)
+        {
+            await welcomes.QueueIfFirstPlanAsync(created.Value.Id, cancellationToken);
+        }
+
+        return saved;
+    }
+
+    /// <summary>
     /// One visit for today (BUSINESS_RULES.md §4 <i>Single-session subscriptions</i>). It reads no
     /// calendar and moves nothing, but it still takes the member's lock, so it cannot land between a
     /// membership sale's read and its write.
@@ -94,17 +138,7 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
 
         var prices = await PriceLists.CurrentAsync(db, cancellationToken);
 
-        // Only subscriptions that still cover today or later decide the start date; ones that
-        // ended before today or were cancelled do not. Single-session ones never do either
-        // (BUSINESS_RULES.md §4): a member who dropped in today would otherwise have the plan they
-        // buy an hour later start tomorrow. Tracked, because an exhausted one may be closed early
-        // and must be saved together with the new one.
-        var currentOrQueued = await db.Subscriptions
-            .Where(s => s.MemberId == member.Id && s.CancelledAt == null && s.EndDate >= today
-                        && !s.IsSingleSession)
-            .ToListAsync(cancellationToken);
-
-        var startDate = SubscriptionSchedule.NextStartDate(today, currentOrQueued);
+        var startDate = await NextPlanStartAsync(member.Id, today, cancellationToken);
 
         var created = Subscription.CreateMembership(member.Id, sessionCount, prices.SessionPrice, startDate);
         if (created.IsFailure)
@@ -143,6 +177,26 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
         db.Subscriptions.Add(created.Value);
 
         return created;
+    }
+
+    /// <summary>
+    /// Where a new plan starts: today, or the day after the member's latest plan (BUSINESS_RULES.md
+    /// §4). Only subscriptions that still cover today or later decide it; ones that ended before
+    /// today or were cancelled do not. Single-session ones never do either: a member who dropped in
+    /// today would otherwise have the plan they buy an hour later start tomorrow.
+    /// </summary>
+    /// <remarks>
+    /// The plans are read tracked, because an exhausted one may be closed early here and must be
+    /// saved together with the new one.
+    /// </remarks>
+    private async Task<DateOnly> NextPlanStartAsync(Guid memberId, DateOnly today, CancellationToken cancellationToken)
+    {
+        var currentOrQueued = await db.Subscriptions
+            .Where(s => s.MemberId == memberId && s.CancelledAt == null && s.EndDate >= today
+                        && !s.IsSingleSession)
+            .ToListAsync(cancellationToken);
+
+        return SubscriptionSchedule.NextStartDate(today, currentOrQueued);
     }
 
     private async Task<Result<SubscriptionResponse>> SaveAsync(
