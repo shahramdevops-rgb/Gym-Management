@@ -3997,6 +3997,16 @@ Closed 2026-10-25: 2728 backend tests (965 domain, 1763 integration; 5 new) and 
 migration; one new endpoint, read only, so a rollback to `20261025-0344-23fdcdd` is safe.
 `npm run e2e` and `npm run screenshots` are left for the release night.
 
+### 13.6 The server reminder (یادآور شارژ سرور)
+Asked by the developer on 1405/08/24 (2026-11-15): the server is paid at the start of every Jalali
+month, and the Owner should see it coming, like the SMS credit in the header. Rules:
+BUSINESS_RULES.md §10 *The server reminder*. Not started; a task of its own, in its own session.
+- [ ] Settle the open points in the rule (colours, words, phone, where the confirmation is kept)
+- [ ] The header box for the Owner, from five days before the 1st, until «شارژ کردم» is confirmed
+- [ ] On a phone only the small coloured icon, like the SMS credit; the header measured before and
+      after at ~390px so nothing else moves (asked by the developer)
+- [ ] Tests, and the box shown to the developer at a phone's width and on a computer
+
 ---
 
 ## Phase 14 — The public site (سایت اصلی)
@@ -5014,6 +5024,38 @@ Each part on its own branch and session, in this order (proposed by Claude); 15.
       «حضور من» button in «سانس‌های من»; `AttendanceMonth` and `MonthNavigator` shared with the
       trainer's page
 
+#### The developer's list, part three: the period and attendance (asked 1405/08/24)
+A trainer renewed one student's period several times by mistake (a real screenshot) and could not
+undo it. Rules settled the same day (§15 *The coaching period*, *Timetable and attendance*). Each
+on its own branch and session, in this order (proposed by Claude, accepted):
+- [x] **15.7k, «ویرایش دوره» and asking before «تمدید»** (built 1405/08/24 on
+      `task/15.7k-edit-period`; no migration): the trainer types the days left (1 to 84 from today)
+      while the coaching runs; later periods left out go, the one the last day falls in ends on it;
+      shortening cuts the fixed program as the days left of a student from before do, warned first;
+      the past never changes; audit log; «بله، تمدید» / «بله، ثبت» before saving. Fixes the real
+      case by the trainer's own hand
+  - **Domain**: `TrainerLink.SetDaysLeft(daysLeft, today)` (later than the period's 84 days: the
+    rest is a new period right after it), `CoachingPeriod.EndOn`, error `Coaching.PeriodNotRunning`
+  - **API**: `POST /coaching/students/{memberId}/period/days-left { daysLeft }`
+    (`SetCoachingDaysLeftHandler`, the coaching lock then the trainer's); the cut shared with
+    «تمدید» as `CoachingPeriods.CutAfterAsync`
+  - **Screens**: «ویرایش دوره» beside «تمدید» while the period runs (`PeriodDaysForm`, the days left
+    to start with, the cut warned); `PeriodQuestion` before both (`bookings/StudentSchedulePage.tsx`)
+- [ ] **15.7l, «شاگردان من»: active and inactive** (screens; maybe the API's list): a closed part
+      «غیرفعال (n)» under the active students; search in both; the home's count and «رسیدگی
+      می‌خواهد» active only
+- [ ] **15.7m, the new on-time window** (domain, screens): 15 minutes before to 5 after is on time;
+      earlier «زودتر از موعد» with minutes from the start; later «تأخیر» from the start; earlier
+      days by the same rule (`PresenceRules`)
+- [ ] **15.7n, the SMS of the period's last days (پیامک پایان دوره)** (backend, panel, migration):
+      a new member kind with its *N* (3 to 14, 7 to start, off at first), once per link and last
+      day, the text in `SmsText` and `docs/sms-texts.md`; the trainer's mark in «شاگردان من» from the
+      same *N* (in place of 3 days)
+- [ ] **15.7o, «درخواست تمدید»** (backend, screens, migration): the member asks in «مربی من» from
+      *N* days left and after the end; one waiting per link, «لغو درخواست»; the trainer answers in
+      «درخواست‌ها» with «تمدید» (days box, asked first) or «رد کردن»; a «تمدید» on «برنامهٔ ثابت»
+      answers it; ending the coaching closes it
+
 ### Release 3 — The monthly assessment (priority 2)
 
 #### 15.8 File storage
@@ -5225,10 +5267,63 @@ Wanted in the release of the night of 1405/08/21 with the rest of `main` (the de
     does not pull the files archives: refresh it on the next visit
 
 ### 16.4 The shop on the site (ویترین)
-- [ ] Asked first: where the catalogue lives (ADR 0011 proposes the site app, with the public
-      page's «فروشگاه» section showing the products and linking in)
-- [ ] The catalogue by category and each product's page, open to anyone without signing in; the
-      public page's placeholder shelves replaced; it still works when the API is down
+Built 1405/08/24 (2026-11-15) on branch `task/16.4-shop-showcase` (from `main`), not released.
+- [x] Asked first (1405/08/24). The developer: **on the main domain**, "exactly where the shop is
+      now" (the public page's «فروشگاه» section), not in the site app as ADR 0011 first proposed;
+      and the section **above «امکانات»**. Claude's reason for the main domain, found the same
+      day: Zarinpal's guide (Shaparak's rule) wants a payment's first page and its return on the
+      domain the gateway is registered for, and nothing found says a sub-domain counts; the app's
+      host is also closed to search engines. The rest accepted as proposed: a product out of stock
+      is shown with «ناموجود» and the number in stock is never sent; the contact ways at the foot
+      of the shop's page and of each product's; the section shows the newest six and «همهٔ
+      کالاها», with the old shelves when the API does not answer (§16 *The showcase*)
+- [x] **The backend**: `GET /api/site/shop/showcase` (the shown products newest first, the
+      categories that hold one, the contact ways), `GET /api/site/shop/products/{id}` (a hidden
+      one is a 404, as an unknown one) and `GET /api/site/shop/photos/{id}/{size}` (the photos of
+      16.3 at an address the public host reaches). Anonymous and read-only, in
+      `SiteShopEndpoints`, with a rate limit of their own (`site-shop`, 600 a minute per address,
+      `RateLimiting:SiteShop`). Responses of their own (`ShowcaseResponses.cs`): no stock number,
+      no version, no "hidden". No table and no migration
+- [x] **The shop's pages** on `pasargadgymplus.ir/shop/`: the showcase (cards two a row on a
+      phone, four on a computer; category chips that are links) and a product's page (the photos
+      whole, the variants as small boxes with price and موجود / ناموجود, the description, the
+      contact ways). A second page of the site build (`web/site/shop/index.html`,
+      `web/src/site/shop/`), with no session and no token, wearing the public page's dark stone
+      (`shop.css` overrides the colour tokens only)
+- [x] **The public page**: «فروشگاه» moved above «امکانات» and numbered ۰۲, then (1405/08/27) first of all, right after
+      the opening, numbered ۰۱, and kept on the page (the developer); `site.js` puts the
+      newest six products in place of the six shelves and shows «همهٔ کالاها»; without an answer
+      the shelves stay. The menu follows the page's order; `sitemap.xml` names `/shop/`
+- [x] **Caddy**: the public host proxies `/api/site/shop/*` only (under the app's host name, since
+      the API's `AllowedHosts` holds two hosts), answers the rest of `/api` with 404, serves
+      `/assets/*` and every address under `/shop/` from the site build, and the app's host sends
+      `/shop` to the public one. `docker-compose.prod.yml` unchanged: no new setting on the server
+- [x] Tests: integration (`ShopShowcaseTests`: newest first without signing in, hidden and
+      unknown products, a category with nothing shown, out of stock, no stock number or version in
+      the JSON, the contact ways, the photo, a staff token changes nothing, the rate limit for
+      photos too; `PublicHostShopTests`: the Caddyfile proxies the shop's path only, the page
+      fallback, the app host's redirect, the shop is not closed to search engines); Vitest
+      (`Showcase.test.tsx`, 11); e2e `shopAdmin.spec.ts` gains the showcase on the public host
+      through the production images (the section, `/shop/`, a chip, a product's page and its
+      photo from the files volume, a product's address opened afresh, the API paths that are not
+      there, no sideways scroll at 390 px)
+- [x] **After the `code-reviewer`** (1405/08/24): (1) a path with an encoded slash
+      (`/api/site/shop/a%2fb%2fc/../../../auth/login`) passed Caddy's shop rule and reached the
+      staff login on the API, on every host (already so on `main` between the panel's and the
+      app's hosts): `EncodedSlashMiddleware` refuses `%2F` and `%5C` in the path with 400
+      `General.InvalidPath`; (2) a product address cut short asked the API and showed «برای ادامه
+      وارد شوید»: not an id is «این کالا پیدا نشد» without a request; (3) a hidden product's photos
+      were still served on the main domain: the site's photo address serves shown products only
+      (`GetShowcasePhotoHandler`), the panel's still serves all; the photo has its own response
+      record; the photo buttons' labels in Persian digits. Tests: `EncodedSlashMiddlewareTests`,
+      two in `ShopShowcaseTests` (a hidden product's photo, any token answers as none), a Vitest
+      case, and in the e2e raw requests through Caddy, the photo's year-long caching on the public
+      host, and the public page keeping its shelves when the API does not answer
+- [x] *Settled by the developer (1405/08/27):* the section stays on the public page, first of all,
+      and leads to the shop's own page
+- [ ] *For the release:* nothing to check on the server first (no migration, no new setting); the
+      shop admin's real products appear on the public page as soon as it is out, so the showcase
+      release of 16.9 decides when
 
 ### 16.9 The eNamad pages and the showcase release (صفحه‌های اینماد و انتشار ویترین)
 Brought forward from the end (the developer, 1405/08/20), so the eNamad is applied for early.
@@ -5238,16 +5333,35 @@ Brought forward from the end (the developer, 1405/08/20), so the eNamad is appli
       domain's registered email); a phone and an address in that person's name; their identity
       papers; a Sheba in the same name for the gateway. (Selling food supplements: the Owner looked
       into it, 1405/08/20, "they can be sold, there is no problem", §16 *Products*)
-- [ ] About us, contact, terms and returns on the site, with the Owner's texts. The returns page
+      The applicant is the gym's manager (مدیر مجموعه), who already holds the domain (the
+      developer, 1405/08/28, §16). The account on enamad.ir (through «دولت من») and the identity
+      steps can start before the release; the domain is entered once the real products are in
+- [x] About us, contact, terms and returns on the site, with the Owner's texts. The returns page
       follows the E-Commerce Law (article 37: at least 7 working days to withdraw, return postage on
       the buyer; exceptions checked), §16
-- [ ] Asked first: how the showcase says buying is not open yet, and whether that is enough for the
-      eNamad's review
+  - [x] **Contact** (`/contact/`), started 1405/08/27 (2026-11-18) on branch
+        `task/16.9-enamad-pages` (from 16.4's branch, to be released with it): the applicant's
+        address, postal code, landline, mobile and email (§16 *Pages the eNamad needs*); the new
+        address on the public page too; the foot of every page of the main domain
+  - [x] **Privacy** (`/privacy/`), added by the developer 1405/08/27; Claude's text, the Owner
+        approves it. Both pages built 1405/08/27 (static files in `web/public-site`, the foot
+        on the public page and the shop, `sitemap.xml`, the fingerprints in `web/Dockerfile`, a
+        Vitest case and an e2e through the production images); the Owner approved the privacy
+        text the same day
+  - [x] **About us** (`/about/`), **terms** (`/terms/`), **returns** (`/returns/`), built
+        1405/08/27 from the rules decided that day (§16: returns, delivery, the courier in
+        Kermanshah); Claude's drafts, approved by the Owner 1405/08/28. Every foot lists all five
+        pages
+- [x] Asked first: how the showcase says buying is not open yet. Settled 1405/08/27: one line
+      under the shop's title and on each product's page (§16), built. Whether that is enough for the
+      eNamad's review is seen when the Owner applies
 - [ ] **The showcase release**: 16.2 to 16.4 and these pages on the server, the shop admin's real
       products in, buying closed; then the Owner applies for the eNamad
 
 ### 16.5 Cart, address and order (سبد خرید و سفارش)
-- [ ] Asked first: what an address holds, and whether a courier (پیک) stays beside Tipax
+- [ ] Asked first: what an address holds. (Settled 1405/08/27: the courier stays; an address in
+      Kermanshah goes by courier, any other by Tipax, chosen by the address's city, the buyer paying
+      either at the door, §16)
 - [ ] A signed-in customer's cart (product variants), delivery address, and the order, unpaid until
       16.6; the Tipax fee is paid by the buyer on delivery (پس‌کرایه, decided 1405/08/19), and the
       checkout says so before payment

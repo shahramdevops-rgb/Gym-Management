@@ -21,6 +21,8 @@ export const errorMessages: Record<string, string> = {
   "General.ValidationFailed": "لطفاً خطاهای فرم را برطرف کنید.",
   "General.Unexpected": "خطای غیرمنتظره‌ای رخ داد.",
   "General.TooManyRequests": "تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کنید.",
+  // No screen sends such an address; a hand-made one is refused (EncodedSlashMiddleware).
+  "General.InvalidPath": "این نشانی معتبر نیست.",
 
   // Login and session
   "Auth.InvalidCredentials": "نام کاربری یا رمز عبور اشتباه است.",
@@ -173,6 +175,8 @@ export const errorMessages: Record<string, string> = {
   "Coaching.LinkAlreadyEnded": "مربی‌گری این شاگرد قبلاً تمام شده است.",
   "Coaching.PeriodDaysOutOfRange":
     "دورهٔ مربی‌گری باید بین ۷ تا ۸۴ روز باشد (روزهای باقی‌ماندهٔ شاگردان قبلی از ۱ روز).",
+  "Coaching.PeriodNotRunning":
+    "این دوره در جریان نیست و ویرایش نمی‌شود؛ اگر تمام شده، آن را تمدید کنید.",
 
   // The trainer's timetable (site)
   "Timetable.CapacityOutOfRange": "ظرفیت هر سانس باید بین ۱ تا ۵۰ نفر باشد.",

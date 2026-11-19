@@ -65,6 +65,7 @@ using Gym.Application.Coaching.GetStudentNews;
 using Gym.Application.Coaching.GetStudents;
 using Gym.Application.Coaching.ListTrainerChoices;
 using Gym.Application.Coaching.RenewCoachingPeriod;
+using Gym.Application.Coaching.SetCoachingDaysLeft;
 using Gym.Application.Coaching.RequestTrainer;
 using Gym.Application.Coaching.SeeMyCoachingNews;
 using Gym.Application.Coaching.SeeStudentNews;
@@ -162,6 +163,9 @@ using Gym.Application.Shop.CreateShopProduct;
 using Gym.Application.Shop.DeleteShopCategory;
 using Gym.Application.Shop.GetShopPhoto;
 using Gym.Application.Shop.GetShopProduct;
+using Gym.Application.Shop.GetShowcase;
+using Gym.Application.Shop.GetShowcasePhoto;
+using Gym.Application.Shop.GetShowcaseProduct;
 using Gym.Application.Shop.ListShopCategories;
 using Gym.Application.Shop.ListShopProducts;
 using Gym.Application.Shop.RemoveShopPhoto;
@@ -280,6 +284,7 @@ public static class DependencyInjection
         services.AddScoped<DeclineTrainerRequestHandler>();
         services.AddScoped<EndStudentHandler>();
         services.AddScoped<RenewCoachingPeriodHandler>();
+        services.AddScoped<SetCoachingDaysLeftHandler>();
         services.AddScoped<GetMyCoachingNewsHandler>();
         services.AddScoped<SeeMyCoachingNewsHandler>();
         services.AddScoped<GetStudentNewsHandler>();
@@ -355,6 +360,9 @@ public static class DependencyInjection
         services.AddScoped<RemoveShopPhotoHandler>();
         services.AddScoped<ReorderShopPhotosHandler>();
         services.AddScoped<GetShopPhotoHandler>();
+        services.AddScoped<GetShowcaseHandler>();
+        services.AddScoped<GetShowcaseProductHandler>();
+        services.AddScoped<GetShowcasePhotoHandler>();
         services.AddScoped<FindSiteUserByPhoneHandler>();
         services.AddScoped<RegisterSiteUserHandler>();
 
