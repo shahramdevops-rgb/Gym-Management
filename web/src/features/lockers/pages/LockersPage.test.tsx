@@ -25,6 +25,7 @@ import {
 import {
   json,
   mockApi,
+  owner,
   problem,
   session,
   signedInHandlers,
@@ -754,6 +755,148 @@ describe("LockersPage", () => {
     expect(api.requestsTo("POST", `/api/members/${reza.id}/subscriptions`)).toHaveLength(0);
   });
 
+  // ---- A free plan, the Owner's only (BUSINESS_RULES.md §4 *Free plan*, 6.5.39) ----
+
+  /** Opens «پلن رایگان» under the refusal and fills in the sessions and the reason. */
+  async function chooseFreePlan(dialog: HTMLElement) {
+    fireEvent.click(await within(dialog).findByRole("button", { name: "پلن رایگان" }));
+    const form = within(dialog).getByRole("region", { name: "پلن رایگان" });
+    fireEvent.change(within(form).getByLabelText("تعداد جلسات"), { target: { value: "12" } });
+    fireEvent.change(within(form).getByLabelText("دلیل رایگان بودن"), {
+      target: { value: "بستگان درجه یک" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "ادامه" }));
+  }
+
+  it("CheckIn_NoSubscriptionAsOwner_GivesAFreePlanAfterConfirmingAndChecksInWithTheSameLocker", async () => {
+    const api = mockApi(
+      mapHandlers(allLockers(), [], {
+        ...signedInHandlers(owner),
+        "GET /api/members": () => membersPage([reza]),
+        "GET /api/pricing": () => pricesResponse(),
+        [`POST /api/members/${reza.id}/attendance/check-in`]: checkInSellsWith(
+          "Attendance.NoSubscription",
+        ),
+      }),
+    );
+    renderMap();
+
+    const dialog = await openFreeLocker("۱۲");
+    await chooseAndConfirm(dialog, "رضا احمدی");
+    await chooseFreePlan(dialog);
+
+    // Asked again before anything is sent, with what is about to happen.
+    expect(
+      await within(dialog).findByText(/آیا از دادن پلن رایگان ۱۲ جلسه‌ای به/),
+    ).toHaveTextContent("رضا احمدی و ثبت ورود با کمد شماره ۱۲ مطمئن هستید؟");
+    expect(within(dialog).getByText("بستگان درجه یک")).toBeInTheDocument();
+    expect(api.requestsTo("POST", `/api/members/${reza.id}/attendance/check-in`)).toHaveLength(1);
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "بله، پلن رایگان داده و ورود ثبت شود" }),
+    );
+
+    expect(await within(dialog).findByText("پلن رایگان داده شد و ورود ثبت شد")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("کمد شماره ۱۲")).toBeInTheDocument();
+    const checkIns = api.requestsTo("POST", `/api/members/${reza.id}/attendance/check-in`);
+    expect(checkIns).toHaveLength(2);
+    expect(await checkIns[1]!.clone().json()).toEqual({
+      lockerId: lockerId(12),
+      sale: { kind: "FreeMembership", sessionCount: 12, reason: "بستگان درجه یک" },
+    });
+    // Given with the check-in, never on its own from the box.
+    expect(api.requestsTo("POST", `/api/members/${reza.id}/subscriptions/free`)).toHaveLength(0);
+  });
+
+  it("CheckIn_FreePlanConfirmCancelled_GoesBackToTheOfferAndSendsNothing", async () => {
+    const api = mockApi(
+      mapHandlers(allLockers(), [], {
+        ...signedInHandlers(owner),
+        "GET /api/members": () => membersPage([reza]),
+        "GET /api/pricing": () => pricesResponse(),
+        [`POST /api/members/${reza.id}/attendance/check-in`]: checkInSellsWith(
+          "Attendance.NoSubscription",
+        ),
+      }),
+    );
+    renderMap();
+
+    const dialog = await openFreeLocker("۱۲");
+    await chooseAndConfirm(dialog, "رضا احمدی");
+    await chooseFreePlan(dialog);
+    await within(dialog).findByText(/آیا از دادن پلن رایگان/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "انصراف" }));
+
+    expect(await within(dialog).findByText("ورود ممکن نیست")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "پلن رایگان" })).toBeInTheDocument();
+    expect(api.requestsTo("POST", `/api/members/${reza.id}/attendance/check-in`)).toHaveLength(1);
+  });
+
+  it("CheckIn_FreePlanRefused_SaysWhyAndGivesNothing", async () => {
+    mockApi(
+      mapHandlers(allLockers(), [], {
+        ...signedInHandlers(owner),
+        "GET /api/members": () => membersPage([reza]),
+        "GET /api/pricing": () => pricesResponse(),
+        [`POST /api/members/${reza.id}/attendance/check-in`]: async (request) => {
+          const body = (await request.clone().json()) as { sale?: unknown };
+          return body.sale === undefined
+            ? problem(422, "Attendance.NoSubscription")
+            : problem(409, "Attendance.LockerTaken");
+        },
+      }),
+    );
+    renderMap();
+
+    const dialog = await openFreeLocker("۱۲");
+    await chooseAndConfirm(dialog, "رضا احمدی");
+    await chooseFreePlan(dialog);
+    fireEvent.click(
+      await within(dialog).findByRole("button", { name: "بله، پلن رایگان داده و ورود ثبت شود" }),
+    );
+
+    expect(await within(dialog).findByText("انجام نشد")).toBeInTheDocument();
+    expect(within(dialog).getByText(/این کمد را کس دیگری گرفته است/)).toBeInTheDocument();
+  });
+
+  it("CheckIn_NoSubscriptionAsStaff_OffersNoFreePlan", async () => {
+    mockApi(
+      mapHandlers(allLockers(), [], {
+        "GET /api/members": () => membersPage([reza]),
+        "GET /api/pricing": () => pricesResponse(),
+        [`POST /api/members/${reza.id}/attendance/check-in`]: checkInSellsWith(
+          "Attendance.NoSubscription",
+        ),
+      }),
+    );
+    renderMap();
+
+    const dialog = await openFreeLocker("۱۲");
+    await chooseAndConfirm(dialog, "رضا احمدی");
+
+    expect(await within(dialog).findByRole("button", { name: "فروش اشتراک" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "پلن رایگان" })).not.toBeInTheDocument();
+  });
+
+  it("CheckIn_PlanBoughtForLaterAsOwner_OffersNoFreePlanEither", async () => {
+    // A free plan would queue behind the plan bought for later, like a paid one (§7).
+    mockApi(
+      mapHandlers(allLockers(), [], {
+        ...signedInHandlers(owner),
+        "GET /api/members": () => membersPage([reza]),
+        "GET /api/pricing": () => pricesResponse(),
+        [`POST /api/members/${reza.id}/attendance/check-in`]: () =>
+          problem(422, "Subscriptions.NotStarted"),
+      }),
+    );
+    renderMap();
+
+    const dialog = await openFreeLocker("۱۲");
+    await chooseAndConfirm(dialog, "رضا احمدی");
+
+    expect(await within(dialog).findByRole("link", { name: "فروش اشتراک" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "پلن رایگان" })).not.toBeInTheDocument();
+  });
+
   it("CheckIn_PlanSaleRefused_ShowsWhyInTheFormAndStaysOpen", async () => {
     mockApi(
       mapHandlers(allLockers(), [], {
@@ -965,6 +1108,37 @@ describe("LockersPage", () => {
     expect(within(dialog).getByRole("button", { name: "ورود فقط هوازی" })).toBeInTheDocument();
     expect(api.requestsTo("POST", "/api/members")).toHaveLength(1);
     expect(api.requestsTo("POST", `/api/members/${reza.id}/attendance/check-in`)).toHaveLength(0);
+    // Staff: the free plan is the Owner's only.
+    expect(within(dialog).queryByRole("button", { name: "پلن رایگان" })).not.toBeInTheDocument();
+  });
+
+  it("CheckIn_NobodyFoundAsOwner_OffersAFreePlanBesideTheSale", async () => {
+    const created = { ...reza, fullName: "سارا محمدی" };
+    mockApi(
+      mapHandlers(allLockers(), [], {
+        ...signedInHandlers(owner),
+        "GET /api/members": () => membersPage([]),
+        "GET /api/pricing": () => pricesResponse(),
+        "POST /api/members": () => json(201, created),
+      }),
+    );
+    renderMap();
+
+    const dialog = await openFreeLocker("۱۲");
+    await search(dialog, "سارا");
+    fireEvent.click(await within(dialog).findByRole("button", { name: /ثبت این شخص/ }));
+    fireEvent.change(within(dialog).getByLabelText("نام و نام خانوادگی"), {
+      target: { value: "سارا محمدی" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("شماره موبایل"), {
+      target: { value: "09121110000" },
+    });
+    chooseBirthDate("1370/05/12", dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "ثبت و ادامه" }));
+
+    expect(await within(dialog).findByText("عضو جدید ثبت شد")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "فروش اشتراک" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "پلن رایگان" })).toBeInTheDocument();
   });
 
   it("FreeLocker_TakeOutOfService_CallsTheApi", async () => {

@@ -3137,9 +3137,10 @@ export interface components {
             kind: components["schemas"]["CheckInSaleKind"];
             /** Format: int32 */
             sessionCount?: null | number | string;
+            reason?: null | string;
         };
         /** @enum {unknown} */
-        CheckInSaleKind: "SingleVisit" | "Membership";
+        CheckInSaleKind: "SingleVisit" | "Membership" | "FreeMembership";
         CoachingNewsItemResponse: {
             /** Format: uuid */
             id: string;
@@ -3760,6 +3761,8 @@ export interface components {
             planEnded: boolean;
             plan?: null | components["schemas"]["MemberPlanSessions"];
             siteAccount?: null | components["schemas"]["MemberSiteAccount"];
+            /** @default false */
+            onFreePlan: boolean;
         };
         MembersDayResponse: {
             /** Format: date */
@@ -9472,6 +9475,7 @@ export interface operations {
                 SingleSessionOnly?: boolean;
                 PlanEndedOnly?: boolean;
                 FrozenOnly?: boolean;
+                FreePlanOnly?: boolean;
                 Page?: number | string;
                 PageSize?: number | string;
             };

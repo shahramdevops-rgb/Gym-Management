@@ -183,6 +183,7 @@ describe("MembersPage", () => {
     { label: "تک‌جلسه", param: "single", query: "SingleSessionOnly" },
     { label: "پلن تمام‌شده", param: "ended", query: "PlanEndedOnly" },
     { label: "فریز", param: "frozen", query: "FrozenOnly" },
+    { label: "پلن رایگان", param: "free", query: "FreePlanOnly" },
   ])("MembersPage_$query_AsksTheApiAndKeepsItInTheUrl", async ({ label, param, query }) => {
     // BUSINESS_RULES.md §2: the API filters before paging, so the page only has to ask.
     const api = mockApi({
@@ -217,6 +218,29 @@ describe("MembersPage", () => {
     renderApp("/members?single=1", { session: session() });
 
     expect(await screen.findByText("عضوی با آخرین ورود تک‌جلسه نیست.")).toBeInTheDocument();
+  });
+
+  it("MembersPage_NoFreePlans_SaysSo", async () => {
+    mockApi({ ...signedInHandlers(staffUser), "GET /api/members": () => membersPage([]) });
+
+    renderApp("/members?free=1", { session: session() });
+
+    expect(await screen.findByText("عضوی با پلن رایگان نیست.")).toBeInTheDocument();
+  });
+
+  it("MembersPage_MemberOnAFreePlan_IsTaggedFreePlanAndOthersAreNot", async () => {
+    // BUSINESS_RULES.md §2, §4 Free plan: shown to Staff too, like «رایگان» on the plan card.
+    mockApi({
+      ...signedInHandlers(staffUser),
+      "GET /api/members": () => membersPage([{ ...reza, onFreePlan: true }, ali]),
+    });
+
+    renderApp("/members", { session: session() });
+
+    const rezaRow = (await screen.findByRole("link", { name: "رضا احمدی" })).closest("tr")!;
+    expect(within(rezaRow).getByText("پلن رایگان")).toBeInTheDocument();
+    const aliRow = screen.getByRole("link", { name: "علی رضایی" }).closest("tr")!;
+    expect(within(aliRow).queryByText("پلن رایگان")).not.toBeInTheDocument();
   });
 
   it("MembersPage_NoEndedPlans_SaysSo", async () => {

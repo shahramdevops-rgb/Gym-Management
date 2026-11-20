@@ -641,14 +641,39 @@ public sealed class SmsAudienceTests
             .ShouldBeFalse();
     }
 
+    [Fact]
+    public void IsAbsenceDue_FreePlan_IsFalse()
+    {
+        // §4 Free plan (decided by the developer 1405/08/29): the free-plan guest gets no absence SMS.
+        SmsAudience.IsAbsenceDue(FreeEndingIn(20), Today.AddDays(-30), lastAbsentSince: null, Today, daysAway: 7)
+            .ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsAbsenceDue_ThePaidPlanTheSameWay_IsTrue()
+    {
+        SmsAudience.IsAbsenceDue(EndingIn(20), Today.AddDays(-30), lastAbsentSince: null, Today, daysAway: 7)
+            .ShouldBeTrue();
+    }
+
     // ---- The welcome back (task 10.20) ----
+
+    [Fact]
+    public void EarnsWelcomeBack_FirstVisitAfterTheAbsenceSmsOnAFreePlan_IsFalse()
+    {
+        // §4 Free plan (decided by the developer 1405/08/29), even when the absence SMS went on a paid plan.
+        var visit = Now.AddDays(3);
+
+        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: false, firstVisitSinceAt: visit, visitOnFreePlan: true)
+            .ShouldBeFalse();
+    }
 
     [Fact]
     public void EarnsWelcomeBack_FirstVisitAfterTheAbsenceSms_IsTrue()
     {
         var visit = Now.AddDays(3);
 
-        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: false, firstVisitSinceAt: visit)
+        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: false, firstVisitSinceAt: visit, visitOnFreePlan: false)
             .ShouldBeTrue();
     }
 
@@ -657,7 +682,7 @@ public sealed class SmsAudienceTests
     {
         var visit = Now.AddDays(60);
 
-        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: false, firstVisitSinceAt: visit)
+        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: false, firstVisitSinceAt: visit, visitOnFreePlan: false)
             .ShouldBeTrue();
     }
 
@@ -666,7 +691,7 @@ public sealed class SmsAudienceTests
     {
         var visit = Now.AddHours(2);
 
-        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, absenceDelivery: null, Now, visit, visitCancelled: false, firstVisitSinceAt: visit)
+        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, absenceDelivery: null, Now, visit, visitCancelled: false, firstVisitSinceAt: visit, visitOnFreePlan: false)
             .ShouldBeTrue();
     }
 
@@ -676,7 +701,7 @@ public sealed class SmsAudienceTests
         // The member came on day 2, before the release, and comes again on day 9.
         var visit = Now.AddDays(9);
 
-        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: false, firstVisitSinceAt: Now.AddDays(2))
+        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: false, firstVisitSinceAt: Now.AddDays(2), visitOnFreePlan: false)
             .ShouldBeFalse();
     }
 
@@ -685,7 +710,7 @@ public sealed class SmsAudienceTests
     {
         var visit = Now.AddDays(3);
 
-        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: true, firstVisitSinceAt: visit)
+        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: true, firstVisitSinceAt: visit, visitOnFreePlan: false)
             .ShouldBeFalse();
     }
 
@@ -694,7 +719,7 @@ public sealed class SmsAudienceTests
     {
         var visit = Now.AddHours(-1);
 
-        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: false, firstVisitSinceAt: visit)
+        SmsAudience.EarnsWelcomeBack(NotificationStatus.Sent, SmsDelivery.Delivered, Now, visit, visitCancelled: false, firstVisitSinceAt: visit, visitOnFreePlan: false)
             .ShouldBeFalse();
     }
 
@@ -708,7 +733,7 @@ public sealed class SmsAudienceTests
     {
         var visit = Now.AddDays(3);
 
-        SmsAudience.EarnsWelcomeBack(status, delivery, Now, visit, visitCancelled: false, firstVisitSinceAt: visit)
+        SmsAudience.EarnsWelcomeBack(status, delivery, Now, visit, visitCancelled: false, firstVisitSinceAt: visit, visitOnFreePlan: false)
             .ShouldBeFalse();
     }
 
@@ -717,7 +742,7 @@ public sealed class SmsAudienceTests
     {
         var visit = Now.AddDays(3);
 
-        SmsAudience.EarnsWelcomeBack(NotificationStatus.Pending, null, absenceSentAt: null, visit, visitCancelled: false, firstVisitSinceAt: visit)
+        SmsAudience.EarnsWelcomeBack(NotificationStatus.Pending, null, absenceSentAt: null, visit, visitCancelled: false, firstVisitSinceAt: visit, visitOnFreePlan: false)
             .ShouldBeFalse();
     }
 

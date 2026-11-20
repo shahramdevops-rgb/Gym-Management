@@ -79,7 +79,16 @@ public sealed partial class WelcomeBacks(
     {
         var visit = await db.Attendances.AsNoTracking()
             .Where(attendance => attendance.Id == attendanceId && attendance.MemberId != null)
-            .Select(attendance => new { MemberId = attendance.MemberId!.Value, attendance.CheckedInAt, attendance.CancelledAt })
+            .Select(attendance => new
+            {
+                MemberId = attendance.MemberId!.Value,
+                attendance.CheckedInAt,
+                attendance.CancelledAt,
+
+                // The plan the visit used, or held for a cardio-only one; none for a cardio-only visit
+                // with no plan (§10 The welcome back: a visit on a free plan earns none).
+                OnFreePlan = db.Subscriptions.Any(subscription => subscription.Id == attendance.SubscriptionId && subscription.IsFree),
+            })
             .SingleOrDefaultAsync(cancellationToken);
         if (visit is null)
         {
@@ -116,7 +125,8 @@ public sealed partial class WelcomeBacks(
             absence.SentAt,
             visit.CheckedInAt,
             visitCancelled: visit.CancelledAt is not null,
-            firstVisitSinceAt);
+            firstVisitSinceAt,
+            visitOnFreePlan: visit.OnFreePlan);
 
         var local = TimeZoneInfo.ConvertTime(visit.CheckedInAt, calendar.TimeZone).DateTime;
 

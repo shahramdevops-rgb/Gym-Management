@@ -17,11 +17,16 @@ public sealed record CheckInCommand(Guid? LockerId, CheckInSale? Sale = null);
 /// <param name="Kind">What is sold.</param>
 /// <param name="SessionCount">
 /// A plan's sessions (§3); the server works its days out from them. Only for
-/// <see cref="CheckInSaleKind.Membership"/>.
+/// <see cref="CheckInSaleKind.Membership"/> and <see cref="CheckInSaleKind.FreeMembership"/>.
+/// </param>
+/// <param name="Reason">
+/// Why a free plan is given (BUSINESS_RULES.md §4 <i>Free plan</i>). Only for
+/// <see cref="CheckInSaleKind.FreeMembership"/>, where it is required.
 /// </param>
 public sealed record CheckInSale(
     [property: JsonConverter(typeof(JsonStringEnumConverter<CheckInSaleKind>))] CheckInSaleKind Kind,
-    int? SessionCount = null);
+    int? SessionCount = null,
+    string? Reason = null);
 
 public enum CheckInSaleKind
 {
@@ -30,4 +35,10 @@ public enum CheckInSaleKind
 
     /// <summary>A plan of so many sessions at the session price, for the days they give (BUSINESS_RULES.md §3).</summary>
     Membership,
+
+    /// <summary>
+    /// A plan of so many sessions at price 0, with a reason, given by the Owner only
+    /// (BUSINESS_RULES.md §4 <i>Free plan</i>, roadmap 6.5.39).
+    /// </summary>
+    FreeMembership,
 }

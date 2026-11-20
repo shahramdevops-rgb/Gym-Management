@@ -55,9 +55,10 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
     }
 
     /// <summary>
-    /// A free plan the Owner gives (BUSINESS_RULES.md §4 <i>Free plan</i>, task 6.5.39): placed in the
-    /// member's calendar like any plan, at price 0. A sale on its own only: the locker box's sale at
-    /// check-in does not offer it. Its welcome is asked for as any first plan's.
+    /// A free plan the Owner gives from the profile (BUSINESS_RULES.md §4 <i>Free plan</i>, task
+    /// 6.5.39): placed in the member's calendar like any plan, at price 0. The locker box gives one
+    /// with the check-in through <see cref="AddFreeMembershipAsync"/>. Its welcome is asked for as
+    /// any first plan's.
     /// </summary>
     public async Task<Result<SubscriptionResponse>> SellFreeMembershipAsync(
         Member member, int sessionCount, string reason, CancellationToken cancellationToken)
@@ -71,28 +72,17 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
         await db.LockMemberAsync(member.Id, cancellationToken);
 
         var today = calendar.Today();
-
-        var canReceive = member.EnsureCanReceiveSubscription();
-        if (canReceive.IsFailure)
+        var added = await AddFreeMembershipAsync(member, sessionCount, reason, today, cancellationToken);
+        if (added.IsFailure)
         {
-            return Result.Failure<SubscriptionResponse>(canReceive.Error);
+            return Result.Failure<SubscriptionResponse>(added.Error);
         }
 
-        var startDate = await NextPlanStartAsync(member.Id, today, cancellationToken);
-
-        var created = Subscription.CreateFreeMembership(member.Id, sessionCount, reason, startDate);
-        if (created.IsFailure)
-        {
-            return Result.Failure<SubscriptionResponse>(created.Error);
-        }
-
-        db.Subscriptions.Add(created.Value);
-
-        var saved = await SaveAsync(created.Value, transaction, today, cancellationToken);
+        var saved = await SaveAsync(added.Value, transaction, today, cancellationToken);
 
         if (saved.IsSuccess)
         {
-            await welcomes.QueueIfFirstPlanAsync(created.Value.Id, cancellationToken);
+            await welcomes.QueueIfFirstPlanAsync(added.Value.Id, cancellationToken);
         }
 
         return saved;
@@ -141,6 +131,36 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
         var startDate = await NextPlanStartAsync(member.Id, today, cancellationToken);
 
         var created = Subscription.CreateMembership(member.Id, sessionCount, prices.SessionPrice, startDate);
+        if (created.IsFailure)
+        {
+            return created;
+        }
+
+        db.Subscriptions.Add(created.Value);
+
+        return created;
+    }
+
+    /// <summary>
+    /// Places a free plan (BUSINESS_RULES.md §4 <i>Free plan</i>) and adds it to the context, unsaved.
+    /// It reads no price. The caller must already hold the member's lock inside its own transaction,
+    /// and saves; who may give it is the caller's to check.
+    /// </summary>
+    public async Task<Result<Subscription>> AddFreeMembershipAsync(
+        Member member, int sessionCount, string reason, DateOnly today, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(reason);
+
+        var canReceive = member.EnsureCanReceiveSubscription();
+        if (canReceive.IsFailure)
+        {
+            return Result.Failure<Subscription>(canReceive.Error);
+        }
+
+        var startDate = await NextPlanStartAsync(member.Id, today, cancellationToken);
+
+        var created = Subscription.CreateFreeMembership(member.Id, sessionCount, reason, startDate);
         if (created.IsFailure)
         {
             return created;

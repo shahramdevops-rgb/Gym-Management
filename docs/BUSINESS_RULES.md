@@ -208,7 +208,16 @@ signing out) and «وضعیت سیستم» (the server's health, open to anyone)
     now (§4 *Freeze*: frozen and not cancelled), so the count beside the list's title says how many
     are frozen. No tag on the rows (the status column was removed, above). It combines with the
     status, the search and the other filters like they do. On a phone the seven filter buttons
-    still share one line.
+    still shared one line, until the eighth (below).
+  - **«پلن رایگان» tag and filter** (asked by the developer, 1405/08/29, 2026-11-20, roadmap
+    6.5.39): in the guest's blue, on a member while their plan is a free one (§4 *Free plan*): the
+    plan the «جلسات» column shows (below) is free and has not ended, so it is the active one, the
+    frozen one or the next queued one. It goes when that plan ends, and «پلن تمام‌شده» then follows
+    its own rule as for anyone; a paid plan after it is a paid member's. A free plan queued behind a
+    paid one carries no tag until it is the plan shown. The filter lists exactly those members
+    and combines like the others. Eight no longer fit one line at a phone's 360px, so on a phone the
+    statuses take one line and the five filters the line under it (asked by the developer,
+    1405/08/29); the computer's screen keeps them on one line.
   - **«پلن تمام‌شده» tag:** the member's plan is over, by its dates (`Expired`) or its sessions (`Exhausted`), and they have no active, frozen or queued plan after it. Single visits are not plans: one bought after the plan ended does not clear the tag, and a member who only ever bought single visits never gets it. Deactivated members never get it (the gym has let them go, as in §9 *Needs attention*).
   - **«جلسات» column:** the sessions bar of the «داخل باشگاه» board (§7: used of total, marked at 3 or fewer left) for the member's plan: the active one, else the frozen one, else the soonest queued one, else the one that ended last. Nothing for a member with no plan.
 - Deactivating an inactive member, or reactivating an active one, succeeds and changes nothing.
@@ -218,7 +227,7 @@ signing out) and «وضعیت سیستم» (the server's health, open to anyone)
   - Deactivating asks for no confirmation: nothing is deleted, and reactivating undoes it in one click.
   - After a new member is saved, their profile opens.
   - Phone numbers are shown in the local format with Persian digits (`۰۹۱۲ ۱۲۳ ۴۵۶۷`); the API stores and returns E.164.
-  - On a phone (roadmap 13.1b, decided by the developer, 1405/07/20 (2026-10-12)): the search sits beside the title «اعضا», with «عضو جدید» on the line under them, and the six filters («همه / فعال / غیرفعال» and «بدهکار / تک‌جلسه / پلن تمام‌شده») share one line, smaller. Each member is a card (as every list is on a phone, 13.1b): the name and its tags, then a line each for mobile, sessions and debt; no debt line for a member who owes nothing. The computer's screen is not changed by it.
+  - On a phone (roadmap 13.1b, decided by the developer, 1405/07/20 (2026-10-12)): the search sits beside the title «اعضا», with «عضو جدید» on the line under them, and the six filters («همه / فعال / غیرفعال» and «بدهکار / تک‌جلسه / پلن تمام‌شده») share one line, smaller (two lines since «پلن رایگان», above). Each member is a card (as every list is on a phone, 13.1b): the name and its tags, then a line each for mobile, sessions and debt; no debt line for a member who owes nothing. The computer's screen is not changed by it.
 
 ---
 
@@ -378,7 +387,17 @@ still be a member: someone who checks in on their own sessions and can be a trai
   reason it was given: 5 to 30 sessions for the days the §3 table gives them, starting today or
   queued behind what the member holds (above). There is no free single visit.
 - **Only the Owner gives it** (decided by the developer), from the member's profile («پلن
-  رایگان»). The API refuses Staff (403). The locker box's sale at check-in does not offer it.
+  رایگان») or from the locker box (below). The API refuses Staff (403) in both places, and Staff
+  never see either button.
+- **From the locker box too** (decided by the developer, 1405/08/29, 2026-11-20; replaces "the
+  locker box's sale at check-in does not offer it"): «پلن رایگان» sits beside «ورود تک‌جلسه‌ای» and
+  «فروش اشتراک» wherever the box sells (§7 *Confirming at the front desk*): after registering a
+  person, and after a check-in refused for having no usable plan. So the free-plan guest is
+  registered, given the plan and let in from the locker they stand at. It asks for the sessions
+  and the reason, as on the profile, then asks to confirm («آیا از دادن پلن رایگان … و ثبت ورود
+  با کمد شماره … مطمئن هستید؟»), and the plan and the check-in are one transaction, like any sale
+  in the box: the visit uses a session of it, and when the member still cannot come in nothing is
+  given. It is offered only where the plan form is, when a new plan would start today.
 - **The reason is required** (decided by the developer), at most 500 characters, like a cancel
   reason (`Subscriptions.FreeReasonRequired`, `Subscriptions.FreeReasonTooLong`), e.g. «بستگان
   درجه یک». It stays on the plan and the audit log has it. The member never sees it: the site
@@ -396,8 +415,11 @@ still be a member: someone who checks in on their own sessions and can be a trai
   - The receipt never goes: nothing was paid (§10 *The subscription receipt*).
   - **Neither renewal reminder goes**, «اشتراک رو به اتمام» (`SubscriptionExpiring`) nor «جلسات
     کم» (`LowSessions`), §10 *The four kinds*: both invite a paid renewal.
-  - The birthday, the absence SMS, the welcome back and the broadcasts go as for anyone holding a
-    plan.
+  - **Neither the absence SMS nor the welcome back goes** (decided by the developer, 1405/08/29,
+    2026-11-20; replaces "they go as for anyone holding a plan"): no absence SMS while the plan
+    usable today is a free one, and no welcome back for a visit made on a free plan (§10 *The
+    absence SMS*, *The welcome back*).
+  - The birthday and the broadcasts go as for anyone holding a plan.
 - **No reminder to renew it anywhere** (decided by the developer): not the desk's «فرصت تمدید»
   (§6 *The desk panel*), not «نیاز به اقدام»'s «رو به اتمام، تمدید نشده» or «رفته در ۳۰ روز
   گذشته» (§12). A free plan queued behind a paid one is the member's next plan, as any queued plan
@@ -902,7 +924,8 @@ Decided with the developer, 1405/07/04. Where check-in happens changed with the 
   Choosing them shows an error in the box and sends nothing (*Check-in*: no open attendance; the API
   refuses it anyway with `Attendance.AlreadyCheckedIn`).
 - Everything the member search screen offered for check-in before moves into that box: registering a person who is not
-  found, and selling when the member has nothing usable (§4) — a single visit or a plan.
+  found, and selling when the member has nothing usable (§4) — a single visit or a plan, and for
+  the Owner a free plan (§4 *Free plan*, since 1405/08/29).
 - **What is sold in that box is sold with the check-in** (decided by the Owner, 1405/07/06, roadmap
   6.5.7). The sale and the check-in are one transaction, with the locker the desk clicked, so the
   locker is chosen once. A subscription sold at the locker always comes with that locker: when the
@@ -1613,6 +1636,10 @@ Decided with the developer on 1405/07/27 (2026-10-19), task 10.12.
   `Active` (not a single visit, not cancelled, not frozen, started and not ended, sessions left).
   A deactivated member, a frozen plan, a plan bought for later that has not started, and a plan
   used up or ended get none: the same members as «دیگر نمی‌آید» on «نیاز به اقدام» (§12).
+  - **Not a free plan** (§4 *Free plan*, decided by the developer 1405/08/29): a member whose plan
+    usable today is free gets none, though the board still lists them («دیگر نمی‌آید» is about
+    coming, not about the SMS). Their absence is counted as anyone's, so once a paid plan is the
+    usable one the SMS follows its rules again.
 - **The days count as on «نیاز به اقدام»**: from the gym's day of the member's last visit, or from
   the plan's start when the member has not come since it started, so a member who bought a plan
   and never came is counted from its start. A cancelled check-in is not a visit; a cardio-only one
@@ -1644,6 +1671,10 @@ Decided with the developer on 1405/08/04 (2026-10-26), task 10.20.
   §10 *Sending*), the same messages as §12 *The absence SMS's effect*. One that failed, whose fate is
   not known, or that is still waiting never earns a welcome back. One whose delivery is not reported
   yet does.
+- **Not on a free plan** (§4 *Free plan*, decided by the developer 1405/08/29): a check-in made on a
+  free plan (the plan the visit used, or held for a cardio-only one) earns none, even after an
+  absence SMS sent while the member was on a paid plan; that visit is still the first after it, so
+  the next one earns none either. A cardio-only visit with no plan is not on a free plan.
 - **The first visit after it, however late** (the developer, 1405/08/04): the first check-in after
   the moment the absence SMS was sent (a resend's moment, for one the Owner sent again), with no
   window of days. A cancelled check-in is not a visit, a cardio-only one is, as for the absence SMS.
@@ -1661,7 +1692,7 @@ Decided with the developer on 1405/08/04 (2026-10-26), task 10.20.
 - **Only while it is on**: a check-in asks for it only when all SMS and this kind are on at that
   moment. Turning it on later sends nothing for visits made before.
 - **Checked again when it is sent**: nothing goes if all SMS or this kind has been turned off since,
-  the check-in was cancelled, another visit is now the first after the absence SMS (a check-in
+  the visit is on a free plan, the check-in was cancelled, another visit is now the first after the absence SMS (a check-in
   cancelled and then made again: the new one asks for its own), or the member was deactivated.
 - **Once per absence**, enforced by a unique index on the member and the day the absence counted
   from (the same day the absence SMS carries); a job made twice sends nothing twice.

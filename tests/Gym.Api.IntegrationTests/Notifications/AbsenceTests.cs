@@ -61,6 +61,22 @@ public sealed class AbsenceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
     }
 
     [Fact]
+    public async Task Handle_FreePlanAwayTheDays_IsNotSent()
+    {
+        // §4 Free plan (decided by the developer 1405/08/29): the free-plan guest gets no absence SMS.
+        var member = await AddMemberAsync("سارا محمدی");
+        var plan = await AddPlanStartingAsync(member.Id, Today.AddDays(-20), free: true);
+        await AddVisitAsync(member.Id, plan, At(Today.AddDays(-DaysAway - 5), 18));
+        await TurnOnAsync();
+        var sender = new ScriptedSmsSender();
+
+        await RunAsync(sender);
+
+        sender.Requests.ShouldBeEmpty();
+        (await NotificationsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Handle_ADayShortOfTheDays_IsNotSent()
     {
         var member = await AddMemberAsync("علی رضایی");
@@ -279,9 +295,11 @@ public sealed class AbsenceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
 
     /// <summary>A 10-session, 30-day plan starting on <paramref name="startDate"/>, sold at noon that day.</summary>
     private async Task<Guid> AddPlanStartingAsync(
-        Guid memberId, DateOnly startDate, int used = 0, DateOnly? frozenSince = null, bool cancelled = false)
+        Guid memberId, DateOnly startDate, int used = 0, DateOnly? frozenSince = null, bool cancelled = false, bool free = false)
     {
-        var plan = Subscription.CreateMembership(memberId, sessionCount: 10, sessionPrice: 90_000m, startDate).Value;
+        var plan = free
+            ? Subscription.CreateFreeMembership(memberId, sessionCount: 10, "بستگان درجه یک", startDate).Value
+            : Subscription.CreateMembership(memberId, sessionCount: 10, sessionPrice: 90_000m, startDate).Value;
 
         return await SaveAsync(plan, used, startDate, frozenSince, cancelled);
     }

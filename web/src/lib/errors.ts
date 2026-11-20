@@ -311,6 +311,7 @@ export const errorMessages: Record<string, string> = {
   "Subscriptions.AlreadyUsed": "از این اشتراک استفاده شده است و دیگر نمی‌توان آن را لغو کرد.",
   "Subscriptions.FreeReasonRequired": "بنویسید چرا این پلن رایگان داده می‌شود.",
   "Subscriptions.FreeReasonTooLong": "دلیل پلن رایگان بیش از حد طولانی است.",
+  "Subscriptions.FreeOwnerOnly": "فقط مدیر باشگاه می‌تواند پلن رایگان بدهد.",
 
   // Payments
   "Payments.AmountNotPositive": "مبلغ باید بزرگ‌تر از صفر باشد.",

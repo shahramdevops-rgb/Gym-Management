@@ -33,6 +33,8 @@ export interface MemberListFilter {
   planEndedOnly?: boolean;
   /** Only members with a plan frozen now (BUSINESS_RULES.md §2, «فریز»): how many are frozen. */
   frozenOnly?: boolean;
+  /** Only members whose plan is a free one still running (BUSINESS_RULES.md §2, «پلن رایگان»). */
+  freePlanOnly?: boolean;
   page: number;
 }
 
@@ -54,6 +56,7 @@ export function useMemberList(filter: MemberListFilter, { enabled = true } = {})
             SingleSessionOnly: filter.singleSessionOnly,
             PlanEndedOnly: filter.planEndedOnly,
             FrozenOnly: filter.frozenOnly,
+            FreePlanOnly: filter.freePlanOnly,
             Page: filter.page,
             PageSize: membersPageSize,
           },

@@ -2029,8 +2029,31 @@ as the developer chooses.
       desk panel, the sales history, the dashboard and the site app
 - [x] The screens walked in a browser against a scratch database with the fake SMS sender:
       given, checked in on, on the dashboard and in the sales history; at a phone's width too
-- [ ] **At release:** set `freePlanNewUntil` (`CurrentSubscriptionCard.tsx`, now 2026-12-03) to a
-      week after the release night, then `./backup.sh run` before the migration
+- [x] **From the locker box too** (asked by the developer, 1405/08/29, 2026-11-20; §4 *Free plan*,
+      §7): «پلن رایگان» beside «ورود تک‌جلسه‌ای» and «فروش اشتراک», for the Owner only, after
+      registering a person and after a check-in refused for having no usable plan, when a plan would
+      start today. Sessions and reason, then a confirmation, then the plan and the check-in in one
+      request: `CheckInSaleKind.FreeMembership` with `reason`; the handler refuses Staff
+      (`Subscriptions.FreeOwnerOnly`, 403) since check-in is both roles'. `FreePlanForm` now hands
+      its choice to the caller (the profile sells it, the box confirms it)
+- [x] **«پلن رایگان» tag and filter on the members' list** (asked by the developer, same night;
+      §2): in the guest's blue while the plan the «جلسات» column shows is a free one that has not
+      ended (`MemberListRow.OnFreePlan`, `onFreePlan` on the row, `FreePlanOnly` on the list,
+      `free=1` in the URL). On a phone the statuses and the five filters now take two lines
+- [x] Tests: check-in with a free plan (Owner 201 with one session used, Staff 403 and nothing
+      saved, no reason, too long, no sessions, a reason with a paid plan, queued behind a frozen
+      plan, the locker taken, no price set), its welcome; the tag (active, paid, expired, used up,
+      queued behind a paid one, a paid renewal queued behind it, frozen, cancelled) and the filter;
+      frontend: the box for the Owner (confirm, cancel, refused) and not for Staff, the tag and the
+      filter. Walked in a browser against a scratch database with the fake SMS, and at 360px/390px
+- [x] **No absence SMS and no welcome back on a free plan** (decided by the developer, 1405/08/29;
+      §4 *Free plan*, §10): `SmsAudience.IsAbsenceDue` refuses a free plan usable today (the board
+      «دیگر نمی‌آید» still lists them); `EarnsWelcomeBack` refuses a visit made on a free plan,
+      checked when it is asked for and again when it is sent. The SMS settings page says so. Tests:
+      domain (both rules), the absence run, the welcome back's queueing and sending
+- [ ] **At release:** set `freePlanNewUntil` (`web/src/features/subscriptions/freePlan.ts`, now
+      2026-12-03; it times the profile's, the box's and the filter's «جدید») to a week after the
+      release night, then `./backup.sh run` before the migration
 
 Done when: the Owner gives a member 12 free sessions with a reason, the member checks in on them,
 and the dashboard counts the plan only under «پلن‌های رایگان».

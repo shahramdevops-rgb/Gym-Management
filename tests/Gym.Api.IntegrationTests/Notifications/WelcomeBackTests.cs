@@ -65,6 +65,22 @@ public sealed class WelcomeBackTests(DatabaseFixture fixture) : DatabaseTestBase
     }
 
     [Fact]
+    public async Task Queue_FirstVisitAfterTheAbsenceSmsOnAFreePlan_AsksForNothing()
+    {
+        // §4 Free plan (decided by the developer 1405/08/29): no welcome back on a free plan, even
+        // after an absence SMS that went on a paid one.
+        await TurnOnAsync();
+        var holder = await AddMemberWithPlanAsync("علی رضایی", free: true);
+        await AddAbsenceSmsAsync(holder.Member.Id, At(Today.AddDays(-3), 11, 30));
+        var visit = await AddVisitAsync(holder, At(Today, 17, 10), open: true);
+        var scheduler = Scheduler();
+
+        await QueueAsync(visit, At(Today, 17, 10));
+
+        scheduler.Asked.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Queue_SecondVisitAfterTheAbsenceSms_AsksForNothing()
     {
         // The member came back before the release; this is the next visit, after it.
@@ -256,6 +272,23 @@ public sealed class WelcomeBackTests(DatabaseFixture fixture) : DatabaseTestBase
         outcome.ShouldBe(WelcomeBackOutcome.Sent);
         (await WelcomeBacksAsync(holder.Member.Id)).Single(sms => sms.AbsentSince == AbsentSince)
             .Text.ShouldBe(SmsText.ForWelcomeBack("علی رضایی", turn: 2));
+    }
+
+    [Fact]
+    public async Task Handle_VisitOnAFreePlan_SendsNothing()
+    {
+        // Checked again when it is sent, as every condition is (§10 The welcome back).
+        await TurnOnAsync();
+        var holder = await AddMemberWithPlanAsync("علی رضایی", free: true);
+        await AddAbsenceSmsAsync(holder.Member.Id, At(Today.AddDays(-3), 11, 30));
+        var visit = await AddVisitAsync(holder, At(Today, 17, 10), open: true);
+        var sender = new ScriptedSmsSender();
+
+        var outcome = await HandleAsync(visit, sender, At(Today, 17, 40));
+
+        outcome.ShouldBe(WelcomeBackOutcome.NoLongerDue);
+        sender.Requests.ShouldBeEmpty();
+        (await WelcomeBacksAsync(holder.Member.Id)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -560,10 +593,12 @@ public sealed class WelcomeBackTests(DatabaseFixture fixture) : DatabaseTestBase
     }
 
     /// <summary>An active member with a 30-session plan from 50 days before <see cref="Today"/> to 30 days after it.</summary>
-    private async Task<(Member Member, Guid PlanId)> AddMemberWithPlanAsync(string fullName)
+    private async Task<(Member Member, Guid PlanId)> AddMemberWithPlanAsync(string fullName, bool free = false)
     {
         var member = await AddMemberAsync(fullName);
-        var plan = Subscription.CreateMembership(member.Id, sessionCount: 30, sessionPrice: 90_000m, Today.AddDays(-50)).Value;
+        var plan = free
+            ? Subscription.CreateFreeMembership(member.Id, sessionCount: 30, "بستگان درجه یک", Today.AddDays(-50)).Value
+            : Subscription.CreateMembership(member.Id, sessionCount: 30, sessionPrice: 90_000m, Today.AddDays(-50)).Value;
 
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

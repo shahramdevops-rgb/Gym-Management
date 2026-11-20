@@ -7,7 +7,7 @@ import { toPersianDigits } from "@/lib/format";
 import { applyServerErrors, withPersianDigits, zodResolver } from "@/lib/forms";
 import { normalizePersianText } from "@/lib/normalize";
 
-import { useSellFreeSubscription, type Subscription } from "../api";
+import type { FreePlanChoice } from "../freePlan";
 import { emptyFreePlanValues, freePlanSchema, parseWholeNumber, planDaysFor } from "../schemas";
 
 const codeFields = {
@@ -18,20 +18,24 @@ const codeFields = {
 } as const;
 
 interface FreePlanFormProps {
-  memberId: string;
-  onDone: (plan: Subscription) => void;
+  /** The button's words: «ثبت پلن رایگان» on the profile, «ادامه» in the locker box. */
+  submitLabel: string;
+  /**
+   * Gets the sessions and the reason once they are valid. A rejection it throws is shown by the
+   * field it names, or above the button.
+   */
+  onSubmit: (choice: FreePlanChoice) => Promise<void> | void;
   onCancel: () => void;
 }
 
 /**
- * Opens under the current subscription card, for the Owner only: a plan given free
- * (BUSINESS_RULES.md §4 *Free plan*, task 6.5.39). The sessions as for any plan, the days following
- * from them; no price, and the reason it is free, which is required. It starts today or waits
- * behind what the member holds, like any sale.
+ * A plan given free, for the Owner only (BUSINESS_RULES.md §4 *Free plan*, task 6.5.39): the
+ * sessions as for any plan, the days following from them; no price, and the reason it is free,
+ * which is required. Used on the profile, under the current subscription card, and in the locker
+ * box, where it leads to a confirmation before the plan is given with the check-in. What happens
+ * with the choice is the caller's.
  */
-export function FreePlanForm({ memberId, onDone, onCancel }: FreePlanFormProps) {
-  const sellFree = useSellFreeSubscription();
-
+export function FreePlanForm({ submitLabel, onSubmit, onCancel }: FreePlanFormProps) {
   const form = useForm({
     resolver: zodResolver(freePlanSchema),
     defaultValues: emptyFreePlanValues,
@@ -40,13 +44,11 @@ export function FreePlanForm({ memberId, onDone, onCancel }: FreePlanFormProps) 
 
   const submit = form.handleSubmit(async (values) => {
     try {
-      const plan = await sellFree.mutateAsync({
-        memberId,
+      await onSubmit({
         // The schema has already checked it parses.
         sessionCount: parseWholeNumber(values.sessionCount)!,
         reason: normalizePersianText(values.reason),
       });
-      onDone(plan);
     } catch (problem) {
       applyServerErrors(problem, form.setError, codeFields);
     }
@@ -103,7 +105,7 @@ export function FreePlanForm({ memberId, onDone, onCancel }: FreePlanFormProps) 
 
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={isSubmitting}>
-          {isSubmitting ? "در حال ثبت…" : "ثبت پلن رایگان"}
+          {isSubmitting ? "در حال ثبت…" : submitLabel}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           انصراف

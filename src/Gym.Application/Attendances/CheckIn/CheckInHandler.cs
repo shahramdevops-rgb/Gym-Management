@@ -16,9 +16,10 @@ namespace Gym.Application.Attendances.CheckIn;
 /// Checks a member in: consumes a session from their current subscription and gives them the
 /// locker the desk chose, or a reserve place when every locker is full (BUSINESS_RULES.md §6, §7).
 /// When the desk sells a single visit or a plan in the same box, the sale happens here too, in the
-/// same transaction: both are saved or neither is (roadmap 6.5.7). A member whose plan is frozen
-/// and who has nothing else usable today is unfrozen here too (roadmap 6.5.9). Front desk work, so
-/// both roles.
+/// same transaction: both are saved or neither is (roadmap 6.5.7). So does a free plan, which only
+/// the Owner gives (BUSINESS_RULES.md §4 <i>Free plan</i>, roadmap 6.5.39). A member whose plan is
+/// frozen and who has nothing else usable today is unfrozen here too (roadmap 6.5.9). Front desk
+/// work, so both roles.
 /// </summary>
 public sealed class CheckInHandler(
     IAppDbContext db,
@@ -26,12 +27,20 @@ public sealed class CheckInHandler(
     TimeProvider time,
     SubscriptionSeller seller,
     ISubscriptionPolicy policy,
+    ICurrentUser currentUser,
     Welcomes welcomes,
     WelcomeBacks welcomeBacks)
 {
     public async Task<Result<AttendanceResponse>> Handle(Guid memberId, CheckInCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+
+        // The endpoint admits both roles for the check-in itself, so the one sale only the Owner may
+        // make is refused here, before anything is read or locked.
+        if (command.Sale?.Kind == CheckInSaleKind.FreeMembership && !currentUser.IsOwner)
+        {
+            return Result.Failure<AttendanceResponse>(SubscriptionErrors.FreeOwnerOnly);
+        }
 
         var member = await db.Members.AsNoTracking().SingleOrDefaultAsync(m => m.Id == memberId, cancellationToken);
         if (member is null)
@@ -219,10 +228,14 @@ public sealed class CheckInHandler(
     /// </summary>
     private async Task<Result<Subscription>> SellAsync(Member member, CheckInSale sale, DateOnly today, CancellationToken cancellationToken)
     {
-        var added = sale.Kind == CheckInSaleKind.SingleVisit
-            ? await seller.AddSingleVisitAsync(member, today, cancellationToken)
-            // The validator has already required the session count for a plan.
-            : await seller.AddMembershipAsync(member, sale.SessionCount!.Value, today, cancellationToken);
+        // The validator has already required the session count for a plan and the reason for a free one.
+        var added = sale.Kind switch
+        {
+            CheckInSaleKind.SingleVisit => await seller.AddSingleVisitAsync(member, today, cancellationToken),
+            CheckInSaleKind.FreeMembership => await seller.AddFreeMembershipAsync(
+                member, sale.SessionCount!.Value, sale.Reason!, today, cancellationToken),
+            _ => await seller.AddMembershipAsync(member, sale.SessionCount!.Value, today, cancellationToken),
+        };
 
         if (added.IsFailure)
         {

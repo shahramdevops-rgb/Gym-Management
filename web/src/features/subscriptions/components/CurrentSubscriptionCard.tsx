@@ -12,7 +12,8 @@ import { toneButton } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 
-import { useCurrentSubscription, type Subscription } from "../api";
+import { useCurrentSubscription, useSellFreeSubscription, type Subscription } from "../api";
+import { freePlanNewUntil } from "../freePlan";
 import { planLabel } from "../planLabel";
 import { AssignSubscriptionForm } from "./AssignSubscriptionForm";
 import { FreePlanBadge } from "./FreePlanBadge";
@@ -21,12 +22,6 @@ import { RenewSubscriptionForm } from "./RenewSubscriptionForm";
 import { SubscriptionStatusBadge } from "./SubscriptionStatusBadge";
 
 type Panel = "assign" | "renew" | "free" | null;
-
-/**
- * The first day «پلن رایگان»'s «جدید» badge is gone (`NewBadge`): one week after the release that
- * brings it (task 6.5.39). Set to that release's night plus a week when it is released.
- */
-const freePlanNewUntil = "2026-12-03";
 
 /** What the Owner reads once a free plan is given: from today, or after the plan before it. */
 function freePlanGivenText(plan: Subscription): string {
@@ -54,6 +49,7 @@ export function CurrentSubscriptionCard({ memberId }: { memberId: string }) {
   const currentUser = useCurrentUser();
   // Only the Owner gives a free plan (BUSINESS_RULES.md §1); the API refuses Staff as well.
   const isOwner = hasRole(currentUser.data, "Owner");
+  const sellFree = useSellFreeSubscription();
   const [panel, setPanel] = useState<Panel>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -174,8 +170,11 @@ export function CurrentSubscriptionCard({ memberId }: { memberId: string }) {
 
         {panel === "free" && (
           <FreePlanForm
-            memberId={memberId}
-            onDone={(plan) => done(freePlanGivenText(plan))}
+            submitLabel="ثبت پلن رایگان"
+            onSubmit={async (choice) => {
+              const plan = await sellFree.mutateAsync({ memberId, ...choice });
+              done(freePlanGivenText(plan));
+            }}
             onCancel={() => setPanel(null)}
           />
         )}
