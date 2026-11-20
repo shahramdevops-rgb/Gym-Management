@@ -1814,6 +1814,7 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   | Absence | on/off, days away, send time | 7–60 days |
   | Welcome back | on/off | half an hour after the check-in, 08:00 until midnight |
   | Broadcast | on/off | sent at once from its own page, 08:00–22:00 |
+  | Coaching period's last days (§15, 15.7n) | on/off, days left, send time | 3–14 days; never empty, 7 to start with |
 
   Every send time is between **08:00 and 22:00** (Asia/Tehran), both included, on a quarter hour
   (:00, :15, :30, :45), chosen as an hour and a minute (decided with the developer, 1405/07/14,
@@ -1830,7 +1831,10 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   receives them: the members, the Owner, the broadcast, and the trainers («پیامک به مربیان», with
   the one kind of §15, 15.4c). The coaching period's last days (§15 *The coaching period*) goes to
   the student, so it is with the members' kinds, with its *N* (3 to 14 days); its sample trainer is
-  «علی شریفی‌پور» (the developer, 1405/08/24).
+  «علی شریفی‌پور» (the developer, 1405/08/24). Its *N* is **the one number that is never empty**,
+  so it is not "empty until the Owner decides" like the others: the trainer's mark in «شاگردان من»
+  reads it whether the SMS is on or off (*proposed by Claude with 15.7n's plan, accepted by the
+  developer 1405/08/28*). The page says so under it.
 - **The broadcast is one card on this page** (*The broadcast*): its switch, and writing and sending
   one, with the message drawn as it is typed. It has no page, tab or menu item of its own, and no
   list of the broadcasts sent: their messages are on «پیامک‌ها». Only the latest, while it is
@@ -1948,22 +1952,6 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   §9); the amount is read out to a screen reader
   and is on «تنظیمات پیامک», which the box opens (1405/08/01, when the new look met the SMS
   release; the developer may ask for the amount back).
-- **The server reminder (شارژ سرور)** (decided with the developer, 1405/08/24, task 13.6): the
-  server is paid every month, outside the panel, and nothing can ask the provider how long is
-  left, so the panel reminds by the calendar alone. Decided by the developer:
-  - the payment is due on the **1st of every Jalali month**;
-  - the Owner sees a box in the header, beside the SMS credit, from **five days before** that 1st;
-  - it stays until the Owner presses it and confirms «شارژ کردم», which hides it until the next
-    month's five days. It never goes away by itself: when the 1st comes and nobody confirmed, it
-    stays and says the server is not paid;
-  - **no SMS**: the header is the reminder, as for the SMS credit;
-  - **on a phone** (below 1024px) only its coloured icon, small like the SMS credit's, so nothing
-    else in the header moves or breaks (asked by the developer the same day).
-
-  Still to settle at the start of 13.6 (Claude's proposals, not decided): orange while days are
-  left, red and blinking from the 1st; the words («۵ روز تا شارژ سرور», «سرور شارژ نشده»); the
-  confirmation kept in the database with who and when, so Staff never see it and a second browser
-  agrees.
 - **Resend:** the Owner can resend a `Failed` or `Unknown` message by hand, and a sent one that
   **Kavenegar cancelled** (`13`: it never reached the phone and its cost was given back; decided
   with the developer, 1405/08/01, task 10.16). A delivered, not delivered or blocked one cannot be
@@ -2840,7 +2828,24 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     رد شد» until they ask again. A «تمدید» the trainer makes on «برنامهٔ ثابت» answers a waiting
     request too.
   - **No money in the app**: the member pays as before, to the trainer or at the desk.
-  - **Ending the coaching closes a waiting request.**
+  - **Ending the coaching closes a waiting request**, however it ends: the member or the trainer
+    ends it, another trainer takes the member over, or the Owner stops the trainer.
+  - **Decided with 15.7o's plan** (1405/08/28; *proposed by Claude, accepted by the developer*):
+    - **«درخواست تمدید رد شد» shows only while the last day is the one asked about**: a «تمدید» or a
+      «ویرایش» that moves the last day afterwards hides it, as it hides the button once more than
+      *N* days are left.
+    - **A «ویرایش دوره» that moves the last day later answers a waiting request**, as a «تمدید»
+      does; one that moves it earlier leaves the request waiting for the trainer's answer.
+    - **A member the desk deactivates**: their waiting request is left out of «درخواست‌ها» and
+      cannot be answered there until the desk activates them again, as a request to be a trainer
+      (*A member and their trainer*); they cannot ask meanwhile, their area being shut. A «تمدید»
+      on «برنامهٔ ثابت» still answers it.
+    - **Asking needs no confirmation and has no daily limit**: it costs no SMS, and it can be taken
+      back. «رد کردن» asks nothing either, since the member may ask again.
+    - **The member is not told of a renewal by a card**: the waiting line goes, and «مربی من» shows
+      the new days left.
+    - The request is kept, never deleted, with the last day it was asked about; everything here is
+      in the audit log as «سیستم» (§11), as the site's other actions.
 - **The period's last days (پیامک پایان دوره)** (*decided by the developer*, 1405/08/24, in place
   of "no SMS for it"; the details proposed by Claude and accepted):
   - **One SMS to the student** when the coaching has **at most *N* days left** (its last day counts
@@ -2858,6 +2863,11 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     درخواست تمدید بده.» then «باشگاه پاسارگاد» and «لغو11» on their own lines. *{name}* is the
     member's first name (§10), *{days}* the real days left.
   - **No SMS to the trainer**: they see the mark in «شاگردان من» from the same day (below).
+  - **Built with 15.7n** (1405/08/28; *proposed by Claude with the plan, accepted by the developer*):
+    *N* is never empty (§10 *SMS settings*); the trainer's name keeps its first 3 words, as in the
+    cancelled session's SMS, so a long name cannot make it longer still (the text is already three
+    SMS parts, `docs/sms-texts.md`); "the last period" is the link's period that ends latest. The text points to «درخواست تمدید», which comes with 15.7o, so
+    15.7n is released with 15.7o, or the Owner leaves the kind off until then (it starts off).
 - **The fixed program ends on the period's last day or before** (it replaces the 8-week default:
   the last date is the period's by default, never past the timetable's 12 weeks). A period that is
   over takes no program until «تمدید». A renewal does not move the program on by itself: the trainer
@@ -2886,6 +2896,16 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     active ones.
   - **On the home**, the card «شاگردان من (n)» counts the active ones only, and «رسیدگی می‌خواهد»
     names only active students (ending within *N* days, or no period given). *Proposed by Claude.*
+  - **Built with 15.7l** (1405/08/28; *proposed by Claude*, for the developer to confirm): the
+    page's title «شاگردان من (n)» counts the active ones too, as the home's card does; while the
+    search finds someone among the inactive ones, the closed part opens by itself, so a match is
+    never hidden; with no active student the page says «شاگرد فعالی ندارید.» above the closed part.
+    A deactivated member (§2) stays in the part their period puts them in, with the «غیرفعال» of
+    their membership beside the name as before. Since 15.7n, «ending within *N* days» is the SMS
+    settings' *N*, sent with the list (`periodSoonDays`), in place of the 3 days of 15.7h.
+  - **Since 15.7p the inactive ones have a card and a page of their own**, «شاگردان غیرفعال (n)»
+    (*The student's profile and every visit in the month* below), in place of the closed part; the
+    page «شاگردان من» lists and searches the active ones only.
 
 ### The member's own records (15.5)
 - **The member sees in the app everything the panel's profile holds about them, except the SMS
@@ -3072,11 +3092,18 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     came early and stayed). Before 15 minutes ahead of the start is «زودتر از موعد», from then to
     5 minutes after the start on time, later and before the end late, as above (1405/08/24). Since
     nothing is stored, the earlier days show by the same rule too (*decided by the developer*).
-  - **A check-in after the session ended** is **«بعد از سانس آمد», not absent** (*decided by the
-    developer*, 1405/08/19: "absent is someone who is truly absent; someone who came very late still
-    came"; in place of 15.7's absent with «بعد از سانس آمد» beside it). It shows the check-in time,
-    has its own count (*More for the trainer* below), and is not in «غایبان امروز».
-  - **Not absent**: a session the student came to after it ended (above), a session the student left («نمی‌آیم», shown «مرخصی»), a session the trainer
+  - **Came that day, but not to the session: «خارج از سانس»** (*decided by the developer*,
+    1405/08/29, with 15.7p, in place of 1405/08/19's «بعد از سانس آمد», which counted only a
+    check-in after the end): the session ended, no check-in counted for it, and the student checked
+    in that day at another hour, before it or after it. Neither early, on time nor late, and **not
+    absent**: not in «غایبان امروز». It shows that check-in's time, the first one after the end, or
+    else the last one before the start (*proposed by Claude*). In dark blue.
+  - **Absent («غایب») only when the student did not come that day at all** (*decided by the
+    developer*, 1405/08/29). A session not ended yet shows «هنوز نیامده».
+  - **On a day with a session, a student who came is always in one of four**: «زودتر از موعد»,
+    «به‌موقع», «با تأخیر» or «خارج از سانس» (*the developer*). A second check-in on a day they came
+    to their session shows nowhere else in their month (*proposed by Claude, accepted*).
+  - **Not absent**: a session the student came to at another hour that day (above), a session the student left («نمی‌آیم», shown «مرخصی»), a session the trainer
     removed or whose times changed after the student was put in it (shown «لغو شد»), and a session
     not yet ended with no check-in (shown «هنوز نیامده» until it ends). A date the student moved to
     counts at its new session, the old one is not theirs any more.
@@ -3089,7 +3116,9 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     view keeps them.
   - **Per student and per month**: each session of the student in a Jalali month, with its state
     and the month's totals. Sessions with an earlier trainer show too, with that trainer's name
-    (*A member and their trainer*: a new trainer sees the earlier attendance).
+    (*A member and their trainer*: a new trainer sees the earlier attendance). «زودتر از موعد» has
+    a box of its own in the totals, beside on time (*proposed by Claude, accepted by the
+    developer*, 1405/08/28, 15.7m).
   - **The member does not see their monthly attendance yet**: left for later, only if asked.
 - **More for the trainer, decided with 15.7d** (*decided by the developer*, 1405/08/19, from the
   developer's list for attendance; the points marked *proposed* were Claude's and the developer
@@ -3110,20 +3139,21 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
   - **Any earlier day**: the day page (from «سانس‌های امروز», as before) moves back a day at a time
     or to a date picked, with no limit; a day after today does not open, since it has no
     attendance. Only today's refreshes every minute. *Proposed by Claude.*
-  - **Counts: students, present, late, came after, absent**, at the top of the day page and in a
-    card «امروز» on the trainer's home: **both places for now**, the developer will say which to
-    remove. Each student's place in a session counts once; present is everyone who came to the
-    session (late and early included), late is those of them who came late; «بعد از سانس» has a box
-    of its own, neither present nor absent (*decided by the developer*, 1405/08/19), as in the
-    month's totals; «مرخصی» and «لغو شد» are in none, and «هنوز نیامده» only among the students.
+  - **Counts: students, present, late, outside the session, absent**, at the top of the day page
+    and in a card «امروز» on the trainer's home: **both places for now**, the developer will say
+    which to remove. Each student's place in a session counts once; present is everyone who came to
+    the session (late and early included), late is those of them who came late; «خارج از سانس»
+    (since 15.7p, in place of 1405/08/19's «بعد از سانس») has a box of its own, neither present nor
+    absent; «مرخصی» and «لغو شد» are in none, and «هنوز نیامده» only among the students.
     *Proposed by Claude.*
-  - **Visits outside the sessions («خارج از سانس»)**: a check-in of the student that counts for none
-    of their sessions that day, with its date, check-in and check-out time. In the student's month
-    as a list of its own, and on the day page as «آمدند، بدون سانس» for the trainer's students that
-    day. *Proposed by Claude.* *Proposed by Claude while building, to confirm:* only visits from the
-    day the student became this trainer's student (the trainer sees the earlier trainers' sessions,
-    not the member's gym visits before them); a visit already shown as «بعد از سانس آمد» is in the
-    list too, since it was outside the session.
+  - **Visits outside the sessions**: a check-in of the student that counts for none of their
+    sessions that day, with its date, check-in and check-out time. On the day page as «آمدند، بدون
+    سانس» for the trainer's students that day, a visit at another hour of a «خارج از سانس» session
+    among them. In the student's month since 15.7p only the visits on a day with no session to come
+    to, «روز دیگر» (*The student's profile and every visit in the month* below); a visit on a day
+    with a session is told by that session's state. *Proposed by Claude.* *Proposed by Claude while
+    building, to confirm:* only visits from the day the student became this trainer's student (the
+    trainer sees the earlier trainers' sessions, not the member's gym visits before them).
   - **Each count opens its students** (*asked by the developer*, 1405/08/19, 15.7f): a box of the
     home's «امروز» opens the day page on it; on the day page a box shows only its students, pressed
     again everyone. «شاگردان» means the students it counts, so «مرخصی» and «لغو شد» are left out.
@@ -3191,13 +3221,55 @@ marked *proposed* were Claude's, accepted with the plan.
 *Asked with 15.7a and kept for later* (the developer, 1405/08/13); *built* 1405/08/19, Claude's
 three proposals accepted as offered.
 - **The member sees their own attendance by Jalali month**, «حضور من», from «سانس‌های من»: each of
-  their sessions up to today with its state, exactly as their trainer sees it (on time, late, came
-  after, absent, leave, «مرخصی داشت», cancelled), and the month's totals. Read only. A session with
-  a trainer other than the one now names that trainer.
-- **«خارج از سانس» is the trainer's alone**: the member sees their gym visits in «سوابق من».
-  *Proposed by Claude.*
+  their sessions up to today with its state, exactly as their trainer sees it (early, on time,
+  late, «خارج از سانس», absent, leave, «مرخصی داشت», cancelled), and the month's totals. Read only.
+  A session with a trainer other than the one now names that trainer.
+- **Since 15.7p the member sees their «روز دیگر» visits too**, with the same eight boxes as the
+  trainer (*decided by the developer*, 1405/08/29, in place of the visits outside the sessions
+  being the trainer's alone): every such visit of the month, not only from the day they became
+  their trainer's student (*proposed by Claude*: their own visits, nothing of anyone else's).
 - **The member sees their own absences, with no SMS or alert.** *Proposed by Claude.*
 - **Only an active member** reaches it, as the rest of their area. *Proposed by Claude.*
+
+### The student's profile and every visit in the month (15.7p)
+*Decided by the developer* (1405/08/29, the list's part four), unless marked; built 1405/08/29.
+- **«شاگردان غیرفعال (n)» is a card of its own on the trainer's home, right under «شاگردان من»**,
+  opening its own page with its own search: the students whose coaching period is over and was not
+  renewed (*«شاگردان من» in two parts* above). «شاگردان من» lists the active students only.
+  *Proposed by Claude:* the card is not shown while there is no inactive student, as «درخواست‌ها»
+  is not.
+- **A student's name opens their profile**, a page of its own: name, phone (a tap calls them),
+  «شاگرد از …», the coaching period with its last day and days left, its mark when there is
+  something to do («دوره را مشخص کنید», the last *N* days, «دوره تمام شد»), and the buttons «حضور»
+  and «برنامهٔ ثابت». Only what the trainer sees today: nothing of the member's plan or debt. The
+  name opens it in «شاگردان من», «شاگردان غیرفعال» and the day page (only for someone still the
+  trainer's student); the rows keep their «حضور» and «برنامه» buttons. A student no longer the
+  trainer's sends the trainer back to «شاگردان من».
+- **The phone number shows only on the profile** (*decided by the developer*, 1405/08/29): in
+  every list of the trainer's (students, requests, the day page, «غایبان امروز», a session's
+  students) a call icon stands in its place, and a tap on it calls the member.
+- **The student's month lists every day they came**, in date and time order, in place of 15.7d's
+  list «خارج از سانس» at the foot of the page (*decided by the developer*, 1405/08/29, after a
+  first build that had «خارج از سانس» as rows of its own):
+  - each session with its state: «زودتر از موعد», «به‌موقع», «با تأخیر», **«خارج از سانس»** (came
+    that day at another hour, in dark blue), «غایب» (did not come that day at all), «مرخصی»,
+    «لغو شد» (*Attendance for the trainer* above);
+  - a visit on a day with no session of theirs to come to, with any trainer: its own row, **«روز
+    دیگر»**, in **purple**. A day whose only session was cancelled, or that they had leave from, is
+    such a day too (*proposed by Claude, accepted*);
+  - for the trainer, only from the day the student became their student (15.7d); for the member,
+    every visit of the month (*The member's own attendance* above).
+- **Eight boxes, four a row, for the trainer and the member alike** (*decided by the developer*,
+  1405/08/29): «زودتر از موعد، به‌موقع، با تأخیر، خارج از سانس», the four a student who came on a
+  day with a session is in, then «غایب، روز دیگر، مرخصی، لغو شد». «روز دیگر» counts visits: two
+  on one day count two.
+- **Every count box has its state's colour** (*asked by the developer*, 1405/08/29): turquoise
+  «زودتر از موعد», green «به‌موقع» and «حاضر», amber «تأخیر», dark blue «خارج از سانس», red
+  «غایب», purple «روز دیگر»; «شاگردان», «مرخصی» and «لغو شد» stay neutral, as their badges are. In
+  the month (the trainer's and the member's «حضور من», which share it), on the day page and in the
+  home's «امروز»; a box pressed on the day page fills with its colour (*proposed by Claude*).
+- **The day page keeps «آمدند، بدون سانس»** (*proposed by Claude*): a page of one day has no
+  "other day".
 
 ### Monthly assessment (ارزیابی ماهانه)
 - **The trainer uploads the body analysis as the device's PDF**, and records progress photos, for

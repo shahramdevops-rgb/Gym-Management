@@ -2591,3 +2591,57 @@ The question that started this was whether a gym that is entirely internal — I
 - **Size a mark from the size its box already has.** The map sets `--door-size` once; the star reads it, `clamp(0.5rem, var(--door-size) * 0.15, 0.75rem)`, so it is 12px on a 96px door and 8px on a 53px one with no breakpoint. A breakpoint would follow the screen, but a door's width follows the map, which the side menu and the zones also take room from.
 - **Measure before choosing a look.** The word «رایگان» looked fine at 1920; Playwright's measured boxes said it ran 28px into «بدهکار» at 1366. Numbers per width made the choice the developer's (a star, no legend line) instead of a guess.
 - **My notes:**
+
+## 15.7l — «شاگردان من»: active and inactive
+
+- **Derive a state, do not store it.** "Inactive" is only "the period's last day is before today", which the list already carries (`periodEndsOn`). Working it out on the screen (`isActiveStudent`) means no new column, no nightly job to flip a flag, and a «تمدید» brings the student back the moment the list is read again.
+- **One predicate, every place that counts.** The page's title, its two lists and the home's card all call the same `isActiveStudent`, so the numbers cannot disagree; a second copy of "over means inactive" in the card would drift the first time the rule changes.
+- **A disclosure is a button with `aria-expanded`.** The closed part is a plain `<button aria-expanded aria-controls>` over a list that renders only when open; a screen reader hears "collapsed/expanded", and the tests find it by role and name («غیرفعال (۲)») instead of by class.
+- **Search must not hide what it found.** A match inside a closed part would look like "nothing found", so while a search is typed the part opens by itself (`inactiveOpen || searching`) without changing what the trainer chose to keep open.
+- **My notes:**
+
+## 15.7m — The new on-time window
+
+- **A rule worked out, never stored, changes the past for free.** Attendance is read from the desk's check-ins each time (`PresenceRules.Mark`), so moving the window from "up to 15 after" to "15 before to 5 after" needed no migration and no back-fill: last month reads by the new rule the moment the code is out. The trade-off is that nobody can see what the old rule said about a day.
+- **A state of its own beats a flag on another state.** "Early" could have stayed `OnTime` with minutes beside it, but then the badge would read «به‌موقع» next to «زودتر از موعد». `SessionPresence.Early` makes the compiler list every place that must decide what early means: TypeScript's `Record<SessionPresence, …>` refused to build until the labels and colours had it.
+- **Name the question, not the list.** "Present" was written as `OnTime or Late` in two places; adding Early would have meant finding both. `IsPresent()` is one extension method that the day's counts and «مرخصی داشت» both call.
+- **Two constants for two edges.** `OnTimeBeforeMinutes` and `OnTimeAfterMinutes` say which side of the start each number is on, where one `OnTimeMinutes` could only ever describe one side.
+- **Test the edges, including seconds.** 12:44 vs 12:45 and 13:05 vs 13:06 pin the window; 13:05:40 proves whole minutes are compared, as the desk shows them.
+- **My notes:**
+
+## 15.7n — The SMS of the period's last days (پیامک پایان دوره)
+
+- **Name the event, and let a unique index keep it once.** "Once per last day" is the pair (trainer link, last day) in two new columns of `notifications`, with a partial unique index on it for this kind only. A «تمدید» or «ویرایش» makes a new pair, so the new last day earns its own SMS with no flag to reset; a second run, or two at once, cannot pay twice because the database refuses the row.
+- **Postgres cuts identifiers at 63 characters.** The first index name was 65, so Postgres stored a shortened one and the test that checked the constraint's name failed. Keep constraint names short, and test them by name: that is how the cut was caught.
+- **A column added to a table that already has rows needs a value for them.** `coaching_period_ending_days` is `NOT NULL`, so the migration's `AddColumn` gives it a default. EF scaffolded `0`, which breaks the 3–14 check; it was hand-edited to `7`, the number the developer chose, so the server's one row is valid at every step.
+- **One exception, written where the rule is.** Every SMS number starts empty, except this one, which the trainer's mark reads even when the SMS is off. `CheckThreshold` refuses an empty number for this kind only, so the entity, the validator and the page all say the same thing from one line.
+- **The query narrows, the domain decides.** The run asks Postgres for open links whose latest period ends in the window (a `let` with `FirstOrDefault` becomes a lateral join); `SmsAudience.CoachingDaysLeftToText` then applies the rule (the last period longer than *N*) and gives the real days left, unit tested without a database.
+- **Count what the message costs.** The accepted text is 137 characters, three SMS parts; a test pins the parts so a wording change that adds a fourth cannot pass unnoticed.
+- **Forwarded flags.** With Microsoft.Testing.Platform, `dotnet test -nologo` passes `-nologo` to the test app, which refuses it and reports "Zero tests ran": not a code problem, a flag in the wrong place.
+- **My notes:**
+
+## 15.7o — «درخواست تمدید»
+
+- **Keep the context a later rule needs.** A decline is shown "while the last day is the one asked about", so the request stores `PeriodEndsOn` when it is made. Without it, the screen could not tell a decline about this period from one about a period the trainer has since renewed or edited.
+- **One request per link, held by the database.** `ux_renewal_requests_one_pending_per_link` is a partial unique index (`WHERE status = 'Pending'`): many old requests per link, never two waiting. The handler also checks under the coaching lock, so a double press returns the one already there instead of an error.
+- **Find every door before you lock it.** "Ending the coaching closes the request" meant listing every place a link ends (`TrainerLink.End` is called in four handlers) and closing it in each, through one helper (`RenewalRequests.CloseForEndedLinksAsync`), with one integration test per door.
+- **The server decides what the screen offers.** «مربی من» sends `canAskRenewal` and `renewal` worked out by the domain's `RenewalRequest.CanAsk` and `ShowsDecline`, the same code that refuses a request asked too early. The screen only draws them, so the button and the rule cannot disagree.
+- **Enums are numbers in JSON unless you say otherwise.** The first test read `"renewal": 1`. This project turns an enum into its name per property (`[property: JsonConverter(typeof(JsonStringEnumConverter<T>))]`), so the generated TypeScript type is `"Pending" | "Declined" | …` and not a bare number.
+- **A file of components exports only components.** ESLint's `react-refresh/only-export-components` refused `renewQuestion` beside `PeriodQuestion`, since Vite's fast refresh reloads such a file as a whole. The text helper went to `period.ts` with the other period functions.
+- **A modal hides the page behind it, from tests too.** Radix's `Dialog` marks everything outside it `aria-hidden` while it is open, and Playwright's `getByRole` skips hidden elements. So `expect(heading).toBeHidden()` passed the instant «بله، تمدید» was pressed, before the server answered, and the e2e test reloaded the member's page too early ("۷ روز مانده" in place of "۳۷"). Waiting for the dialog to close first, which happens only once the answer is back, makes the next step wait for the server.
+- **My notes:**
+
+## 15.7p — The inactive students' card, the profile, every visit in the month
+
+- **One fact, one place.** The first build showed a visit at another hour twice over: as «بعد از سانس آمد» on the session and as a «خارج از سانس» row beside it, which needed a `HashSet<(DateOnly, DayVisit)>` to stop it showing twice. The developer's rule settled it: a day with a session is told by that session alone (early, on time, late, «خارج از سانس», absent), and only a day with no session gets visit rows («روز دیگر»). The set, the tuple and the visit kinds all went. Two overlapping ways of telling the same visit had needed glue code; one needs none.
+- **Ask with examples, then build.** "Remove «بعد از سانس»" was read once as "a missed session is absent", when the developer meant "rename it «خارج از سانس» and widen it to the whole day". A small table of cases (came 10:05, only 20:00, only 07:00, not at all, a day with no session) was what made the rule unambiguous; it is now in §15 in the same shape.
+- **Replacing an enum member is safe when nothing stores it.** `SessionPresence` is worked out on every read, never saved, so swapping `CameAfter` (7) for `OutsideSession` (9) needed no migration and no data fix. The compiler, and TypeScript's `Record<SessionPresence, …>` after `gen:api`, listed every place to decide. The number 7 is left unused, with a comment, so an old log never means something else.
+- **An old address should fail soft.** A bookmark of `/today?show=cameAfter` now names no filter; `parseDayFilter` returns `null` for anything unknown, so the page simply shows everyone.
+- **Adding a field to a positional record breaks every `new`, and that is useful.** `AttendanceTotals` gained two numbers with no default values on purpose: the compiler then listed every test that built one, so each had to say what it expects, instead of silently getting zeros. `with { SessionDayVisits = 1 }` then compared the trainer's totals to the member's in one line.
+- **One table from badge colour to box colour.** `toneOf(variant)` turns the badge colour a state already has into its box colour, so a box can never disagree with the rows under it; adding «روز دیگر» was one variant, its badge and its box at once.
+- **See-through colours take the colour of what is behind them.** `bg-success/15` looked clean on a white card and muddy on the page's tinted background. `color-mix(in oklab, var(--success) 16%, var(--card))` mixes with the card's colour instead, so the box looks the same wherever it sits, light or dark. Tailwind writes it as an arbitrary value, `bg-[color-mix(in_oklab,…)]` (underscores for spaces).
+- **Where a helper lives decides what gets downloaded.** `studentsOf` first sat beside the list pages; the home importing it would have pulled those lazy pages into the first download (15.7c). In `period.ts`, which the home already loads, it costs nothing.
+- **A static route segment beats a parameter.** `/students/inactive` and `/students/:memberId` both match "inactive"; React Router ranks the static segment higher, so no order or guard is needed.
+- **A fast-forward merge needs no second test run.** `main` had not moved since the branch was made, so merging only moved the `main` label onto the tested commit: the same tree, byte for byte. A real merge commit (main changed meanwhile, or 6.5.39 joining) makes a new tree that was never tested together, and needs the full run again.
+- **Today's `scp` does not expand `{a,b}` on the server.** Since OpenSSH 9, `scp` speaks SFTP, where no remote shell reads the path, so `host:/dir/{x,y}` is looked up literally and "No such file". Name each remote file as its own argument.
+- **My notes:**

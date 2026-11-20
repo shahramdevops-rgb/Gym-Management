@@ -4030,16 +4030,6 @@ Closed 2026-10-25: 2728 backend tests (965 domain, 1763 integration; 5 new) and 
 migration; one new endpoint, read only, so a rollback to `20261025-0344-23fdcdd` is safe.
 `npm run e2e` and `npm run screenshots` are left for the release night.
 
-### 13.6 The server reminder (یادآور شارژ سرور)
-Asked by the developer on 1405/08/24 (2026-11-15): the server is paid at the start of every Jalali
-month, and the Owner should see it coming, like the SMS credit in the header. Rules:
-BUSINESS_RULES.md §10 *The server reminder*. Not started; a task of its own, in its own session.
-- [ ] Settle the open points in the rule (colours, words, phone, where the confirmation is kept)
-- [ ] The header box for the Owner, from five days before the 1st, until «شارژ کردم» is confirmed
-- [ ] On a phone only the small coloured icon, like the SMS credit; the header measured before and
-      after at ~390px so nothing else moves (asked by the developer)
-- [ ] Tests, and the box shown to the developer at a phone's width and on a computer
-
 ---
 
 ## Phase 14 — The public site (سایت اصلی)
@@ -5074,20 +5064,261 @@ on its own branch and session, in this order (proposed by Claude, accepted):
     «تمدید» as `CoachingPeriods.CutAfterAsync`
   - **Screens**: «ویرایش دوره» beside «تمدید» while the period runs (`PeriodDaysForm`, the days left
     to start with, the cut warned); `PeriodQuestion` before both (`bookings/StudentSchedulePage.tsx`)
-- [ ] **15.7l, «شاگردان من»: active and inactive** (screens; maybe the API's list): a closed part
-      «غیرفعال (n)» under the active students; search in both; the home's count and «رسیدگی
-      می‌خواهد» active only
-- [ ] **15.7m, the new on-time window** (domain, screens): 15 minutes before to 5 after is on time;
+- [x] **15.7l, «شاگردان من»: active and inactive** (built 1405/08/28 on
+      `task/15.7l-active-students`, from `main` after the showcase release; screens only, no API
+      change: the list already carries `periodEndsOn`): a closed part «غیرفعال (n)» under the
+      active students; search in both; the home's count and «رسیدگی می‌خواهد» active only
+  - **Screens**: `isActiveStudent` (`coaching/period.ts`: not over), `StudentsPage` in two lists
+    («شاگردان من», «شاگردان غیرفعال») under one search, the part a button with `aria-expanded`
+    that a search opens by itself; the title and `TrainerArea`'s card count the active ones
+  - **Tests**: three new Vitest cases (the closed part, a search finding an inactive student,
+    every period over) and the marks' case updated; walked at 390 px and 1440 px with a mocked API
+- [x] **15.7m, the new on-time window** (built 1405/08/28 on `task/15.7m-on-time-window`, from
+      15.7l's branch; domain, screens, no migration): 15 minutes before to 5 after is on time;
       earlier «زودتر از موعد» with minutes from the start; later «تأخیر» from the start; earlier
-      days by the same rule (`PresenceRules`)
-- [ ] **15.7n, the SMS of the period's last days (پیامک پایان دوره)** (backend, panel, migration):
-      a new member kind with its *N* (3 to 14, 7 to start, off at first), once per link and last
-      day, the text in `SmsText` and `docs/sms-texts.md`; the trainer's mark in «شاگردان من» from the
-      same *N* (in place of 3 days)
-- [ ] **15.7o, «درخواست تمدید»** (backend, screens, migration): the member asks in «مربی من» from
-      *N* days left and after the end; one waiting per link, «لغو درخواست»; the trainer answers in
-      «درخواست‌ها» with «تمدید» (days box, asked first) or «رد کردن»; a «تمدید» on «برنامهٔ ثابت»
-      answers it; ending the coaching closes it
+      days by the same rule (`PresenceRules`), since nothing is stored
+  - **Domain**: `PresenceRules.OnTimeBeforeMinutes` (15) and `OnTimeAfterMinutes` (5) in place of
+    `OnTimeMinutes`; a state of its own, `SessionPresence.Early` (8), with `MinutesEarly` only for
+    it; `IsPresent()` (early, on time, late) for every count and for «مرخصی داشت»
+  - **API**: the month's totals carry `early`; the day's «حاضر» counts it (types regenerated)
+  - **Screens** (the developer took both of Claude's proposals): a badge «زودتر از موعد ۱۲:۳۰»
+    with «۳۰ دقیقه زودتر از موعد» under it, as «با تأخیر» has its minutes, in a turquoise of its
+    own (`--early`, Badge `early`; the developer, after the first screenshots: not on time's green); the «حاضر» box
+    shows the early too; the month's totals four a row, the first row came (زودتر از موعد،
+    به‌موقع، با تأخیر، بعد از سانس), the second did not (غایب، مرخصی، لغو شد), for the trainer's
+    «حضور» and the member's «حضور من» alike
+  - **Tests**: the domain's edges (12:44 early, 12:45 and 13:05 on time, 13:05:40 still on time,
+    13:06 late, an early visit still open at the start, leave and early), the integration cases
+    moved to the new window, Vitest for the badge, the «حاضر» box and the seven boxes
+- [x] **15.7n, the SMS of the period's last days (پیامک پایان دوره)** (built 1405/08/28 on
+      `task/15.7n-period-end-sms`, from 15.7m's branch; backend, panel, site, migration): a new
+      member kind with its *N* (3 to 14, 7 to start, off at first), once per link and last day, the
+      text in `SmsText` and `docs/sms-texts.md`; the trainer's mark in «شاگردان من» from the same *N*
+      (in place of 3 days). The developer took Claude's three proposals: *N* never empty, the
+      trainer's name cut at 3 words, released with 15.7o (or left off until then). **At release**:
+      set `periodEndingNewUntil` (`SmsSettingsPage.tsx`) to a week after the release day
+  - **Domain**: `NotificationKind.CoachingPeriodEnding`; `Notification.ForCoachingPeriodEnding`
+    with `TrainerLinkId` and `PeriodEndsOn`; `SmsSettings.CoachingPeriodEnding{Enabled,Days,SendTime}`
+    (`DefaultCoachingPeriodEndingDays` 7, `CheckThreshold` refuses an empty number for this kind
+    only), error `Sms.CoachingPeriodEndingDaysOutOfRange`; `SmsAudience.CoachingDaysLeftToText`
+    (1 to *N* days left, the last period longer than *N*); `SmsText.ForCoachingPeriodEnding` with
+    `GymSignature` on its own line (three SMS parts, pointed out to the developer)
+  - **Database**: migration `AddCoachingPeriodSms` (adds only: three `sms_settings` columns, the
+    days `NOT NULL` from 7 with a 3–14 check and "on means a time"; `notifications.trainer_link_id`
+    with a foreign key and `period_ends_on`; the partial unique index
+    `ix_notifications_one_period_ending_per_link_and_last_day`; the kind in the two kind checks and
+    `ck_notifications_link_only_for_coaching_period_ending`)
+  - **Application/API**: `CoachingPeriodEndingCandidate` in the daily run (an open link of an
+    active member, its latest period ending within the window, no SMS yet for that last day); the
+    settings' response, command and validator carry `coachingPeriodEnding`; the samples too, with
+    «علی شریفی‌پور»; `StudentsResponse.PeriodSoonDays` (types regenerated)
+  - **Panel**: the card «پایان دورهٔ مربی‌گری» among the members' kinds, its days, time, the note
+    that the trainer's mark follows it, its sample, and «جدید» for a week (`KindCard`'s `badge`, only
+    on that card); the kind's label on «پیامک‌ها»; the audit labels
+  - **Site**: `periodMark(state, soonDays)` and `soonDaysOf` (`coaching/period.ts`) in place of
+    `periodSoonDays = 3`, in «شاگردان من» and the home's «رسیدگی می‌خواهد»
+  - **Tests**: domain (the window's edges, the short last period, a renewal starting tomorrow,
+    the text, the settings' 3–14 and empty), integration (`CoachingPeriodEndingTests`: once per last
+    day, a missed run's real days, the last day, the settings' number, a renewal's and an edit's
+    new last day, none for ended/deactivated/unset/over/short/renewed, the kind off, the unique
+    index and the checks; the settings endpoint; the samples; `periodSoonDays` on the list), Vitest
+    (the card, its save and refusals, the badge's week, the site's mark at 7 and 10)
+- [x] **15.7o, «درخواست تمدید»** (built 1405/08/28 on `task/15.7o-renewal-requests`, from 15.7n's
+      branch; backend, screens, migration): the member asks in «مربی من» from *N* days left and
+      after the end; one waiting per link, «لغو درخواست»; the trainer answers in «درخواست‌ها» with
+      «تمدید» (days box, asked first) or «رد کردن»; a «تمدید» on «برنامهٔ ثابت» answers it; ending
+      the coaching closes it. The developer took Claude's five proposals with the plan (§15 *The
+      coaching period*, *Decided with 15.7o's plan*): the decline shows only while the last day is
+      the one asked about; a later «ویرایش» answers it, an earlier one does not; a deactivated
+      member's request is left out of «درخواست‌ها»; no confirmation and no daily limit for asking;
+      no card for the member when renewed. Released with 15.7n (its SMS points here)
+  - **Domain**: `RenewalRequest` (`Create(link, today, soonDays)`, `CanAsk`, `Renew`, `Decline`,
+    `Cancel`, `CloseForEndedLink`, `ShowsDecline`; the last day asked about kept as
+    `PeriodEndsOn`), `RenewalRequestStatus`; errors `Coaching.RenewalNotYet`, `NoRenewalRequest`,
+    `RenewalRequestNotFound`, `RenewalNoLongerPending`
+  - **Database**: migration `AddRenewalRequests` (adds only: `renewal_requests` with the partial
+    unique index `ux_renewal_requests_one_pending_per_link`, an index on link and creation, checks
+    on the status, «the answer has a day» and «not answered before asked»)
+  - **Application/API**: `POST /my-trainer/renewal-request` and `.../cancel` (member);
+    `POST /coaching/renewal-requests/{id}/accept { days }` and `.../decline` (trainer, the accept
+    renews as «تمدید» does, under the coaching lock then the trainer's); «مربی من» carries `renewal`
+    and `canAskRenewal`, the trainer's list `renewalRequests`; `RenewalRequests` (Application/Coaching)
+    answers a waiting one from «تمدید» and a later «ویرایش», and closes it at each of the four ends
+    of a link (the member, the trainer, a new trainer, the Owner stopping the trainer);
+    `CoachingPeriods.SoonDaysAsync` shared with the trainer's mark; audit labels; types regenerated
+  - **Screens**: «درخواست تمدید», «درخواست تمدید در انتظار پاسخ مربی» with «لغو درخواست» and
+    «درخواست تمدید رد شد» in «مربی من» (`RenewalPart`); the renewals under the requests in
+    `TrainerRequestsCard`, counted in its title, «درخواست تمدید، دوره تا …» or «… تمام شد», «تمدید»
+    with the days box from the day after the last day and the question, «رد کردن» at once;
+    `PeriodQuestion` and `renewQuestion` moved out of «برنامهٔ ثابت» to share them
+  - **Tests**: domain (the window's edges, the settings' number, no period, an ended link, after a
+    renewal, the answers and the decline's showing), integration (`RenewalRequestTests`, 35: asking,
+    twice, too early, after the end, no period, no trainer, the trainer's token, the audit log;
+    cancelling; «تمدید» before and after the end, the days out of range, taken back meanwhile,
+    another trainer's; declining, asking again, the decline hidden by a moved last day; «تمدید» on
+    the page and «ویرایش» later, earlier and the same; the four ends; a deactivated member; the
+    index and the checks), Vitest (12: the member's three states and the refusal, the trainer's
+    count, details, «تمدید» asked first, cancelling the question, a period over, declining, a
+    refusal), e2e (the coaching spec accepts with 7 days, asks and renews); walked at 390 px and
+    1440 px with a mocked API
+- [x] **Released 1405/08/29 (2026-11-20), 01:57, as `20261120-0157-6c8876c`** (previous
+      `20261119-1307-cd3178e`), late at night: 15.7l, 15.7m, 15.7n and 15.7o, merged into `main`
+      as `cd183b6`. Left out on purpose (the developer): 6.5.39, the free plan for a guest, on its
+      own branch. The monthly assessment (15.8/15.9) stays off the server
+  - Before: on `task/15.7o-renewal-requests`, `dotnet test` 3915 green with no warnings, 1526
+    Vitest, lint, `format:check`; `npm run e2e` 23 green after one test fix (`2a132f5`: the
+    renewal case read the member's days before the server had answered, see LEARNING.md 15.7o);
+    on `main`, the tree the same as the tested branch, plus `periodEndingNewUntil` set to
+    2026-11-28 (`2966ff6`: «جدید» on the SMS card until 1405/09/06), `npm run build`, and
+    `npm run screenshots` committed (`6c8876c`)
+  - Migrations: `AddCoachingPeriodSms` (three `sms_settings` columns with defaults that pass their
+    checks; `ck_notifications_event_matches_kind` and `ck_notifications_kind` the same clauses as
+    before plus the new kind; the link check holds for every old row, whose new columns are empty)
+    and `AddRenewalRequests` (a new table). No read-only query needed: no existing row can fail
+  - Server before (read-only): api and postgres healthy, disk 16%, 2.8 GiB memory available.
+    Rows: 441 members, 620 subscriptions, 1327 payments, 4174 attendances, 35 trainer links, 35
+    coaching periods, 1114 notifications. `./backup.sh run` → `gym-20261120-015209.dump`
+    (3,490,868 bytes, sha256 `ac2d0597…e34ca1`) and `files-20261120-015209.tar.gz` (113 bytes),
+    both copied to `D:\gymbackups`, the hashes matching. The developer ran `release.sh` through
+    a new ssh-agent, so the key's passphrase was typed once
+  - After: the new tag running, api healthy, no `ERR`/`FTL` in the API's log since the start;
+    from outside, the panel's `/health` (`Healthy`), the panel, the app, the public page,
+    `/shop/`, `/contact/` and `sitemap.xml` answer 200. Rows the same as before, and
+    `renewal_requests` there and empty
+  - A rollback to `20261119-1307-cd3178e` is harmless while «پایان دورهٔ مربی‌گری» stays off in
+    «تنظیمات پیامک» (it starts off): the old version ignores the new columns and table, but could
+    not read a `CoachingPeriodEnding` row in the SMS history once one is sent
+
+#### The developer's list, part four (asked 1405/08/29, after the release above)
+Asked right after the 2026-11-20 release; the plan written that night, to be built in a session of
+its own. The developer answered three questions and changed the third answer (below).
+- [x] **15.7p, the inactive students' card, the student's profile, and every visit in the month**
+      (built 1405/08/29 on `task/15.7p-student-profile`, from `main`; screens and the student's
+      attendance read, no migration), with the developer's asks of the same day, after seeing the
+      first build: **every count box in its state's colour**; **«خارج از سانس» a session's own
+      state**, in place of «بعد از سانس آمد» (missed the session but came that day at another
+      hour, before or after: not absent; absent only when they did not come that day at all; dark
+      blue); visits get a row only on a day with no session to come to, **«روز دیگر»**; **eight
+      boxes, four a row, for the trainer and «حضور من» alike** (the member sees their own «روز
+      دیگر», all of the month); and **the phone number only on the profile**, a call icon in its
+      place in every list (§15 *Attendance for the trainer*, *The member's own attendance*, *The
+      student's profile and every visit in the month*). A middle build that made such a session
+      «غایب» with «خارج از سانس» rows was a misreading, corrected before any commit
+  - **The developer's second round** (1405/08/29), as built:
+    - Domain: `PresenceRules.Mark` gives `OutsideSession` (9) once the session ends with no
+      check-in for it but another that day (shown: the first after the end, else the last before
+      the start), `Absent` with none; `SessionPresence.CameAfter` (7) removed, never stored so
+      nothing to carry; `MarkOnLeave` keeps «مرخصی» for a check-in at another hour
+    - Application: `DayTotals.OutsideSession` in place of `CameAfter`; `AttendanceTotals` (early,
+      on time, late, outside the session, absent, leave, cancelled, other-day visits);
+      `OtherDayVisit` and `OtherDays` in place of 15.7p's first `OutsideVisit`/`Kind`, only for a
+      day with no session still in the timetable (a cancelled or leave day is one); `GET
+      /me/attendance` sends them too (every visit of the range)
+    - Screens: `AttendanceMonth` eight boxes and the «روز دیگر» rows; the day page's five boxes
+      with «خارج از سانس» (`DayFilter.outsideSession`; an old `?show=cameAfter` shows everyone);
+      token `--outside-session` and Badge variant `outsideSession`; `Person` shows `CallButton` (a
+      round call icon, «تماس با …») in place of the number, which only the profile shows, beside it
+    - Tests: domain 1486, `PresenceTests` 53; Vitest updated (the day page's boxes, filter and
+      colours, the absent card, the month's rows and eight boxes for both, the call icon in the
+      lists and the number on the profile)
+  - **Built, beyond the plan below** (Claude's, to show the developer on the screenshots):
+    - The count boxes take their badge's colour (`attendance/tones.ts`, `toneOf(variant)`, so a
+      box and its rows never differ): a pale tint mixed with the card's colour, not see-through
+      (on the page's coloured background a see-through tint was muddy), the number in the colour;
+      in the month (the trainer's and the member's «حضور من»), on the day page and in the home's
+      «امروز»; a pressed box on the day page fills with its colour (`«شاگردان»` dark). Tokens
+      `--early-ink` and `--other-day` (light and dark), Badge variant `otherDay`
+    - The profile's period is one line, «تا …، n روز مانده» / «… تمام شد» / «مشخص نشده است», in
+      amber when «شاگردان من» would mark it, instead of a badge repeating it; its back arrow goes
+      to the list the student is in
+    - On the day page a name is a link only for someone still the trainer's student (an earlier
+      day may show a former one), from the students' read the home makes anyway
+    - `studentsOf` and `StudentPart` in `coaching/period.ts`, so the home's cards do not pull the
+      lazy list pages into the first download (15.7c); the two list pages share `StudentList.tsx`
+    - The month's list is named «حضور ماه» (it holds visits too); with visits and no session the
+      visits still show
+  - **Tests**: integration `PresenceTests` 51 (8 new: two visits on a day with none, a cancelled
+    day, a leave date, hours before the session, «بعد از سانس آمد» not repeated, the member's
+    counts, the kind as text over the endpoint; the totals of the old ones); Vitest (the inactive
+    card under «شاگردان من», its page and search, «شاگردان من» active only and its search, none
+    inactive, the profile's lines, amber, over, a deactivated member, a missing student; the day
+    page's names; the month's rows in order, the nine boxes and their colours, the member's seven;
+    the day boxes' colours and the pressed one); walked at 390 px and 1440 px, light and dark, over
+    `dev:site` with a mocked API (made-up students and visits)
+  - **Decided by the developer** (1405/08/29), to write into BUSINESS_RULES.md §15 first:
+    1. **«شاگردان غیرفعال (n)» is a card of its own on the trainer's home, right under «شاگردان
+       من»**, opening its own page with its own search. «شاگردان من» lists the active students
+       only. Replaces 15.7l's closed part «غیرفعال (n)» on the page (§15 *«شاگردان من» in two
+       parts*). *Claude's proposal, to show the developer:* the card is not shown while there is
+       no inactive student, as «درخواست‌ها» is not
+    2. **A student's name opens their profile**, a new page: name, phone (opens the dialler),
+       «از …», the coaching period with its days left and its mark («رو به اتمام», «تمام شده»,
+       not given), and «حضور» and «برنامهٔ ثابت». Only what the trainer sees today: nothing of the
+       member's plan or debt. The name opens it in «شاگردان من», «شاگردان غیرفعال» and the day
+       page; the rows keep their «حضور» and «برنامه» buttons
+    3. **The student's month lists every day they came** (replacing 15.7d's list «خارج از سانس» at
+       the foot of the page, which goes):
+       - each session with its state, as now; «بعد از سانس آمد» stays on its session and is not
+         repeated
+       - a visit on a day they had a session, that counts for none of it (came at 10:00 for an
+         18:00 session, or the session was cancelled): its own row, **«خارج از سانس»**
+       - a visit on a day with no session of theirs: its own row, **«روز دیگر», in purple**
+       - in date and time order with the sessions
+  - **Proposed by Claude, to show the developer on screenshots:**
+    - The month's boxes count «خارج از سانس» and «روز دیگر» too. Nine boxes, so three a row in
+      place of 15.7m's four: «زودتر از موعد، به‌موقع، تأخیر», then «بعد از سانس، خارج از سانس،
+      روز دیگر», then «غایب، مرخصی، لغو شد»
+    - The member's «حضور من» does not change: neither row kind nor their boxes (§15: «خارج از
+      سانس» is the trainer's alone)
+    - The day page keeps «آمدند، بدون سانس»: a page of one day has no "other day"
+  - **API** (`AttendanceReading`, `/coaching/students/{id}/attendance`): each `OutsideVisit`
+    gets its kind, `SessionDay` («خارج از سانس») or `OtherDay` («روز دیگر»), decided on the
+    server from the student's sessions that date (any state, cancelled and leave included); a
+    visit already shown on a session as «بعد از سانس آمد» is left out of the list, so the screen
+    only draws it (15.7o's lesson: the server decides). `AttendanceTotals` gains the two counts
+    (0 for the member, who gets no outside visits). Regenerate the types (`npm run gen:api`)
+  - **Screens**:
+    - `TrainerArea.tsx`: the second card; `StudentsPage.tsx` active only, without `StudentParts`'
+      closed part; a new `InactiveStudentsPage` (lazy, like the other pages, 15.7c) with the
+      same rows and search (`studentSearch.ts`)
+    - `paths.ts`: `/students/inactive` and `/students/:memberId/profile` (a static segment
+      outranks `:memberId` in React Router; add both to the Caddy and Vite fallbacks if they
+      need it); a new `StudentProfilePage` from `useStudents` (no new endpoint), a student no
+      longer in the list sends the trainer back to «شاگردان من»
+    - `Person` gets a link for the name where it is a student (both lists, `DayPage.tsx`'s two
+      uses), keeping the phone's own dialler link
+    - `AttendanceMonth.tsx`: one list of sessions and visits by date and time; a visit row with
+      the day, «ورود … خروج …» and its badge; the `outside-heading` section removed; the boxes
+      three a row. A purple token `--other-day` (light and dark, as `--early` in 15.7m) and a
+      Badge variant `otherDay`; «خارج از سانس» in a neutral badge
+  - **Tests**: integration (the kinds: a day with a session, a cancelled day, a day with none, a
+    «بعد از سانس آمد» visit not repeated, from the link's start only, the totals; the member's
+    read unchanged); Vitest (the card shown, counted and hidden; the inactive page and its
+    search; «شاگردان من» active only; the profile's lines and links, a missing student; the
+    names as links; the month's three row kinds in order, the nine boxes for the trainer and
+    seven for the member); e2e still green (the coaching spec opens «شاگردان من»)
+  - **Shown to the developer**, who cannot open these pages (they are no trainer): made-up data,
+    then screenshots of the home with both cards, the inactive page, a profile, and a month with
+    every row kind, at 390 px and 1440 px, light and dark; Playwright over `npm run dev:site` with
+    a mocked API, or a scratch database with a seeded trainer, students and visits (dropped after)
+- [x] **Released 1405/08/29 (2026-11-20), 13:51, as `20261120-1351-072ea6d`** (previous
+      `20261120-0157-6c8876c`), by day, the developer's call: 15.7p alone, `main` fast-forwarded to
+      `072ea6d`. Left out on purpose (the developer, again): 6.5.39, the free plan, on its own branch
+  - Before: the full run at night on `task/15.7p-student-profile` before its commit, `npm run e2e`
+    23 green at 04:22; no commit since, and `main` had not moved (`6557e30`), so the released tree
+    is the tested one. Nothing outside the site app changed for the panel (two colour tokens and
+    two Badge variants added), so the README screenshots stand
+  - Migrations: none. The removed `SessionPresence.CameAfter` was never stored (worked out on each
+    read), so no row to carry
+  - Server: `./backup.sh run` → `gym-20261120-135101.dump` (3,507,616 bytes, sha256
+    `4c43ec92…a46cd3ce`) and `files-20261120-135101.tar.gz` (111 bytes, no upload yet), both
+    copied to `D:\gymbackups`, the hashes matching. `release.sh` through a new ssh-agent
+  - After: api healthy on the new tag, no `ERR`/`FTL` in the API's log since the start, disk 16%,
+    3.0 GiB memory available; from outside, the panel's `/health` (`Healthy`), the panel, the app,
+    its new `/students/inactive` and `/students/{id}/profile`, the public page, `/shop/`,
+    `/contact/` and `sitemap.xml` answer 200
+  - A rollback to `20261120-0157-6c8876c` is harmless: no migration, and the old version reads
+    the same rows
 
 ### Release 3 — The monthly assessment (priority 2)
 
@@ -5298,6 +5529,32 @@ Wanted in the release of the night of 1405/08/21 with the rest of `main` (the de
     only add tables, nullable columns and indexes, which the old version ignores)
   - The gym PC's backup kit (`D:\gym-backup-kit`) still holds the old `pull-backup.ps1`, which
     does not pull the files archives: refresh it on the next visit
+- [x] **The showcase release, released 1405/08/28 (2026-11-19), 13:07, as
+      `20261119-1307-cd3178e`** (previous `20261113-0245-523f053`), by day at the developer's
+      choice: 16.4 (the showcase on the main domain, its section first on the public page), 16.9's
+      five pages (about, contact, terms, returns, privacy, every foot listing them, the «خرید آنلاین
+      به‌زودی» line), 15.7k (editing the coaching period, asking before «تمدید») and the payables
+      alert as an icon on a phone. Left out on purpose (developer): 6.5.39, the free plan for a
+      guest, on its own branch. The monthly assessment (15.8/15.9) stays off the server
+  - Before: on `main` (`cd3178e`), `dotnet build` 0 warnings, `dotnet test` 3798 green after one
+    test fix (`cd3178e`: the showcase test searched the whole answer for the stock's digits and
+    failed when an id's hex held them), 1502 Vitest, lint, `format:check`, `npm run build`;
+    `npm run e2e` 23 green; `npm run screenshots` committed (`b3baddf`)
+  - Server before (read-only): api and postgres healthy, disk 15%, 2.8 GiB memory available. No
+    migration in this release. `./backup.sh run` → `gym-20261119-130441.dump` (3,412,332 bytes,
+    sha256 `fe3fe9b3…327afb`) and `files-20261119-130441.tar.gz` (111 bytes: no photo yet), both
+    copied to `D:\gymbackups`, the hashes matching
+  - The copy stalled once (the connection reset at 255 KB); the archive was sent again by hand
+    with `scp` (hashes matching), then the bundle and scripts, then `./server.sh release`
+  - After: the new tag running, api healthy, no `ERR`/`FTL` in the API's log; from outside, the
+    panel's `/health`, the panel, the app, the public page, `/shop/`, the five pages and
+    `sitemap.xml` answer 200, `/contact` and `/shop` redirect to their folders, the app's `/shop/`
+    to the main domain, and the main domain's other API paths (`/api/auth/login`,
+    `/api/site/auth/me`, an encoded `%2F`) answer 404; every page walked at 390 px with no
+    horizontal scroll and no script error. Rows: 432 members, 605 subscriptions, 1283 payments,
+    4080 attendances, 0 shop products
+  - A rollback to `20261113-0245-523f053` is harmless: no migration
+  - Next: the shop admin enters the real products, then the gym manager applies for the eNamad
 
 ### 16.4 The shop on the site (ویترین)
 Built 1405/08/24 (2026-11-15) on branch `task/16.4-shop-showcase` (from `main`), not released.

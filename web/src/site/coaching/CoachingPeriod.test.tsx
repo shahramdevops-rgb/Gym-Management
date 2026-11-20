@@ -114,6 +114,7 @@ describe("the coaching period", () => {
       "GET /api/site/coaching/students": () =>
         json(200, {
           requests: [],
+          periodSoonDays: 7,
           students: [
             ...names.map((fullName) => studentRow({ fullName, periodEndsOn: addDays(now, 1) })),
             studentRow({ fullName: "ت دور", periodEndsOn: addDays(now, 20) }),
@@ -132,6 +133,7 @@ describe("the coaching period", () => {
       "GET /api/site/coaching/students": () =>
         json(200, {
           requests: [],
+          periodSoonDays: 7,
           students: [
             studentRow({ fullName: "الف قدیمی", periodEndsOn: null }),
             studentRow({ fullName: "ب دو روز", periodEndsOn: addDays(now, 1) }),
@@ -142,18 +144,203 @@ describe("the coaching period", () => {
     });
     renderSite("/", { access: siteAccess(trainerOnly) });
 
-    // The home's card counts them; the marks are on «شاگردان من».
-    expect(await screen.findByText("دورهٔ ۳ شاگرد رسیدگی می‌خواهد.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "شاگردان من (۴)" }));
+    // The home's card counts the active ones and names those that need the trainer (15.7l: the
+    // one whose period is over is inactive, so neither counted nor named).
+    expect(
+      await screen.findByText("دورهٔ الف قدیمی و ب دو روز رسیدگی می‌خواهد."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "شاگردان غیرفعال (۱)" }));
+
+    // 15.7p: the inactive one on a page of their own, with their mark.
+    expect(
+      within(await screen.findByRole("list", { name: "شاگردان غیرفعال" })).getByRole("listitem"),
+    ).toHaveTextContent("دوره تمام شد");
+    fireEvent.click(screen.getByRole("link", { name: "بازگشت" }));
+    fireEvent.click(await screen.findByRole("link", { name: "شاگردان من (۳)" }));
 
     const rows = within(await screen.findByRole("list", { name: "شاگردان من" })).getAllByRole(
       "listitem",
     );
+    expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent("دوره را مشخص کنید");
     expect(rows[1]).toHaveTextContent("۲ روز");
     expect(rows[1]).not.toHaveTextContent("مانده");
-    expect(rows[2]).toHaveTextContent("دوره تمام شد");
-    expect(rows[3]).not.toHaveTextContent(/روز|دوره/);
+    expect(rows[2]).not.toHaveTextContent(/روز|دوره/);
+  });
+
+  it.each([
+    [7, ["۷ روز", null]],
+    [10, ["۷ روز", "۸ روز"]],
+  ])(
+    "Students_MarkFrom%sDaysLeft_FollowsTheSmsSettingsNumber",
+    async (periodSoonDays, expected) => {
+      // 15.7n: the days the student's SMS goes from, sent by the API, in place of the 3 days of 15.7h.
+      const now = gymToday();
+      mockApi({
+        "GET /api/site/me": () => json(200, trainerOnly),
+        "GET /api/site/coaching/students": () =>
+          json(200, {
+            requests: [],
+            periodSoonDays,
+            students: [
+              studentRow({ fullName: "الف هفت", periodEndsOn: addDays(now, 6) }),
+              studentRow({ fullName: "ب هشت", periodEndsOn: addDays(now, 7) }),
+            ],
+          }),
+      });
+      renderSite("/students", { access: siteAccess(trainerOnly) });
+
+      const rows = within(await screen.findByRole("list", { name: "شاگردان من" })).getAllByRole(
+        "listitem",
+      );
+      expected.forEach((mark, index) => {
+        if (mark === null) {
+          expect(rows[index]).not.toHaveTextContent(/روز/);
+        } else {
+          expect(rows[index]).toHaveTextContent(mark);
+        }
+      });
+    },
+  );
+
+  // ---- 15.7p: «شاگردان غیرفعال» a card and a page of its own ----
+
+  function fourStudents() {
+    const now = gymToday();
+    return mockApi({
+      "GET /api/site/me": () => json(200, trainerOnly),
+      "GET /api/site/coaching/students": () =>
+        json(200, {
+          requests: [],
+          periodSoonDays: 7,
+          students: [
+            studentRow({ fullName: "سارا فعال", periodEndsOn: addDays(now, 20) }),
+            // Its last day is today: still running, so still active.
+            studentRow({ fullName: "لیلا روز آخر", periodEndsOn: now }),
+            studentRow({ fullName: "مینا تمام", periodEndsOn: addDays(now, -3) }),
+            studentRow({ fullName: "رضا تمام", periodEndsOn: addDays(now, -40) }),
+          ],
+        }),
+    });
+  }
+
+  it("InactiveStudents_PeriodOver_CardRightUnderMyStudentsOpensTheirPage", async () => {
+    fourStudents();
+    renderSite("/", { access: siteAccess(trainerOnly) });
+
+    const mine = await screen.findByRole("link", { name: "شاگردان من (۲)" });
+    const inactiveCard = screen.getByRole("link", { name: "شاگردان غیرفعال (۲)" });
+    expect(mine.nextElementSibling).toBe(inactiveCard);
+
+    fireEvent.click(inactiveCard);
+
+    expect(
+      await screen.findByRole("heading", { name: "شاگردان غیرفعال (۲)", level: 1 }),
+    ).toBeInTheDocument();
+    const inactive = within(screen.getByRole("list", { name: "شاگردان غیرفعال" }));
+    expect(inactive.getAllByRole("listitem")).toHaveLength(2);
+    expect(inactive.getByText("مینا تمام")).toBeInTheDocument();
+    // Still the trainer's students: their attendance and program open as the active ones' do.
+    expect(inactive.getByRole("link", { name: "برنامهٔ ثابت رضا تمام" })).toBeInTheDocument();
+    expect(inactive.getByRole("link", { name: "حضور رضا تمام" })).toBeInTheDocument();
+  });
+
+  it("Students_SomePeriodsOver_ListsOnlyTheActiveOnesWithNoClosedPart", async () => {
+    fourStudents();
+    renderSite("/students", { access: siteAccess(trainerOnly) });
+
+    // The title counts the active ones, as the home's card does.
+    expect(
+      await screen.findByRole("heading", { name: "شاگردان من (۲)", level: 1 }),
+    ).toBeInTheDocument();
+    const rows = within(screen.getByRole("list", { name: "شاگردان من" })).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector("a")?.textContent)).toEqual([
+      "سارا فعال",
+      "لیلا روز آخر",
+    ]);
+    expect(screen.queryByRole("button", { name: /^غیرفعال/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("مینا تمام")).not.toBeInTheDocument();
+  });
+
+  it("Students_SearchForAnInactiveOne_FindsNoOneThere", async () => {
+    fourStudents();
+    renderSite("/students", { access: siteAccess(trainerOnly) });
+    await screen.findByRole("list", { name: "شاگردان من" });
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "جست‌وجوی شاگرد" }), {
+      target: { value: "مینا" },
+    });
+
+    expect(screen.getByText("شاگردی با این نام یا شماره پیدا نشد.")).toBeInTheDocument();
+  });
+
+  it("InactiveStudents_Search_FindsAmongThemOnly", async () => {
+    fourStudents();
+    renderSite("/students/inactive", { access: siteAccess(trainerOnly) });
+    await screen.findByRole("list", { name: "شاگردان غیرفعال" });
+    const search = screen.getByRole("searchbox", { name: "جست‌وجوی شاگرد" });
+
+    fireEvent.change(search, { target: { value: "مینا" } });
+    const found = within(screen.getByRole("list", { name: "شاگردان غیرفعال" }));
+    expect(found.getAllByRole("listitem")).toHaveLength(1);
+    expect(found.getByText("مینا تمام")).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "سارا" } });
+    expect(screen.getByText("شاگردی با این نام یا شماره پیدا نشد.")).toBeInTheDocument();
+  });
+
+  it("Students_EveryPeriodOver_SaysNoActiveStudent", async () => {
+    const now = gymToday();
+    mockApi({
+      "GET /api/site/me": () => json(200, trainerOnly),
+      "GET /api/site/coaching/students": () =>
+        json(200, {
+          requests: [],
+          periodSoonDays: 7,
+          students: [studentRow({ fullName: "مینا تمام", periodEndsOn: addDays(now, -3) })],
+        }),
+    });
+    renderSite("/", { access: siteAccess(trainerOnly) });
+
+    expect(await screen.findByRole("link", { name: "شاگردان من (۰)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "شاگردان غیرفعال (۱)" })).toBeInTheDocument();
+    expect(screen.queryByText(/رسیدگی می‌خواهد/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "شاگردان من (۰)" }));
+
+    expect(await screen.findByText("شاگرد فعالی ندارید.")).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+
+  it("InactiveStudents_NoneInactive_NoCardAndThePageSaysSo", async () => {
+    const now = gymToday();
+    mockApi({
+      "GET /api/site/me": () => json(200, trainerOnly),
+      "GET /api/site/coaching/students": () =>
+        json(200, {
+          requests: [],
+          periodSoonDays: 7,
+          students: [studentRow({ fullName: "سارا فعال", periodEndsOn: addDays(now, 20) })],
+        }),
+    });
+    renderSite("/", { access: siteAccess(trainerOnly) });
+
+    expect(await screen.findByRole("link", { name: "شاگردان من (۱)" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^شاگردان غیرفعال/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "شاگردان من (۱)" }));
+    await screen.findByRole("list", { name: "شاگردان من" });
+  });
+
+  it("InactiveStudents_OpenedWithNone_SaysSo", async () => {
+    mockApi({
+      "GET /api/site/me": () => json(200, trainerOnly),
+      "GET /api/site/coaching/students": () =>
+        json(200, { requests: [], periodSoonDays: 7, students: [] }),
+    });
+    renderSite("/students/inactive", { access: siteAccess(trainerOnly) });
+
+    expect(await screen.findByText("شاگرد غیرفعالی ندارید.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "شاگردان غیرفعال (۰)", level: 1 })).toBeVisible();
   });
 
   it("MyTrainer_WithAPeriod_ShowsItsLastDayAndTheDaysLeft", async () => {
