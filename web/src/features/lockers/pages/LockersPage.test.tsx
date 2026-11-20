@@ -192,6 +192,32 @@ describe("LockersPage", () => {
     expect(doors.filter((element) => element.textContent?.includes("بدهکار"))).toHaveLength(1);
   });
 
+  it("Map_HolderOnAFreePlan_StarsTheirDoorBesideDebtor", async () => {
+    mockApi(
+      mapHandlers(
+        allLockers(heldLocker(2, reza.id, reza.fullName), {
+          ...heldLocker(67, ali.id, ali.fullName, 150_000),
+          occupiedOnFreePlan: true,
+        }),
+      ),
+    );
+    renderMap();
+
+    // BUSINESS_RULES.md §4 *Free plan*, §6: a star on the door, read out as «پلن رایگان», beside
+    // «بدهکار» when the holder owes too.
+    const free = await door("۶۷");
+    expect(free).toHaveAttribute("data-free-plan", "true");
+    expect(free).toHaveTextContent("بدهکار");
+    expect(free).toHaveAttribute("title", `${ali.fullName}، بدهکار، پلن رایگان`);
+    expect(free).toHaveAccessibleName(`کمد ۶۷، اشغال — ${ali.fullName}، بدهکار، پلن رایگان`);
+
+    // A paid plan's door has no star, and no legend line explains it (the developer, 1405/08/29).
+    expect(await door("۲")).not.toHaveAttribute("data-free-plan");
+    const doors = screen.getAllByRole("button", { name: /^کمد / });
+    expect(doors.filter((element) => element.hasAttribute("data-free-plan"))).toHaveLength(1);
+    expect(screen.getByRole("list", { name: "راهنمای کمدها" })).not.toHaveTextContent("رایگان");
+  });
+
   it("Map_Cabinets_RunDownAColumnThenOnToTheNext", async () => {
     mockApi(mapHandlers());
     renderMap();

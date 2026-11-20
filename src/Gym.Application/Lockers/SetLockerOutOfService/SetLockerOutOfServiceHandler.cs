@@ -64,7 +64,8 @@ public sealed class SetLockerOutOfServiceHandler(IAppDbContext db)
                 db.Members.Where(m => m.Id == a.MemberId).Select(m => m.FullName).FirstOrDefault(),
                 a.GuestName,
                 a.IsCardioOnly,
-                !a.IsCardioOnly && db.Subscriptions.Any(s => s.Id == a.SubscriptionId && s.IsSingleSession)))
+                !a.IsCardioOnly && db.Subscriptions.Any(s => s.Id == a.SubscriptionId && s.IsSingleSession),
+                db.Subscriptions.Any(s => s.Id == a.SubscriptionId && s.IsFree)))
             .SingleOrDefaultAsync(cancellationToken);
 
     private async Task<Result<LockerResponse>> SaveAsync(Locker locker, LockerHolder? holder, CancellationToken cancellationToken)

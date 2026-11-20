@@ -19,6 +19,7 @@ export function locker(number: number, overrides: Partial<Locker> = {}): Locker 
     occupiedByGuestName: null,
     occupiedOnCardioOnly: false,
     occupiedOnSingleVisit: false,
+    occupiedOnFreePlan: false,
     holderDebt: 0,
     version: 1,
     createdAt: "2026-09-27T00:00:00Z",

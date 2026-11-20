@@ -2051,6 +2051,13 @@ as the developer chooses.
       «دیگر نمی‌آید» still lists them); `EarnsWelcomeBack` refuses a visit made on a free plan,
       checked when it is asked for and again when it is sent. The SMS settings page says so. Tests:
       domain (both rules), the absence run, the welcome back's queueing and sending
+- [x] **A star on the locker's door** (asked by the developer, 1405/08/29; §6): a small blue star
+      in the door's top-left corner, beside «بدهکار», while the visit holding it was made on a free
+      plan (`LockerResponse.OccupiedOnFreePlan`, read out as «پلن رایگان»). First the word
+      «رایگان»: measured, it ran into «بدهکار» on doors under ~72px (1366: 28px over), so the
+      developer chose the star; no legend line. Tests: the lockers list (free plan, paid plan, a
+      free locker); the door with the star and «بدهکار», its label. Walked against a scratch
+      database at 1920, 1366, 1280 and 390px, light and dark
 - [ ] **At release:** set `freePlanNewUntil` (`web/src/features/subscriptions/freePlan.ts`, now
       2026-12-03; it times the profile's, the box's and the filter's «جدید») to a week after the
       release night, then `./backup.sh run` before the migration

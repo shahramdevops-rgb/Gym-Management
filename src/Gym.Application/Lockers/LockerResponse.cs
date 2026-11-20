@@ -11,7 +11,8 @@ namespace Gym.Application.Lockers;
 /// Who an open attendance holds this locker for: a member, or a guest by name (BUSINESS_RULES.md §7
 /// <i>Guest visit</i>). <c>null</c> as a whole when the locker is free.
 /// </summary>
-public sealed record LockerHolder(Guid? MemberId, string? FullName, string? GuestName, bool IsCardioOnly, bool IsSingleVisit);
+public sealed record LockerHolder(
+    Guid? MemberId, string? FullName, string? GuestName, bool IsCardioOnly, bool IsSingleVisit, bool IsFreePlan);
 
 /// <param name="OccupiedByMemberId">
 /// Whoever the open attendance against this locker belongs to, or <c>null</c> when nobody holds
@@ -31,6 +32,11 @@ public sealed record LockerHolder(Guid? MemberId, string? FullName, string? Gues
 /// the single visit's colour (§6). <c>false</c> for a free locker, a guest's and a cardio-only visit,
 /// which keeps its yellow.
 /// </param>
+/// <param name="OccupiedOnFreePlan">
+/// The member holding the locker came in on a free plan (§4 <i>Free plan</i>): the map puts a star
+/// in the door's top-left corner, beside «بدهکار» (§6). Information only, so it goes with any
+/// colour, a cardio-only visit's yellow included. <c>false</c> for a free locker and a guest's.
+/// </param>
 /// <param name="Version">Sent back with a status change, so a stale request is refused.</param>
 /// <param name="HolderDebt">
 /// What the holder still owes, so the map can mark their door "بدهکار" (§6): a member's whole debt
@@ -48,6 +54,7 @@ public sealed record LockerResponse(
     string? OccupiedByGuestName,
     bool OccupiedOnCardioOnly,
     bool OccupiedOnSingleVisit,
+    bool OccupiedOnFreePlan,
     uint Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
@@ -87,6 +94,8 @@ public sealed record LockerResponse(
             openAttendances.Any(a => a.LockerId == locker.Id
                 && !a.IsCardioOnly
                 && subscriptions.Any(s => s.Id == a.SubscriptionId && s.IsSingleSession)),
+            openAttendances.Any(a => a.LockerId == locker.Id
+                && subscriptions.Any(s => s.Id == a.SubscriptionId && s.IsFree)),
             locker.Version,
             locker.CreatedAt,
             locker.UpdatedAt,
@@ -106,6 +115,7 @@ public sealed record LockerResponse(
             holder?.GuestName,
             holder?.IsCardioOnly ?? false,
             holder?.IsSingleVisit ?? false,
+            holder?.IsFreePlan ?? false,
             locker.Version,
             locker.CreatedAt,
             locker.UpdatedAt);

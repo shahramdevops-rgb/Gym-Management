@@ -3627,6 +3627,7 @@ export interface components {
             occupiedByGuestName: null | string;
             occupiedOnCardioOnly: boolean;
             occupiedOnSingleVisit: boolean;
+            occupiedOnFreePlan: boolean;
             /** Format: uint32 */
             version: number | string;
             /** Format: date-time */

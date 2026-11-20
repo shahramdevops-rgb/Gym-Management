@@ -6,6 +6,8 @@ using Gym.Api.IntegrationTests.Auth;
 using Gym.Api.IntegrationTests.Infrastructure;
 using Gym.Application.Attendances;
 using Gym.Application.Common;
+using Gym.Application.Common.Paging;
+using Gym.Application.Lockers;
 using Gym.Domain.Members;
 using Gym.Domain.Subscriptions;
 using Gym.Infrastructure.Identity;
@@ -309,6 +311,27 @@ public sealed class CheckInWithSaleEndpointTests(DatabaseFixture fixture) : Data
         given.DurationDays.ShouldBe(45); // 12 sessions give 45 days (§3)
         given.TotalSessions.ShouldBe(12);
         given.UsedSessions.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ListLockers_HolderOnAFreePlan_IsMarkedOnTheMap()
+    {
+        // §6: the door of a member who came in on a free plan carries «رایگان»; a paid plan's does not.
+        var (client, token) = await OwnerClientAsync();
+        await SetPricesAsync();
+        var onFreePlan = await AddMemberAsync();
+        var onPaidPlan = await AddMemberAsync();
+        (await CheckInAsync(client, token, onFreePlan.Id, lockerNumber: 12, FreeSale(sessions: 12)))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await CheckInAsync(client, token, onPaidPlan.Id, lockerNumber: 13, PlanSale(sessions: 12)))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        using var response = await SendAsync(client, token, HttpMethod.Get, $"/api/lockers?pageSize={PagingRules.MaxPageSize}");
+
+        var lockers = (await response.Content.ReadFromJsonAsync<PagedResponse<LockerResponse>>(TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        lockers.Items.Single(locker => locker.Number == 12).OccupiedOnFreePlan.ShouldBeTrue();
+        lockers.Items.Single(locker => locker.Number == 13).OccupiedOnFreePlan.ShouldBeFalse();
+        lockers.Items.Single(locker => locker.Number == 14).OccupiedOnFreePlan.ShouldBeFalse();
     }
 
     [Fact]

@@ -640,6 +640,15 @@ Rewritten as decided by the Owner, 1405/07/05 (2026-09-27). Roadmap 6.5.5. This 
   the same label while anything bought on their visit is unpaid, a cafe order, a هوازی or a sale
   (§7 *Guest visit*); for a guest it is
   not only information, because the guest cannot check out until it is paid.
+- **A holder on a free plan is marked on the map** (asked by the developer, 1405/08/29): a small
+  filled star in blue, the free-plan guest's colour as on the members' list (§2), in the door's
+  top-left corner, the other end of the top edge from «بدهکار», whenever the visit holding the
+  locker was made on a free plan (§4 *Free plan*), a cardio-only or birthday visit on one included.
+  A star, not the word «رایگان» (the developer's choice): the word and «بدهکار» did not fit side by
+  side on a laptop's narrow doors. The hover and a screen reader say «پلن رایگان». Information
+  only, like «بدهکار», and the two may stand on one door: a free-plan member can still owe the
+  cafe. No line in the legend above the map (the developer: not needed). A reserve place carries
+  no star, as it carries no «بدهکار».
 - A locker cannot be marked out of service while occupied. A locker that breaks while someone
   holds it: move that visit to another locker first (§7 *Moving to another locker*), then take
   the empty one out of service.
