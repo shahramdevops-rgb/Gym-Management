@@ -80,7 +80,9 @@ public sealed class GetNeedsAttentionHandler(IAppDbContext db, IGymCalendar cale
     /// <summary>
     /// A plan in its dates and not frozen, with 3 sessions left or fewer (none at all included) or
     /// ending within 5 days, and nothing bought after it: the board's thresholds, for every member
-    /// rather than only those inside (§6 <i>The desk panel</i>).
+    /// rather than only those inside (§6 <i>The desk panel</i>). A free plan is not listed, since
+    /// nobody is reminded to renew one; a free plan bought after a paid one is something bought
+    /// after it (§4 <i>Free plan</i>, task 6.5.39).
     /// </summary>
     private async Task<List<RunningOutResponse>> RunningOutAsync(DateOnly today, CancellationToken cancellationToken)
     {
@@ -89,7 +91,7 @@ public sealed class GetNeedsAttentionHandler(IAppDbContext db, IGymCalendar cale
         return await (
                 from plan in db.Subscriptions.AsNoTracking()
                 join member in db.Members.AsNoTracking() on plan.MemberId equals member.Id
-                where member.IsActive && !plan.IsSingleSession && plan.CancelledAt == null &&
+                where member.IsActive && !plan.IsSingleSession && !plan.IsFree && plan.CancelledAt == null &&
                     plan.FrozenSince == null && plan.StartDate <= today && plan.EndDate >= today &&
                     (plan.TotalSessions - plan.UsedSessions <= ReportThresholds.LowSessions || plan.EndDate <= expiringBy) &&
                     !db.Subscriptions.Any(next => next.MemberId == plan.MemberId && !next.IsSingleSession &&
@@ -103,8 +105,13 @@ public sealed class GetNeedsAttentionHandler(IAppDbContext db, IGymCalendar cale
     /// <summary>
     /// A member whose latest plan ended in the last 30 days, yesterday included and today not (a plan
     /// still covers its last day), with no plan after it. A frozen plan's end date can pass while it
-    /// is frozen; its member is away on purpose, not gone, so they are left out.
+    /// is frozen; its member is away on purpose, not gone, so they are left out. So is a member whose
+    /// latest plan was a free one: nobody is reminded to renew it (§4 <i>Free plan</i>, task 6.5.39).
     /// </summary>
+    /// <remarks>
+    /// A member's live plans never share a date (§4), so the latest end date belongs to one plan, and
+    /// it was free exactly when the latest end date among the free plans is that same date.
+    /// </remarks>
     private async Task<List<LeftResponse>> LeftAsync(DateOnly today, CancellationToken cancellationToken)
     {
         var since = today.AddDays(-ReportThresholds.RenewalWindowDays);
@@ -117,9 +124,11 @@ public sealed class GetNeedsAttentionHandler(IAppDbContext db, IGymCalendar cale
             {
                 MemberId = plans.Key,
                 EndedOn = plans.Max(plan => plan.EndDate),
+                LastFreeEndedOn = plans.Where(plan => plan.IsFree).Max(plan => (DateOnly?)plan.EndDate),
                 Frozen = plans.Count(plan => plan.FrozenSince != null),
             })
-            .Where(last => last.Frozen == 0 && last.EndedOn >= since && last.EndedOn < today);
+            .Where(last => last.Frozen == 0 && last.EndedOn >= since && last.EndedOn < today &&
+                (last.LastFreeEndedOn == null || last.LastFreeEndedOn < last.EndedOn));
 
         return await (
                 from last in lastPlans

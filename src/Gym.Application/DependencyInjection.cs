@@ -90,6 +90,7 @@ using Gym.Application.History.SalesTotals;
 using Gym.Application.Reports.GetAbsenceSmsEffect;
 using Gym.Application.Reports.GetAttendanceReport;
 using Gym.Application.Reports.GetFinancialReport;
+using Gym.Application.Reports.GetFreePlans;
 using Gym.Application.Reports.GetMembersReport;
 using Gym.Application.Reports.GetNeedsAttention;
 using Gym.Application.Notifications.GetSignInCodeSms;
@@ -197,6 +198,7 @@ using Gym.Application.Subscriptions.FreezeSubscription;
 using Gym.Application.Subscriptions.GetSubscription;
 using Gym.Application.Subscriptions.ListMemberSubscriptions;
 using Gym.Application.Subscriptions.RenewSubscription;
+using Gym.Application.Subscriptions.SellFreeSubscription;
 using Gym.Application.Subscriptions.SellSingleVisit;
 using Gym.Application.Subscriptions.UnfreezeSubscription;
 using Gym.Application.Timetables.CheckResetTimetableDay;
@@ -397,6 +399,7 @@ public static class DependencyInjection
         services.AddScoped<AssignSubscriptionHandler>();
         services.AddScoped<RenewSubscriptionHandler>();
         services.AddScoped<SellSingleVisitHandler>();
+        services.AddScoped<SellFreeSubscriptionHandler>();
         services.AddScoped<GetSubscriptionHandler>();
         services.AddScoped<ListMemberSubscriptionsHandler>();
         services.AddScoped<FreezeSubscriptionHandler>();
@@ -431,6 +434,7 @@ public static class DependencyInjection
         services.AddScoped<GetNeedsAttentionHandler>();
         services.AddScoped<GetSignInCodeSmsHandler>();
         services.AddScoped<GetMembersReportHandler>();
+        services.AddScoped<GetFreePlansHandler>();
         services.AddScoped<GetAbsenceSmsEffectHandler>();
         services.AddScoped<GetTodaySummaryHandler>();
 

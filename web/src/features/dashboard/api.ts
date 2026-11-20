@@ -18,6 +18,8 @@ export type AbsenceSmsEffect = components["schemas"]["AbsenceSmsEffectResponse"]
 export type AbsenceSmsMessage = components["schemas"]["AbsenceSmsMessageResponse"];
 export type AbsenceSmsOutcome = components["schemas"]["AbsenceSmsOutcome"];
 export type TodaySummary = components["schemas"]["TodaySummaryResponse"];
+export type FreePlans = components["schemas"]["FreePlansResponse"];
+export type FreePlan = components["schemas"]["FreePlanResponse"];
 
 /**
  * The numbers the reports judge by. The API owns them (`ReportThresholds`); this copy only lets
@@ -81,6 +83,7 @@ export const reportKeys = {
   financial: (range: ReportRange) => [...reportKeys.all, "financial", range] as const,
   attendance: (range: ReportRange) => [...reportKeys.all, "attendance", range] as const,
   members: (range: ReportRange) => [...reportKeys.all, "members", range] as const,
+  freePlans: (range: ReportRange) => [...reportKeys.all, "free-plans", range] as const,
   absenceSms: () => [...reportKeys.all, "absence-sms"] as const,
   cafeProducts: (range: ReportRange) => [...reportKeys.all, "cafe-products", range] as const,
   receivables: () => [...reportKeys.all, "receivables"] as const,
@@ -139,6 +142,25 @@ export function useMembersReport(range: ReportRange, { enabled }: RangeOptions) 
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await api.GET("/api/reports/members", rangeQuery(range));
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  });
+}
+
+/**
+ * The free plans the Owner gave in the range, newest first (§12 *Free plans*, task 6.5.39): left
+ * out of every other figure of the page, so they are listed on their own.
+ */
+export function useFreePlans(range: ReportRange, { enabled }: RangeOptions) {
+  return useQuery({
+    queryKey: reportKeys.freePlans(range),
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/reports/free-plans", rangeQuery(range));
       if (error !== undefined) {
         throw error;
       }

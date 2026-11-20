@@ -792,6 +792,137 @@ public sealed class MemberQueryTests(DatabaseFixture fixture) : DatabaseTestBase
         page.Items.ShouldHaveSingleItem().Id.ShouldBe(reza.Id);
     }
 
+    // ---- «پلن رایگان» (BUSINESS_RULES.md §2, §4 Free plan) ----
+
+    [Fact]
+    public async Task ListMembers_ActiveFreePlan_IsTaggedFreePlan()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var member = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        await GiveFreePlanAsync(client, token, member.Id);
+
+        var row = await SingleAsync(client, token, member.Id);
+
+        row.OnFreePlan.ShouldBeTrue();
+        row.PlanEnded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ListMembers_PaidPlan_IsNotTaggedFreePlan()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var member = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        await SellSubscriptionAsync(client, token, member.Id, 900_000m);
+
+        (await SingleAsync(client, token, member.Id)).OnFreePlan.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ListMembers_FreePlanExpired_IsTaggedPlanEndedInstead()
+    {
+        // The tag goes with the free plan; then «پلن تمام‌شده» follows its own rule, as for anyone.
+        var (client, token) = await OwnerClientAsync();
+        var member = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        var free = await GiveFreePlanAsync(client, token, member.Id);
+        await MoveIntoThePastAsync(free.Id, days: 60);
+
+        var row = await SingleAsync(client, token, member.Id);
+
+        row.OnFreePlan.ShouldBeFalse();
+        row.PlanEnded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ListMembers_FreePlanUsedUp_IsNotTaggedFreePlan()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var member = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        var free = await GiveFreePlanAsync(client, token, member.Id);
+        await ExecuteSqlAsync($"UPDATE subscriptions SET used_sessions = total_sessions WHERE id = '{free.Id}'");
+
+        (await SingleAsync(client, token, member.Id)).OnFreePlan.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ListMembers_FreePlanQueuedBehindAPaidOne_IsNotTaggedUntilItIsTheShownPlan()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var member = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        await SellSubscriptionAsync(client, token, member.Id, 900_000m);
+        await GiveFreePlanAsync(client, token, member.Id);
+
+        (await SingleAsync(client, token, member.Id)).OnFreePlan.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ListMembers_FreePlanWithAPaidRenewalQueued_IsStillTaggedWhileTheFreeOneRuns()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var member = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        await GiveFreePlanAsync(client, token, member.Id);
+        await SellSubscriptionAsync(client, token, member.Id, 900_000m);
+
+        (await SingleAsync(client, token, member.Id)).OnFreePlan.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ListMembers_FrozenFreePlan_IsTaggedFreePlan()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var member = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        var free = await GiveFreePlanAsync(client, token, member.Id);
+        await PostOkAsync(client, token, $"/api/subscriptions/{free.Id}/freeze");
+
+        (await SingleAsync(client, token, member.Id)).OnFreePlan.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ListMembers_FreePlanCancelled_IsNotTaggedFreePlan()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var member = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        var free = await GiveFreePlanAsync(client, token, member.Id);
+        using (var cancelled = await SendAsync(
+                   client, token, HttpMethod.Post, $"/api/subscriptions/{free.Id}/cancel", new { reason = "اشتباه در ثبت" }))
+        {
+            cancelled.IsSuccessStatusCode.ShouldBeTrue();
+        }
+
+        (await SingleAsync(client, token, member.Id)).OnFreePlan.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ListMembers_FreePlanOnly_ListsOnlyTaggedMembersAndCountsThem()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var onFree = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        var paid = await CreateMemberAsync(client, token, "علی", "09351234567");
+        var freeEnded = await CreateMemberAsync(client, token, "مریم", "09131234567");
+        await CreateMemberAsync(client, token, "هادی", "09141234567");
+        await GiveFreePlanAsync(client, token, onFree.Id);
+        await SellSubscriptionAsync(client, token, paid.Id, 900_000m);
+        await MoveIntoThePastAsync((await GiveFreePlanAsync(client, token, freeEnded.Id)).Id, days: 60);
+
+        var page = await ListAsync(client, token, "?freePlanOnly=true");
+
+        page.TotalCount.ShouldBe(1);
+        page.Items.ShouldHaveSingleItem().Id.ShouldBe(onFree.Id);
+    }
+
+    [Fact]
+    public async Task ListMembers_FreePlanOnlyWithSearch_AppliesBoth()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var reza = await CreateMemberAsync(client, token, "رضا احمدی", "09121234567");
+        var ali = await CreateMemberAsync(client, token, "علی احمدی", "09351234567");
+        await GiveFreePlanAsync(client, token, reza.Id);
+        await GiveFreePlanAsync(client, token, ali.Id);
+
+        var page = await ListAsync(client, token, $"?freePlanOnly=true&search={Uri.EscapeDataString("رضا")}");
+
+        page.Items.ShouldHaveSingleItem().Id.ShouldBe(reza.Id);
+    }
+
     // ---- Name search ----
 
     [Fact]
@@ -1070,6 +1201,17 @@ public sealed class MemberQueryTests(DatabaseFixture fixture) : DatabaseTestBase
             Content = JsonContent.Create(plan.Body),
         };
         using var response = await client.SendAsync(request.WithBearer(token), TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        return (await response.Content.ReadFromJsonAsync<SubscriptionResponse>(TestContext.Current.CancellationToken)).ShouldNotBeNull();
+    }
+
+    /// <summary>A free plan of 10 sessions through the real endpoint (Owner only, BUSINESS_RULES.md §4 <i>Free plan</i>).</summary>
+    private static async Task<SubscriptionResponse> GiveFreePlanAsync(HttpClient client, string token, Guid memberId)
+    {
+        using var response = await SendAsync(
+            client, token, HttpMethod.Post, $"{MembersPath}/{memberId}/subscriptions/free",
+            new { sessionCount = 10, reason = "بستگان درجه یک" });
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         return (await response.Content.ReadFromJsonAsync<SubscriptionResponse>(TestContext.Current.CancellationToken)).ShouldNotBeNull();

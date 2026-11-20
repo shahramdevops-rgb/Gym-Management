@@ -16,6 +16,7 @@ export const reza: Member = {
   isFrozen: false,
   lastVisitWasSingleSession: false,
   planEnded: false,
+  onFreePlan: false,
   plan: null,
 };
 
@@ -33,6 +34,7 @@ export const ali: Member = {
   isFrozen: false,
   lastVisitWasSingleSession: false,
   planEnded: false,
+  onFreePlan: false,
   plan: null,
 };
 

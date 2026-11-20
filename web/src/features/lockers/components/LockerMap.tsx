@@ -1,4 +1,4 @@
-import { Lock } from "lucide-react";
+import { Lock, Star } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { toPersianDigits } from "@/lib/format";
@@ -48,6 +48,9 @@ const doorSize = "w-(--door-size) shrink-0 aspect-square";
 
 /** Written on the tag of a door whose holder owes money. */
 const debtorLabel = "بدهکار";
+
+/** What the star on a door whose holder came in on a free plan stands for, on hover and read out. */
+const freePlanLabel = "پلن رایگان";
 
 /** The one-time pulse on a door that changed, in its new colour. */
 const changedRingClass: Record<LockerState, string> = {
@@ -113,7 +116,8 @@ interface LockerMapProps {
  *
  * The doors grow with the screen so the whole width is used, rise a little under the mouse, and
  * pulse once when a refresh changes them (§6 *The desk screen's look*). A holder who owes money
- * gets a red «بدهکار» tag on the door's top-right corner, and a thin bar along its bottom fills
+ * gets a red «بدهکار» tag on the door's top-right corner, one who came in on a free plan a blue
+ * star on its top-left corner (§4 *Free plan*), and a thin bar along its bottom fills
  * over three hours of the visit. A holder whose birthday is today gets a party on their door: a
  * turning ring of colours and falling confetti (§6 *The desk panel*).
  */
@@ -302,6 +306,8 @@ function LockerDoor({
   // Any money the holder owes, whatever it is for: a plan, هوازی or the cafe (BUSINESS_RULES.md §6);
   // for a guest, the visit's unpaid cafe (§7 *Guest visit*).
   const owes = holder !== null && Number(locker.holderDebt) > 0;
+  // The visit's plan is a free one (BUSINESS_RULES.md §4 *Free plan*, §6): information only.
+  const onFreePlan = holder !== null && locker.occupiedOnFreePlan;
   // The visit behind an occupied door, once the list of everyone inside has caught up with it.
   const stay = isHeld(state) ? stays?.get(locker.id) : undefined;
   const celebrates = birthday && holder !== null;
@@ -309,6 +315,7 @@ function LockerDoor({
     holder,
     celebrates ? birthdayLabel : null,
     owes ? debtorLabel : null,
+    onFreePlan ? freePlanLabel : null,
     stay?.isLong ? longStayLabel : null,
   ]
     .filter((part) => part !== null)
@@ -326,6 +333,7 @@ function LockerDoor({
       data-found={found ?? undefined}
       data-changed={changedRound !== null || undefined}
       data-birthday={celebrates || undefined}
+      data-free-plan={onFreePlan || undefined}
       onClick={() => onSelect(locker)}
       className={cn(
         doorSize,
@@ -355,6 +363,7 @@ function LockerDoor({
       )}
       {celebrates && <Celebration />}
       {owes && <DebtorTag />}
+      {onFreePlan && <FreePlanStar />}
       {stay !== undefined && <StayBar progress={stay} />}
       {/* Its own query container, so what is written inside follows the door's size, not the
           screen's. The door's size never follows what is written. A debtor's number and name
@@ -446,5 +455,22 @@ function DebtorTag() {
     >
       {debtorLabel}
     </span>
+  );
+}
+
+/**
+ * The free-plan mark (BUSINESS_RULES.md §6): a small filled star in the free-plan guest's blue, as
+ * on the members' list, in the door's top-left corner, the other end of the top edge from
+ * «بدهکار». A star and not the word, so the two fit side by side on a laptop's narrowest doors (the
+ * developer, 1405/08/29). It shrinks with the door (12px on a wide one, 8px at the smallest), so
+ * on a 1280px screen's 53px door it still clears «بدهکار». The zone is left to right, so `start` is
+ * the left; the door's label says «پلن رایگان» for it.
+ */
+function FreePlanStar() {
+  return (
+    <Star
+      aria-hidden
+      className="pointer-events-none absolute start-0.5 top-1 size-[clamp(0.5rem,calc(var(--door-size)*0.15),0.75rem)] fill-current text-guest"
+    />
   );
 }

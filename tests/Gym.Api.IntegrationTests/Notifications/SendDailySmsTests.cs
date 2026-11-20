@@ -303,6 +303,43 @@ public sealed class SendDailySmsTests(DatabaseFixture fixture) : DatabaseTestBas
             .ShouldBe([NotificationKind.SubscriptionExpiring, NotificationKind.LowSessions], ignoreOrder: true);
     }
 
+    [Fact]
+    public async Task Handle_FreePlanRunningOutWithFewSessions_SendsNeither()
+    {
+        // §4 Free plan (task 6.5.39): both messages invite a paid renewal.
+        await TurnOnBothSubscriptionKindsAsync();
+        var member = await AddMemberAsync();
+        var free = Subscription.CreateFreeMembership(member.Id, Sessions, "بستگان درجه یک", Today.AddDays(1 - PlanDays + 1)).Value;
+        for (var i = 0; i < Sessions - 1; i++)
+        {
+            free.ConsumeSession(Today).IsSuccess.ShouldBeTrue();
+        }
+
+        await AddSubscriptionAsync(free);
+        var sender = new ScriptedSmsSender();
+
+        await RunAsync(NotificationKind.SubscriptionExpiring, sender);
+        await RunAsync(NotificationKind.LowSessions, sender);
+
+        sender.Requests.ShouldBeEmpty();
+        (await NotificationsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_SubscriptionExpiring_FreePlanQueuedBehind_CountsAsRenewed()
+    {
+        // A free plan bought after a paid one is the member's next plan, as any queued plan is.
+        await TurnOnAsync(NotificationKind.SubscriptionExpiring, 3);
+        var member = await AddMemberAsync();
+        var paid = await AddPlanEndingInAsync(member, daysLeft: 2);
+        await AddSubscriptionAsync(Subscription.CreateFreeMembership(member.Id, Sessions, "بستگان درجه یک", paid.EndDate.AddDays(1)).Value);
+        var sender = new ScriptedSmsSender();
+
+        await RunAsync(NotificationKind.SubscriptionExpiring, sender);
+
+        sender.Requests.ShouldBeEmpty();
+    }
+
     // ---- Birthday ----
 
     [Fact]

@@ -26,6 +26,10 @@ namespace Gym.Application.Members.ListMembers;
 /// Only members with a plan frozen right now (BUSINESS_RULES.md §2, §4 <i>Freeze</i>), so the Owner
 /// sees how many are frozen. No tag on the rows. Combines with the other filters.
 /// </param>
+/// <param name="FreePlanOnly">
+/// Only members tagged «پلن رایگان» (BUSINESS_RULES.md §2, §4 <i>Free plan</i>,
+/// <see cref="MemberListRow.OnFreePlan"/>). Combines with the other filters.
+/// </param>
 public sealed record ListMembersQuery(
     string? Search = null,
     bool? IsActive = null,
@@ -33,5 +37,6 @@ public sealed record ListMembersQuery(
     bool SingleSessionOnly = false,
     bool PlanEndedOnly = false,
     bool FrozenOnly = false,
+    bool FreePlanOnly = false,
     int Page = 1,
     int PageSize = PagingRules.DefaultPageSize);

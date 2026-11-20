@@ -1993,6 +1993,80 @@ Done when: the desk types 31 and sees the friendly message, and nothing is sent.
 
 Release needs a migration (check constraints only; no row is changed on the server).
 
+### 6.5.39 A free plan, given by the Owner (پلن رایگان)
+Decided by the developer on 1405/08/28 (2026-11-19): a guest who is to be a trainer's student must
+be a member with sessions, so the Owner gives such a person a plan at price 0 with a reason, and
+it stays out of every figure about selling. BUSINESS_RULES.md §1, §4 *Free plan*, §6, §10, §12
+(*Free plans* is new) and §15 updated. Held out of the 2026-11-20 release (15.7l to 15.7o) by the
+developer; the same night they set down the two kinds of guest in §4 *Free plan*: the passing
+guest (a guest visit, no phone) and the free-plan guest (registered, for a running account or a
+trainer). The panel was closed (Phase 15); this reopens it at the
+Owner's request, on its own branch from `main`, so it is released on its own or with 16.4 and 16.9,
+as the developer chooses.
+
+- [x] **Domain.** `Subscription.CreateFreeMembership` (the §3 table, price 0, a reason of at most
+      500), `IsFree` and `FreeReason`; `Subscriptions.FreeReasonRequired` and
+      `Subscriptions.FreeReasonTooLong`; neither renewal SMS for a free plan (`SmsAudience`)
+- [x] **Database.** Columns `is_free` (false for every row before) and `free_reason`, and
+      `ck_subscriptions_free`: free ⇔ price 0, a reason, not a single visit; not free ⇒ no reason.
+      Migration `AddFreePlans`; no row is refused or changed
+- [x] **API.** `POST /api/members/{id}/subscriptions/free`, `OwnerOnly`; `GET
+      /api/reports/free-plans`, `OwnerOnly`; `isFree`/`freeReason` on the subscription, the sales
+      history row, the board row (`isFreePlan`) and the site's plan (`isFree`, no reason)
+- [x] **Left out** of new members, the renewal and conversion rates, plans today, the plans sold
+      (dashboard, daily report SMS, today's summary), the desk's «فرصت تمدید» and «نیاز به
+      اقدام»'s «رو به اتمام» and «رفته»; the welcome still goes
+- [x] **Web.** «پلن رایگان» on the profile for the Owner (with «جدید»), sessions and reason;
+      «رایگان» where the payment would be, with the reason, on the plan card, the subscription
+      history and the sales history; «پلن‌های رایگان» under the dashboard's «خلاصهٔ بازه»;
+      «رایگان» in the site app; «پلن رایگان» and «دلیل رایگان بودن» on the audit screen
+- [x] Tests (domain): the free plan's numbers, its reason, the renewal SMS rules, the welcome
+- [x] Tests (integration): Owner 201, Staff 403 (a site token 401 by `SchemeSeparationTests`); the
+      check constraint; queued behind a paid plan; renew sells a paid plan; check-in uses its
+      session; the welcome; every report and list it is left out of; the free plans list; the
+      migration keeps every row before as a paid plan
+- [x] Tests (frontend): the button for the Owner only, the reason required, «رایگان» shown, the
+      desk panel, the sales history, the dashboard and the site app
+- [x] The screens walked in a browser against a scratch database with the fake SMS sender:
+      given, checked in on, on the dashboard and in the sales history; at a phone's width too
+- [x] **From the locker box too** (asked by the developer, 1405/08/29, 2026-11-20; §4 *Free plan*,
+      §7): «پلن رایگان» beside «ورود تک‌جلسه‌ای» and «فروش اشتراک», for the Owner only, after
+      registering a person and after a check-in refused for having no usable plan, when a plan would
+      start today. Sessions and reason, then a confirmation, then the plan and the check-in in one
+      request: `CheckInSaleKind.FreeMembership` with `reason`; the handler refuses Staff
+      (`Subscriptions.FreeOwnerOnly`, 403) since check-in is both roles'. `FreePlanForm` now hands
+      its choice to the caller (the profile sells it, the box confirms it)
+- [x] **«پلن رایگان» tag and filter on the members' list** (asked by the developer, same night;
+      §2): in the guest's blue while the plan the «جلسات» column shows is a free one that has not
+      ended (`MemberListRow.OnFreePlan`, `onFreePlan` on the row, `FreePlanOnly` on the list,
+      `free=1` in the URL). On a phone the statuses and the five filters now take two lines
+- [x] Tests: check-in with a free plan (Owner 201 with one session used, Staff 403 and nothing
+      saved, no reason, too long, no sessions, a reason with a paid plan, queued behind a frozen
+      plan, the locker taken, no price set), its welcome; the tag (active, paid, expired, used up,
+      queued behind a paid one, a paid renewal queued behind it, frozen, cancelled) and the filter;
+      frontend: the box for the Owner (confirm, cancel, refused) and not for Staff, the tag and the
+      filter. Walked in a browser against a scratch database with the fake SMS, and at 360px/390px
+- [x] **No absence SMS and no welcome back on a free plan** (decided by the developer, 1405/08/29;
+      §4 *Free plan*, §10): `SmsAudience.IsAbsenceDue` refuses a free plan usable today (the board
+      «دیگر نمی‌آید» still lists them); `EarnsWelcomeBack` refuses a visit made on a free plan,
+      checked when it is asked for and again when it is sent. The SMS settings page says so. Tests:
+      domain (both rules), the absence run, the welcome back's queueing and sending
+- [x] **A star on the locker's door** (asked by the developer, 1405/08/29; §6): a small blue star
+      in the door's top-left corner, beside «بدهکار», while the visit holding it was made on a free
+      plan (`LockerResponse.OccupiedOnFreePlan`, read out as «پلن رایگان»). First the word
+      «رایگان»: measured, it ran into «بدهکار» on doors under ~72px (1366: 28px over), so the
+      developer chose the star; no legend line. Tests: the lockers list (free plan, paid plan, a
+      free locker); the door with the star and «بدهکار», its label. Walked against a scratch
+      database at 1920, 1366, 1280 and 390px, light and dark
+- [ ] **At release:** set `freePlanNewUntil` (`web/src/features/subscriptions/freePlan.ts`, now
+      2026-12-03; it times the profile's, the box's and the filter's «جدید») to a week after the
+      release night, then `./backup.sh run` before the migration
+
+Done when: the Owner gives a member 12 free sessions with a reason, the member checks in on them,
+and the dashboard counts the plan only under «پلن‌های رایگان».
+
+Release needs a migration (two columns and a check constraint; every row before stays a paid plan).
+
 #### Housekeeping before Phase 9 (2026-10-04)
 Phase 6.5 closed with a check of the whole repository, so the next task starts clean:
 - [x] Full suite on `6b3159e`: 1509 backend and 785 frontend tests green, `dotnet build` with zero

@@ -42,6 +42,11 @@ namespace Gym.Application.Members;
 /// (<see cref="ListMembers.MemberListRow.PlanEnded"/>), tagged «پلن تمام‌شده».
 /// Computed only by <see cref="ListMembers.ListMembersHandler"/>.
 /// </param>
+/// <param name="OnFreePlan">
+/// The plan the list shows is a free one that has not ended
+/// (<see cref="ListMembers.MemberListRow.OnFreePlan"/>), tagged «پلن رایگان» (BUSINESS_RULES.md §2,
+/// §4 <i>Free plan</i>). Computed only by <see cref="ListMembers.ListMembersHandler"/>.
+/// </param>
 /// <param name="Plan">
 /// The sessions of the plan the list shows a bar for
 /// (<see cref="Domain.Subscriptions.SubscriptionSchedule.CurrentPlan"/>), or <c>null</c> when the
@@ -68,7 +73,8 @@ public sealed record MemberResponse(
     bool LastVisitWasSingleSession = false,
     bool PlanEnded = false,
     MemberPlanSessions? Plan = null,
-    MemberSiteAccount? SiteAccount = null)
+    MemberSiteAccount? SiteAccount = null,
+    bool OnFreePlan = false)
 {
     /// <summary>
     /// The same mapping as <see cref="From"/>, as an expression EF Core translates to SQL, so a

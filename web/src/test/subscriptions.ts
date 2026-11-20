@@ -18,10 +18,26 @@ export const activeSubscription: Subscription = {
   cancelledAt: null,
   cancellationReason: null,
   isSingleSession: false,
+  isFree: false,
+  freeReason: null,
   version: 1,
   createdAt: "2026-09-01T06:30:00Z",
   netPaid: 400000,
   paymentStatus: "Partial",
+};
+
+/**
+ * A plan the Owner gave free (BUSINESS_RULES.md §4 *Free plan*, task 6.5.39): price 0, so paid
+ * from the start, with the reason it was given.
+ */
+export const freeSubscription: Subscription = {
+  ...activeSubscription,
+  id: "0199a000-0000-7000-8000-0000000000c9",
+  price: 0,
+  netPaid: 0,
+  paymentStatus: "Paid",
+  isFree: true,
+  freeReason: "بستگان درجه یک",
 };
 
 /**

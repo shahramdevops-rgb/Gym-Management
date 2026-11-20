@@ -43,6 +43,7 @@ import {
   cancelledRenewal,
   expiredPaidSubscription,
   expiredUnpaidSubscription,
+  freeSubscription,
   queuedRenewal,
   subscriptionsPage,
 } from "@/test/subscriptions";
@@ -398,6 +399,81 @@ describe("MemberProfilePage", () => {
     expect(screen.getByRole("button", { name: /^فریز / })).toBeEnabled();
     // Not merely disabled: a row shows only the actions that are possible on it (task 4.7).
     expect(screen.queryByRole("button", { name: /^رفع فریز / })).not.toBeInTheDocument();
+  });
+
+  // ---- Free plan (BUSINESS_RULES.md §4 Free plan, task 6.5.39) ----
+
+  it("FreePlan_StaffUser_SeesNoButton", async () => {
+    mockApi({
+      ...signedInHandlers(staffUser),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([activeSubscription]),
+    });
+
+    renderApp(`/members/${reza.id}`, { session: session() });
+
+    await screen.findByRole("button", { name: "فروش اشتراک" });
+    expect(screen.queryByRole("button", { name: /پلن رایگان/ })).not.toBeInTheDocument();
+  });
+
+  it("FreePlan_Owner_SendsTheSessionsAndTheReasonAndSaysWhenItRuns", async () => {
+    const api = mockApi({
+      ...signedInHandlers(owner),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([]),
+      [`POST /api/members/${reza.id}/subscriptions/free`]: () => json(201, freeSubscription),
+    });
+    renderApp(`/members/${reza.id}`, { session: session() });
+
+    // «جدید» beside it is hidden from screen readers: the button's name stays «پلن رایگان».
+    fireEvent.click(await screen.findByRole("button", { name: "پلن رایگان" }));
+    fireEvent.change(screen.getByLabelText("تعداد جلسات"), { target: { value: "۱۲" } });
+    expect(screen.getByLabelText("تعداد روز")).toHaveValue("۴۵");
+    expect(screen.getByText("رایگان")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("دلیل رایگان بودن"), {
+      target: { value: "بستگان درجه یک" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "ثبت پلن رایگان" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      `پلن رایگان ثبت شد و از همین امروز تا ${formatDate(freeSubscription.endDate)} فعال است.`,
+    );
+    const given = api.requestsTo("POST", `/api/members/${reza.id}/subscriptions/free`);
+    expect(given).toHaveLength(1);
+    expect(await given[0]!.clone().json()).toEqual({ sessionCount: 12, reason: "بستگان درجه یک" });
+  });
+
+  it("FreePlan_NoReason_IsRefusedBeforeAnythingIsSent", async () => {
+    const api = mockApi({
+      ...signedInHandlers(owner),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([]),
+    });
+    renderApp(`/members/${reza.id}`, { session: session() });
+
+    fireEvent.click(await screen.findByRole("button", { name: "پلن رایگان" }));
+    fireEvent.change(screen.getByLabelText("تعداد جلسات"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت پلن رایگان" }));
+
+    expect(await screen.findByText("بنویسید چرا این پلن رایگان داده می‌شود.")).toBeInTheDocument();
+    expect(api.requestsTo("POST", `/api/members/${reza.id}/subscriptions/free`)).toHaveLength(0);
+  });
+
+  it("FreePlan_Held_ShowsFreeAndItsReasonWhereThePaymentWouldBe", async () => {
+    mockApi({
+      ...signedInHandlers(staffUser),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([freeSubscription]),
+    });
+
+    renderApp(`/members/${reza.id}`, { session: session() });
+
+    // On the current plan's card and on its row in the history.
+    await waitFor(() => expect(screen.getAllByText("رایگان")).toHaveLength(2));
+    expect(screen.getAllByText("بستگان درجه یک").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/۰ تومان از ۰ تومان/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^ثبت پرداخت برای/ })).not.toBeInTheDocument();
   });
 
   it("Subscription_Renew_AsksForConfirmationThenCallsTheApiAndShowsSuccess", async () => {

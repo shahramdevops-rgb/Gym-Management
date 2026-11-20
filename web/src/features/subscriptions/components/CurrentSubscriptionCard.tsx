@@ -1,22 +1,34 @@
 import { IdCard } from "lucide-react";
 import { useState } from "react";
 
+import { NewBadge } from "@/components/NewBadge";
 import { EmptyState, LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { hasRole, useCurrentUser } from "@/features/auth/api";
 import { PaymentStatusBadge } from "@/features/payments/components/PaymentStatusBadge";
 import { toneButton } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 
-import { useCurrentSubscription } from "../api";
+import { useCurrentSubscription, useSellFreeSubscription, type Subscription } from "../api";
+import { freePlanNewUntil } from "../freePlan";
 import { planLabel } from "../planLabel";
 import { AssignSubscriptionForm } from "./AssignSubscriptionForm";
+import { FreePlanBadge } from "./FreePlanBadge";
+import { FreePlanForm } from "./FreePlanForm";
 import { RenewSubscriptionForm } from "./RenewSubscriptionForm";
 import { SubscriptionStatusBadge } from "./SubscriptionStatusBadge";
 
-type Panel = "assign" | "renew" | null;
+type Panel = "assign" | "renew" | "free" | null;
+
+/** What the Owner reads once a free plan is given: from today, or after the plan before it. */
+function freePlanGivenText(plan: Subscription): string {
+  return plan.status === "Upcoming"
+    ? `پلن رایگان ثبت شد؛ بعد از پایان پلن فعلی شروع می‌شود (فعلاً از ${formatDate(plan.startDate)}) و ${formatNumber(Number(plan.durationDays))} روز اعتبار دارد.`
+    : `پلن رایگان ثبت شد و از همین امروز تا ${formatDate(plan.endDate)} فعال است.`;
+}
 
 interface Notice {
   kind: "success" | "destructive";
@@ -34,6 +46,10 @@ interface Notice {
  */
 export function CurrentSubscriptionCard({ memberId }: { memberId: string }) {
   const subscription = useCurrentSubscription(memberId);
+  const currentUser = useCurrentUser();
+  // Only the Owner gives a free plan (BUSINESS_RULES.md §1); the API refuses Staff as well.
+  const isOwner = hasRole(currentUser.data, "Owner");
+  const sellFree = useSellFreeSubscription();
   const [panel, setPanel] = useState<Panel>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -109,12 +125,20 @@ export function CurrentSubscriptionCard({ memberId }: { memberId: string }) {
             <dd>{formatNumber(Number(current.remainingSessions))}</dd>
 
             <dt className="text-muted-foreground">وضعیت پرداخت</dt>
-            <dd className="flex flex-wrap items-center gap-2">
-              <PaymentStatusBadge status={current.paymentStatus} />
-              <span className="text-muted-foreground">
-                {formatMoney(current.netPaid)} از {formatMoney(current.price)}
-              </span>
-            </dd>
+            {current.isFree ? (
+              // A free plan has nothing to pay (§4 Free plan): its reason instead of «۰ از ۰».
+              <dd className="flex flex-wrap items-center gap-2">
+                <FreePlanBadge />
+                <span className="text-muted-foreground">{current.freeReason}</span>
+              </dd>
+            ) : (
+              <dd className="flex flex-wrap items-center gap-2">
+                <PaymentStatusBadge status={current.paymentStatus} />
+                <span className="text-muted-foreground">
+                  {formatMoney(current.netPaid)} از {formatMoney(current.price)}
+                </span>
+              </dd>
+            )}
           </dl>
         )}
 
@@ -136,8 +160,24 @@ export function CurrentSubscriptionCard({ memberId }: { memberId: string }) {
           >
             تمدید
           </Button>
+          {isOwner && (
+            <Button size="sm" variant="outline" onClick={() => togglePanel("free")}>
+              پلن رایگان
+              <NewBadge until={freePlanNewUntil} />
+            </Button>
+          )}
         </div>
 
+        {panel === "free" && (
+          <FreePlanForm
+            submitLabel="ثبت پلن رایگان"
+            onSubmit={async (choice) => {
+              const plan = await sellFree.mutateAsync({ memberId, ...choice });
+              done(freePlanGivenText(plan));
+            }}
+            onCancel={() => setPanel(null)}
+          />
+        )}
         {panel === "assign" && (
           <AssignSubscriptionForm
             memberId={memberId}

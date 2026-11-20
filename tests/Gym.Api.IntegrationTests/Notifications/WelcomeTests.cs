@@ -128,6 +128,25 @@ public sealed class WelcomeTests(DatabaseFixture fixture) : DatabaseTestBase(fix
     }
 
     [Fact]
+    public async Task CheckIn_WithAFirstFreePlanGiven_AsksForTheWelcomeAfterTheVisitIsSaved()
+    {
+        // §4 Free plan: the welcome goes as for any first plan, given at the locker as on the profile.
+        await TurnOnAsync();
+        var (client, token) = await OwnerClientAsync();
+        var member = await AddMemberAsync("سارا محمدی");
+        var scheduler = Scheduler();
+
+        using var response = await SendAsync(
+            client, token, HttpMethod.Post, $"/api/members/{member.Id}/attendance/check-in",
+            new { lockerId = TestLockers.IdOf(3), sale = new { kind = "FreeMembership", sessionCount = 10, reason = "بستگان درجه یک" } });
+        response.IsSuccessStatusCode.ShouldBeTrue();
+
+        var plan = (await PlansAsync(member.Id)).ShouldHaveSingleItem();
+        plan.IsFree.ShouldBeTrue();
+        scheduler.Asked.ShouldHaveSingleItem().SubscriptionId.ShouldBe(plan.Id);
+    }
+
+    [Fact]
     public async Task CheckIn_WithASingleVisitSold_AsksForNothing()
     {
         await TurnOnAsync();

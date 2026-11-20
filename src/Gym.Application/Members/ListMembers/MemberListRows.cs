@@ -24,6 +24,9 @@ public sealed class MemberListRow
 
     /// <summary>Tagged «پلن تمام‌شده».</summary>
     public bool PlanEnded { get; init; }
+
+    /// <summary>Tagged «پلن رایگان»: the plan the list shows is a free one that has not ended.</summary>
+    public bool OnFreePlan { get; init; }
 }
 
 /// <summary>Builds <see cref="MemberListRow"/>s from the members a query has already narrowed.</summary>
@@ -88,6 +91,20 @@ public static class MemberListRows
                     .OrderByDescending(subscription => subscription.EndDate)
                     .Select(subscription => (DateOnly?)subscription.EndDate)
                     .FirstOrDefault(),
+                // «پلن رایگان» (§2, §4 Free plan): the first of the live plans, by start, is free. A live
+                // plan is the same as HasLivePlan's; the first of them is the active or frozen one,
+                // which start today or earlier, else the next queued one: the plan the «جلسات»
+                // column shows (SubscriptionSchedule.CurrentPlan), while it has not ended.
+                OnFreePlan = db.Subscriptions
+                    .Where(subscription => subscription.MemberId == member.Id
+                        && subscription.CancelledAt == null
+                        && !subscription.IsSingleSession
+                        && (subscription.FrozenSince != null
+                            || (subscription.EndDate >= today && subscription.UsedSessions < subscription.TotalSessions)))
+                    .OrderBy(subscription => subscription.StartDate)
+                    .Select(subscription => subscription.IsFree)
+                    .FirstOrDefault(),
+
                 LastPlanHadSessionsLeft = db.Subscriptions
                     .Where(subscription => subscription.MemberId == member.Id
                         && subscription.CancelledAt == null
@@ -101,6 +118,7 @@ public static class MemberListRows
                 row.Member,
                 row.LastCheckInAt,
                 row.SingleVisitOn,
+                row.OnFreePlan,
 
                 // A deactivated member has been let go, so nobody is chasing their renewal (§9).
                 Ended = row.Member.IsActive && row.HadPlan && !row.HasLivePlan,
@@ -117,6 +135,7 @@ public static class MemberListRows
                 LastCheckInAt = row.LastCheckInAt,
                 LastVisitWasSingleSession = row.SingleVisitOn != null && !(row.Ended && row.EndedAfterSingleVisit),
                 PlanEnded = row.Ended && (row.SingleVisitOn == null || row.EndedAfterSingleVisit),
+                OnFreePlan = row.OnFreePlan,
             });
     }
 }

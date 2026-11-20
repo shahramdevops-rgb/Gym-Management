@@ -3904,9 +3904,18 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("end_date");
 
+                    b.Property<string>("FreeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("free_reason");
+
                     b.Property<DateOnly?>("FrozenSince")
                         .HasColumnType("date")
                         .HasColumnName("frozen_since");
+
+                    b.Property<bool>("IsFree")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_free");
 
                     b.Property<bool>("IsSingleSession")
                         .HasColumnType("boolean")
@@ -3967,6 +3976,8 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_subscriptions_dates", "end_date >= start_date");
 
                             t.HasCheckConstraint("ck_subscriptions_duration_days_for_sessions", "is_single_session OR duration_days = CASE WHEN total_sessions <= 10 THEN 30 WHEN total_sessions <= 20 THEN 45 WHEN total_sessions <= 30 THEN 70 END");
+
+                            t.HasCheckConstraint("ck_subscriptions_free", "(is_free AND price = 0 AND NOT is_single_session AND free_reason IS NOT NULL AND btrim(free_reason) <> '') OR (NOT is_free AND free_reason IS NULL)");
 
                             t.HasCheckConstraint("ck_subscriptions_price_not_negative", "price >= 0");
 

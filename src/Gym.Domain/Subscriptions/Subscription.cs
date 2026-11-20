@@ -27,6 +27,9 @@ public sealed class Subscription : Entity
 {
     public const int CancellationReasonMaxLength = 500;
 
+    /// <summary>BUSINESS_RULES.md §4 <i>Free plan</i>: the Owner's reason, as long as a cancel reason.</summary>
+    public const int FreeReasonMaxLength = 500;
+
     /// <summary>BUSINESS_RULES.md §3: a plan has at least 5 sessions.</summary>
     public const int MinSessionCount = 5;
 
@@ -93,6 +96,16 @@ public sealed class Subscription : Entity
     /// from the numbers.
     /// </summary>
     public bool IsSingleSession { get; private set; }
+
+    /// <summary>
+    /// Given free by the Owner (BUSINESS_RULES.md §4 <i>Free plan</i>, task 6.5.39): price 0, and
+    /// left out of every report figure about selling and every reminder to renew. Stored, not
+    /// derived from a price of 0: a plan sold while the session price was 0 is still a sale.
+    /// </summary>
+    public bool IsFree { get; private set; }
+
+    /// <summary>Why the Owner gave it free; set exactly when <see cref="IsFree"/> is.</summary>
+    public string? FreeReason { get; private set; }
 
     /// <summary>Postgres <c>xmin</c> (configured in task 4.2): two check-ins cannot both use the last session.</summary>
     public uint Version { get; private set; }
@@ -161,6 +174,47 @@ public sealed class Subscription : Entity
             StartDate = startDate,
             // Inclusive end: a 30-day plan starting on the 1st ends on the 30th, not the 31st.
             EndDate = startDate.AddDays(durationDays.Value - 1),
+        };
+    }
+
+    /// <summary>
+    /// Gives a member a plan of <paramref name="sessionCount"/> sessions for free (BUSINESS_RULES.md
+    /// §4 <i>Free plan</i>, task 6.5.39): the days the §3 table gives them, price 0, and the Owner's
+    /// reason. It reads no price list, so it can be given while the session price is not set. Who may
+    /// give it (the Owner) is the endpoint's question.
+    /// </summary>
+    public static Result<Subscription> CreateFreeMembership(
+        Guid memberId, int sessionCount, string reason, DateOnly startDate)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+
+        var durationDays = DurationDaysFor(sessionCount);
+        if (durationDays.IsFailure)
+        {
+            return Result.Failure<Subscription>(durationDays.Error);
+        }
+
+        var cleanReason = reason.Trim();
+        if (cleanReason.Length == 0)
+        {
+            return Result.Failure<Subscription>(SubscriptionErrors.FreeReasonRequired);
+        }
+
+        if (cleanReason.Length > FreeReasonMaxLength)
+        {
+            return Result.Failure<Subscription>(SubscriptionErrors.FreeReasonTooLong);
+        }
+
+        return new Subscription
+        {
+            MemberId = memberId,
+            Price = 0m,
+            DurationDays = durationDays.Value,
+            TotalSessions = sessionCount,
+            StartDate = startDate,
+            EndDate = startDate.AddDays(durationDays.Value - 1),
+            IsFree = true,
+            FreeReason = cleanReason,
         };
     }
 

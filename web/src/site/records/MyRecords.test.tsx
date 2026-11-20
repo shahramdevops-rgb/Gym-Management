@@ -88,6 +88,17 @@ describe("MyPlanCard", () => {
     expect(card.queryByText(/پرداخت شده است/)).not.toBeInTheDocument();
   });
 
+  it("MyPlan_FreePlan_SaysFreeAndNeverWhy", async () => {
+    // §15 (6.5.39): «رایگان» where the plan shows what is paid; the Owner's reason is not sent.
+    const free = { ...plan, price: 0, netPaid: 0, paymentStatus: "Paid", isFree: true };
+    renderHome({ "GET /api/site/me/plan": () => json(200, { current: free, next: null }) });
+
+    const card = await cardOf("اشتراک من");
+    expect(await card.findByText("رایگان")).toBeInTheDocument();
+    expect(card.queryByText("پرداخت‌شده")).not.toBeInTheDocument();
+    expect(card.queryByText(/پرداخت شده است/)).not.toBeInTheDocument();
+  });
+
   it("MyPlan_None_SaysSo", async () => {
     renderHome({});
 

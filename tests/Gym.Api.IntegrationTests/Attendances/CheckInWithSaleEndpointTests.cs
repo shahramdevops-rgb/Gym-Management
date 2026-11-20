@@ -6,6 +6,8 @@ using Gym.Api.IntegrationTests.Auth;
 using Gym.Api.IntegrationTests.Infrastructure;
 using Gym.Application.Attendances;
 using Gym.Application.Common;
+using Gym.Application.Common.Paging;
+using Gym.Application.Lockers;
 using Gym.Domain.Members;
 using Gym.Domain.Subscriptions;
 using Gym.Infrastructure.Identity;
@@ -26,6 +28,7 @@ public sealed class CheckInWithSaleEndpointTests(DatabaseFixture fixture) : Data
 {
     private const decimal SessionPrice = 75_000m;
     private const decimal SingleVisitPrice = 150_000m;
+    private const string FreeReason = "بستگان درجه یک";
 
     private static int _phoneSuffix;
 
@@ -285,10 +288,179 @@ public sealed class CheckInWithSaleEndpointTests(DatabaseFixture fixture) : Data
         (await StoredSubscriptionsAsync(member.Id)).ShouldHaveSingleItem();
     }
 
+    // ---- A free plan (§4 Free plan, roadmap 6.5.39) ----
+
+    [Fact]
+    public async Task CheckIn_FreePlanByTheOwnerForAMemberWithNoSubscription_GivesItFromTodayAndChecksInWithThatLocker()
+    {
+        var (client, token) = await OwnerClientAsync();
+        await SetPricesAsync();
+        var member = await AddMemberAsync();
+
+        using var response = await CheckInAsync(client, token, member.Id, lockerNumber: 12, FreeSale(sessions: 12));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var attendance = await ReadAsync(response);
+        attendance.LockerId.ShouldBe(TestLockers.IdOf(12));
+        var given = (await StoredSubscriptionsAsync(member.Id)).ShouldHaveSingleItem();
+        attendance.SubscriptionId.ShouldBe(given.Id);
+        given.IsFree.ShouldBeTrue();
+        given.FreeReason.ShouldBe(FreeReason);
+        given.Price.ShouldBe(0m);
+        given.StartDate.ShouldBe(Today());
+        given.DurationDays.ShouldBe(45); // 12 sessions give 45 days (§3)
+        given.TotalSessions.ShouldBe(12);
+        given.UsedSessions.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ListLockers_HolderOnAFreePlan_IsMarkedOnTheMap()
+    {
+        // §6: the door of a member who came in on a free plan carries «رایگان»; a paid plan's does not.
+        var (client, token) = await OwnerClientAsync();
+        await SetPricesAsync();
+        var onFreePlan = await AddMemberAsync();
+        var onPaidPlan = await AddMemberAsync();
+        (await CheckInAsync(client, token, onFreePlan.Id, lockerNumber: 12, FreeSale(sessions: 12)))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await CheckInAsync(client, token, onPaidPlan.Id, lockerNumber: 13, PlanSale(sessions: 12)))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        using var response = await SendAsync(client, token, HttpMethod.Get, $"/api/lockers?pageSize={PagingRules.MaxPageSize}");
+
+        var lockers = (await response.Content.ReadFromJsonAsync<PagedResponse<LockerResponse>>(TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        lockers.Items.Single(locker => locker.Number == 12).OccupiedOnFreePlan.ShouldBeTrue();
+        lockers.Items.Single(locker => locker.Number == 13).OccupiedOnFreePlan.ShouldBeFalse();
+        lockers.Items.Single(locker => locker.Number == 14).OccupiedOnFreePlan.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task CheckIn_FreePlanByStaff_Returns403AndGivesNothing()
+    {
+        // §4 Free plan: only the Owner gives one, though check-in itself is both roles' work.
+        var (client, token) = await StaffClientAsync();
+        var member = await AddMemberAsync();
+
+        using var response = await CheckInAsync(client, token, member.Id, lockerNumber: 12, FreeSale(sessions: 12));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await response.ReadErrorCodeAsync()).ShouldBe("Subscriptions.FreeOwnerOnly");
+        (await StoredSubscriptionsAsync(member.Id)).ShouldBeEmpty();
+        (await StoredAttendanceCountAsync(member.Id)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task CheckIn_FreePlanWhileTheSessionPriceIsNotSet_StillGivesIt()
+    {
+        // A free plan reads no price (§4 Free plan), so the locker box gives it before any price is set.
+        var (client, token) = await OwnerClientAsync();
+        var member = await AddMemberAsync();
+
+        using var response = await CheckInAsync(client, token, member.Id, lockerNumber: 2, FreeSale(sessions: 8));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await StoredSubscriptionsAsync(member.Id)).ShouldHaveSingleItem().IsFree.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task CheckIn_FreePlanWithNoReason_Returns400ReasonRequired(string? reason)
+    {
+        var (client, token) = await OwnerClientAsync();
+        var member = await AddMemberAsync();
+
+        using var response = await CheckInAsync(
+            client, token, member.Id, lockerNumber: 2, new { kind = "FreeMembership", sessionCount = 12, reason });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await FieldErrorCodeAsync(response, "reason")).ShouldBe("Subscriptions.FreeReasonRequired");
+        (await StoredSubscriptionsAsync(member.Id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task CheckIn_FreePlanReasonTooLong_Returns400ReasonTooLong()
+    {
+        var (client, token) = await OwnerClientAsync();
+
+        using var response = await CheckInAsync(
+            client, token, (await AddMemberAsync()).Id, lockerNumber: 2,
+            new { kind = "FreeMembership", sessionCount = 12, reason = new string('ا', Subscription.FreeReasonMaxLength + 1) });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await FieldErrorCodeAsync(response, "reason")).ShouldBe("Subscriptions.FreeReasonTooLong");
+    }
+
+    [Fact]
+    public async Task CheckIn_FreePlanWithNoSessions_Returns400SessionCountTooLow()
+    {
+        var (client, token) = await OwnerClientAsync();
+
+        using var response = await CheckInAsync(
+            client, token, (await AddMemberAsync()).Id, lockerNumber: 2, new { kind = "FreeMembership", reason = FreeReason });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await FieldErrorCodeAsync(response, "sessionCount")).ShouldBe("Subscriptions.SessionCountTooLow");
+    }
+
+    [Fact]
+    public async Task CheckIn_ReasonSentWithAPaidPlan_Returns400SaleInvalid()
+    {
+        // A reason belongs to a free plan: sent with a paid one, the caller has mixed the two up.
+        var (client, token) = await OwnerClientAsync();
+        await SetPricesAsync();
+        var member = await AddMemberAsync();
+
+        using var response = await CheckInAsync(
+            client, token, member.Id, lockerNumber: 2, new { kind = "Membership", sessionCount = 12, reason = FreeReason });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await FieldErrorCodeAsync(response, "sale")).ShouldBe("Attendance.SaleInvalid");
+        (await StoredSubscriptionsAsync(member.Id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task CheckIn_FreePlanQueuedBehindAFrozenMembership_Returns422AndGivesNothing()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var member = await AddMemberAsync();
+        var today = Today();
+        await InsertSubscriptionAsync(member.Id, today.AddDays(-5), today.AddDays(24), frozenSince: today.AddDays(-1));
+
+        using var response = await CheckInAsync(client, token, member.Id, lockerNumber: 1, FreeSale(sessions: 12));
+
+        // As for a paid plan: it would start after the frozen one, so the member still cannot come
+        // in today, and the free plan goes back with the refused check-in.
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await StoredSubscriptionsAsync(member.Id)).ShouldHaveSingleItem().IsFree.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task CheckIn_FreePlanButTheLockerIsTaken_Returns409AndGivesNothing()
+    {
+        var (client, token) = await OwnerClientAsync();
+        var holder = await AddMemberAsync();
+        using (var first = await CheckInAsync(client, token, holder.Id, lockerNumber: 7, FreeSale(sessions: 8)))
+        {
+            first.StatusCode.ShouldBe(HttpStatusCode.Created);
+        }
+
+        var member = await AddMemberAsync();
+
+        using var response = await CheckInAsync(client, token, member.Id, lockerNumber: 7, FreeSale(sessions: 12));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await response.ReadErrorCodeAsync()).ShouldBe("Attendance.LockerTaken");
+        (await StoredSubscriptionsAsync(member.Id)).ShouldBeEmpty();
+    }
+
     // ---- Helpers ----
 
     private static object PlanSale(int sessions) =>
         new { kind = "Membership", sessionCount = sessions };
+
+    private static object FreeSale(int sessions) =>
+        new { kind = "FreeMembership", sessionCount = sessions, reason = FreeReason };
 
     private static object SingleVisitSale() => new { kind = "SingleVisit" };
 
@@ -301,6 +473,22 @@ public sealed class CheckInWithSaleEndpointTests(DatabaseFixture fixture) : Data
         var client = Fixture.CreateClient();
 
         return (client, await client.LoginForAccessTokenAsync("staff", TestUsers.Password));
+    }
+
+    private async Task<(HttpClient Client, string Token)> OwnerClientAsync()
+    {
+        await TestUsers.CreateWithOwnPasswordAsync(Fixture, userName: "owner", role: Roles.Owner);
+        var client = Fixture.CreateClient();
+
+        return (client, await client.LoginForAccessTokenAsync("owner", TestUsers.Password));
+    }
+
+    private async Task<int> StoredAttendanceCountAsync(Guid memberId)
+    {
+        await using var scope = Fixture.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Attendances
+            .CountAsync(a => a.MemberId == memberId, TestContext.Current.CancellationToken);
     }
 
     private DateOnly Today()

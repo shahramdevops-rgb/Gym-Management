@@ -3,6 +3,7 @@ using Gym.Api.Filters;
 using Gym.Application.Reports.GetAbsenceSmsEffect;
 using Gym.Application.Reports.GetAttendanceReport;
 using Gym.Application.Reports.GetFinancialReport;
+using Gym.Application.Reports.GetFreePlans;
 using Gym.Application.Reports.GetMembersReport;
 using Gym.Application.Reports.GetNeedsAttention;
 using Gym.Application.Reports.GetReceivables;
@@ -89,6 +90,18 @@ public static class ReportsEndpoints
             .AddEndpointFilter<ValidationFilter<GetMembersReportQuery>>()
             .WithName("GetMembersReport")
             .Produces<MembersReportResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        // The free plans given in the range (§12 Free plans, task 6.5.39): left out of every figure
+        // above, so listed on their own.
+        reports.MapGet("/free-plans", async (
+                [AsParameters] GetFreePlansQuery query,
+                GetFreePlansHandler handler,
+                CancellationToken ct) =>
+                    Results.Ok(await handler.Handle(query, ct)))
+            .AddEndpointFilter<ValidationFilter<GetFreePlansQuery>>()
+            .WithName("GetFreePlans")
+            .Produces<FreePlansResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
         reports.MapGet("/absence-sms", async (

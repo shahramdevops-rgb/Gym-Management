@@ -172,6 +172,8 @@ export const planSale: HistorySale = {
   memberFullName: reza.fullName,
   guestName: null,
   plan: { durationDays: 30, totalSessions: 12, isSingleSession: false },
+  isFreePlan: false,
+  freeReason: null,
   description: null,
   quantity: null,
   cafeItems: null,

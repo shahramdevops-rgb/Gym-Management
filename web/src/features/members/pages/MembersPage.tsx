@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { paths } from "@/app/paths";
+import { NewBadge } from "@/components/NewBadge";
 import { PageHero } from "@/components/PageHero";
 import { EmptyState, LoadingState } from "@/components/States";
 import { Pager } from "@/components/Pager";
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useDeskDialog } from "@/features/attendance/components/useDeskDialog";
+import { freePlanNewUntil } from "@/features/subscriptions/freePlan";
 import { choiceClass, filterEdge, toneAction } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { toPersianDigits } from "@/lib/format";
@@ -46,20 +48,23 @@ function statusFromParams(params: URLSearchParams): StatusFilter {
  * Filters that each narrow the list on their own and combine with the status and with each other
  * (BUSINESS_RULES.md §2). Each is kept in the URL as `<param>=1`.
  */
-type Toggle = "debtorsOnly" | "singleSessionOnly" | "planEndedOnly" | "frozenOnly";
+type Toggle = "debtorsOnly" | "singleSessionOnly" | "planEndedOnly" | "frozenOnly" | "freePlanOnly";
 
-const toggles: { value: Toggle; param: string; label: string }[] = [
+/** `newUntil`: the filter carries «جدید» until that day (`NewBadge`). */
+const toggles: { value: Toggle; param: string; label: string; newUntil?: string }[] = [
   { value: "debtorsOnly", param: "debt", label: "بدهکار" },
   { value: "singleSessionOnly", param: "single", label: "تک‌جلسه" },
   { value: "planEndedOnly", param: "ended", label: "پلن تمام‌شده" },
   { value: "frozenOnly", param: "frozen", label: "فریز" },
+  { value: "freePlanOnly", param: "free", label: "پلن رایگان", newUntil: freePlanNewUntil },
 ];
 
 /**
- * A filter button on a phone: small enough that all seven share one line (13.1b; tightened for
- * «فریز», 1405/08/12, measured at 360px).
+ * A filter button on a phone: small (13.1b). The statuses take one line and the five filters the
+ * line under it since «پلن رایگان» made eight, which no longer fit one line at 360px (asked by the
+ * developer, 1405/08/29); before, all seven shared one line, tightened for «فریز» (1405/08/12).
  */
-const phoneChoice = "max-lg:h-7 max-lg:px-0.5 max-lg:text-[0.7rem]";
+const phoneChoice = "max-lg:h-7 max-lg:px-1 max-lg:text-xs";
 
 type ToggleState = Record<Toggle, boolean>;
 
@@ -69,6 +74,7 @@ function togglesFromParams(params: URLSearchParams): ToggleState {
     singleSessionOnly: params.get("single") === "1",
     planEndedOnly: params.get("ended") === "1",
     frozenOnly: params.get("frozen") === "1",
+    freePlanOnly: params.get("free") === "1",
   };
 }
 
@@ -82,6 +88,9 @@ function emptyToggleMessage(on: ToggleState): string | null {
   }
   if (on.frozenOnly) {
     return "عضوی با پلن فریز نیست.";
+  }
+  if (on.freePlanOnly) {
+    return "عضوی با پلن رایگان نیست.";
   }
   if (on.debtorsOnly) {
     return "عضو بدهکاری نیست.";
@@ -102,7 +111,7 @@ function emptyToggleMessage(on: ToggleState): string | null {
  * the link all return to the same list. The box updates the URL once typing pauses, and the query
  * reads the URL.
  *
- * «بدهکار», «تک‌جلسه», «پلن تمام‌شده» and «فریز» are toggles rather than more statuses, so they combine
+ * «بدهکار», «تک‌جلسه», «پلن تمام‌شده», «فریز» and «پلن رایگان» are toggles rather than more statuses, so they combine
  * with the status and with each other: inactive members who still owe is a list the desk chases.
  * The API filters before paging (roadmap 6.5.20, 6.5.34).
  */
@@ -136,6 +145,7 @@ export function MembersPage() {
     singleSessionOnly: on.singleSessionOnly || undefined,
     planEndedOnly: on.planEndedOnly || undefined,
     frozenOnly: on.frozenOnly || undefined,
+    freePlanOnly: on.freePlanOnly || undefined,
     page,
   });
 
@@ -268,9 +278,9 @@ export function MembersPage() {
               </span>
             )}
           </CardTitle>
-          {/* On a phone, every filter on one line under the title (asked by the developer, 13.1b):
-              smaller and closer together. */}
-          <div className="flex flex-wrap items-center gap-2 max-lg:flex-nowrap max-lg:gap-0.5">
+          {/* On a phone, under the title, smaller and closer together (asked by the developer,
+              13.1b): the statuses on one line and the filters on the next (1405/08/29). */}
+          <div className="flex flex-wrap items-center gap-2 max-lg:flex-col max-lg:items-start max-lg:gap-1">
             <div role="group" aria-label="وضعیت عضویت" className="flex gap-1 max-lg:gap-px">
               {filters.map((filter) => (
                 <Button
@@ -285,7 +295,7 @@ export function MembersPage() {
                 </Button>
               ))}
             </div>
-            <span className="h-5 w-px bg-border" aria-hidden />
+            <span className="h-5 w-px bg-border max-lg:hidden" aria-hidden />
             <div
               role="group"
               aria-label="فیلترها"
@@ -301,6 +311,7 @@ export function MembersPage() {
                   onClick={() => show({ toggles: { [toggle.value]: !on[toggle.value] } })}
                 >
                   {toggle.label}
+                  {toggle.newUntil !== undefined && <NewBadge until={toggle.newUntil} />}
                 </Button>
               ))}
             </div>

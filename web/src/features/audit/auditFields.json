@@ -151,6 +151,8 @@
     "UsedSessions": { "label": "جلسات استفاده‌شده" },
     "TotalFrozenDays": { "label": "روزهای فریز" },
     "IsSingleSession": { "label": "تک‌جلسه‌ای" },
+    "IsFree": { "label": "پلن رایگان" },
+    "FreeReason": { "label": "دلیل رایگان بودن" },
     "IsCarriedOver": { "label": "منتقل‌شده از کارت کاغذی" },
     "PaperCarryOverLastDay": { "label": "آخرین روز انتقال کارت کاغذی" },
 

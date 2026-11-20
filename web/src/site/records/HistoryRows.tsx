@@ -119,9 +119,16 @@ export function PlanRow({ plan }: { plan: SitePlan }) {
           {Number(plan.totalFrozenDays) > 0 && (
             <p>{toPersianDigits(plan.totalFrozenDays)} روز فریز</p>
           )}
+          {/* A free plan (§4 Free plan) owed nothing and was never paid for: «رایگان», not «۰ از ۰». */}
           <p className="mt-1 flex flex-wrap items-center gap-1.5">
-            <PaymentStatusTag status={plan.paymentStatus} />
-            {formatMoney(plan.netPaid)} از {formatMoney(plan.price)}
+            {plan.isFree ? (
+              <Badge variant="secondary">رایگان</Badge>
+            ) : (
+              <>
+                <PaymentStatusTag status={plan.paymentStatus} />
+                {formatMoney(plan.netPaid)} از {formatMoney(plan.price)}
+              </>
+            )}
           </p>
         </>
       }

@@ -149,6 +149,7 @@ Decided with the developer, 1405/07/04, task 11.6 (ADR 0004). A plain per-accoun
 | Lockers: see the map, see who had a locker today, take one out of service, bring it back in, move a visit to another locker (§6, §7) | ✅ | ✅ |
 | Lockers screen: the desk panel, today by hour, the locker usage map (§6; counts only, no money) | ✅ | ✅ |
 | Freeze, unfreeze, cancel subscriptions (a check-in by either role still ends a freeze, §4 *Freeze*) | ✅ | ❌ |
+| Give a free plan (پلن رایگان, §4 *Free plan*) | ✅ | ❌ |
 | Voids (outside the cafe), and the refunds they write (§5) | ✅ | ❌ |
 | Gym service charges: record, change the amount, void (§7 *Gym services*) | ✅ | ✅ |
 | Cafe: products, categories, orders, and cancelling an order (§8) | ✅ | ✅ |
@@ -207,7 +208,16 @@ signing out) and «وضعیت سیستم» (the server's health, open to anyone)
     now (§4 *Freeze*: frozen and not cancelled), so the count beside the list's title says how many
     are frozen. No tag on the rows (the status column was removed, above). It combines with the
     status, the search and the other filters like they do. On a phone the seven filter buttons
-    still share one line.
+    still shared one line, until the eighth (below).
+  - **«پلن رایگان» tag and filter** (asked by the developer, 1405/08/29, 2026-11-20, roadmap
+    6.5.39): in the guest's blue, on a member while their plan is a free one (§4 *Free plan*): the
+    plan the «جلسات» column shows (below) is free and has not ended, so it is the active one, the
+    frozen one or the next queued one. It goes when that plan ends, and «پلن تمام‌شده» then follows
+    its own rule as for anyone; a paid plan after it is a paid member's. A free plan queued behind a
+    paid one carries no tag until it is the plan shown. The filter lists exactly those members
+    and combines like the others. Eight no longer fit one line at a phone's 360px, so on a phone the
+    statuses take one line and the five filters the line under it (asked by the developer,
+    1405/08/29); the computer's screen keeps them on one line.
   - **«پلن تمام‌شده» tag:** the member's plan is over, by its dates (`Expired`) or its sessions (`Exhausted`), and they have no active, frozen or queued plan after it. Single visits are not plans: one bought after the plan ended does not clear the tag, and a member who only ever bought single visits never gets it. Deactivated members never get it (the gym has let them go, as in §9 *Needs attention*).
   - **«جلسات» column:** the sessions bar of the «داخل باشگاه» board (§7: used of total, marked at 3 or fewer left) for the member's plan: the active one, else the frozen one, else the soonest queued one, else the one that ended last. Nothing for a member with no plan.
 - Deactivating an inactive member, or reactivating an active one, succeeds and changes nothing.
@@ -217,7 +227,7 @@ signing out) and «وضعیت سیستم» (the server's health, open to anyone)
   - Deactivating asks for no confirmation: nothing is deleted, and reactivating undoes it in one click.
   - After a new member is saved, their profile opens.
   - Phone numbers are shown in the local format with Persian digits (`۰۹۱۲ ۱۲۳ ۴۵۶۷`); the API stores and returns E.164.
-  - On a phone (roadmap 13.1b, decided by the developer, 1405/07/20 (2026-10-12)): the search sits beside the title «اعضا», with «عضو جدید» on the line under them, and the six filters («همه / فعال / غیرفعال» and «بدهکار / تک‌جلسه / پلن تمام‌شده») share one line, smaller. Each member is a card (as every list is on a phone, 13.1b): the name and its tags, then a line each for mobile, sessions and debt; no debt line for a member who owes nothing. The computer's screen is not changed by it.
+  - On a phone (roadmap 13.1b, decided by the developer, 1405/07/20 (2026-10-12)): the search sits beside the title «اعضا», with «عضو جدید» on the line under them, and the six filters («همه / فعال / غیرفعال» and «بدهکار / تک‌جلسه / پلن تمام‌شده») share one line, smaller (two lines since «پلن رایگان», above). Each member is a card (as every list is on a phone, 13.1b): the name and its tags, then a line each for mobile, sessions and debt; no debt line for a member who owes nothing. The computer's screen is not changed by it.
 
 ---
 
@@ -355,6 +365,79 @@ visit, and it must never move, delay or shorten what the member already bought.
   friends would need ten member records — and every member needs a unique Iranian mobile (§2). The group
   case is recorded under "Future — Group visits" in the roadmap, with why it needs more than a
   subscription.
+
+### Free plan (پلن رایگان)
+
+Decided by the developer, 1405/08/28 (2026-11-19). Roadmap 6.5.39. For someone the gym lets in for
+free for a while, like the first-degree relatives a guest visit is for (§7 *Guest visit*), who must
+still be a member: someone who checks in on their own sessions and can be a trainer's student
+(§15). A guest visit is a name on one visit and can be neither.
+
+**Two kinds of guest** (the developer, 1405/08/29, 2026-11-20):
+- **The passing guest** (§7 *Guest visit*): someone who may come once and never again. No phone
+  number is taken and nothing is registered: a name on one visit.
+- **The free-plan guest** (this section): someone who comes for free for a while but has to be
+  managed. Some keep a running account at the desk (حساب دفتری) and some train with a trainer;
+  both need a member's account (a guest visit has no account and leaves no debt behind, §7), so
+  this guest gives a phone number, is registered as a member and is given a free plan. Their
+  visits, what they owe and their trainer are then on one profile, which is why the developer
+  prefers it.
+
+- **A free plan is an ordinary membership plan at price 0**, marked free (`IsFree`), with the
+  reason it was given: 5 to 30 sessions for the days the §3 table gives them, starting today or
+  queued behind what the member holds (above). There is no free single visit.
+- **Only the Owner gives it** (decided by the developer), from the member's profile («پلن
+  رایگان») or from the locker box (below). The API refuses Staff (403) in both places, and Staff
+  never see either button.
+- **From the locker box too** (decided by the developer, 1405/08/29, 2026-11-20; replaces "the
+  locker box's sale at check-in does not offer it"): «پلن رایگان» sits beside «ورود تک‌جلسه‌ای» and
+  «فروش اشتراک» wherever the box sells (§7 *Confirming at the front desk*): after registering a
+  person, and after a check-in refused for having no usable plan. So the free-plan guest is
+  registered, given the plan and let in from the locker they stand at. It asks for the sessions
+  and the reason, as on the profile, then asks to confirm («آیا از دادن پلن رایگان … و ثبت ورود
+  با کمد شماره … مطمئن هستید؟»), and the plan and the check-in are one transaction, like any sale
+  in the box: the visit uses a session of it, and when the member still cannot come in nothing is
+  given. It is offered only where the plan form is, when a new plan would start today.
+- **The reason is required** (decided by the developer), at most 500 characters, like a cancel
+  reason (`Subscriptions.FreeReasonRequired`, `Subscriptions.FreeReasonTooLong`), e.g. «بستگان
+  درجه یک». It stays on the plan and the audit log has it. The member never sees it: the site
+  shows only «رایگان» (§15 *The member's own records*).
+- **It needs no price**: it is given even while the session price is not set (§3 *Prices*).
+- **Everything else is an ordinary plan.** A check-in uses its sessions; freeze, unfreeze and
+  cancel work as for any plan (Owner only, §1), and cancelling it gives nothing back, since nothing
+  was paid. Its member owes nothing for it: a plan at price 0 is `Paid` (§4 *Payment status*). A
+  trainer, the site app and every desk screen treat the member as any member.
+- **Renew sells a paid plan.** Renew always sells at today's session price (*Selling* above), so
+  renewing after a free plan sells the same sessions, paid: that is how the member becomes an
+  ordinary member. Another free plan is given again by the Owner with «پلن رایگان».
+- **SMS** (decided by the developer):
+  - The welcome goes as for any first plan (§10 *The welcome*).
+  - The receipt never goes: nothing was paid (§10 *The subscription receipt*).
+  - **Neither renewal reminder goes**, «اشتراک رو به اتمام» (`SubscriptionExpiring`) nor «جلسات
+    کم» (`LowSessions`), §10 *The four kinds*: both invite a paid renewal.
+  - **Neither the absence SMS nor the welcome back goes** (decided by the developer, 1405/08/29,
+    2026-11-20; replaces "they go as for anyone holding a plan"): no absence SMS while the plan
+    usable today is a free one, and no welcome back for a visit made on a free plan (§10 *The
+    absence SMS*, *The welcome back*).
+  - The birthday and the broadcasts go as for anyone holding a plan.
+- **No reminder to renew it anywhere** (decided by the developer): not the desk's «فرصت تمدید»
+  (§6 *The desk panel*), not «نیاز به اقدام»'s «رو به اتمام، تمدید نشده» or «رفته در ۳۰ روز
+  گذشته» (§12). A free plan queued behind a paid one is the member's next plan, as any queued plan
+  is, so the paid one is not reminded either. «نیامده» (a member with a usable plan who stopped
+  coming) is about coming, not renewing, and lists a free plan's member like anyone.
+- **Out of every report figure about plans** (decided by the developer), and counted on its own
+  instead (§12 *Free plans*): new members, the renewal rate, the single visit to plan conversion
+  rate, plans today and the plans sold (the dashboard's «دریافتی پلن», the daily report's and
+  today's summary's «پلن»). The money figures do not change: it has no money. Its member's visits
+  are members' visits and count in attendance like any others.
+  - **A member is new on the day of their first paid plan** (decided by the developer), even when
+    a free plan came before it.
+- **Shown as free:** «رایگان» and its reason on the profile's current plan card and subscription
+  history, and in the sales history, where it stays under «فروش پلن» at 0, paid (§12 *Sales in the
+  history*).
+- **The database holds it too:** columns `is_free` and `free_reason`, and a check constraint: a free
+  plan has price 0, a reason and is not a single visit; a plan that is not free has no reason. The
+  plans sold before 6.5.39 are paid plans (`is_free` false) and none of them changes.
 
 ### Freeze
 - Only `Active` subscriptions can be frozen. A frozen subscription is not used while it is frozen.
@@ -557,6 +640,15 @@ Rewritten as decided by the Owner, 1405/07/05 (2026-09-27). Roadmap 6.5.5. This 
   the same label while anything bought on their visit is unpaid, a cafe order, a هوازی or a sale
   (§7 *Guest visit*); for a guest it is
   not only information, because the guest cannot check out until it is paid.
+- **A holder on a free plan is marked on the map** (asked by the developer, 1405/08/29): a small
+  filled star in blue, the free-plan guest's colour as on the members' list (§2), in the door's
+  top-left corner, the other end of the top edge from «بدهکار», whenever the visit holding the
+  locker was made on a free plan (§4 *Free plan*), a cardio-only or birthday visit on one included.
+  A star, not the word «رایگان» (the developer's choice): the word and «بدهکار» did not fit side by
+  side on a laptop's narrow doors. The hover and a screen reader say «پلن رایگان». Information
+  only, like «بدهکار», and the two may stand on one door: a free-plan member can still owe the
+  cafe. No line in the legend above the map (the developer: not needed). A reserve place carries
+  no star, as it carries no «بدهکار».
 - A locker cannot be marked out of service while occupied. A locker that breaks while someone
   holds it: move that visit to another locker first (§7 *Moving to another locker*), then take
   the empty one out of service.
@@ -631,7 +723,8 @@ the wall outside the changing room (the top zone is five cabinets wide; the zone
   never listed, for the same reason the board leaves it unmarked. **A member who has already bought
   the next subscription** (a queued one, §4 `Upcoming`, not cancelled) is not listed: they have
   renewed, and listing them would only invite selling it to them again. The board itself is not
-  changed by this and still marks them.
+  changed by this and still marks them. **A free plan (§4 *Free plan*) is not listed either**
+  (decided by the developer, 1405/08/28): nobody is told to renew one. The board still marks it.
 - Each entry shows the name, the locker number (or «رزرو» for a reserve place), and, for a renewal,
   what is running out: «۲ جلسه مانده», «۳ روز مانده», or «امروز تمام می‌شود». Entries are in the
   order the members came in, like the board.
@@ -840,7 +933,8 @@ Decided with the developer, 1405/07/04. Where check-in happens changed with the 
   Choosing them shows an error in the box and sends nothing (*Check-in*: no open attendance; the API
   refuses it anyway with `Attendance.AlreadyCheckedIn`).
 - Everything the member search screen offered for check-in before moves into that box: registering a person who is not
-  found, and selling when the member has nothing usable (§4) — a single visit or a plan.
+  found, and selling when the member has nothing usable (§4) — a single visit or a plan, and for
+  the Owner a free plan (§4 *Free plan*, since 1405/08/29).
 - **What is sold in that box is sold with the check-in** (decided by the Owner, 1405/07/06, roadmap
   6.5.7). The sale and the check-in are one transaction, with the locker the desk clicked, so the
   locker is chosen once. A subscription sold at the locker always comes with that locker: when the
@@ -956,7 +1050,9 @@ looked like a broken locker to the next shift, was never freed at midnight, and 
 locker's history.
 - **Who it is for:** people the gym lets in for free, such as the first-degree relatives of the
   gym's people. They take a key and hold a locker, but they have no plan, pay nothing for the gym and
-  are not registered.
+  are not registered. This is the passing guest; a guest who keeps a running account (حساب دفتری)
+  or trains with a trainer is registered and given a free plan instead (§4 *Free plan*, *Two kinds
+  of guest*).
 - **A guest visit is an attendance with no member and no subscription**, only the guest's **full
   name**. The name is required, with the same length limit and normalization as a member's name
   (§2, §13). No phone number is asked, no member record is created, no session is consumed and
@@ -1376,7 +1472,9 @@ sent that the Owner did not choose, and the same message is never paid for twice
   member's SMS, the broadcast included, except the debt reminder, *The debt reminder*); **a member
   who has already bought the next subscription** (a queued one, §4 `Upcoming`, not cancelled) never
   gets one, since they have renewed and the message would only cost money. If that queued one is
-  cancelled later, the member counts as not renewed again, and the next run may send it.
+  cancelled later, the member counts as not renewed again, and the next run may send it. **A free
+  plan (§4 *Free plan*) never gets either** (decided by the developer, 1405/08/28): both invite a
+  paid renewal. A free plan queued behind a paid one counts as the next subscription, as above.
 - **Birthday (`Birthday`)**, to the member: *N days* before the member's birthday by the **Jalali**
   month and day, the same day the desk celebrates (§6 *The desk panel*: someone born on 30 Esfand has
   their birthday on 29 Esfand in a year without it), telling them that **on their birthday the gym
@@ -1424,7 +1522,8 @@ the four above (roadmap 10.7 to 10.13).
   - **ورود**: the members' check-ins of the day, by the moment they began, cancelled ones left out,
     cardio-only visits counted, guests left out (§12 *Attendance*, §7).
   - **پلن** and **تک‌جلسه**: the membership plans and the single visits sold that day, by the day of
-    the sale, cancelled ones left out, each counted on its own.
+    the sale, cancelled ones left out, each counted on its own. Free plans (§4 *Free plan*) are
+    left out of «پلن» (decided by the developer, 1405/08/28): a free plan is not a sale.
   - **دریافتی**: the dashboard's «دریافتی» for the day (§12 *Financial report*): every payment
     taken that day less every refund given, old debts included, **without فروشگاه, آنالیز and
     متفرقه**. Then cash, card and bank transfer, each on its own line; **the cash line is left out on
@@ -1474,11 +1573,15 @@ Decided with the developer on 1405/07/27 (2026-10-19), task 10.10.
 - **One SMS to the member (`Welcome`) when their first membership plan is sold**, paid or not: it is
   about joining, not about money. The **first plan** is the one sold while the member has no other
   membership plan that is not cancelled, the same test as «عضو جدید» on the dashboard (§12 *New
-  members*). A single visit never gets one, and single visits bought before do not count as plans.
+  members*), except that a free plan counts here and not there (below). A single visit never gets
+  one, and single visits bought before do not count as plans.
 - **Every way of selling a plan counts**: assign, renew (a member whose only plans were cancelled can
   renew into a first plan), and a plan sold with a check-in (§7 *Confirming at the front desk*).
 - **Its price does not matter**: a plan is priced by its sessions (§3), and one that came out at 0
   (the session price set to 0) is still a member's first plan.
+  - **A free plan (§4 *Free plan*) is a first plan too** (decided by the developer, 1405/08/28):
+    the welcome goes with it, and the member's first paid plan later is not their first and gets
+    none, though it makes them a new member on the dashboard (§12 *Operational reports*).
 - **Members who hold plans already never get it**: their next plan is not their first. A member
   moved over from the paper notebook whose first plan in the system is sold now gets it like anyone
   new (decided with the developer); the text says nothing that would be wrong for them.
@@ -1542,6 +1645,10 @@ Decided with the developer on 1405/07/27 (2026-10-19), task 10.12.
   `Active` (not a single visit, not cancelled, not frozen, started and not ended, sessions left).
   A deactivated member, a frozen plan, a plan bought for later that has not started, and a plan
   used up or ended get none: the same members as «دیگر نمی‌آید» on «نیاز به اقدام» (§12).
+  - **Not a free plan** (§4 *Free plan*, decided by the developer 1405/08/29): a member whose plan
+    usable today is free gets none, though the board still lists them («دیگر نمی‌آید» is about
+    coming, not about the SMS). Their absence is counted as anyone's, so once a paid plan is the
+    usable one the SMS follows its rules again.
 - **The days count as on «نیاز به اقدام»**: from the gym's day of the member's last visit, or from
   the plan's start when the member has not come since it started, so a member who bought a plan
   and never came is counted from its start. A cancelled check-in is not a visit; a cardio-only one
@@ -1573,6 +1680,10 @@ Decided with the developer on 1405/08/04 (2026-10-26), task 10.20.
   §10 *Sending*), the same messages as §12 *The absence SMS's effect*. One that failed, whose fate is
   not known, or that is still waiting never earns a welcome back. One whose delivery is not reported
   yet does.
+- **Not on a free plan** (§4 *Free plan*, decided by the developer 1405/08/29): a check-in made on a
+  free plan (the plan the visit used, or held for a cardio-only one) earns none, even after an
+  absence SMS sent while the member was on a paid plan; that visit is still the first after it, so
+  the next one earns none either. A cardio-only visit with no plan is not on a free plan.
 - **The first visit after it, however late** (the developer, 1405/08/04): the first check-in after
   the moment the absence SMS was sent (a resend's moment, for one the Owner sent again), with no
   window of days. A cancelled check-in is not a visit, a cardio-only one is, as for the absence SMS.
@@ -1590,7 +1701,7 @@ Decided with the developer on 1405/08/04 (2026-10-26), task 10.20.
 - **Only while it is on**: a check-in asks for it only when all SMS and this kind are on at that
   moment. Turning it on later sends nothing for visits made before.
 - **Checked again when it is sent**: nothing goes if all SMS or this kind has been turned off since,
-  the check-in was cancelled, another visit is now the first after the absence SMS (a check-in
+  the visit is on a free plan, the check-in was cancelled, another visit is now the first after the absence SMS (a check-in
   cancelled and then made again: the new one asks for its own), or the member was deactivated.
 - **Once per absence**, enforced by a unique index on the member and the day the absence counted
   from (the same day the absence SMS carries); a job made twice sends nothing twice.
@@ -1961,6 +2072,8 @@ dashboard (9.3).
     and voided ones left out, the rule «فروش» below follows (decided with the developer,
     1405/07/13). The count does not follow the money: a plan sold before the range and paid in it
     is money of the range, not a sale of it. A cafe order is one sale, however many items it holds.
+    A free plan (§4 *Free plan*) is not counted among the membership plans sold (decided by the
+    developer, 1405/08/28); its amount is 0, so no figure of money changes.
   - **By method**: card, bank transfer, cash. The cash net is what the drawer should hold for the
     range (صندوق).
   - **By staff member**: who took the payment or gave the refund (`ReceivedByUserId`), with
@@ -2026,6 +2139,11 @@ dashboard (9.3), beside the money above.
   in the gym's time zone, at most 366 days.
 - **"Plan" means a membership plan.** A single visit (تک‌جلسه‌ای, §4) is one day for one visit: it
   is never counted as an active plan, never runs out, is never renewed and makes nobody a member.
+- **"Plan" means a paid plan too** (decided by the developer, 1405/08/28): a free plan (§4 *Free
+  plan*) is in none of the figures below, and has its own list (*Free plans* below). It is not an
+  active plan today; it is neither a plan that ended nor the plan that renewed one; it is neither a
+  plan sold before a single visit nor the plan that visit became; and it makes nobody a new member,
+  whose day is that of their first paid plan.
 - **Attendance** (per range): members' check-ins by the moment they began, in the gym's time zone.
   Cancelled check-ins and guests are left out (§7 *Guest visit*); a cardio-only visit counts (§7
   *Cardio-only visit*). The total, the total of the range before it (the same length, ending the day
@@ -2068,6 +2186,20 @@ dashboard (9.3), beside the money above.
 - Renewal and new members come day by day; the dashboard adds the days up into Jalali months. The
   server keeps to Gregorian dates (§13).
 
+### Free plans (پلن‌های رایگان)
+
+Decided by the developer, 1405/08/28 (2026-11-19). Roadmap 6.5.39. The free plans (§4 *Free plan*)
+are left out of every figure above, and shown here on their own.
+
+- **Owner only**, like every report, for the dashboard's range.
+- **Which plans:** the free plans given in the range, by the day they were given («تاریخ فروش»,
+  §4), cancelled ones left out. Newest first.
+- **Each row:** the member (opening their profile) and their mobile, the sessions used of the
+  total, the plan's last day and status, and the reason.
+- **Its count** is the number of rows, «۳ پلن».
+- **On the dashboard:** one list under «خلاصهٔ بازه», there even when the range has none («در این
+  بازه پلن رایگانی داده نشده است.»), so the Owner knows where to look.
+
 ### Needs attention (نیاز به اقدام)
 
 Decided with the developer, 1405/07/12 (2026-10-04). Roadmap 9.2. Who the Owner should call today;
@@ -2080,10 +2212,13 @@ no range. One member can be on more than one list.
   fewer** (none left included: the sessions are used up before the end date) **or ending within 5
   days**, and no plan bought after it (§4 `Upcoming`, not cancelled). The board's thresholds (decided
   with the developer, 1405/07/12, instead of "ending this week"), for every member rather than only
-  those inside (§6 *The desk panel*). The soonest end first.
+  those inside (§6 *The desk panel*). The soonest end first. A free plan (§4 *Free plan*) running out
+  is not listed; a free plan bought after a paid one counts as a plan bought after it (decided by
+  the developer, 1405/08/28).
 - **Left in the last 30 days:** a member whose latest plan ended between 30 days ago and yesterday,
   with nothing after it. A member with a frozen plan is away on purpose and is not listed. The
-  latest first.
+  latest first. A member whose latest plan was a free one is not listed (decided by the developer,
+  1405/08/28); a free plan after a paid one is something after it.
 - **Stopped coming:** a member with a plan usable today (§4 `Active`) and **no visit for 10 days or
   more** (decided with the developer, 1405/07/12). The days count from the last visit, or from the
   plan's start when the member has not come since it started: a plan bought three days ago is not a
@@ -2216,7 +2351,9 @@ on one page.
   شد»): plans sold matter more to the Owner than new members (asked by the developer, 1405/07/13).
   The bar's length stays the money received.
 - **New members** are explained on the page as "members whose first membership plan was sold in
-  this range" (this month, on the monthly chart), the rule of *Operational reports* above.
+  this range" (this month, on the monthly chart), the rule of *Operational reports* above; since
+  6.5.39 "first paid membership plan" («اولین پلن پولی»), free plans being left out.
+- **«پلن‌های رایگان»** (6.5.39): the list of *Free plans* above, under «خلاصهٔ بازه».
 
 ### Today's summary (خلاصهٔ امروز)
 
@@ -2238,7 +2375,7 @@ Owner's phone, instead of a home-screen widget, which a web app cannot have.
   - **«دریافتی امروز»**: the dashboard's «دریافتی» for today (§12 *Financial report*): old debts
     included, refunds taken off, without فروشگاه, آنالیز and متفرقه. One figure, without the methods.
   - **«پلن»** and **«تک‌جلسه»**: the membership plans and the single visits sold today, cancelled
-    ones left out.
+    ones left out, and free plans left out of «پلن» (§4 *Free plan*), as in the daily report.
 - **No comparison** with another day: today so far has no fair "before" to set against it.
 - **When it is fresh** (decided by the developer, over every 15 seconds): the figures are asked when
   the page opens, when the phone comes back to it (unlocked, or back from another app) and when the
@@ -2306,6 +2443,7 @@ with its totals (roadmap 6.5.32, *Totals in the history* below); reports and cha
   `OrderedOn`. Newest first, by the moment it was recorded.
 - **Paid or not** (a three-way choice on every sales section: همه / پرداخت شده / پرداخت نشده):
   - «پرداخت شده»: net paid (payments − refunds) covers the amount. A free plan (`Price = 0`) is paid.
+    One given free (§4 *Free plan*, 6.5.39) is marked «رایگان», with its reason under it.
   - «پرداخت نشده»: anything still owed, a partial payment included.
   - A cancelled subscription or cafe order and a voided charge are in neither: they owe nothing and
     were never fully a sale. They are listed under «همه», marked with their reason, never hidden.
@@ -2783,6 +2921,9 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
   profile, which the staff write for themselves; and on a cancelled or voided row, who did it and
   the reason written: the member sees the row marked cancelled, refunded or voided, not the staff's
   words.
+- **A free plan (§4 *Free plan*) reads «رایگان»** where a plan shows what is paid of it, and the
+  Owner's reason for it is left out like the staff's words above. *Proposed by Claude with
+  6.5.39 (1405/08/28), following the rule above.*
 - **A member deactivated at the desk sees only the notice** (*Signing up and signing in*), not
   these records.
 

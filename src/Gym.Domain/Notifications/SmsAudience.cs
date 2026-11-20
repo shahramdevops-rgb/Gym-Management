@@ -26,22 +26,29 @@ public static class SmsAudience
 {
     /// <summary>
     /// An active subscription (not frozen, not queued, not used up) ending within
-    /// <paramref name="daysBefore"/> days, today included. A single visit never gets one.
+    /// <paramref name="daysBefore"/> days, today included. A single visit never gets one, nor a free
+    /// plan: the message invites a paid renewal (§4 <i>Free plan</i>, task 6.5.39).
     /// </summary>
     public static bool IsRunningOut(Subscription subscription, DateOnly today, int daysBefore)
     {
         ArgumentNullException.ThrowIfNull(subscription);
 
         return IsActivePlan(subscription, today)
+            && !subscription.IsFree
             && subscription.EndDate.DayNumber - today.DayNumber <= daysBefore;
     }
 
-    /// <summary>An active subscription with at most <paramref name="threshold"/> sessions left. A single visit never gets one.</summary>
+    /// <summary>
+    /// An active subscription with at most <paramref name="threshold"/> sessions left. A single visit
+    /// never gets one, nor a free plan, for the same reason as <see cref="IsRunningOut"/>.
+    /// </summary>
     public static bool HasFewSessionsLeft(Subscription subscription, DateOnly today, int threshold)
     {
         ArgumentNullException.ThrowIfNull(subscription);
 
-        return IsActivePlan(subscription, today) && subscription.RemainingSessions <= threshold;
+        return IsActivePlan(subscription, today)
+            && !subscription.IsFree
+            && subscription.RemainingSessions <= threshold;
     }
 
     /// <summary>
@@ -205,7 +212,8 @@ public static class SmsAudience
     /// Whether a member earns the absence SMS today (§10 <i>The absence SMS</i>, task 10.12): their
     /// plan is usable today (§4 <c>Active</c>: not a single visit, not frozen, not queued, not used
     /// up), they have been away at least <paramref name="daysAway"/> days (<see cref="Absence"/>),
-    /// and this absence has had no SMS yet. Whether the member is active is the run's question.
+    /// and this absence has had no SMS yet. Whether the member is active is the run's question. A free
+    /// plan never earns one (§4 <i>Free plan</i>, decided by the developer 1405/08/29).
     /// </summary>
     /// <remarks>
     /// "Once per absence": an absence is named by the day it counts from. A visit, or a newer plan the
@@ -222,6 +230,7 @@ public static class SmsAudience
         var since = Absence.Since(lastVisitOn, plan.StartDate);
 
         return IsActivePlan(plan, today)
+            && !plan.IsFree
             && today.DayNumber - since.DayNumber >= daysAway
             && (lastAbsentSince is not { } last || since > last);
     }
@@ -270,16 +279,22 @@ public static class SmsAudience
     /// The moment of the member's first check-in after <paramref name="absenceSentAt"/> that is not
     /// cancelled (cardio-only counts); <c>null</c> for none.
     /// </param>
+    /// <param name="visitOnFreePlan">
+    /// Whether the check-in was made on a free plan (§4 <i>Free plan</i>): then it earns none (decided by
+    /// the developer 1405/08/29), though it is still the first visit after the absence SMS.
+    /// </param>
     public static bool EarnsWelcomeBack(
         NotificationStatus absenceStatus,
         SmsDelivery? absenceDelivery,
         DateTimeOffset? absenceSentAt,
         DateTimeOffset visitAt,
         bool visitCancelled,
-        DateTimeOffset? firstVisitSinceAt) =>
+        DateTimeOffset? firstVisitSinceAt,
+        bool visitOnFreePlan) =>
         AbsenceSmsEffect.Counts(absenceStatus, absenceDelivery)
         && absenceSentAt is { } sentAt
         && !visitCancelled
+        && !visitOnFreePlan
         && visitAt > sentAt
         && firstVisitSinceAt == visitAt;
 

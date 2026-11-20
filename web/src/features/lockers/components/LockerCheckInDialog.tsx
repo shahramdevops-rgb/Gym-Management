@@ -25,9 +25,11 @@ import { SaleAtCheckInOffer } from "@/features/attendance/components/SaleAtCheck
 import { VisitSummary } from "@/features/attendance/components/VisitSummary";
 import { cardioOnlyLabel, guestLabel } from "@/features/attendance/holder";
 import { canSellPlanForToday, isMissingSubscription } from "@/features/attendance/saleAtCheckIn";
+import { hasRole, useCurrentUser } from "@/features/auth/api";
 import { useCreateMember, useMemberList, type Member } from "@/features/members/api";
 import { useCurrentSubscription } from "@/features/subscriptions/api";
 import type { PlanChoice } from "@/features/subscriptions/components/PlanForm";
+import type { FreePlanChoice } from "@/features/subscriptions/freePlan";
 import { MemberForm } from "@/features/members/components/MemberForm";
 import { searchMinLength } from "@/features/members/schemas";
 import { memberDraftFromSearch } from "@/features/members/searchDraft";
@@ -60,8 +62,9 @@ export type CheckInPlace = { kind: "locker"; locker: Locker } | { kind: "reserve
 /**
  * What was sold with the check-in, if anything, or that it was a cardio-only visit, which sells
  * nothing and consumes no session (BUSINESS_RULES.md §7 *Cardio-only visit*); it names the result.
+ * A free plan is given, not sold, but goes the same way (BUSINESS_RULES.md §4 *Free plan*).
  */
-type Sold = "nothing" | "singleVisit" | "plan" | "cardioOnly";
+type Sold = "nothing" | "singleVisit" | "plan" | "freePlan" | "cardioOnly";
 
 type NeedsSubscription = {
   kind: "needsSubscription";
@@ -84,6 +87,12 @@ type Step =
    * goes back to where it was chosen: the confirm step, or the offer after a refusal.
    */
   | { kind: "confirmCardioOnly"; member: DeskMember; back: "confirm" | NeedsSubscription }
+  /**
+   * «پلن رایگان» (BUSINESS_RULES.md §4 *Free plan*), asked again before anything is sent, as the
+   * developer asked: the sessions and the reason are chosen, then confirmed. «انصراف» goes back to
+   * the offer it was chosen from.
+   */
+  | { kind: "confirmFreePlan"; member: DeskMember; choice: FreePlanChoice; back: NeedsSubscription }
   | { kind: "checkedIn"; member: DeskMember; attendance: Attendance; sold: Sold }
   | NeedsSubscription
   | { kind: "failed"; reason: string }
@@ -94,6 +103,7 @@ const checkedInTitle: Record<Sold, string> = {
   nothing: "ورود ثبت شد",
   singleVisit: "ورود تک‌جلسه‌ای ثبت شد",
   plan: "اشتراک فروخته شد و ورود ثبت شد",
+  freePlan: "پلن رایگان داده شد و ورود ثبت شد",
   cardioOnly: "ورود فقط هوازی ثبت شد",
 };
 
@@ -124,6 +134,10 @@ interface LockerCheckInDialogProps {
  * sale when an ordinary check-in is refused or a member was just registered: someone with no plan,
  * or one that ran out, who only wants the treadmill comes in without buying anything.
  *
+ * The Owner is also offered «پلن رایگان» beside the sale (BUSINESS_RULES.md §4 *Free plan*, task
+ * 6.5.39): the free-plan guest is registered, given the plan and let in from this one box. It is
+ * confirmed before it is sent, and given with the check-in in one request, like a sale.
+ *
  * For a locker (not a reserve place), the box also shows who had it today, before a member is
  * chosen (BUSINESS_RULES.md §6 *Who had a locker today*).
  *
@@ -138,6 +152,9 @@ export function LockerCheckInDialog({ place, onClose }: LockerCheckInDialogProps
   const guestCheckIn = useGuestCheckIn();
   const cardioOnlyCheckIn = useCardioOnlyCheckIn();
   const createMember = useCreateMember();
+  // Only the Owner gives a free plan (BUSINESS_RULES.md §4 *Free plan*); the API refuses Staff too.
+  const currentUser = useCurrentUser();
+  const isOwner = hasRole(currentUser.data, "Owner");
   const setOutOfService = useSetLockerOutOfService();
   const [outOfServiceError, setOutOfServiceError] = useState<string | null>(null);
   const busy =
@@ -202,6 +219,19 @@ export function LockerCheckInDialog({ place, onClose }: LockerCheckInDialogProps
       sale: { kind: "Membership", ...plan },
     });
     setStep({ kind: "checkedIn", member, attendance, sold: "plan" });
+  }
+
+  async function giveFreePlan(member: DeskMember, choice: FreePlanChoice) {
+    try {
+      const attendance = await checkIn.mutateAsync({
+        memberId: member.id,
+        lockerId,
+        sale: { kind: "FreeMembership", ...choice },
+      });
+      setStep({ kind: "checkedIn", member, attendance, sold: "freePlan" });
+    } catch (problem) {
+      setStep({ kind: "failed", reason: `${member.fullName}: ${errorMessage(problem)}` });
+    }
   }
 
   /** A rejection is left to the name form, which shows it under the field or above its button. */
@@ -407,6 +437,36 @@ export function LockerCheckInDialog({ place, onClose }: LockerCheckInDialogProps
           </>
         )}
 
+        {step.kind === "confirmFreePlan" && (
+          <>
+            <DialogHeader>
+              <DialogTitle>پلن رایگان</DialogTitle>
+              <DialogDescription>
+                آیا از دادن پلن رایگان {toPersianDigits(step.choice.sessionCount)} جلسه‌ای به{" "}
+                <strong className="text-foreground">{step.member.fullName}</strong> و ثبت ورود{" "}
+                {place.kind === "locker"
+                  ? `با کمد شماره ${toPersianDigits(place.locker.number)}`
+                  : "بدون کمد"}{" "}
+                مطمئن هستید؟
+                {isJalaliBirthday(step.member.birthDate, gymToday())
+                  ? ""
+                  : " یک جلسه از همین پلن کم می‌شود."}
+              </DialogDescription>
+            </DialogHeader>
+            <p className="text-sm">
+              <span className="text-muted-foreground">دلیل رایگان بودن: </span>
+              {step.choice.reason}
+            </p>
+            <BirthdayVisitNotice birthDate={step.member.birthDate} />
+            <ConfirmButtons
+              label="بله، پلن رایگان داده و ورود ثبت شود"
+              pending={checkIn.isPending}
+              onConfirm={() => void giveFreePlan(step.member, step.choice)}
+              onCancel={() => setStep(step.back)}
+            />
+          </>
+        )}
+
         {step.kind === "history" && (
           <>
             <DialogHeader>
@@ -464,6 +524,12 @@ export function LockerCheckInDialog({ place, onClose }: LockerCheckInDialogProps
               selling={sellingSingleVisit}
               onSellSingleVisit={() => void sellSingleVisit(step.member)}
               onSellPlan={(plan) => sellPlan(step.member, plan)}
+              onGiveFreePlan={
+                isOwner
+                  ? (choice) =>
+                      setStep({ kind: "confirmFreePlan", member: step.member, choice, back: step })
+                  : undefined
+              }
             />
             <div className="border-t pt-3">
               <CardioOnlyButton

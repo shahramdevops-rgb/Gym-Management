@@ -263,6 +263,28 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
     }
 
     [Fact]
+    public async Task Financial_Sold_LeavesAFreePlanOutOfThePlansSold()
+    {
+        // §4 Free plan (task 6.5.39): a free plan is not a sale, so the dashboard's «دریافتی پلن»,
+        // the daily report and today's summary, which all read this count, leave it out.
+        var (owner, token, _) = await OwnerClientAsync();
+        await AssignOkAsync(owner, token, (await AddMemberAsync("علی رضایی")).Id);
+        using var free = await SendAsync(
+            owner,
+            token,
+            HttpMethod.Post,
+            $"/api/members/{(await AddMemberAsync("مریم کاظمی")).Id}/subscriptions/free",
+            new { sessionCount = 12, reason = "بستگان درجه یک" });
+        free.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var report = await FinancialOkAsync(owner, token, TodayRange());
+
+        Sold(report.Current, RevenueSource.Membership).ShouldBe(1);
+        report.Current.BySource.Single(row => row.Source == RevenueSource.Membership).SoldAmount.ShouldBe(900_000m);
+        report.Current.Sales.ShouldBe(900_000m);
+    }
+
+    [Fact]
     public async Task Financial_PaymentOnACancelledPlan_StillCountsInAndBackOut()
     {
         var (owner, token, _) = await OwnerClientAsync();

@@ -1508,6 +1508,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/{memberId}/subscriptions/free": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellFreeSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/subscriptions/{id}": {
         parameters: {
             query?: never;
@@ -2772,6 +2788,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/free-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFreePlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/absence-sms": {
         parameters: {
             query?: never;
@@ -3177,9 +3209,10 @@ export interface components {
             kind: components["schemas"]["CheckInSaleKind"];
             /** Format: int32 */
             sessionCount?: null | number | string;
+            reason?: null | string;
         };
         /** @enum {unknown} */
-        CheckInSaleKind: "SingleVisit" | "Membership";
+        CheckInSaleKind: "SingleVisit" | "Membership" | "FreeMembership";
         CoachingNewsItemResponse: {
             /** Format: uuid */
             id: string;
@@ -3269,6 +3302,7 @@ export interface components {
             /** Format: date */
             subscriptionEndDate: null | string;
             isSingleSession: boolean;
+            isFreePlan: boolean;
             serviceCharges: components["schemas"]["ServiceChargeResponse"][];
             cafeOrders: components["schemas"]["CafeOrderResponse"][];
             /** Format: date */
@@ -3453,6 +3487,33 @@ export interface components {
             endsOn: string;
             slots: components["schemas"]["WeeklySlotResponse"][];
         };
+        FreePlanResponse: {
+            /** Format: uuid */
+            subscriptionId: string;
+            /** Format: uuid */
+            memberId: string;
+            fullName: string;
+            phoneNumber: string;
+            /** Format: int32 */
+            totalSessions: number | string;
+            /** Format: int32 */
+            usedSessions: number | string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            status: components["schemas"]["SubscriptionStatus"];
+            reason: string;
+            /** Format: date-time */
+            givenAt: string;
+        };
+        FreePlansResponse: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            plans: components["schemas"]["FreePlanResponse"][];
+        };
         GuestCheckInCommand: {
             guestName: string;
             /** Format: uuid */
@@ -3519,6 +3580,8 @@ export interface components {
             memberFullName: null | string;
             guestName: null | string;
             plan: null | components["schemas"]["PlanSummary"];
+            isFreePlan: boolean;
+            freeReason: null | string;
             description: null | string;
             /** Format: int32 */
             quantity: null | number | string;
@@ -3636,6 +3699,7 @@ export interface components {
             occupiedByGuestName: null | string;
             occupiedOnCardioOnly: boolean;
             occupiedOnSingleVisit: boolean;
+            occupiedOnFreePlan: boolean;
             /** Format: uint32 */
             version: number | string;
             /** Format: date-time */
@@ -3770,6 +3834,8 @@ export interface components {
             planEnded: boolean;
             plan?: null | components["schemas"]["MemberPlanSessions"];
             siteAccount?: null | components["schemas"]["MemberSiteAccount"];
+            /** @default false */
+            onFreePlan: boolean;
         };
         MembersDayResponse: {
             /** Format: date */
@@ -4649,6 +4715,11 @@ export interface components {
             /** Format: date-time */
             upTo: string;
         };
+        SellFreeSubscriptionCommand: {
+            /** Format: int32 */
+            sessionCount: number | string;
+            reason: string;
+        };
         SendBroadcastCommand: {
             text: string;
             audience: components["schemas"]["BroadcastAudience"];
@@ -5059,6 +5130,7 @@ export interface components {
             /** Format: date-time */
             cancelledAt: null | string;
             isSingleSession: boolean;
+            isFree: boolean;
             /** Format: double */
             netPaid: number | string;
             paymentStatus: components["schemas"]["PaymentStatus"];
@@ -5283,6 +5355,8 @@ export interface components {
             cancelledAt: null | string;
             cancellationReason: null | string;
             isSingleSession: boolean;
+            isFree: boolean;
+            freeReason: null | string;
             /** Format: uint32 */
             version: number | string;
             /** Format: date-time */
@@ -9747,6 +9821,7 @@ export interface operations {
                 SingleSessionOnly?: boolean;
                 PlanEndedOnly?: boolean;
                 FrozenOnly?: boolean;
+                FreePlanOnly?: boolean;
                 Page?: number | string;
                 PageSize?: number | string;
             };
@@ -11539,6 +11614,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubscriptionResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SellFreeSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SellFreeSubscriptionCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -17072,6 +17227,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MembersReportResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFreePlans: {
+        parameters: {
+            query?: {
+                From?: string;
+                To?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreePlansResponse"];
                 };
             };
             /** @description Bad Request */

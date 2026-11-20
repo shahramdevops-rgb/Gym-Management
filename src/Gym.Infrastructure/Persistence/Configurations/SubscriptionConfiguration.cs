@@ -63,10 +63,20 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
             table.HasCheckConstraint(
                 "ck_subscriptions_single_session_shape",
                 "NOT is_single_session OR (duration_days = 1 AND total_sessions = 1)");
+
+            // BUSINESS_RULES.md §4 Free plan (task 6.5.39): a free plan is a plan, not a single
+            // visit, at price 0, with the Owner's reason; a plan that is not free carries no reason.
+            // A paid plan may still come out at 0 (the session price set to 0): only the flag makes
+            // a plan free, and the reports read the flag.
+            table.HasCheckConstraint(
+                "ck_subscriptions_free",
+                "(is_free AND price = 0 AND NOT is_single_session AND free_reason IS NOT NULL AND btrim(free_reason) <> '')"
+                + " OR (NOT is_free AND free_reason IS NULL)");
         });
 
         builder.Property(s => s.Price).HasPrecision(18, PriceList.PriceDecimals);
         builder.Property(s => s.CancellationReason).HasMaxLength(Subscription.CancellationReasonMaxLength);
+        builder.Property(s => s.FreeReason).HasMaxLength(Subscription.FreeReasonMaxLength);
 
         // Restrict: members are deactivated, never deleted, and a sale is a financial record that
         // must never disappear with them.

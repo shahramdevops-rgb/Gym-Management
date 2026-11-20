@@ -70,7 +70,12 @@ function CurrentPlan({ plan }: { plan: SitePlan }) {
         </Box>
         <Box term="پایان">{formatDate(plan.endDate)}</Box>
         <Box term="پرداخت">
-          <Badge variant={paid.tone}>{paid.label}</Badge>
+          {/* A plan the gym gave free (§4 Free plan): nothing was paid, so not «پرداخت شده». */}
+          {plan.isFree ? (
+            <Badge variant="secondary">رایگان</Badge>
+          ) : (
+            <Badge variant={paid.tone}>{paid.label}</Badge>
+          )}
         </Box>
       </dl>
 

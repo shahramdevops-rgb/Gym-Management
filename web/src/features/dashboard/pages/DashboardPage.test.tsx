@@ -20,6 +20,7 @@ const rangeReports = [
   "/api/reports/financial",
   "/api/reports/attendance",
   "/api/reports/members",
+  "/api/reports/free-plans",
   "/api/reports/cafe-products",
 ];
 
@@ -92,6 +93,35 @@ describe("DashboardPage", () => {
     }
     expect(screen.getByRole("button", { name: "این ماه" })).toHaveAttribute("aria-pressed", "true");
     expect(api.unexpected).toEqual([]);
+  });
+
+  it("DashboardPage_FreePlans_ListedUnderTheSummaryWithTheirReason", async () => {
+    mockApi(dashboard);
+    renderApp("/dashboard", { session: session() });
+
+    // §12 Free plans (6.5.39): left out of every figure, so listed on their own.
+    const list = await screen.findByRole("region", { name: "پلن‌های رایگان" });
+    expect(within(list).getByText("۱ پلن")).toBeInTheDocument();
+    expect(within(list).getByRole("link", { name: "سارا امینی" })).toHaveAttribute(
+      "href",
+      "/members/0199a000-0000-7000-8000-0000000000d9",
+    );
+    expect(within(list).getByText("۳ از ۱۲ جلسه")).toBeInTheDocument();
+    expect(within(list).getByText(/بستگان درجه یک/)).toBeInTheDocument();
+    expect(within(list).getByText("فعال")).toBeInTheDocument();
+  });
+
+  it("DashboardPage_NoFreePlans_SaysSoInTheirList", async () => {
+    mockApi({
+      ...dashboard,
+      "GET /api/reports/free-plans": () =>
+        json(200, { from: "2026-09-23", to: "2026-10-04", plans: [] }),
+    });
+    renderApp("/dashboard", { session: session() });
+
+    const list = await screen.findByRole("region", { name: "پلن‌های رایگان" });
+    expect(within(list).getByText("در این بازه پلن رایگانی داده نشده است.")).toBeInTheDocument();
+    expect(within(list).getByText("۰ پلن")).toBeInTheDocument();
   });
 
   it("DashboardPage_PresetPressed_AsksForItsRangeAndKeepsItInTheUrl", async () => {
@@ -360,7 +390,9 @@ describe("DashboardPage", () => {
     renderApp("/dashboard", { session: session() });
 
     await absenceBox();
-    const lists = screen
+    // The panel's own lists: «پلن‌های رایگان» (6.5.39) is a list of the range's, outside it.
+    const panel = screen.getByText("نیاز به اقدام").closest<HTMLElement>("[data-slot='card']")!;
+    const lists = within(panel)
       .getAllByRole("heading", { level: 4 })
       .map((heading) => heading.textContent);
     expect(lists).toEqual([
@@ -684,15 +716,16 @@ describe("DashboardPage", () => {
     expect(rows[3]).not.toHaveTextContent("فروخته شد");
   });
 
-  it("DashboardPage_NewMembers_SayTheyAreCountedOnTheirFirstPlansSale", async () => {
+  it("DashboardPage_NewMembers_SayTheyAreCountedOnTheirFirstPaidPlansSale", async () => {
     mockApi(dashboard);
     renderApp("/dashboard", { session: session() });
 
+    // A free plan makes nobody a new member (§12, 6.5.39): their first paid plan does.
     expect(
-      await screen.findByText("عضوهایی که اولین پلن عضویتشان در این بازه فروخته شده"),
+      await screen.findByText("عضوهایی که اولین پلن پولی‌شان در این بازه فروخته شده"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("عضوهایی که اولین پلن عضویتشان در این ماه فروخته شده"),
+      screen.getByText("عضوهایی که اولین پلن پولی‌شان در این ماه فروخته شده"),
     ).toBeInTheDocument();
   });
 

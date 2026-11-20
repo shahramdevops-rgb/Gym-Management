@@ -19,6 +19,8 @@ namespace Gym.Application.History.ListSales;
 /// For a guest's cafe order or charge, the name typed for their visit; otherwise <c>null</c>.
 /// </param>
 /// <param name="Plan">What a subscription sold, which the frontend labels. <c>null</c> unless a subscription.</param>
+/// <param name="IsFreePlan">A plan the Owner gave free (§4 <i>Free plan</i>, task 6.5.39), marked «رایگان».</param>
+/// <param name="FreeReason">The Owner's reason for a free plan; <c>null</c> for anything else.</param>
 /// <param name="Description">What a فروشگاه item was; <c>null</c> for anything else.</param>
 /// <param name="Quantity">How many of a فروشگاه item; <c>null</c> for anything else.</param>
 /// <param name="CafeItems">What a cafe order held; <c>null</c> unless a cafe order.</param>
@@ -38,6 +40,8 @@ public sealed record HistorySaleResponse(
     string? MemberFullName,
     string? GuestName,
     PlanSummary? Plan,
+    bool IsFreePlan,
+    string? FreeReason,
     string? Description,
     int? Quantity,
     IReadOnlyList<HistorySaleCafeItem>? CafeItems,

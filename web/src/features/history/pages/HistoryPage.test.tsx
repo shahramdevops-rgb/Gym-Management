@@ -392,6 +392,28 @@ describe("HistoryPage", () => {
     expect(within(cancelled).queryByText("پرداخت‌نشده")).not.toBeInTheDocument();
   });
 
+  it("Sales_FreePlan_IsMarkedFreeWithItsReason", async () => {
+    // §12 Sales in the history (6.5.39): it stays among the plans, at 0, marked «رایگان».
+    const freePlanSale = {
+      ...planSale,
+      id: "0199a000-0000-7000-8000-0000000000b9",
+      plan: { durationDays: 45, totalSessions: 12, isSingleSession: false },
+      isFreePlan: true,
+      freeReason: "بستگان درجه یک",
+      amount: 0,
+      netPaid: 0,
+      paymentStatus: "Paid" as const,
+    };
+    mockApi({ ...handlers(), "GET /api/sales": () => historyPage([freePlanSale]) });
+    renderApp("/history?tab=sales", { session: session() });
+
+    await screen.findByText("پلن ۱۲ جلسه - ۴۵ روزه");
+    const row = rowWith("پلن ۱۲ جلسه - ۴۵ روزه");
+    expect(within(row).getByText("رایگان")).toBeInTheDocument();
+    expect(within(row).getByText("بستگان درجه یک")).toBeInTheDocument();
+    expect(within(row).getByText(formatMoney(0))).toBeInTheDocument();
+  });
+
   it("Sales_EachTab_AsksForItsOwnKind", async () => {
     const api = mockApi(handlers());
     renderApp("/history?tab=sales", { session: session() });
