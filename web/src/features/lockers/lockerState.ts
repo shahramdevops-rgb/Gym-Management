@@ -1,6 +1,7 @@
 import type { Locker } from "./api";
 
-export type LockerState = "free" | "occupied" | "guest" | "cardio" | "singleVisit" | "outOfService";
+export type LockerState =
+  "free" | "occupied" | "guest" | "cardio" | "singleVisit" | "freePlan" | "outOfService";
 
 /** Each state's name, for a door's label, the counts above the map and the legend under it. */
 export const lockerStateLabel: Record<LockerState, string> = {
@@ -9,6 +10,7 @@ export const lockerStateLabel: Record<LockerState, string> = {
   guest: "مهمان",
   cardio: "هوازی",
   singleVisit: "تک‌جلسه",
+  freePlan: "پلن رایگان",
   outOfService: "خارج از سرویس",
 };
 
@@ -19,7 +21,10 @@ export const lockerStateLabel: Record<LockerState, string> = {
  * A guest's locker is held too, in a colour of its own, so the desk sees that nobody paid for
  * that key (§7 *Guest visit*); so is a member's who came in only for هوازی, in yellow, so the desk
  * sees that no session was taken and the treadmill is still to be charged (§7 *Cardio-only visit*);
- * and a member's on a single visit, in violet, so the desk tells it from a plan (§6, 1405/08/08).
+ * a member's on a single visit, in violet, so the desk tells it from a plan (§6, 1405/08/08); and a
+ * member's on a free plan, in orange (§4 *Free plan*, §6, asked by the developer 1405/09/06). A
+ * free-plan member who came only for هوازی stays yellow: the treadmill is still to be charged; the
+ * door's star tells the free plan (the developer's choice).
  */
 export function lockerState(locker: Locker): LockerState {
   if (locker.occupiedByGuestName !== null) {
@@ -31,6 +36,9 @@ export function lockerState(locker: Locker): LockerState {
   if (locker.occupiedOnSingleVisit) {
     return "singleVisit";
   }
+  if (locker.isOccupied && locker.occupiedOnFreePlan) {
+    return "freePlan";
+  }
   if (locker.isOccupied) {
     return "occupied";
   }
@@ -39,7 +47,13 @@ export function lockerState(locker: Locker): LockerState {
 
 /** Whether somebody holds the locker, a member or a guest: a click opens their visit. */
 export function isHeld(state: LockerState): boolean {
-  return state === "occupied" || state === "guest" || state === "cardio" || state === "singleVisit";
+  return (
+    state === "occupied" ||
+    state === "guest" ||
+    state === "cardio" ||
+    state === "singleVisit" ||
+    state === "freePlan"
+  );
 }
 
 /** Whoever holds the locker, by name: the member's, or the guest's. `null` when nobody does. */

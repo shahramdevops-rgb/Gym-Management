@@ -239,6 +239,8 @@ describe("MembersPage", () => {
 
     const rezaRow = (await screen.findByRole("link", { name: "رضا احمدی" })).closest("tr")!;
     expect(within(rezaRow).getByText("پلن رایگان")).toBeInTheDocument();
+    // In the free plan's orange, as the star on its locker (asked by the developer, 1405/09/06).
+    expect(within(rezaRow).getByText("پلن رایگان")).toHaveClass("bg-free-plan");
     const aliRow = screen.getByRole("link", { name: "علی رضایی" }).closest("tr")!;
     expect(within(aliRow).queryByText("پلن رایگان")).not.toBeInTheDocument();
   });

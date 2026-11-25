@@ -210,7 +210,8 @@ signing out) and «وضعیت سیستم» (the server's health, open to anyone)
     status, the search and the other filters like they do. On a phone the seven filter buttons
     still shared one line, until the eighth (below).
   - **«پلن رایگان» tag and filter** (asked by the developer, 1405/08/29, 2026-11-20, roadmap
-    6.5.39): in the guest's blue, on a member while their plan is a free one (§4 *Free plan*): the
+    6.5.39): in the free plan's orange (since 1405/09/06, asked by the developer, in place of the
+    guest's blue; §6), on a member while their plan is a free one (§4 *Free plan*): the
     plan the «جلسات» column shows (below) is free and has not ended, so it is the active one, the
     frozen one or the next queued one. It goes when that plan ends, and «پلن تمام‌شده» then follows
     its own rule as for anyone; a paid plan after it is a paid member's. A free plan queued behind a
@@ -640,17 +641,24 @@ Rewritten as decided by the Owner, 1405/07/05 (2026-09-27). Roadmap 6.5.5. This 
   the same label while anything bought on their visit is unpaid, a cafe order, a هوازی or a sale
   (§7 *Guest visit*); for a guest it is
   not only information, because the guest cannot check out until it is paid.
-- **A holder on a free plan is marked on the map** (asked by the developer, 1405/08/29): a small
-  filled star in blue, the free-plan guest's colour as on the members' list (§2), in the door's
-  top-left corner, the other end of the top edge from «بدهکار», whenever the visit holding the
-  locker was made on a free plan (§4 *Free plan*), a cardio-only or birthday visit on one included.
-  A star, not the word «رایگان» (the developer's choice): the word and «بدهکار» did not fit side by
-  side on a laptop's narrow doors. The hover and a screen reader say «پلن رایگان». Information
-  only, like «بدهکار», and the two may stand on one door: a free-plan member can still owe the
-  cafe. **The legend above the map explains it on the computer** (asked by the developer,
-  1405/09/05, 2026-11-26, in place of «not needed» of 1405/08/29): the blue star and «پلن رایگان»,
-  beside «بدهکار»'s line and hidden on a phone as that line is. A reserve place carries
-  no star, as it carries no «بدهکار».
+- **A locker held on a free plan** (§4 *Free plan*) is drawn in **orange**, its own colour (asked
+  by the developer, 1405/09/06; it was red like a member on a plan, with only the star below),
+  with «پلن رایگان» in its label and its own count in the legend, not among «اشغال», as a single
+  visit's. A cardio-only visit on a free plan keeps its yellow, since the treadmill is still to be
+  charged; its star tells the free plan (the developer's choice). A reserve place keeps its colour
+  by the visit's kind, with no star, as it carries no «بدهکار».
+- **A holder on a free plan is marked on the map with a star too** (asked by the developer,
+  1405/08/29): a small filled star in the free plan's orange, as its tag on the members' list
+  (§2), in the door's top-left corner, the other end of the top edge from «بدهکار», whenever the
+  visit holding the locker was made on a free plan, a cardio-only or birthday visit on one
+  included. A star, not the word «رایگان» (the developer's choice): the word and «بدهکار» did not
+  fit side by side on a laptop's narrow doors. The hover says «پلن رایگان» after the name; a screen
+  reader hears it once, in the state on an orange door and after the name on a yellow one.
+  Information only, like «بدهکار», and the two may stand on one door: a free-plan member can still
+  owe the cafe. **Orange, not blue** (asked by the developer, 1405/09/06): at first the guest's
+  blue, the colour a guest's whole door wears. **In the legend on the computer** (asked by the
+  developer, 1405/09/05, in place of «not needed» of 1405/08/29; made one item 1405/09/06): the
+  orange door's count, «پلن رایگان» and the star, hidden on a phone as out of service is.
 - A locker cannot be marked out of service while occupied. A locker that breaks while someone
   holds it: move that visit to another locker first (§7 *Moving to another locker*), then take
   the empty one out of service.
@@ -785,9 +793,14 @@ Decided by the developer, 1405/07/07 (2026-09-29), from their own sketch. Roadma
 - A door rises a little under the mouse, so the map feels alive. A door whose state changed since
   the last refresh pulses once in its new colour. Neither moves for anyone who has asked their
   system for less motion.
-- Above the map: the counts of free, occupied, single-visit, guest, cardio-only and out-of-service
-  lockers, and what the «بدهکار»
-  tag and the long-stay bar mean. (A strip of 72 marks showing how full the lockers are, and a
+- Above the map: the counts of free, occupied, single-visit, free-plan, guest, cardio-only and
+  out-of-service lockers, and what the «بدهکار» tag and the long-stay bar mean. **On the computer
+  this legend is always one line** (asked by the developer, 1405/09/06, after the free plan's item
+  pushed the bar onto a second line): the banner no longer shows the icon and «ورود با کمد» there
+  (the side menu names the page; a screen reader still hears the title), the name search is
+  narrower (w-44, from w-60), and the legend's text, small doors and gaps shrink with its width
+  below 1000px of room, so it never wraps; at full size from 1000px. The phone's banner is
+  unchanged. (A strip of 72 marks showing how full the lockers are, and a
   "refreshed N seconds ago" mark, were tried and removed by the developer, 1405/07/07: the desk
   does not need them.)
 - On a phone (roadmap 13.1a, decided by the developer, 1405/07/20 (2026-10-12)): above the map

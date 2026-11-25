@@ -14,6 +14,7 @@ import { clickOutsideDialog } from "@/test/dialog";
 import { pretendPhone } from "@/test/phone";
 import {
   allLockers,
+  cardioLocker,
   heldLocker,
   locker,
   lockerId,
@@ -192,7 +193,7 @@ describe("LockersPage", () => {
     expect(doors.filter((element) => element.textContent?.includes("بدهکار"))).toHaveLength(1);
   });
 
-  it("Map_HolderOnAFreePlan_StarsTheirDoorBesideDebtor", async () => {
+  it("Map_HolderOnAFreePlan_OrangeDoorWithTheStarCountedOnItsOwn", async () => {
     mockApi(
       mapHandlers(
         allLockers(heldLocker(2, reza.id, reza.fullName), {
@@ -203,31 +204,56 @@ describe("LockersPage", () => {
     );
     renderMap();
 
-    // BUSINESS_RULES.md §4 *Free plan*, §6: a star on the door, read out as «پلن رایگان», beside
-    // «بدهکار» when the holder owes too.
+    // BUSINESS_RULES.md §4 *Free plan*, §6: a door of its own in orange (asked by the developer,
+    // 1405/09/06), with its star beside «بدهکار» when the holder owes too. Read out once: the state
+    // says «پلن رایگان»; the hover, which never names the state, says it after the name.
     const free = await door("۶۷");
+    expect(free).toHaveAttribute("data-state", "freePlan");
     expect(free).toHaveAttribute("data-free-plan", "true");
     expect(free).toHaveTextContent("بدهکار");
     expect(free).toHaveAttribute("title", `${ali.fullName}، بدهکار، پلن رایگان`);
-    expect(free).toHaveAccessibleName(`کمد ۶۷، اشغال — ${ali.fullName}، بدهکار، پلن رایگان`);
+    expect(free).toHaveAccessibleName(`کمد ۶۷، پلن رایگان — ${ali.fullName}، بدهکار`);
 
-    // A paid plan's door has no star.
+    // A paid plan's door stays red and has no star.
+    expect(await door("۲")).toHaveAttribute("data-state", "occupied");
     expect(await door("۲")).not.toHaveAttribute("data-free-plan");
     const doors = screen.getAllByRole("button", { name: /^کمد / });
     expect(doors.filter((element) => element.hasAttribute("data-free-plan"))).toHaveLength(1);
+
+    // Counted on its own, not among the occupied, as a single visit is.
+    const legend = screen.getByRole("list", { name: "راهنمای کمدها" });
+    expect(legend).toHaveTextContent("۱ اشغال");
+    expect(legend).toHaveTextContent("۱ پلن رایگان");
   });
 
-  it("Legend_FreePlanStar_SaysWhatItMeansOnTheComputerOnly", async () => {
+  it("Map_CardioVisitOnAFreePlan_StaysYellowWithTheStar", async () => {
+    mockApi(
+      mapHandlers(
+        allLockers({ ...cardioLocker(4, reza.id, reza.fullName), occupiedOnFreePlan: true }),
+      ),
+    );
+    renderMap();
+
+    // The developer's choice, 1405/09/06: the treadmill is still to be charged, so yellow wins;
+    // the star tells the free plan, and so does its label.
+    const cardio = await door("۴");
+    expect(cardio).toHaveAttribute("data-state", "cardio");
+    expect(cardio).toHaveAttribute("data-free-plan", "true");
+    expect(cardio).toHaveAccessibleName(`کمد ۴، هوازی — ${reza.fullName}، پلن رایگان`);
+  });
+
+  it("Legend_FreePlan_ItsCountWithTheStarOnTheComputerOnly", async () => {
     mockApi(mapHandlers());
     renderMap();
 
-    // Asked by the developer, 1405/09/05: the star in its blue, «پلن رایگان», beside «بدهکار»;
-    // hidden on a phone, as the tag's and the bar's lines are (§6).
+    // Asked by the developer, 1405/09/05 and 09/06: the orange door's count with its star, among
+    // the states; hidden on a phone, as out of service is (§6).
     const legend = await screen.findByRole("list", { name: "راهنمای کمدها" });
-    const star = within(legend).getByText("پلن رایگان").closest("li");
-    expect(star).not.toBeNull();
-    expect(star).toHaveClass("max-lg:hidden");
-    expect(star?.querySelector("svg")).toHaveClass("text-guest");
+    const item = within(legend).getByText("پلن رایگان").closest("li");
+    expect(item).not.toBeNull();
+    expect(item).toHaveTextContent("۰ پلن رایگان");
+    expect(item).toHaveClass("max-lg:hidden");
+    expect(item?.querySelector("svg")).toHaveClass("text-free-plan");
   });
 
   it("Map_Cabinets_RunDownAColumnThenOnToTheNext", async () => {

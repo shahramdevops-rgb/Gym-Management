@@ -2652,3 +2652,12 @@ The question that started this was whether a gym that is entirely internal — I
 - **Load the children when the rule reads them.** `IsInactiveOn` reads `Periods`, which EF Core fills only with `.Include(link => link.Periods)`. Without it the list is empty, the method says "active" for everyone, and no error tells you. The integration test with an inactive student is what catches a missing `Include`; a unit test cannot.
 - **A test that pins a "no" pins a decision, too.** The lockers test said the legend must *not* explain the star (the developer, 1405/08/29). When the developer asked for it, that test would have failed the new line, as it should: changing a decision means changing its test on purpose, not by accident.
 - **My notes:**
+
+### The free plan's orange door and the one-line legend (6.5.39, 1405/09/06)
+
+- **A colour of its own, not a borrowed one.** The star first took the guest's blue, which a guest's whole door already wears: two meanings, one colour. A token of its own (`--free-plan`, with `--door-free-plan` for the tint) and a Badge variant made the free plan one colour everywhere, and changing it later is one line per theme.
+- **A new state is a new key in every `Record<LockerState, …>`.** Adding `freePlan` to the union made TypeScript list every map that must say something about it (door style, change ring, legend swatch, counts). The order of the `if`s in `lockerState` is the rule: guest, then cardio, then single visit, then free plan, so a cardio visit on a free plan stays yellow, as decided.
+- **Container query units size things by their box, not the screen.** `container-type: inline-size` on the legend's wrapper makes `1cqw` a hundredth of its width; `min(12px, 1.2cqw)` is full size from 1000px of room and shrinks in step below it. Text, gaps and small doors shrink together, so the line always fits, whatever the sidebar and the window leave. A container cannot measure itself, so the sizes sit on its children (the gaps on the list inside it).
+- **Hide visually, keep for screen readers.** `lg:sr-only` takes the title off the screen on the computer but leaves the heading for a screen reader and for every test that finds the page by it; `hidden` would have removed it from both. Its wrapper became `lg:contents`, so no empty box keeps a gap.
+- **Say it once.** On an orange door the state already reads «پلن رایگان»; adding it after the name too made a screen reader say it twice, so the label leaves it out there, while the hover (which never names the state) keeps it.
+- **My notes:**

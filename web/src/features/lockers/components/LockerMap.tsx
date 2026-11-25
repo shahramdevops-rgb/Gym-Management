@@ -59,6 +59,7 @@ const changedRingClass: Record<LockerState, string> = {
   guest: "ring-guest",
   cardio: "ring-cardio",
   singleVisit: "ring-single-visit",
+  freePlan: "ring-free-plan",
   outOfService: "ring-muted-foreground",
 };
 
@@ -116,7 +117,7 @@ interface LockerMapProps {
  *
  * The doors grow with the screen so the whole width is used, rise a little under the mouse, and
  * pulse once when a refresh changes them (§6 *The desk screen's look*). A holder who owes money
- * gets a red «بدهکار» tag on the door's top-right corner, one who came in on a free plan a blue
+ * gets a red «بدهکار» tag on the door's top-right corner, one who came in on a free plan an orange
  * star on its top-left corner (§4 *Free plan*), and a thin bar along its bottom fills
  * over three hours of the visit. A holder whose birthday is today gets a party on their door: a
  * turning ring of colours and falling confetti (§6 *The desk panel*).
@@ -320,7 +321,18 @@ function LockerDoor({
   ]
     .filter((part) => part !== null)
     .join("، ");
-  const label = `کمد ${toPersianDigits(number)}، ${lockerStateLabel[state]}${holder === null ? "" : ` — ${holderText}`}`;
+  // On an orange door the state already says «پلن رایگان»: read once, not twice. The hover keeps it
+  // (it never names the state), and a yellow cardio door with the star keeps it in both.
+  const labelText = [
+    holder,
+    celebrates ? birthdayLabel : null,
+    owes ? debtorLabel : null,
+    onFreePlan && state !== "freePlan" ? freePlanLabel : null,
+    stay?.isLong ? longStayLabel : null,
+  ]
+    .filter((part) => part !== null)
+    .join("، ");
+  const label = `کمد ${toPersianDigits(number)}، ${lockerStateLabel[state]}${holder === null ? "" : ` — ${labelText}`}`;
 
   return (
     <button
@@ -459,8 +471,9 @@ function DebtorTag() {
 }
 
 /**
- * The free-plan mark (BUSINESS_RULES.md §6): a small filled star in the free-plan guest's blue, as
- * on the members' list, in the door's top-left corner, the other end of the top edge from
+ * The free-plan mark (BUSINESS_RULES.md §6): a small filled star in the free plan's orange, as the
+ * members' list tag (asked by the developer, 1405/09/06, in place of the guest's blue, which a
+ * guest's door already wears), in the door's top-left corner, the other end of the top edge from
  * «بدهکار». A star and not the word, so the two fit side by side on a laptop's narrowest doors (the
  * developer, 1405/08/29). It shrinks with the door (12px on a wide one, 8px at the smallest), so
  * on a 1280px screen's 53px door it still clears «بدهکار». The zone is left to right, so `start` is
@@ -470,7 +483,7 @@ function FreePlanStar() {
   return (
     <Star
       aria-hidden
-      className="pointer-events-none absolute start-0.5 top-1 size-[clamp(0.5rem,calc(var(--door-size)*0.15),0.75rem)] fill-current text-guest"
+      className="pointer-events-none absolute start-0.5 top-1 size-[clamp(0.5rem,calc(var(--door-size)*0.15),0.75rem)] fill-current text-free-plan"
     />
   );
 }

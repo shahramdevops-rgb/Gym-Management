@@ -28,7 +28,8 @@ export const doorMotion = [
  * from the top corner): tinted green with a green edge when
  * free, the number a soft grey, lighter than an out-of-service door's (both changed by the
  * developer, 1405/07/20: the number was green, the face plain); tinted red with a red edge when held by a member, the same in blue when held
- * by a guest, in yellow on a cardio-only visit and in violet on a single visit; hatched when out of
+ * by a guest, in yellow on a cardio-only visit, in violet on a single visit and in orange on a free
+ * plan (asked by the developer, 1405/09/06); hatched when out of
  * service. The tints mix in oklab, not oklch: oklch walks the hue wheel between the two colours, and
  * from the red (hue 20) to the dark ground (hue 268) that walk passes through magenta, so a held
  * door looked violet (fixed 1405/08/13).
@@ -43,6 +44,8 @@ export const doorStateClass: Record<LockerState, string> = {
     "border-e-cardio text-foreground bg-[linear-gradient(to_right,color-mix(in_oklab,var(--door-cardio)_60%,var(--door)),var(--door)_60%)]",
   singleVisit:
     "border-e-single-visit text-foreground bg-[linear-gradient(to_right,color-mix(in_oklab,var(--door-single-visit)_60%,var(--door)),var(--door)_60%)]",
+  freePlan:
+    "border-e-free-plan text-foreground bg-[linear-gradient(to_right,color-mix(in_oklab,var(--door-free-plan)_60%,var(--door)),var(--door)_60%)]",
   outOfService:
     "text-muted-foreground bg-[repeating-linear-gradient(135deg,var(--door-hatch)_0_6px,var(--door)_6px_12px)]",
 };

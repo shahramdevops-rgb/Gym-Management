@@ -20,6 +20,12 @@ interface PageHeroProps {
    * parts must be `contents` on a phone too for that.
    */
   spreadOnPhone?: boolean;
+  /**
+   * The icon and the title only on a phone: on the computer the strip takes their room, and the
+   * title stays for a screen reader (`sr-only`). The locker map's legend never wraps to a second
+   * line (asked by the developer, 1405/09/06), and the side menu already names the page.
+   */
+  titleOnPhoneOnly?: boolean;
   className?: string;
 }
 
@@ -38,6 +44,7 @@ export function PageHero({
   children,
   icon,
   spreadOnPhone = false,
+  titleOnPhoneOnly = false,
   className,
 }: PageHeroProps) {
   const section = usePageSection();
@@ -51,16 +58,30 @@ export function PageHero({
       )}
     >
       {/* Smaller on a phone (13.1a, asked by the developer), so the page's figures get the room. */}
-      <div className="flex min-w-0 items-center gap-3 max-lg:gap-2">
+      <div
+        className={cn(
+          "flex min-w-0 items-center gap-3 max-lg:gap-2",
+          // `contents`, not `hidden`: the heading must stay in the accessibility tree.
+          titleOnPhoneOnly && "lg:contents",
+        )}
+      >
         {Icon !== undefined && (
           <span
             aria-hidden
-            className="grid size-9 shrink-0 place-items-center rounded-lg tone-soft tone-ink max-lg:size-7"
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-lg tone-soft tone-ink max-lg:size-7",
+              titleOnPhoneOnly && "lg:hidden",
+            )}
           >
             <Icon className="size-5 max-lg:size-4" />
           </span>
         )}
-        <h2 className="text-xl leading-tight font-extrabold tracking-tight max-lg:text-base">
+        <h2
+          className={cn(
+            "text-xl leading-tight font-extrabold tracking-tight max-lg:text-base",
+            titleOnPhoneOnly && "lg:sr-only",
+          )}
+        >
           {title}
         </h2>
       </div>

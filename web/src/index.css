@@ -74,6 +74,12 @@
      green, the held red, the usage violet and the unused amber, with the same kind of corner tint. */
   --guest: oklch(0.58 0.13 235);
   --door-guest: oklch(0.93 0.04 235);
+  /* A free plan's mark (BUSINESS_RULES.md §4 *Free plan*, §6): an orange of its own, asked by the
+     developer (1405/09/06) in place of the guest's blue: a free-plan member's door (its edge, and
+     its tint from `--door-free-plan`, as a guest's door has), the star on it, the legend and the
+     members' list tag. The same orange as `--tone-orange`; dark text on it, as on the cardio yellow. */
+  --free-plan: oklch(0.66 0.18 45);
+  --door-free-plan: oklch(0.94 0.05 50);
   /* A cardio-only visit's door (BUSINESS_RULES.md §6, §7 *Cardio-only visit*): a yellow of its own, no
      session was taken and the treadmill is still to be charged. Lighter and greener than the
      usage view's unused amber, which is never on the same map. */
@@ -205,6 +211,8 @@
   --door-hatch: oklch(0.255 0.008 270);
   --guest: oklch(0.72 0.12 235);
   --door-guest: oklch(0.28 0.05 235);
+  --free-plan: oklch(0.74 0.16 50);
+  --door-free-plan: oklch(0.3 0.06 50);
   --cardio: oklch(0.86 0.15 100);
   --door-cardio: oklch(0.3 0.06 100);
   --early: oklch(0.76 0.11 195);
@@ -560,6 +568,8 @@
   --color-door-free: var(--door-free);
   --color-guest: var(--guest);
   --color-door-guest: var(--door-guest);
+  --color-free-plan: var(--free-plan);
+  --color-door-free-plan: var(--door-free-plan);
   --color-cardio: var(--cardio);
   --color-early: var(--early);
   --color-early-ink: var(--early-ink);

@@ -311,11 +311,13 @@ export function LockersPage() {
 /**
  * The screen's banner (13.2h): the title, and beside it in the same box the lockers' counts and
  * legend with the name search and the usage switch at their end. The clock is in the side menu.
+ * On the computer the title leaves the banner, so the legend keeps to one line (asked by the
+ * developer, 1405/09/06); the side menu names the page.
  */
 function PageFrame({ stats, children }: { stats?: ReactNode; children: ReactNode }) {
   return (
     <div className="space-y-5">
-      <PageHero title="ورود با کمد" spreadOnPhone>
+      <PageHero title="ورود با کمد" spreadOnPhone titleOnPhoneOnly>
         {stats}
       </PageHero>
       {children}
@@ -357,7 +359,8 @@ function NameSearch({
             ? "کسی با این نام داخل نیست"
             : `${toPersianDigits(result)} نفر پیدا شد`}
       </p>
-      <div className="relative w-60 max-lg:w-auto max-lg:min-w-0 max-lg:flex-1">
+      {/* Narrower on the computer (asked by the developer, 1405/09/06: it was w-60). */}
+      <div className="relative w-44 max-lg:w-auto max-lg:min-w-0 max-lg:flex-1">
         <Search
           aria-hidden
           className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
