@@ -3272,6 +3272,13 @@ three proposals accepted as offered.
   home's «امروز»; a box pressed on the day page fills with its colour (*proposed by Claude*).
 - **The day page keeps «آمدند، بدون سانس»** (*proposed by Claude*): a page of one day has no
   "other day".
+- **«آمدند، بدون سانس» leaves out an inactive student** (15.7q, *decided by the developer*,
+  1405/09/05): one whose coaching period was over and not renewed that day (*«شاگردان من» in two
+  parts* above), since the trainer no longer needs to know when they came. Each day is read as it
+  was (*proposed by Claude, accepted*): a visit on a day they were still active stays on that
+  day's page after their period ends, and the days between a period's end and a late «تمدید» list
+  nothing of theirs. A student with no period yet («دوره را مشخص کنید») is active and stays. Their
+  own «حضور» page is unchanged.
 
 ### Monthly assessment (ارزیابی ماهانه)
 - **The trainer uploads the body analysis as the device's PDF**, and records progress photos, for

@@ -2645,3 +2645,10 @@ The question that started this was whether a gym that is entirely internal — I
 - **A fast-forward merge needs no second test run.** `main` had not moved since the branch was made, so merging only moved the `main` label onto the tested commit: the same tree, byte for byte. A real merge commit (main changed meanwhile, or 6.5.39 joining) makes a new tree that was never tested together, and needs the full run again.
 - **Today's `scp` does not expand `{a,b}` on the server.** Since OpenSSH 9, `scp` speaks SFTP, where no remote shell reads the path, so `host:/dir/{x,y}` is looked up literally and "No such file". Name each remote file as its own argument.
 - **My notes:**
+
+## 15.7q — «آمدند، بدون سانس» without the inactive students
+
+- **A rule on a past day needs a date, not "now".** "Inactive" was so far read only for today (the period's last day before today). The day page also shows earlier days, so the rule became `TrainerLink.IsInactiveOn(day)`: a period ended before that day and none holds it. Asking "on which day?" also covered the gap between a period's end and a late «تمدید», which a plain "last day < day" would have got wrong.
+- **Load the children when the rule reads them.** `IsInactiveOn` reads `Periods`, which EF Core fills only with `.Include(link => link.Periods)`. Without it the list is empty, the method says "active" for everyone, and no error tells you. The integration test with an inactive student is what catches a missing `Include`; a unit test cannot.
+- **A test that pins a "no" pins a decision, too.** The lockers test said the legend must *not* explain the star (the developer, 1405/08/29). When the developer asked for it, that test would have failed the new line, as it should: changing a decision means changing its test on purpose, not by accident.
+- **My notes:**

@@ -40,11 +40,16 @@ public sealed class GetTrainerDayHandler(IAppDbContext db, IGymCalendar calendar
             await PresenceReading.LeavesOfTrainerAsync(db, trainerId, day, day, cancellationToken), places);
 
         // The trainer's students that day, for «آمدند، بدون سانس»: a link that had started and not
-        // yet ended (the day a link ends stays theirs, as its sessions do).
-        var linked = await db.TrainerLinks.AsNoTracking()
+        // yet ended (the day a link ends stays theirs, as its sessions do), and whose student was
+        // not an inactive one that day, the period over and not renewed (15.7q).
+        var links = await db.TrainerLinks.AsNoTracking()
+            .Include(link => link.Periods)
             .Where(link => link.TrainerId == trainerId && link.StartedOn <= day && (link.EndedOn == null || link.EndedOn >= day))
-            .Select(link => link.MemberId)
             .ToListAsync(cancellationToken);
+        var linked = links
+            .Where(link => !link.IsInactiveOn(day))
+            .Select(link => link.MemberId)
+            .ToList();
 
         var memberIds = places.Select(place => place.MemberId)
             .Concat(leaves.Select(leave => leave.MemberId))

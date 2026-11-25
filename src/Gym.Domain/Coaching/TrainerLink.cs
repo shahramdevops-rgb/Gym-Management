@@ -61,6 +61,18 @@ public sealed class TrainerLink : Entity
 
     public bool IsOpen => EndedOn is null;
 
+    /// <summary>
+    /// Whether the student was an inactive one on <paramref name="day"/> (BUSINESS_RULES.md §15
+    /// <i>«شاگردان من» in two parts</i>): a period had ended before that day and none held it, so the
+    /// coaching was over and not renewed yet. A link with no period (made before 15.7h, days left not
+    /// typed) is active, and so is a day before its first period, as «شاگردان من» shows them. Read
+    /// with <see cref="Periods"/> loaded. For the day page's «آمدند، بدون سانس» (15.7q), which reads
+    /// each day as it was.
+    /// </summary>
+    public bool IsInactiveOn(DateOnly day) =>
+        _periods.Any(period => period.EndsOn < day)
+        && !_periods.Any(period => period.StartsOn <= day && day <= period.EndsOn);
+
     /// <summary>The link starts today with its first period of <paramref name="days"/> days, already checked by the caller.</summary>
     internal static TrainerLink Start(Guid memberId, Guid trainerId, Guid requestId, DateOnly today, int days)
     {

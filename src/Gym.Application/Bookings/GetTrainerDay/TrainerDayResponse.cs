@@ -11,7 +11,10 @@ namespace Gym.Application.Bookings.GetTrainerDay;
 /// who came to the gym outside their sessions. Today's page asks again every minute.
 /// </summary>
 /// <param name="IsToday">The day is the gym's today: its sessions may still be running.</param>
-/// <param name="Outside">«آمدند، بدون سانس»: the trainer's students that day whose check-ins count for none of their sessions.</param>
+/// <param name="Outside">
+/// «آمدند، بدون سانس»: the trainer's students that day whose check-ins count for none of their
+/// sessions; a student inactive that day, the period over and not renewed, is left out (15.7q).
+/// </param>
 public sealed record TrainerDayResponse(
     DateOnly Date,
     bool IsToday,

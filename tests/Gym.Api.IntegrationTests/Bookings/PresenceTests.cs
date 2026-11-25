@@ -413,6 +413,48 @@ public sealed class PresenceTests(DatabaseFixture fixture) : DatabaseTestBase(fi
     }
 
     [Fact]
+    public async Task Day_InactiveStudentsCheckIn_IsNotListed()
+    {
+        // Decided by the developer, 1405/09/05 (15.7q): no need to know when an inactive one came.
+        var gym = await GymAsync();
+        var sunday = gym.Saturday.AddDays(1);
+        await EndPeriodOnAsync(gym.Saturday);
+        await VisitAsync(gym.MemberId, At(sunday, 10, 0));
+
+        var day = await DayAsync(gym, sunday, At(sunday, 20, 0));
+
+        day.Outside.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Day_CheckInOnThePeriodsLastDay_StaysListedOnceItIsOver()
+    {
+        // Each day as it was (proposed by Claude, accepted, 15.7q): active that day, so listed then.
+        var gym = await GymAsync();
+        var sunday = gym.Saturday.AddDays(1);
+        await EndPeriodOnAsync(sunday);
+        await VisitAsync(gym.MemberId, At(sunday, 10, 0));
+
+        var day = await DayAsync(gym, sunday, At(sunday.AddDays(3), 10, 0));
+
+        day.Outside.ShouldHaveSingleItem().MemberId.ShouldBe(gym.MemberId);
+    }
+
+    [Fact]
+    public async Task Day_LinkWithoutPeriod_IsListed()
+    {
+        // A link made before 15.7h waits for its days left: an active student («دوره را مشخص کنید»).
+        var gym = await GymAsync();
+        var sunday = gym.Saturday.AddDays(1);
+        await RemovePeriodsAsync();
+        await VisitAsync(gym.MemberId, At(sunday, 10, 0));
+
+        var day = await DayAsync(gym, sunday, At(sunday, 20, 0));
+
+        day.Outside.ShouldHaveSingleItem().MemberId.ShouldBe(gym.MemberId);
+    }
+
+    [Fact]
     public async Task GetDay_AsTheTrainer_ReturnsThatDay()
     {
         var gym = await GymAsync();
@@ -841,6 +883,27 @@ public sealed class PresenceTests(DatabaseFixture fixture) : DatabaseTestBase(fi
         await using var scope = Fixture.CreateScope();
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
             $"UPDATE trainer_links SET ended_on = {day}, end_reason = 'ByMember'",
+            TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// The link's one coaching period ends on <paramref name="lastDay"/>. Written straight to the
+    /// database, since a period is over only on the real today through the API.
+    /// </summary>
+    private async Task EndPeriodOnAsync(DateOnly lastDay)
+    {
+        await using var scope = Fixture.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
+            $"UPDATE coaching_periods SET ends_on = {lastDay}",
+            TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>The link as one made before 15.7h whose days left are not typed yet: no period row.</summary>
+    private async Task RemovePeriodsAsync()
+    {
+        await using var scope = Fixture.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
+            $"DELETE FROM coaching_periods",
             TestContext.Current.CancellationToken);
     }
 

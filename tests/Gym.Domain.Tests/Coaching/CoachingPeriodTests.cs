@@ -281,6 +281,73 @@ public sealed class CoachingPeriodTests
         link.SetDaysLeft(5, AcceptedOn.AddDays(5)).Error.ShouldBe(CoachingErrors.LinkAlreadyEnded);
     }
 
+    // ---- Inactive on a day: the period over and not renewed (15.7q) ----
+
+    [Fact]
+    public void IsInactiveOn_InsideThePeriod_False()
+    {
+        var link = Pending().Accept(AcceptedOn, 10).Value;
+
+        link.IsInactiveOn(AcceptedOn).ShouldBeFalse();
+        link.IsInactiveOn(AcceptedOn.AddDays(5)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsInactiveOn_TheLastDay_False()
+    {
+        var link = Pending().Accept(AcceptedOn, 10).Value;
+
+        link.IsInactiveOn(AcceptedOn.AddDays(9)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsInactiveOn_TheDayAfterTheLastDay_True()
+    {
+        var link = Pending().Accept(AcceptedOn, 10).Value;
+
+        link.IsInactiveOn(AcceptedOn.AddDays(10)).ShouldBeTrue();
+        link.IsInactiveOn(AcceptedOn.AddDays(40)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsInactiveOn_RenewedAfterTheEnd_InactiveOnlyBetweenThePeriods()
+    {
+        // Renewed on day 15 of a 10-day period: days 10 to 14 were the inactive ones.
+        var link = Pending().Accept(AcceptedOn, 10).Value;
+        link.Renew(14, AcceptedOn.AddDays(15));
+
+        link.IsInactiveOn(AcceptedOn.AddDays(12)).ShouldBeTrue();
+        link.IsInactiveOn(AcceptedOn.AddDays(15)).ShouldBeFalse();
+        link.IsInactiveOn(AcceptedOn.AddDays(28)).ShouldBeFalse();
+        link.IsInactiveOn(AcceptedOn.AddDays(29)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsInactiveOn_RenewedBeforeTheEnd_NeverInactiveBetween()
+    {
+        var link = Pending().Accept(AcceptedOn, 10).Value;
+        link.Renew(7, AcceptedOn.AddDays(5));
+
+        link.IsInactiveOn(AcceptedOn.AddDays(10)).ShouldBeFalse();
+        link.IsInactiveOn(AcceptedOn.AddDays(16)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsInactiveOn_LinkWithoutPeriod_False()
+    {
+        WithoutPeriod().IsInactiveOn(AcceptedOn.AddDays(100)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsInactiveOn_BeforeTheFirstPeriod_False()
+    {
+        // A link made before 15.7h whose days left were typed later: before them it waited for them.
+        var link = WithoutPeriod();
+        link.Renew(12, AcceptedOn.AddDays(20));
+
+        link.IsInactiveOn(AcceptedOn).ShouldBeFalse();
+    }
+
     // ---- The fixed schedule inside the period ----
 
     [Fact]

@@ -5330,6 +5330,21 @@ its own. The developer answered three questions and changed the third answer (be
     `/contact/` and `sitemap.xml` answer 200
   - A rollback to `20261120-0157-6c8876c` is harmless: no migration, and the old version reads
     the same rows
+- [x] **15.7q, «آمدند، بدون سانس» without the inactive students** (asked by the developer
+      1405/09/05, 2026-11-26, before the free plan's release; built the same day on
+      `task/15.7q-outside-active-only`, from `main` `00d5343`, so it goes out with 6.5.39).
+      BUSINESS_RULES.md §15 *The student's profile and every visit in the month*: a student whose
+      coaching period was over and not renewed that day is left out of the day page's «آمدند،
+      بدون سانس»; each day read as it was (proposed by Claude, accepted), a student with no period
+      yet stays, their «حضور» page unchanged
+  - **Domain**: `TrainerLink.IsInactiveOn(day)` (a period ended before the day and none holds
+    it; no period, or a day before the first, is active)
+  - **Application**: `GetTrainerDayHandler` reads the trainer's links with their periods and
+    drops the inactive ones from the outside list. No migration, no change to the API's shape
+    (no `gen:api`), no change to the site's screens
+  - **Tests**: domain (inside, last day, the day after, renewed after a gap and before the end,
+    no period, before the first period); integration (an inactive student's visit not listed, a
+    visit on the period's last day still listed once it is over, a link with no period listed)
 
 ### Release 3 — The monthly assessment (priority 2)
 
