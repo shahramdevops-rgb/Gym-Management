@@ -138,9 +138,17 @@ test.describe("on a phone", () => {
     await page.goto("/members");
     await expect(page.getByRole("link", { name: member.fullName })).toBeVisible();
     expect(await pageWidth(page)).toBeLessThanOrEqual(390);
-    const first = await page.getByRole("button", { name: "همه" }).boundingBox();
-    const last = await page.getByRole("button", { name: "پلن تمام‌شده" }).boundingBox();
-    expect(last?.y).toBe(first?.y);
+    // The statuses on one line and the five filters on the line under it, since «پلن رایگان»
+    // made eight (asked by the developer, 1405/08/29, 6.5.39).
+    const all = await page.getByRole("button", { name: "همه" }).boundingBox();
+    const inactive = await page.getByRole("button", { name: "غیرفعال" }).boundingBox();
+    expect(inactive?.y).toBe(all?.y);
+    const filters = page.getByRole("group", { name: "فیلترها" });
+    const debt = await filters.getByRole("button", { name: "بدهکار" }).boundingBox();
+    const freePlan = await filters.getByRole("button", { name: /پلن رایگان/ }).boundingBox();
+    expect(freePlan?.y).toBe(debt?.y);
+    expect(debt?.y).toBeGreaterThan(all?.y ?? 0);
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390);
   });
 
   /**

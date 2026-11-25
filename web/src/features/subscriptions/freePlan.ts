@@ -1,6 +1,7 @@
 /**
  * The first day every «جدید» badge of «پلن رایگان» is gone (`NewBadge`): the profile's button, the
- * locker box's button and the members' filter (BUSINESS_RULES.md §4 *Free plan*, task 6.5.39). One
+ * locker box's button, the members' filter and the star's line in the lockers' legend
+ * (BUSINESS_RULES.md §4 *Free plan*, §6, task 6.5.39). One
  * week after the release that brings it: set to that release's night plus a week when it is
  * released.
  */

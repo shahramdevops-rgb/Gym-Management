@@ -647,7 +647,9 @@ Rewritten as decided by the Owner, 1405/07/05 (2026-09-27). Roadmap 6.5.5. This 
   A star, not the word «رایگان» (the developer's choice): the word and «بدهکار» did not fit side by
   side on a laptop's narrow doors. The hover and a screen reader say «پلن رایگان». Information
   only, like «بدهکار», and the two may stand on one door: a free-plan member can still owe the
-  cafe. No line in the legend above the map (the developer: not needed). A reserve place carries
+  cafe. **The legend above the map explains it on the computer** (asked by the developer,
+  1405/09/05, 2026-11-26, in place of «not needed» of 1405/08/29): the blue star and «پلن رایگان»,
+  beside «بدهکار»'s line and hidden on a phone as that line is. A reserve place carries
   no star, as it carries no «بدهکار».
 - A locker cannot be marked out of service while occupied. A locker that breaks while someone
   holds it: move that visit to another locker first (§7 *Moving to another locker*), then take

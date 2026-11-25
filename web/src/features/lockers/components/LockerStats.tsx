@@ -1,5 +1,8 @@
+import { Star } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { NewBadge } from "@/components/NewBadge";
+import { freePlanNewUntil } from "@/features/subscriptions/freePlan";
 import { toPersianDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +25,7 @@ const swatchClass: Record<LockerState, string> = {
 /**
  * The strip above the map (BUSINESS_RULES.md §6 *The desk screen's look*): how many lockers are
  * free, occupied, held on a single visit, held by a guest, held on a cardio-only visit and out of service, each beside a small door drawn like the map draws it, and what
- * the «بدهکار» tag and the long-stay bar mean.
+ * the «بدهکار» tag, the free plan's star and the long-stay bar mean.
  *
  * It is the map's legend too, and sits in the page's banner beside the title (13.2h), on no colour
  * of its own, so its door colours read as they do on the map. `tools` sits at its other end, on the same row: the page
@@ -103,6 +106,13 @@ export function LockerStats({
               بدهکار
             </span>
             بدهی دارد
+          </li>
+          {/* The free plan's star, in its blue, as on the door (§4 *Free plan*, §6): on the
+              computer only, as the tag and the bar (asked by the developer, 1405/09/05). */}
+          <li className="flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden">
+            <Star aria-hidden className="size-3 fill-current text-guest" />
+            پلن رایگان
+            <NewBadge until={freePlanNewUntil} />
           </li>
           <li className="flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden">
             {/* Green on the right, red on the left: the bar fills from the right, as time passes. */}

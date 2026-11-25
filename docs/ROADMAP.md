@@ -2058,6 +2058,17 @@ as the developer chooses.
       developer chose the star; no legend line. Tests: the lockers list (free plan, paid plan, a
       free locker); the door with the star and «بدهکار», its label. Walked against a scratch
       database at 1920, 1366, 1280 and 390px, light and dark
+- [x] **The star in the legend above the map** (asked by the developer, 1405/09/05, 2026-11-26,
+      in place of the «no legend line» above; §6): the blue star and «پلن رایگان» after «بدهکار»'s
+      line, with the free plan's «جدید», on the computer only (`max-lg:hidden`, as the tag's and the
+      bar's lines); a phone's legend unchanged. Built on `task/15.7q-outside-active-only`, released
+      with the free plan. Test: the legend's line, its blue and its `max-lg:hidden`. Measured in the
+      screenshots stack: at 1920 and 1440 the legend now takes two lines (the 3-hour bar wraps under
+      the rest), the banner about 24px taller; at 1366 and 1280 two lines as well
+- [x] **The e2e test brought up to date** (found by the release run, 1405/09/06): `frontDesk.spec.ts`
+      still wanted the members' filters on one line on a phone; it now checks the statuses on one
+      line and the five filters on the line under it, as decided above. Its failure also failed the
+      next phone test (the worker restarts and logs in again with the password already changed)
 - [ ] **At release:** set `freePlanNewUntil` (`web/src/features/subscriptions/freePlan.ts`, now
       2026-12-03; it times the profile's, the box's and the filter's «جدید») to a week after the
       release night, then `./backup.sh run` before the migration

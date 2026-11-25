@@ -211,11 +211,23 @@ describe("LockersPage", () => {
     expect(free).toHaveAttribute("title", `${ali.fullName}، بدهکار، پلن رایگان`);
     expect(free).toHaveAccessibleName(`کمد ۶۷، اشغال — ${ali.fullName}، بدهکار، پلن رایگان`);
 
-    // A paid plan's door has no star, and no legend line explains it (the developer, 1405/08/29).
+    // A paid plan's door has no star.
     expect(await door("۲")).not.toHaveAttribute("data-free-plan");
     const doors = screen.getAllByRole("button", { name: /^کمد / });
     expect(doors.filter((element) => element.hasAttribute("data-free-plan"))).toHaveLength(1);
-    expect(screen.getByRole("list", { name: "راهنمای کمدها" })).not.toHaveTextContent("رایگان");
+  });
+
+  it("Legend_FreePlanStar_SaysWhatItMeansOnTheComputerOnly", async () => {
+    mockApi(mapHandlers());
+    renderMap();
+
+    // Asked by the developer, 1405/09/05: the star in its blue, «پلن رایگان», beside «بدهکار»;
+    // hidden on a phone, as the tag's and the bar's lines are (§6).
+    const legend = await screen.findByRole("list", { name: "راهنمای کمدها" });
+    const star = within(legend).getByText("پلن رایگان").closest("li");
+    expect(star).not.toBeNull();
+    expect(star).toHaveClass("max-lg:hidden");
+    expect(star?.querySelector("svg")).toHaveClass("text-guest");
   });
 
   it("Map_Cabinets_RunDownAColumnThenOnToTheNext", async () => {
