@@ -2084,9 +2084,10 @@ as the developer chooses.
       still wanted the members' filters on one line on a phone; it now checks the statuses on one
       line and the five filters on the line under it, as decided above. Its failure also failed the
       next phone test (the worker restarts and logs in again with the password already changed)
-- [ ] **At release:** set `freePlanNewUntil` (`web/src/features/subscriptions/freePlan.ts`, now
-      2026-12-03; it times the profile's, the box's and the filter's «جدید») to a week after the
-      release night, then `./backup.sh run` before the migration
+- [x] **At release:** `freePlanNewUntil` (`web/src/features/subscriptions/freePlan.ts`; it times the
+      profile's, the box's, the filter's and the legend's «جدید») set to 2026-12-04, a week after
+      the release night, and `./backup.sh run` before the migration: released in
+      `20261126-0314-64cecdd` (1405/09/05), recorded under 15.7q
 
 Done when: the Owner gives a member 12 free sessions with a reason, the member checks in on them,
 and the dashboard counts the plan only under «پلن‌های رایگان».
@@ -5360,6 +5361,28 @@ its own. The developer answered three questions and changed the third answer (be
   - **Tests**: domain (inside, last day, the day after, renewed after a gap and before the end,
     no period, before the first period); integration (an inactive student's visit not listed, a
     visit on the period's last day still listed once it is over, a link with no period listed)
+- [x] **Released 1405/09/05 (2026-11-26), 03:14, as `20261126-0314-64cecdd`** (previous
+      `20261120-1351-072ea6d`): 6.5.39, the free plan (held out of the last three releases), with
+      the night's additions (its orange door and star, the legend's item, the one-line legend, the
+      narrower name search), and 15.7q above; `task/15.7q-outside-active-only` fast-forwarded into
+      `main` (`64cecdd`)
+  - Before: backend 4019 green on this branch (no backend change after it); Vitest 1563 (the
+    15.4d returnTo test flaked once under full-suite load and passed alone, as before), lint,
+    format and `tsc -b` clean; `npm run e2e` 23 green on `6952871`, the last commit after it only
+    comments and `freePlanNewUntil` (2026-12-04); README screenshots taken again
+  - Migrations: `AddFreePlans` (two columns and `ck_subscriptions_free`); every row satisfies it as
+    it arrives (`is_free` false, `free_reason` null: the constraint's second branch)
+  - Server: looked first (TAG `20261120-1351-072ea6d`, api and postgres healthy, disk 16%, 2.8 GiB
+    memory available); `./backup.sh run` → `gym-20261126-030926.dump` (4,083,831 bytes, sha256
+    `bf92ba11…1279e1bd`) and `files-20261126-030926.tar.gz` (111 bytes, `8319b3e8…eddfc4d3`),
+    both copied to `D:\gymbackups`, the hashes matching; `release.sh` through the developer's
+    ssh-agent socket
+  - After: api healthy on the new tag, no `ERR`/`FTL` in the API's log since the start; from
+    outside, the panel's `/health` (`Healthy`), the panel, the app, the public page and `/shop/`
+    answer 200; read-only: `20261118221946_AddFreePlans` in the history, `ck_subscriptions_free`
+    there, 719 plans (0 free), 473 members
+  - A rollback to `20261120-1351-072ea6d` is harmless: `is_free` has a default and `free_reason`
+    may be empty, so the old version reads and writes the same rows
 
 ### Release 3 — The monthly assessment (priority 2)
 
