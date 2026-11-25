@@ -210,7 +210,7 @@ signing out) and «وضعیت سیستم» (the server's health, open to anyone)
     status, the search and the other filters like they do. On a phone the seven filter buttons
     still shared one line, until the eighth (below).
   - **«پلن رایگان» tag and filter** (asked by the developer, 1405/08/29, 2026-11-20, roadmap
-    6.5.39): in the free plan's orange (since 1405/09/06, asked by the developer, in place of the
+    6.5.39): in the free plan's orange (since 1405/09/05, asked by the developer, in place of the
     guest's blue; §6), on a member while their plan is a free one (§4 *Free plan*): the
     plan the «جلسات» column shows (below) is free and has not ended, so it is the active one, the
     frozen one or the next queued one. It goes when that plan ends, and «پلن تمام‌شده» then follows
@@ -642,7 +642,7 @@ Rewritten as decided by the Owner, 1405/07/05 (2026-09-27). Roadmap 6.5.5. This 
   (§7 *Guest visit*); for a guest it is
   not only information, because the guest cannot check out until it is paid.
 - **A locker held on a free plan** (§4 *Free plan*) is drawn in **orange**, its own colour (asked
-  by the developer, 1405/09/06; it was red like a member on a plan, with only the star below),
+  by the developer, 1405/09/05; it was red like a member on a plan, with only the star below),
   with «پلن رایگان» in its label and its own count in the legend, not among «اشغال», as a single
   visit's. A cardio-only visit on a free plan keeps its yellow, since the treadmill is still to be
   charged; its star tells the free plan (the developer's choice). A reserve place keeps its colour
@@ -655,9 +655,9 @@ Rewritten as decided by the Owner, 1405/07/05 (2026-09-27). Roadmap 6.5.5. This 
   fit side by side on a laptop's narrow doors. The hover says «پلن رایگان» after the name; a screen
   reader hears it once, in the state on an orange door and after the name on a yellow one.
   Information only, like «بدهکار», and the two may stand on one door: a free-plan member can still
-  owe the cafe. **Orange, not blue** (asked by the developer, 1405/09/06): at first the guest's
+  owe the cafe. **Orange, not blue** (asked by the developer, 1405/09/05): at first the guest's
   blue, the colour a guest's whole door wears. **In the legend on the computer** (asked by the
-  developer, 1405/09/05, in place of «not needed» of 1405/08/29; made one item 1405/09/06): the
+  developer, 1405/09/05, in place of «not needed» of 1405/08/29; made one item 1405/09/05): the
   orange door's count, «پلن رایگان» and the star, hidden on a phone as out of service is.
 - A locker cannot be marked out of service while occupied. A locker that breaks while someone
   holds it: move that visit to another locker first (§7 *Moving to another locker*), then take
@@ -795,7 +795,7 @@ Decided by the developer, 1405/07/07 (2026-09-29), from their own sketch. Roadma
   system for less motion.
 - Above the map: the counts of free, occupied, single-visit, free-plan, guest, cardio-only and
   out-of-service lockers, and what the «بدهکار» tag and the long-stay bar mean. **On the computer
-  this legend is always one line** (asked by the developer, 1405/09/06, after the free plan's item
+  this legend is always one line** (asked by the developer, 1405/09/05, after the free plan's item
   pushed the bar onto a second line): the banner no longer shows the icon and «ورود با کمد» there
   (the side menu names the page; a screen reader still hears the title), the name search is
   narrower (w-44, from w-60), and the legend's text, small doors and gaps shrink with its width

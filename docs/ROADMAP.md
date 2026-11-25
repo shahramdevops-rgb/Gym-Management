@@ -2064,23 +2064,23 @@ as the developer chooses.
       orange door, the count, «پلن رایگان», the star and the free plan's «جدید»; on the computer
       only (`max-lg:hidden`, as out of service); a phone's legend unchanged. Built on
       `task/15.7q-outside-active-only`, released with the free plan
-- [x] **Orange in place of the guest's blue** (asked by the developer, 1405/09/06, 2026-11-27; §2,
+- [x] **Orange in place of the guest's blue** (asked by the developer, 1405/09/05, 2026-11-26; §2,
       §6): a token of the free plan's own, `--free-plan` (light `oklch(0.66 0.18 45)`, dark
       `oklch(0.74 0.16 50)`, the orange of `--tone-orange`), and a Badge variant `freePlan` (dark
       text, as on the cardio yellow) for the star and the members' list tag, so the star is never
       the colour a guest's door wears
-- [x] **The door itself in orange** (asked by the developer, 1405/09/06): `LockerState` `freePlan`
+- [x] **The door itself in orange** (asked by the developer, 1405/09/05): `LockerState` `freePlan`
       («پلن رایگان»), an orange edge and tint (`--door-free-plan`), counted on its own and not
       among «اشغال», the star kept; a cardio-only visit on a free plan stays yellow with the star
       (the developer's choice); the door's label says «پلن رایگان» once. Tests: the orange door, its
       label and count, the yellow cardio door with the star, the legend's item
-- [x] **The legend always on one line on the computer** (asked by the developer, 1405/09/06, when
+- [x] **The legend always on one line on the computer** (asked by the developer, 1405/09/05, when
       the free plan's line pushed the 3-hour bar onto a second line at 1440 and 1920): the banner
       shows the icon and «ورود با کمد» on a phone only (`PageHero` `titleOnPhoneOnly`, the title
       `lg:sr-only` so a screen reader and the tests still find it); the name search `w-44` (was
       `w-60`); the legend `nowrap` in a size container, its sizes `min(n px, n/10 cqw)`, full size
       from 1000px of room and shrinking with it below. Measured from 1024 to 2560px
-- [x] **The e2e test brought up to date** (found by the release run, 1405/09/06): `frontDesk.spec.ts`
+- [x] **The e2e test brought up to date** (found by the release run, 1405/09/05): `frontDesk.spec.ts`
       still wanted the members' filters on one line on a phone; it now checks the statuses on one
       line and the five filters on the line under it, as decided above. Its failure also failed the
       next phone test (the worker restarts and logs in again with the password already changed)

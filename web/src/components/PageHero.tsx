@@ -23,7 +23,7 @@ interface PageHeroProps {
   /**
    * The icon and the title only on a phone: on the computer the strip takes their room, and the
    * title stays for a screen reader (`sr-only`). The locker map's legend never wraps to a second
-   * line (asked by the developer, 1405/09/06), and the side menu already names the page.
+   * line (asked by the developer, 1405/09/05), and the side menu already names the page.
    */
   titleOnPhoneOnly?: boolean;
   className?: string;

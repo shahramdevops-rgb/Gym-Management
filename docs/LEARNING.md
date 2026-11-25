@@ -2653,7 +2653,7 @@ The question that started this was whether a gym that is entirely internal — I
 - **A test that pins a "no" pins a decision, too.** The lockers test said the legend must *not* explain the star (the developer, 1405/08/29). When the developer asked for it, that test would have failed the new line, as it should: changing a decision means changing its test on purpose, not by accident.
 - **My notes:**
 
-### The free plan's orange door and the one-line legend (6.5.39, 1405/09/06)
+### The free plan's orange door and the one-line legend (6.5.39, 1405/09/05)
 
 - **A colour of its own, not a borrowed one.** The star first took the guest's blue, which a guest's whole door already wears: two meanings, one colour. A token of its own (`--free-plan`, with `--door-free-plan` for the tint) and a Badge variant made the free plan one colour everywhere, and changing it later is one line per theme.
 - **A new state is a new key in every `Record<LockerState, …>`.** Adding `freePlan` to the union made TypeScript list every map that must say something about it (door style, change ring, legend swatch, counts). The order of the `if`s in `lockerState` is the rule: guest, then cardio, then single visit, then free plan, so a cardio visit on a free plan stays yellow, as decided.

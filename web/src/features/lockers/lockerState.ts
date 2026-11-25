@@ -22,7 +22,7 @@ export const lockerStateLabel: Record<LockerState, string> = {
  * that key (§7 *Guest visit*); so is a member's who came in only for هوازی, in yellow, so the desk
  * sees that no session was taken and the treadmill is still to be charged (§7 *Cardio-only visit*);
  * a member's on a single visit, in violet, so the desk tells it from a plan (§6, 1405/08/08); and a
- * member's on a free plan, in orange (§4 *Free plan*, §6, asked by the developer 1405/09/06). A
+ * member's on a free plan, in orange (§4 *Free plan*, §6, asked by the developer 1405/09/05). A
  * free-plan member who came only for هوازی stays yellow: the treadmill is still to be charged; the
  * door's star tells the free plan (the developer's choice).
  */

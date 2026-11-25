@@ -33,7 +33,7 @@ const swatchClass: Record<LockerState, string> = {
 
 /**
  * The legend's sizes on the computer, which follow its own width so it never wraps to a second line
- * (asked by the developer, 1405/09/06). Each is its full size from 1000px of room (where everything
+ * (asked by the developer, 1405/09/05). Each is its full size from 1000px of room (where everything
  * takes about 970px) and shrinks in step with the room below it: `1cqw` is a hundredth of the
  * legend's width, so a size of `n` px becomes `min(n px, n/10 cqw)`. Text, small doors, the star,
  * the bar and the gaps all shrink together, so the line always fits. On a phone none applies.
@@ -57,7 +57,7 @@ const fit = {
  * what the «بدهکار» tag and the long-stay bar mean. The free plan's count carries its star.
  *
  * It is the map's legend too, and sits in the page's banner (13.2h; the title leaves the banner on
- * the computer, 1405/09/06), on no colour of its own, so its door colours read as they do on the
+ * the computer, 1405/09/05), on no colour of its own, so its door colours read as they do on the
  * map. `tools` sits at its other end: the page puts the name search there, and the usage view's
  * switch beside it (moved back from the banner's title row, asked by the developer on the canvas).
  * While the map shows how often each locker was used (§6 *Locker usage map*), `legend` takes the
@@ -103,7 +103,7 @@ export function LockerStats({
           {/* On a phone only free, occupied, single visit, guest and cardio, smaller and on one line (BUSINESS_RULES.md
               §6, 13.1a, asked by the developer); the gaps are tight so the five fit side by side on a
               360px phone, never wrapping under each other (asked by the developer, 1405/08/12). On
-              the computer one line too, whatever the width (1405/09/06). */}
+              the computer one line too, whatever the width (1405/09/05). */}
           <ul
             aria-label="راهنمای کمدها"
             className={cn(
@@ -118,7 +118,7 @@ export function LockerStats({
                 className={cn(
                   "flex items-center gap-1.5 max-lg:gap-0.5 max-lg:whitespace-nowrap",
                   fit.itemGap,
-                  // The free plan's count is the computer's only, as out of service is (1405/09/06).
+                  // The free plan's count is the computer's only, as out of service is (1405/09/05).
                   (state === "outOfService" || state === "freePlan") && "max-lg:hidden",
                 )}
               >
@@ -144,7 +144,7 @@ export function LockerStats({
                   {lockerStateLabel[state]}
                 </span>
                 {/* The star the door wears too, a cardio door's included, in its orange (§4 *Free
-                    plan*, §6, asked by the developer 1405/09/05 and 09/06). */}
+                    plan*, §6, asked by the developer 1405/09/05). */}
                 {state === "freePlan" && (
                   <>
                     <Star

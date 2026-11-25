@@ -472,7 +472,7 @@ function DebtorTag() {
 
 /**
  * The free-plan mark (BUSINESS_RULES.md §6): a small filled star in the free plan's orange, as the
- * members' list tag (asked by the developer, 1405/09/06, in place of the guest's blue, which a
+ * members' list tag (asked by the developer, 1405/09/05, in place of the guest's blue, which a
  * guest's door already wears), in the door's top-left corner, the other end of the top edge from
  * «بدهکار». A star and not the word, so the two fit side by side on a laptop's narrowest doors (the
  * developer, 1405/08/29). It shrinks with the door (12px on a wide one, 8px at the smallest), so

@@ -71,7 +71,7 @@ export function MembersTable({ members, deskActions }: MembersTableProps) {
                 {/* BUSINESS_RULES.md §2: the plan is over and nothing was bought after it. */}
                 {member.planEnded && <Badge variant="warning">پلن تمام‌شده</Badge>}
                 {/* BUSINESS_RULES.md §2, §4 Free plan: the plan shown is a free one, still running.
-                    In the free plan's orange, as the star on its locker (asked by the developer, 1405/09/06). */}
+                    In the free plan's orange, as the star on its locker (asked by the developer, 1405/09/05). */}
                 {member.onFreePlan && <Badge variant="freePlan">پلن رایگان</Badge>}
               </div>
             </TableCell>

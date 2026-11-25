@@ -75,7 +75,7 @@
   --guest: oklch(0.58 0.13 235);
   --door-guest: oklch(0.93 0.04 235);
   /* A free plan's mark (BUSINESS_RULES.md §4 *Free plan*, §6): an orange of its own, asked by the
-     developer (1405/09/06) in place of the guest's blue: a free-plan member's door (its edge, and
+     developer (1405/09/05) in place of the guest's blue: a free-plan member's door (its edge, and
      its tint from `--door-free-plan`, as a guest's door has), the star on it, the legend and the
      members' list tag. The same orange as `--tone-orange`; dark text on it, as on the cardio yellow. */
   --free-plan: oklch(0.66 0.18 45);

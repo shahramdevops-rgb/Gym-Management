@@ -205,7 +205,7 @@ describe("LockersPage", () => {
     renderMap();
 
     // BUSINESS_RULES.md §4 *Free plan*, §6: a door of its own in orange (asked by the developer,
-    // 1405/09/06), with its star beside «بدهکار» when the holder owes too. Read out once: the state
+    // 1405/09/05), with its star beside «بدهکار» when the holder owes too. Read out once: the state
     // says «پلن رایگان»; the hover, which never names the state, says it after the name.
     const free = await door("۶۷");
     expect(free).toHaveAttribute("data-state", "freePlan");
@@ -234,7 +234,7 @@ describe("LockersPage", () => {
     );
     renderMap();
 
-    // The developer's choice, 1405/09/06: the treadmill is still to be charged, so yellow wins;
+    // The developer's choice, 1405/09/05: the treadmill is still to be charged, so yellow wins;
     // the star tells the free plan, and so does its label.
     const cardio = await door("۴");
     expect(cardio).toHaveAttribute("data-state", "cardio");
@@ -246,7 +246,7 @@ describe("LockersPage", () => {
     mockApi(mapHandlers());
     renderMap();
 
-    // Asked by the developer, 1405/09/05 and 09/06: the orange door's count with its star, among
+    // Asked by the developer, 1405/09/05: the orange door's count with its star, among
     // the states; hidden on a phone, as out of service is (§6).
     const legend = await screen.findByRole("list", { name: "راهنمای کمدها" });
     const item = within(legend).getByText("پلن رایگان").closest("li");

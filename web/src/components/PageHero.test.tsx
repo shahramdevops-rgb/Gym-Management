@@ -5,7 +5,7 @@ import { PageHero } from "./PageHero";
 
 describe("PageHero", () => {
   it("PageHero_TitleOnPhoneOnly_HiddenOnTheComputerButStillTheHeading", () => {
-    // The locker map's banner (asked by the developer, 1405/09/06): on the computer the legend takes
+    // The locker map's banner (asked by the developer, 1405/09/05): on the computer the legend takes
     // the title's room; a screen reader, and every test that looks for the page, still find it.
     render(
       <PageHero title="ورود با کمد" icon={LockKeyhole} titleOnPhoneOnly>
