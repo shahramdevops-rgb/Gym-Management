@@ -16,6 +16,8 @@ import {
 import { useEveryoneInside, type CurrentlyInside } from "@/features/attendance/api";
 import { useDeskDialog } from "@/features/attendance/components/useDeskDialog";
 import { holderName } from "@/features/attendance/holder";
+import { useLastEntry } from "@/features/settings/api";
+import { entryClosedSince } from "@/features/settings/lastEntry";
 import { errorMessage } from "@/lib/errors";
 import { gymToday, isJalaliBirthday, toPersianDigits } from "@/lib/format";
 import { useIsPhone } from "@/lib/useIsPhone";
@@ -24,6 +26,7 @@ import { cn } from "@/lib/utils";
 
 import { useAllLockers, useLockerUsage, useSetLockerOutOfService, type Locker } from "../api";
 import { DeskPanel } from "../components/DeskPanel";
+import { EntryClosedAlert } from "../components/EntryClosedAlert";
 import { LockerCheckInDialog, type CheckInPlace } from "../components/LockerCheckInDialog";
 import { LockerMap } from "../components/LockerMap";
 import { LockerStats } from "../components/LockerStats";
@@ -69,6 +72,7 @@ type OpenBox =
 export function LockersPage() {
   const lockers = useAllLockers();
   const inside = useEveryoneInside();
+  const lastEntry = useLastEntry();
   const desk = useDeskDialog();
   const now = useNow(60_000);
   const [box, setBox] = useState<{ id: number; open: OpenBox } | null>(null);
@@ -108,6 +112,11 @@ export function LockersPage() {
       </PageFrame>
     );
   }
+
+  // Today's last entry once it has passed (BUSINESS_RULES.md §7 *Last entry*), read again every
+  // minute with `now`. Without the times (still loading, or not read) the map says nothing: the
+  // API refuses a late check-in either way.
+  const entryClosed = lastEntry.data === undefined ? null : entryClosedSince(lastEntry.data, now);
 
   const reserveVisits = inside.data.filter((visit) => visit.usesReservePlace);
   const anyLockerFree = lockers.data.some((locker) => lockerState(locker) === "free");
@@ -244,6 +253,7 @@ export function LockersPage() {
         )
       ) : (
         <>
+          {entryClosed !== null && <EntryClosedAlert closed={entryClosed} short />}
           <LockerMap
             lockers={lockers.data}
             onSelect={select}
@@ -277,7 +287,12 @@ export function LockersPage() {
       {!isPhone && <TodayByHourChart now={now} />}
 
       {box !== null && box.open.kind === "checkIn" && (
-        <LockerCheckInDialog key={box.id} place={box.open.place} onClose={close} />
+        <LockerCheckInDialog
+          key={box.id}
+          place={box.open.place}
+          onClose={close}
+          entryClosed={entryClosed}
+        />
       )}
 
       {box !== null && openVisit !== undefined && (

@@ -159,6 +159,7 @@ try
     app.MapShopEndpoints();
     app.MapSiteShopEndpoints();
     app.MapPricingEndpoints();
+    app.MapLastEntryEndpoints();
     app.MapSubscriptionsEndpoints();
     app.MapPaymentsEndpoints();
     app.MapLockersEndpoints();

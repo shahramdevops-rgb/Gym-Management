@@ -14,6 +14,7 @@ import { Calendar, DateObject } from "react-multi-date-picker";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { selectClassName } from "@/components/ui/selectBox";
 import { Textarea } from "@/components/ui/textarea";
 import {
   amountInPersianWords,
@@ -46,18 +47,6 @@ interface SelectFieldProps extends ComponentProps<"select"> {
  * rather than a Radix component: this codebase already prefers a native control over a new
  * dependency for simple cases (the checkbox in `PlanForm`).
  */
-/** The look of a native `<select>` here, shared by `SelectField` and the date fields' boxes. */
-const selectClassName = cn(
-  // `select-box`: the open list in the panel's look where the browser allows it (index.css).
-  "select-box h-9 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 max-lg:h-11 md:text-sm",
-  "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30",
-  "aria-invalid:border-destructive aria-invalid:ring-destructive/20",
-  // The browser draws the open list on its own white, whatever the box's colour; the
-  // options inherit the theme's text colour, which is light in the dark theme and was
-  // unreadable. Giving the options the card colours keeps the list readable in both.
-  "[&_option]:bg-card [&_option]:text-card-foreground",
-);
-
 export function SelectField({
   label,
   error,

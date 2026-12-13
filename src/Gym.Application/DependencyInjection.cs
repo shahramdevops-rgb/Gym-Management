@@ -9,6 +9,8 @@ using Gym.Application.Attendances.CancelCheckIn;
 using Gym.Application.Attendances.CheckIn;
 using Gym.Application.Attendances.CheckOut;
 using Gym.Application.Attendances.GuestCheckIn;
+using Gym.Application.Attendances.LastEntry.GetLastEntry;
+using Gym.Application.Attendances.LastEntry.UpdateLastEntry;
 using Gym.Application.Attendances.ListCurrentlyInside;
 using Gym.Application.Attendances.ListMemberAttendance;
 using Gym.Application.Attendances.MoveLocker;
@@ -376,6 +378,9 @@ public static class DependencyInjection
 
         services.AddScoped<GetPricesHandler>();
         services.AddScoped<UpdatePricesHandler>();
+
+        services.AddScoped<GetLastEntryHandler>();
+        services.AddScoped<UpdateLastEntryHandler>();
 
         services.AddScoped<GetLockerHandler>();
         services.AddScoped<ListLockersHandler>();

@@ -19,6 +19,13 @@ public interface IGymCalendar
     TimeOnly TimeOfDay();
 
     /// <summary>
+    /// The gym's wall clock now, in <c>Gym:TimeZone</c>: the date and the time of day from one
+    /// reading, so a rule that needs both (the last entry of the day, BUSINESS_RULES.md §7) cannot
+    /// see Saturday's date with Sunday's time at midnight.
+    /// </summary>
+    DateTime Now();
+
+    /// <summary>
     /// Midnight of <paramref name="date"/> in <c>Gym:TimeZone</c>, as a UTC moment. Turns a
     /// business date range into a moment range, for filtering a <c>timestamptz</c> column such as
     /// <c>Attendance.CheckedInAt</c> by day.

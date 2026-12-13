@@ -17,7 +17,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
@@ -152,6 +152,81 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_attendances_reserve_slot_range", "reserve_slot BETWEEN 1 AND 15");
 
                             t.HasCheckConstraint("ck_attendances_subscription_with_member", "(member_id IS NULL AND subscription_id IS NULL) OR (member_id IS NOT NULL AND (subscription_id IS NOT NULL OR is_cardio_only))");
+                        });
+                });
+
+            modelBuilder.Entity("Gym.Domain.Attendances.LastEntrySchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<TimeOnly?>("Friday")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("friday");
+
+                    b.Property<TimeOnly?>("Monday")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("monday");
+
+                    b.Property<TimeOnly?>("Saturday")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("saturday");
+
+                    b.Property<TimeOnly?>("Sunday")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("sunday");
+
+                    b.Property<TimeOnly?>("Thursday")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("thursday");
+
+                    b.Property<TimeOnly?>("Tuesday")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("tuesday");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<TimeOnly?>("Wednesday")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("wednesday");
+
+                    b.HasKey("Id")
+                        .HasName("pk_last_entry_schedules");
+
+                    b.ToTable("last_entry_schedules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_last_entry_schedules_single_row", "id = '8b2e4c71-5a3d-4f96-b0e8-2c7d9a1f6e53'");
+
+                            t.HasCheckConstraint("ck_last_entry_schedules_times", "(saturday IS NULL OR (saturday BETWEEN TIME '12:00' AND TIME '22:55' AND date_trunc('minute', saturday::interval) = saturday::interval AND extract(minute FROM saturday)::int % 5 = 0)) AND (sunday IS NULL OR (sunday BETWEEN TIME '12:00' AND TIME '22:55' AND date_trunc('minute', sunday::interval) = sunday::interval AND extract(minute FROM sunday)::int % 5 = 0)) AND (monday IS NULL OR (monday BETWEEN TIME '12:00' AND TIME '22:55' AND date_trunc('minute', monday::interval) = monday::interval AND extract(minute FROM monday)::int % 5 = 0)) AND (tuesday IS NULL OR (tuesday BETWEEN TIME '12:00' AND TIME '22:55' AND date_trunc('minute', tuesday::interval) = tuesday::interval AND extract(minute FROM tuesday)::int % 5 = 0)) AND (wednesday IS NULL OR (wednesday BETWEEN TIME '12:00' AND TIME '22:55' AND date_trunc('minute', wednesday::interval) = wednesday::interval AND extract(minute FROM wednesday)::int % 5 = 0)) AND (thursday IS NULL OR (thursday BETWEEN TIME '12:00' AND TIME '22:55' AND date_trunc('minute', thursday::interval) = thursday::interval AND extract(minute FROM thursday)::int % 5 = 0)) AND (friday IS NULL OR (friday BETWEEN TIME '12:00' AND TIME '22:55' AND date_trunc('minute', friday::interval) = friday::interval AND extract(minute FROM friday)::int % 5 = 0))");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("8b2e4c71-5a3d-4f96-b0e8-2c7d9a1f6e53"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
 

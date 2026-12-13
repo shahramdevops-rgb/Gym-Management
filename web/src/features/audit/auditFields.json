@@ -15,6 +15,7 @@
     "Cheque": "چک",
     "Locker": "کمد",
     "PriceList": "قیمت‌ها",
+    "LastEntrySchedule": "آخرین ورود",
     "Notification": "پیامک",
     "SmsSettings": "تنظیمات پیامک",
     "SmsBroadcast": "پیامک گروهی",
@@ -371,6 +372,15 @@
       "Position": { "label": "ترتیب" },
       "Width": { "label": "عرض (پیکسل)" },
       "Height": { "label": "ارتفاع (پیکسل)" }
+    },
+    "LastEntrySchedule": {
+      "Saturday": { "label": "شنبه" },
+      "Sunday": { "label": "یکشنبه" },
+      "Monday": { "label": "دوشنبه" },
+      "Tuesday": { "label": "سه‌شنبه" },
+      "Wednesday": { "label": "چهارشنبه" },
+      "Thursday": { "label": "پنجشنبه" },
+      "Friday": { "label": "جمعه" }
     }
   }
 }

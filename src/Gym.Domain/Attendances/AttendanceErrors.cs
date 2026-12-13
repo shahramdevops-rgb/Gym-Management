@@ -127,6 +127,14 @@ public static class AttendanceErrors
         "Attendance.NotGuestVisit",
         "This visit is not a guest's.");
 
+    /// <summary>
+    /// BUSINESS_RULES.md §7 <i>Last entry</i>: today's last entry has passed, so no visit of any kind
+    /// begins until midnight. Everything else at the desk stays open.
+    /// </summary>
+    public static readonly Error AfterLastEntry = Error.BusinessRule(
+        "Attendance.AfterLastEntry",
+        "Today's last entry time has passed: no one can come in until tomorrow. Check-out and everything else stay open.");
+
     /// <summary>The member history filter (BUSINESS_RULES.md §12: date ranges are inclusive).</summary>
     public static readonly Error InvalidDateRange = Error.Validation(
         "Attendance.InvalidDateRange",

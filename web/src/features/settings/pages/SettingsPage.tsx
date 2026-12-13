@@ -7,12 +7,13 @@ import { MoneyField } from "@/components/FormField";
 import { SaveRow, StaleAlert, type SaveNotice } from "@/components/SaveRow";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { errorMessage } from "@/lib/errors";
 import { applyServerErrors, useUnchanged, zodResolver } from "@/lib/forms";
 import { normalizeMoney } from "@/lib/money";
 
 import { usePrices, useUpdatePrices, type Prices } from "../api";
+import { LastEntryCard } from "../components/LastEntryCard";
 import { pricesSchema, type PricesValues } from "../schemas";
 
 const changedConcurrently = "Pricing.ChangedConcurrently";
@@ -31,7 +32,8 @@ function priceText(price: Prices["sessionPrice"]): string {
 /**
  * Owner only (the route is wrapped in RequireRole). The gym's two prices (BUSINESS_RULES.md §3
  * *Prices*): one session of a plan, and one single-session visit. Every sale reads them, so the desk
- * never types a price, and a change here reaches only the sales made after it.
+ * never types a price, and a change here reaches only the sales made after it. Below them, the
+ * last entry of each day (§7 *Last entry*, roadmap 6.5.40), in a card of its own with its own save.
  *
  * Like every edit form, it is filled from one `version` and sends it back; if someone saved
  * meanwhile, the page says so and offers to load their prices.
@@ -61,8 +63,11 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <PageHeader title="تنظیمات قیمت" />
-      <Card>
+      <PageHeader title="تنظیمات" />
+      <Card role="region" aria-labelledby="prices-title">
+        <CardHeader>
+          <CardTitle id="prices-title">قیمت‌ها</CardTitle>
+        </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
             قیمت هر پلن برابر است با تعداد جلسات ضرب در «قیمت هر جلسه»؛ تعداد روزها روی قیمت اثری
@@ -89,6 +94,7 @@ export function SettingsPage() {
           />
         </CardContent>
       </Card>
+      <LastEntryCard />
     </div>
   );
 }

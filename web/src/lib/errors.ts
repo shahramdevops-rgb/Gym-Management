@@ -373,6 +373,14 @@ export const errorMessages: Record<string, string> = {
   "Attendance.NotGuestVisit": "این ورود متعلق به مهمان نیست.",
   "Attendance.CardioChargeMissing":
     "این ورود فقط هوازی است: پیش از ثبت خروج، مبلغ هوازی را ثبت کنید (پرداخت‌نشده هم بدهی عضو می‌شود).",
+  "Attendance.AfterLastEntry":
+    "ورود بسته است: ساعت آخرین ورود امروز گذشته و تا پایان امروز هیچ ورودی ثبت نمی‌شود. خروج، تسویه و بقیهٔ کارها باز است.",
+
+  // The last entry of each day (§7 *Last entry*)
+  "LastEntry.TimeOutOfRange": "ساعت آخرین ورود باید بین ۱۲:۰۰ و ۲۲:۵۵ باشد.",
+  "LastEntry.TimeNotOnStep": "دقیقهٔ آخرین ورود باید یکی از ۰۰، ۰۵، ۱۰ … ۵۵ باشد.",
+  "LastEntry.ChangedConcurrently":
+    "ساعت‌های آخرین ورود هم‌زمان توسط شخص دیگری تغییر کرد. صفحه را دوباره باز کنید و دوباره امتحان کنید.",
 
   // Gym services (هوازی)
   "ServiceCharges.NotFound": "هزینهٔ خدمات پیدا نشد.",

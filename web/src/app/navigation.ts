@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { gymRoles, type Role } from "@/features/auth/api";
+import { lastEntryNewUntil } from "@/features/settings/lastEntry";
 import type { Tone } from "@/lib/tone";
 
 import { paths } from "./paths";
@@ -115,7 +116,13 @@ export const navigation: NavigationGroup[] = [
     items: [
       { to: paths.staff, label: "کارمندان", icon: Users, roles: ["Owner"] },
       { to: paths.trainers, label: "مربیان", icon: Dumbbell, roles: ["Owner"] },
-      { to: paths.settings, label: "تنظیمات", icon: Settings, roles: ["Owner"] },
+      {
+        to: paths.settings,
+        label: "تنظیمات",
+        icon: Settings,
+        roles: ["Owner"],
+        newUntil: lastEntryNewUntil,
+      },
       {
         to: paths.smsMessages,
         label: "پیامک‌ها",

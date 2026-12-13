@@ -61,6 +61,8 @@ public interface IAppDbContext
 
     DbSet<Attendance> Attendances { get; }
 
+    DbSet<LastEntrySchedule> LastEntrySchedules { get; }
+
     DbSet<ServiceCharge> ServiceCharges { get; }
 
     DbSet<ProductCategory> ProductCategories { get; }
