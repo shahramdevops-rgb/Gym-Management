@@ -33,6 +33,7 @@ import type { FreePlanChoice } from "@/features/subscriptions/freePlan";
 import { MemberForm } from "@/features/members/components/MemberForm";
 import { searchMinLength } from "@/features/members/schemas";
 import { memberDraftFromSearch } from "@/features/members/searchDraft";
+import type { Weekday } from "@/features/settings/lastEntry";
 import { errorMessage } from "@/lib/errors";
 import {
   formatMoney,
@@ -47,6 +48,7 @@ import { useDebouncedCallback } from "@/lib/useDebouncedCallback";
 import { cn } from "@/lib/utils";
 
 import { useSetLockerOutOfService, type Locker } from "../api";
+import { EntryClosedAlert } from "./EntryClosedAlert";
 import { GuestNameForm } from "./GuestNameForm";
 import { LockerTodayHistory } from "./LockerTodayHistory";
 
@@ -110,6 +112,12 @@ const checkedInTitle: Record<Sold, string> = {
 interface LockerCheckInDialogProps {
   place: CheckInPlace;
   onClose: () => void;
+  /**
+   * Today's last entry once it has passed, or `null` while people may come in (BUSINESS_RULES.md
+   * §7 *Last entry*). The box then shows the red «ورود بسته است» in place of the search; the API
+   * refuses a check-in anyway, so this only says so before anyone is looked up.
+   */
+  entryClosed?: { weekday: Weekday; time: string } | null;
 }
 
 /**
@@ -144,7 +152,11 @@ interface LockerCheckInDialogProps {
  * Like the check-out box, it closes only with its ✕ or its own buttons: the outcome is what the
  * desk must read.
  */
-export function LockerCheckInDialog({ place, onClose }: LockerCheckInDialogProps) {
+export function LockerCheckInDialog({
+  place,
+  onClose,
+  entryClosed = null,
+}: LockerCheckInDialogProps) {
   const [step, setStep] = useState<Step>({ kind: "search" });
   const lockerId = place.kind === "locker" ? place.locker.id : null;
 
@@ -268,7 +280,17 @@ export function LockerCheckInDialog({ place, onClose }: LockerCheckInDialogProps
           }
         }}
       >
-        {step.kind === "search" && (
+        {step.kind === "search" && entryClosed !== null && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+              <DialogDescription className="sr-only">ورود بسته است.</DialogDescription>
+            </DialogHeader>
+            <EntryClosedAlert closed={entryClosed} />
+          </>
+        )}
+
+        {step.kind === "search" && entryClosed === null && (
           <>
             <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
@@ -290,6 +312,11 @@ export function LockerCheckInDialog({ place, onClose }: LockerCheckInDialogProps
                 ورود مهمان
               </Button>
             </div>
+          </>
+        )}
+
+        {step.kind === "search" && (
+          <>
             {place.kind === "locker" && (
               <div className="space-y-2 border-t pt-3">
                 {outOfServiceError !== null && (

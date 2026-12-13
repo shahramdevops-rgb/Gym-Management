@@ -2094,6 +2094,66 @@ and the dashboard counts the plan only under «پلن‌های رایگان».
 
 Release needs a migration (two columns and a check constraint; every row before stays a paid plan).
 
+### 6.5.40 The last entry of each day (آخرین ورود)
+Asked by the developer, who is the Owner, on 1405/09/23 (2026-12-14): a time for each day of the
+week after which nobody comes in, while check-out, settling and everything else stay open.
+BUSINESS_RULES.md §0, §1 (permissions) and §7 (*Last entry* is new; *Opening hours* points to it)
+updated. The hours 12 to 22, the five-minute steps, the switch beside each day and the red box are
+the developer's; the minute itself still open and the Owner held to it too were Claude's defaults in
+the plan, not objected to. The panel was closed (Phase 15); this reopens it at the Owner's request,
+on `task/6.5.40-last-entry` from `main`. 11.4 (opening hours) stays dropped: this refuses only the
+end of the day, day by day, and only when the Owner turns a day on.
+
+- [x] **Domain.** `LastEntrySchedule`, one row like `PriceList`: seven `TimeOnly?` (Saturday to
+      Friday), `Update` (all seven, one bad time refuses all), `CheckTime` (12:00–22:55, five-minute
+      step, no seconds), `EnsureEntryOpen(day, time)` compared by the minute;
+      `Attendance.AfterLastEntry`, `LastEntry.TimeOutOfRange`, `LastEntry.TimeNotOnStep`,
+      `LastEntry.ChangedConcurrently`
+- [x] **Database.** Table `last_entry_schedules`, one row seeded with every day empty
+      (`ck_last_entry_schedules_single_row`), `ck_last_entry_schedules_times` (each day empty or a
+      time on the rule), `xmin`. Migration `AddLastEntrySchedule`: a new table, no row before is
+      touched
+- [x] **API.** `GET /api/last-entry` (`StaffOrOwner`: the desk's map reads it), `PUT` (`OwnerOnly`,
+      with `version`). The three ways in (`CheckInHandler`, `CardioOnlyCheckInHandler`,
+      `GuestCheckInHandler`) ask `LastEntrySchedules.EnsureEntryOpenAsync` before anything else, so
+      a sale in the box is never made. `IGymCalendar.Now()`: the day and the time from one reading
+- [x] **Web.** «آخرین ورود» on «تنظیمات» under the prices (now «تنظیمات», with «قیمت‌ها» and
+      «آخرین ورود» as cards): a row per day with `OnSwitch` (moved out of the SMS settings page,
+      unchanged), the hour and minute boxes (`selectClassName`, moved to `ui/selectBox.ts`), «بدون
+      محدودیت» while off; «جدید» on the card and the menu item (`lastEntryNewUntil`). On the map,
+      `EntryClosedAlert`: the short red line, and the full red box in a free locker's box in place of
+      the search. `entryClosedSince` reads the gym's clock every minute. The audit screen names the
+      row «آخرین ورود» and the days
+- [x] Tests (domain): every day empty at first, the seven times, a day turned off, out of range,
+      off the step, the last minute open and the next one closed, only that day's time, after
+      midnight
+- [x] Tests (integration): the seeded row, the two check constraints, Staff reads, Owner saves and
+      turns a day off (audit), Staff 403, the codes per day, a stale version; after the time on a
+      calendar pinned to today in Tehran: check-in, with a sale (nothing sold), on a reserve place,
+      cardio-only, guest, as the Owner, all refused; the last minute and a day off still open;
+      هوازی and check-out after the time still work
+- [x] Tests (frontend): the gym's clock in Tehran and across midnight, the closed time and its
+      edge, the boxes' values; the card (seven days, the boxes, turn on and save, turn off, no hour,
+      nothing changed, someone saved meanwhile); the map (the red line, the red box in place of the
+      search, the last minute, a day off, the server's refusal, no times read)
+- [x] `Directory.Packages.props`: the Microsoft 10.0.12 packages to 10.0.16, and
+      `Microsoft.Bcl.Cryptography` 10.0.16 pinned (it came in at 10.0.2 through IdentityModel): new
+      NU1902/NU1903 advisories had turned the build red on `main` too, warnings being errors
+- [x] The screens walked in Chrome (Playwright) against a scratch database with the fake SMS
+      sender, the browser's clock set to a Sunday 21:10: Saturday and Sunday turned on at 21:00 and
+      saved («تغییرها ثبت شد.»), a day on with no hour refused, the red line on the map and the red
+      box in a free locker's box; at 1440, 390 and 360px, light and dark. At 390px the hour box ran
+      off the card, so on a phone the day's name and the boxes are narrower (`max-lg:` only)
+- [ ] **At release:** `lastEntryNewUntil` (`web/src/features/settings/lastEntry.ts`, the card's and
+      the menu item's «جدید») set to a week after the release night, and `./backup.sh run` before
+      the migration
+
+Done when: the Owner turns Saturday on at 21:00 and saves, and at 21:01 on a Saturday the desk's
+map says entry is closed, a free locker shows the red box, and the API refuses every way in, while
+a member inside still checks out.
+
+Release needs a migration (a new one-row table, every day empty; nothing before is changed).
+
 #### Housekeeping before Phase 9 (2026-10-04)
 Phase 6.5 closed with a check of the whole repository, so the next task starts clean:
 - [x] Full suite on `6b3159e`: 1509 backend and 785 frontend tests green, `dotnet build` with zero
@@ -3384,7 +3444,8 @@ visit with no amount stay open, as before). The items below were never built and
   to a Persian message
 - Domain tests for the window edges and an integration test for the refusal
 
-Nothing to release: no code changed, only the two documents.
+Nothing to release: no code changed, only the two documents. On 1405/09/23 the Owner asked for the
+end of the day instead, set day by day: 6.5.40 *The last entry of each day*.
 
 ### 11.5 Password policy after NIST (asked by the developer, 1405/07/04)
 The old rule (8 characters, a letter and a digit) was too weak for a panel on the public internet.

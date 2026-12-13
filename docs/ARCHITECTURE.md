@@ -154,7 +154,9 @@ is not an error (task 11.3). The board's successful refreshes and `/health` are 
   years of data (task 11.3, `docs/performance-review.md`). Check new queries against `docs/performance-volume.sql`.
 - Lists are paged (`page`, `pageSize`, max 100), ordered by a column plus `Id` as a tie-breaker so no row repeats or disappears between pages.
 - "Today" comes from `IGymCalendar.Today()` (`Gym:TimeZone`, validated at startup). Domain methods take that
-  `DateOnly` as a parameter and never read a clock.
+  `DateOnly` as a parameter and never read a clock. A rule that needs the weekday and the time together (the last
+  entry, 6.5.40) takes `IGymCalendar.Now()`, the gym's wall clock from one reading, so the two cannot straddle
+  midnight; tests pin it by registering a `GymCalendar` over a `FakeTimeProvider` in a test host.
 - Use cases that change one member's subscriptions run inside a transaction and call
   `db.LockMemberAsync(memberId)` (`SELECT … FOR UPDATE` on the member row) before reading them, so concurrent
   requests for the same member take turns instead of racing. The exclusion constraint

@@ -63,6 +63,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Attendance> Attendances => Set<Attendance>();
 
+    public DbSet<LastEntrySchedule> LastEntrySchedules => Set<LastEntrySchedule>();
+
     public DbSet<ServiceCharge> ServiceCharges => Set<ServiceCharge>();
 
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();

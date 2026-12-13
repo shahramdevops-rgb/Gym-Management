@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Controller, useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { useLocation } from "react-router";
 
 import { FormField, MoneyField, SelectField } from "@/components/FormField";
 import { NewBadge } from "@/components/NewBadge";
+import { OnSwitch } from "@/components/OnSwitch";
 import { PageHeader } from "@/components/PageHeader";
 import { SaveRow, StaleAlert, type SaveNotice } from "@/components/SaveRow";
 import { LoadingState } from "@/components/States";
@@ -450,28 +451,6 @@ function KindCard({ title, toggle, description, children, preview, id, badge }: 
       {children}
       {preview !== undefined && <div className="mt-auto border-t pt-4">{preview}</div>}
     </fieldset>
-  );
-}
-
-interface OnSwitchProps extends Omit<ComponentProps<"input">, "type"> {
-  /** The checkbox's name; «روشن» for each kind. */
-  label?: string;
-}
-
-/** A kind's on/off: a checkbox in a pill that fills in when it is on. */
-function OnSwitch({ label = "روشن", className, ...input }: OnSwitchProps) {
-  return (
-    <label
-      className={cn(
-        "flex w-fit shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm",
-        "has-checked:border-primary has-checked:bg-primary/10 has-checked:font-medium",
-        "has-disabled:cursor-not-allowed has-disabled:opacity-60",
-        className,
-      )}
-    >
-      <input type="checkbox" className="size-4 accent-primary" {...input} />
-      {label}
-    </label>
   );
 }
 

@@ -27,11 +27,13 @@ Decided values:
 - `Gym:MaxFreezeDaysPerSubscription` = 30 (decided in task 4.1).
 - `Gym:ClosingTime` = 00:00, midnight (Asia/Tehran). Local time the nightly auto-checkout job runs at
   (decided as 23:00 in task 5.5; moved to midnight by the developer on 1405/07/04, 2026-09-26).
-- There is no `Gym:OpeningTime`. The system does not limit check-in to opening hours (§7 *Opening
-  hours*; dropped by the developer on 1405/07/18, 2026-10-10).
-- **The gym has no closed days.** It is open every day of the year, holidays included, with the same
-  hours. There is no holiday calendar and no per-weekday schedule (decided with the developer,
-  1405/07/04).
+- There is no `Gym:OpeningTime`. The system does not refuse check-in before the gym opens (§7
+  *Opening hours*; dropped by the developer on 1405/07/18, 2026-10-10). What it can refuse is a
+  check-in after the day's **last entry**, a time the Owner sets for each day of the week on the
+  settings screen, not in configuration (§7 *Last entry*, roadmap 6.5.40, 1405/09/23).
+- **The gym has no closed days.** It is open every day of the year, holidays included. There is no
+  holiday calendar (decided with the developer, 1405/07/04). The one thing that differs by weekday
+  is the last entry above (since 1405/09/23).
 - **The gym runs open accounts** (حساب باز): a member may owe money and settle later, in as many
   instalments as it takes, both for a subscription and for cafe orders. This replaces the two
   settings that used to sit in the table above — "block check-in when unpaid" and "cafe orders paid
@@ -146,6 +148,8 @@ Decided with the developer, 1405/07/04, task 11.6 (ADR 0004). A plain per-accoun
 | Register payments, create cafe orders | ✅ | ✅ |
 | See the two prices (§3) | ✅ | ✅ |
 | Change the two prices (§3), staff accounts | ✅ | ❌ |
+| See the last entry of each day (§7 *Last entry*; the desk's map says when today's has passed) | ✅ | ✅ |
+| Set the last entry of each day (§7 *Last entry*) | ✅ | ❌ |
 | Lockers: see the map, see who had a locker today, take one out of service, bring it back in, move a visit to another locker (§6, §7) | ✅ | ✅ |
 | Lockers screen: the desk panel, today by hour, the locker usage map (§6; counts only, no money) | ✅ | ✅ |
 | Freeze, unfreeze, cancel subscriptions (a check-in by either role still ends a freeze, §4 *Freeze*) | ✅ | ❌ |
@@ -1187,15 +1191,56 @@ developer, 1405/07/15 (2026-10-07), roadmap 6.5.35.
 ### Opening hours (none in the system)
 Decided with the developer, 1405/07/18 (2026-10-10, roadmap 11.4). This drops the rule decided on
 1405/07/04, which would have refused check-in from `Gym:ClosingTime` until a `Gym:OpeningTime` of 06:00.
-- **The system has no opening hours.** Check-in, check-out and everything else at the desk work at
-  any time of day. Nobody checks a member in while the gym is shut, so a rule against it would only
-  add a setting to keep right and block the developer, who tests at night.
+- **The system has no opening hours.** Nothing refuses a check-in before the gym opens: nobody checks
+  a member in while the gym is shut, so a rule against it would only add a setting to keep right and
+  block the developer, who tests at night. The one time rule is the end of the day's entries
+  (*Last entry*, below, since 1405/09/23), which the Owner turns on day by day.
 - Leaving works as it always has: staff (Owner or Staff) check a visit out by hand, and
   *Auto-checkout* closes the rest at `Gym:ClosingTime`, except a cardio-only visit with no هوازی
   amount and a guest visit with something unpaid, which stay open for the desk (*Cardio-only visit*,
   *Guest visit*).
-- If the gym ever wants check-in refused at certain hours, that is a new rule, agreed with the
-  developer and written here first.
+
+### Last entry (آخرین ورود)
+Asked by the developer, who is the Owner, on 1405/09/23 (2026-12-14), roadmap 6.5.40: "tonight I want
+the last entry at 9, and after that no entry at all, but check-out, settling and everything else
+stay open."
+- **Seven days, each with its own last entry.** The settings screen («تنظیمات», Owner only, §1) has
+  a card «آخرین ورود» with one row per day, Saturday to Friday. Each row has an on/off switch;
+  turned on, its time is chosen in two boxes: the hour from **12 to 22** and the minute in **steps of
+  five** (00, 05 … 55), so from 12:00 to 22:55 (*the hours and the steps decided by the developer*).
+  «ذخیره» saves all seven together and says «تغییرها ثبت شد.» beside the button, like every form.
+  - **A day that is off has no limit**, which is how the gym worked before this rule. Every day
+    starts off, so the release changes nothing until the Owner turns a day on.
+  - A day turned on needs an hour (the form says so; nothing is sent). The API refuses a time
+    outside 12:00–22:55 (`LastEntry.TimeOutOfRange`) or off the five-minute step
+    (`LastEntry.TimeNotOnStep`), and a save made on stale times (`LastEntry.ChangedConcurrently`),
+    like the prices (§3). The database holds both rules too (check constraints), and one row only.
+  - Every change is in the audit log (§11), the old and new time of each day.
+- **After that day's last entry, no visit begins until midnight** (Asia/Tehran): an ordinary
+  check-in (with a sale in the same box or without, *Confirming at the front desk*: nothing is
+  sold), a cardio-only visit, a guest visit, on a locker or a reserve place, all refused with
+  `Attendance.AfterLastEntry`. The check comes before anything else, so a refused check-in has
+  changed nothing.
+  - **The time itself still lets people in** (*Claude's default, stated in the plan and not
+    objected to, 1405/09/23*): with 21:00, a check-in at 21:00 (any second of that minute) is
+    recorded and one at 21:01 is refused.
+  - **The Owner is held to it too** (*the same default*): to let someone in late, the Owner turns
+    today off, or moves its time, and saves.
+  - **After midnight it is the next day's rule.** The last entry is at 12:00 at the earliest, so the
+    hours after midnight are open, as before (*Opening hours*).
+- **Everything else stays open**: check-out (by hand and *Auto-checkout*), cancel check-in, moving
+  to another locker, هوازی and the other sales, the cafe, payments and «تسویه یکجا», selling a plan
+  from the member's profile, registering a member, taking a locker out of service. Only a visit's
+  beginning is refused.
+- **On the desk's map**, once today's time has passed, a red line says «ورود بسته است: آخرین ورود
+  امروز ساعت ۲۱:۰۰ بود. خروج و تسویه باز است.» Clicking a free locker (or «ورود بدون کمد») then
+  opens a red box in place of the search, which says entry is closed, that today's last entry (with
+  the day's name) was at that time, that no entry of any kind is recorded until the end of the day,
+  and that check-out, settling, the cafe, هوازی and everything else are open as always; the box
+  keeps «خارج از سرویس کردن این کمد» and the locker's today history. The map reads the time every
+  minute, in the gym's time zone. If the API refuses a check-in the map still thought open (the box
+  was opened a moment earlier), the box shows the same refusal in red.
+- **The site app is not touched**: no visit to the gym begins there (§15).
 
 ### Gym services (هوازی and anything else sold during a visit)
 
@@ -2992,8 +3037,8 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
   - **A session's hours: from 07:00 to 22:00, on the quarter hour** (*decided by the developer*,
     1405/08/13, in place of 5-minute steps at any hour): it starts at 07:00 or later and ends by
     22:00, and its times are :00, :15, :30 or :45. The hour boxes offer 07 to 22. This is the
-    sessions' own rule: the gym itself still has no opening hours in the system (§7), and check-in
-    is not held to these hours.
+    sessions' own rule: the gym itself has no opening hours in the system (§7), and check-in is not
+    held to these hours (only to the day's last entry, §7 *Last entry*, since 1405/09/23).
   - **The trainer's page is «تمام سانس‌های من»** (*decided by the developer*, 1405/08/13, in place
     of «برنامه سانس‌ها»).
   - **A stopped trainer's sessions are gone** from the site with their area (the member sees

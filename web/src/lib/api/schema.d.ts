@@ -1460,6 +1460,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/last-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetLastEntry"];
+        put: operations["UpdateLastEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/{memberId}/subscriptions": {
         parameters: {
             query?: never;
@@ -3650,6 +3666,24 @@ export interface components {
         /** Format: binary */
         IFormFile: string;
         JsonElement: unknown;
+        LastEntryResponse: {
+            /** Format: time */
+            saturday: null | string;
+            /** Format: time */
+            sunday: null | string;
+            /** Format: time */
+            monday: null | string;
+            /** Format: time */
+            tuesday: null | string;
+            /** Format: time */
+            wednesday: null | string;
+            /** Format: time */
+            thursday: null | string;
+            /** Format: time */
+            friday: null | string;
+            /** Format: uint32 */
+            version: number | string;
+        };
         LeaveMySessionCommand: {
             /** Format: date */
             date: string;
@@ -5495,6 +5529,24 @@ export interface components {
             expenseDate: string;
             description: string;
             referenceNumber: null | string;
+            /** Format: uint32 */
+            version: number | string;
+        };
+        UpdateLastEntryCommand: {
+            /** Format: time */
+            saturday: null | string;
+            /** Format: time */
+            sunday: null | string;
+            /** Format: time */
+            monday: null | string;
+            /** Format: time */
+            tuesday: null | string;
+            /** Format: time */
+            wednesday: null | string;
+            /** Format: time */
+            thursday: null | string;
+            /** Format: time */
+            friday: null | string;
             /** Format: uint32 */
             version: number | string;
         };
@@ -11348,6 +11400,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PricesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetLastEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastEntryResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateLastEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLastEntryCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastEntryResponse"];
                 };
             };
             /** @description Bad Request */

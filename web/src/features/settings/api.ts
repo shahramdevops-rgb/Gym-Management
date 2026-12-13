@@ -56,3 +56,50 @@ export function useUpdatePrices() {
     },
   });
 }
+
+/**
+ * The last entry of each day (BUSINESS_RULES.md §7 *Last entry*): «21:00:00», or `null` where the
+ * day has no limit.
+ */
+export type LastEntry = components["schemas"]["LastEntryResponse"];
+
+/** What the settings form sends: all seven days, a day turned off as `null`, and the `version`. */
+export type LastEntryInput = components["schemas"]["UpdateLastEntryCommand"];
+
+export const lastEntryKeys = {
+  all: ["lastEntry"] as const,
+};
+
+/**
+ * Everyone reads it: the Owner on the settings screen, and the desk's map, which says when today's
+ * last entry has passed before anyone tries to come in. Only the Owner changes it.
+ */
+export function useLastEntry() {
+  return useQuery({
+    queryKey: lastEntryKeys.all,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/last-entry");
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  });
+}
+
+export function useUpdateLastEntry() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (body: LastEntryInput) => {
+      const { data, error } = await api.PUT("/api/last-entry", { body });
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+    onSuccess: (lastEntry) => {
+      queryClient.setQueryData(lastEntryKeys.all, lastEntry);
+    },
+  });
+}

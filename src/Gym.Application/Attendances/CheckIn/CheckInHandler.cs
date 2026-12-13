@@ -1,3 +1,4 @@
+using Gym.Application.Attendances.LastEntry;
 using Gym.Application.Common;
 using Gym.Application.Members;
 using Gym.Application.Notifications.SendWelcome;
@@ -40,6 +41,14 @@ public sealed class CheckInHandler(
         if (command.Sale?.Kind == CheckInSaleKind.FreeMembership && !currentUser.IsOwner)
         {
             return Result.Failure<AttendanceResponse>(SubscriptionErrors.FreeOwnerOnly);
+        }
+
+        // After today's last entry nobody comes in (BUSINESS_RULES.md §7 Last entry). Asked before
+        // anything is read, locked or sold, so a sale in the same box is never made.
+        var entryOpen = await LastEntrySchedules.EnsureEntryOpenAsync(db, calendar, cancellationToken);
+        if (entryOpen.IsFailure)
+        {
+            return Result.Failure<AttendanceResponse>(entryOpen.Error);
         }
 
         var member = await db.Members.AsNoTracking().SingleOrDefaultAsync(m => m.Id == memberId, cancellationToken);

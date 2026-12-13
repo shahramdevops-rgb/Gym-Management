@@ -1,3 +1,4 @@
+using Gym.Domain.Attendances;
 using Gym.Domain.Expenses;
 using Gym.Domain.Notifications;
 using Gym.Domain.Pricing;
@@ -87,6 +88,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         ExpenseCategoriesAfterMigration = await ReadExpenseCategoriesAsync(_connection);
         LockersAfterMigration = await ReadLockersAsync(_connection);
         PriceListsAfterMigration = await ReadPriceListsAsync(_connection);
+        LastEntrySchedulesAfterMigration = await ReadLastEntrySchedulesAsync(_connection);
         SmsSettingsAfterMigration = await ReadSmsSettingsAsync(_connection);
         ShopSettingsAfterMigration = await ReadShopSettingsAsync(_connection);
     }
@@ -190,6 +192,12 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public IReadOnlyList<(Guid Id, decimal? SessionPrice, decimal? SingleVisitPrice)> PriceListsAfterMigration { get; private set; } = [];
 
     /// <summary>
+    /// The last-entry rows a fresh database gets from its migration (task 6.5.40): one, with no day
+    /// set (<c>SetDays</c>).
+    /// </summary>
+    public IReadOnlyList<(Guid Id, int SetDays)> LastEntrySchedulesAfterMigration { get; private set; } = [];
+
+    /// <summary>
     /// The SMS settings rows a fresh database gets from its migration: one, with every switch off
     /// (<c>AnyOn</c>) and no field filled (<c>FilledFields</c>).
     /// </summary>
@@ -213,6 +221,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await RestoreExpenseCategoriesAsync(connection);
         await RestoreLockersAsync(connection);
         await RestorePriceListAsync(connection);
+        await RestoreLastEntryScheduleAsync(connection);
         await RestoreSmsSettingsAsync(connection);
         await RestoreShopSettingsAsync(connection);
     }
@@ -232,6 +241,33 @@ public sealed class DatabaseFixture : IAsyncLifetime
     {
         await using var command = new NpgsqlCommand(
             "SELECT id, num_nonnulls(mobile_phone, landline_phone, whats_app_phone, telegram, rubika, eitaa, bale, instagram) FROM shop_settings",
+            connection);
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+
+        var rows = new List<(Guid, int)>();
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            rows.Add((reader.GetGuid(0), reader.GetInt32(1)));
+        }
+
+        return rows;
+    }
+
+    /// <summary>The one last-entry row, every day empty, as the migration seeds it (BUSINESS_RULES.md §7).</summary>
+    private static async Task RestoreLastEntryScheduleAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand(
+            "INSERT INTO last_entry_schedules (id, created_at) VALUES (@id, now())", connection);
+
+        command.Parameters.AddWithValue("id", LastEntrySchedule.TheId);
+
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<(Guid Id, int SetDays)>> ReadLastEntrySchedulesAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT id, num_nonnulls(saturday, sunday, monday, tuesday, wednesday, thursday, friday) FROM last_entry_schedules",
             connection);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
 

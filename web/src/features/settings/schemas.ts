@@ -60,3 +60,33 @@ export const pricesSchema = z.object({
 });
 
 export type PricesValues = z.infer<typeof pricesSchema>;
+
+/**
+ * One day of «آخرین ورود»: its switch, and the hour and minute boxes. The boxes keep their
+ * values while the day is off, so turning it on again brings the old time back.
+ */
+const lastEntryDay = z
+  .object({ on: z.boolean(), hour: z.string(), minute: z.string() })
+  .superRefine((day, context) => {
+    if (day.on && day.hour === "") {
+      context.addIssue({
+        code: "custom",
+        path: ["hour"],
+        message: "ساعت آخرین ورود را انتخاب کنید.",
+      });
+    }
+  });
+
+/** The last entry form: seven days, always saved together (BUSINESS_RULES.md §7 *Last entry*). */
+export const lastEntrySchema = z.object({
+  saturday: lastEntryDay,
+  sunday: lastEntryDay,
+  monday: lastEntryDay,
+  tuesday: lastEntryDay,
+  wednesday: lastEntryDay,
+  thursday: lastEntryDay,
+  friday: lastEntryDay,
+});
+
+export type LastEntryValues = z.infer<typeof lastEntrySchema>;
+export type LastEntryDayValues = z.infer<typeof lastEntryDay>;
