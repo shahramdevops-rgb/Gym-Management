@@ -35,7 +35,13 @@ function handlers(user = owner) {
     "GET /api/service-charges": () => historyPage([liveCardio, voidedCardio]),
     "GET /api/sales": () => historyPage([cafeSale, shopSale, planSale, cancelledSingleVisitSale]),
     "GET /api/sales/totals": () =>
-      json(200, { amount: 2160000, netPaid: 1260000, remaining: 900000 }),
+      json(200, {
+        amount: 2160000,
+        netPaid: 1260000,
+        remaining: 900000,
+        priorDebtPaid: 300000,
+        netPaidWithPriorDebt: 1560000,
+      }),
     "GET /api/payments/totals": () => json(200, { received: 960000, refunded: 900000, net: 60000 }),
     [`GET /api/members/${reza.id}`]: () => json(200, reza),
     "GET /api/members": () => membersPage([reza]),
@@ -471,6 +477,12 @@ describe("HistoryPage", () => {
     expect(within(totals).getByText("مبلغ").nextSibling).toHaveTextContent(formatMoney(2160000));
     expect(within(totals).getByText("دریافتی").nextSibling).toHaveTextContent(formatMoney(1260000));
     expect(within(totals).getByText("مانده").nextSibling).toHaveTextContent(formatMoney(900000));
+    expect(within(totals).getByText("پرداخت بدهی قبلی").nextSibling).toHaveTextContent(
+      formatMoney(300000),
+    );
+    expect(within(totals).getByText("دریافتی با بدهی قبلی").nextSibling).toHaveTextContent(
+      formatMoney(1560000),
+    );
 
     // The list's own filters, and no page: the totals cover every page.
     const query = queryOf(api.requestsTo("GET", "/api/sales/totals")[0]);
@@ -508,11 +520,56 @@ describe("HistoryPage", () => {
   });
 
   it("Totals_NoRows_ShowsNone", async () => {
-    mockApi({ ...handlers(), "GET /api/sales": () => historyPage([]) });
+    mockApi({
+      ...handlers(),
+      "GET /api/sales": () => historyPage([]),
+      "GET /api/sales/totals": () =>
+        json(200, {
+          amount: 0,
+          netPaid: 0,
+          remaining: 0,
+          priorDebtPaid: 0,
+          netPaidWithPriorDebt: 0,
+        }),
+    });
     renderApp("/history?tab=sales", { session: session() });
 
     expect(await screen.findByText("در این بازه چیزی ثبت نشده است.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "جمع" })).not.toBeInTheDocument();
+  });
+
+  it("Totals_NoSaleButAnOldDebtPaid_StillShowTheTotals", async () => {
+    mockApi({
+      ...handlers(),
+      "GET /api/sales": () => historyPage([]),
+      "GET /api/sales/totals": () =>
+        json(200, {
+          amount: 0,
+          netPaid: 0,
+          remaining: 0,
+          priorDebtPaid: 300000,
+          netPaidWithPriorDebt: 300000,
+        }),
+    });
+    renderApp("/history?tab=sales", { session: session() });
+
+    const totals = await screen.findByRole("region", { name: "جمع" });
+    expect(within(totals).getByText("پرداخت بدهی قبلی").nextSibling).toHaveTextContent(
+      formatMoney(300000),
+    );
+    expect(within(totals).getByText("دریافتی با بدهی قبلی").nextSibling).toHaveTextContent(
+      formatMoney(300000),
+    );
+  });
+
+  it("Totals_NoStartDate_ShowNoPriorDebt", async () => {
+    mockApi(handlers());
+    renderApp("/history?tab=sales&from=", { session: session() });
+
+    const totals = await screen.findByRole("region", { name: "جمع" });
+    expect(within(totals).getByText("مبلغ")).toBeInTheDocument();
+    expect(within(totals).queryByText("پرداخت بدهی قبلی")).not.toBeInTheDocument();
+    expect(within(totals).queryByText("دریافتی با بدهی قبلی")).not.toBeInTheDocument();
   });
 
   it("MemberFilter_PickingAMember_PutsItInTheUrlAndAsksForTheirRows", async () => {

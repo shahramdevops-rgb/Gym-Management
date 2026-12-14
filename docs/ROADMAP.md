@@ -2154,6 +2154,45 @@ a member inside still checks out.
 
 Release needs a migration (a new one-row table, every day empty; nothing before is changed).
 
+### 6.5.41 Old debts paid, under the sales totals (پرداخت بدهی قبلی)
+Asked by the developer, who is the Owner, on 1405/09/23 (2026-12-14): the sales sections' totals
+counted only the day's own sales, so money taken today for an older sale showed in «پرداخت‌ها»
+alone, and the day's sales did not add up to the drawer. Two tiles now sit under «مبلغ» and
+«دریافتی». BUSINESS_RULES.md §12 *Totals in the history* updated. The developer took every
+suggestion of the plan (the amount only, no list of names; every sales section with its own kind;
+refunds come off; a cancelled or voided sale left out; the two names) and said it is mostly for one
+day, the drawer's, not for ranges. Shown that a past day's «دریافتی» + «پرداخت بدهی قبلی» counts
+money paid on later days, the developer decided «دریافتی با بدهی قبلی» is the money that came in
+during the range, cash and card, for the range's sales and older ones. Claude's defaults:
+«وضعیت پرداخت» reads the older sale as it stands now, the two tiles are not shown with no
+«از تاریخ», and a range with no sale of its own but an old debt paid still shows the totals. On
+`task/6.5.41-prior-debt-payments` from `main`.
+
+- [x] **API.** `GET /api/sales/totals` adds `priorDebtPaid` (payments − refunds taken in the range
+      by `PaidAt`, on sales of the section's kind and member, live, that belong to a day before
+      `from`, through `SaleRows` with `To = from − 1`; 0 with no `from`) and `netPaidWithPriorDebt`
+      (the same, on every live sale up to `to`: the range's money, which for today is
+      `netPaid + priorDebtPaid`). No migration
+- [x] **Web.** Under the three sales tiles, «پرداخت بدهی قبلی» under «مبلغ» and «دریافتی با بدهی
+      قبلی» under «دریافتی», both with «جدید» (`priorDebtNewUntil`); on a phone they follow the
+      three. `StatTile` takes a `badge` beside its label
+- [x] Tests (integration): an old plan paid today (the day's sum equals the payments' «خالص»), only
+      money taken inside the range, a past day leaving out what was paid on its sales later, a
+      refund off and a cancelled plan out, the kind, member and «وضعیت پرداخت» filters, no start
+      date; the existing totals tests carry the two new figures
+- [x] Tests (frontend): the two tiles and their figures, a day with no sale but an old debt paid,
+      no «از تاریخ»
+- [x] The screen walked in Chrome (Playwright) on the demo gym (scratch database, fake SMS sender),
+      two old debts paid today: today 560,000 + 2,280,000 = 2,840,000, the payments' «خالص» to the
+      toman; هوازی alone, a past day, no start date; at 1440 and 390px, nothing off the screen
+- [ ] **At release:** `priorDebtNewUntil` (`web/src/features/history/priorDebt.ts`) set to a week
+      after the release night, like 6.5.40's `lastEntryNewUntil`
+
+Done when: an old plan's debt paid today shows in today's «همهٔ فروش‌ها» as «پرداخت بدهی قبلی»,
+and «دریافتی با بدهی قبلی» equals the money that came in that day, today or any day before.
+
+Release needs no migration.
+
 #### Housekeeping before Phase 9 (2026-10-04)
 Phase 6.5 closed with a check of the whole repository, so the next task starts clean:
 - [x] Full suite on `6b3159e`: 1509 backend and 785 frontend tests green, `dotnet build` with zero

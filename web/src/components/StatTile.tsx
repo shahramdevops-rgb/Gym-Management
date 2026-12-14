@@ -11,6 +11,8 @@ interface StatTileProps {
   valueLabel?: string;
   /** The tile that matters most in its row: its value set larger. */
   primary?: boolean;
+  /** Beside the label, such as a `NewBadge`. */
+  badge?: ReactNode;
   className?: string;
 }
 
@@ -26,6 +28,7 @@ export function StatTile({
   icon: Icon,
   valueLabel,
   primary,
+  badge,
   className,
 }: StatTileProps) {
   return (
@@ -43,7 +46,10 @@ export function StatTile({
         <Icon className="size-5" />
       </span>
       <div className="min-w-0 space-y-0.5">
-        <dt className="text-sm text-muted-foreground">{label}</dt>
+        <dt className={cn("text-sm text-muted-foreground", badge && "flex items-center gap-1.5")}>
+          {label}
+          {badge}
+        </dt>
         <dd
           aria-label={valueLabel}
           className={cn(

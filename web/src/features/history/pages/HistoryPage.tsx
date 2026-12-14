@@ -1,4 +1,12 @@
-import { BanknoteArrowDown, Hourglass, ReceiptText, Sigma, Undo2 } from "lucide-react";
+import {
+  BanknoteArrowDown,
+  HandCoins,
+  Hourglass,
+  ReceiptText,
+  Sigma,
+  Undo2,
+  Wallet,
+} from "lucide-react";
 import { useSearchParams } from "react-router";
 
 import { PageHero } from "@/components/PageHero";
@@ -12,6 +20,7 @@ import { hasRole, useCurrentUser } from "@/features/auth/api";
 import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "@/features/payments/api";
 import { errorMessage, errorMessages } from "@/lib/errors";
 import { gymToday, toPersianDigits } from "@/lib/format";
+import { isPositiveMoney } from "@/lib/money";
 import { choiceClass, filterEdge } from "@/lib/edges";
 import { dateFromParams, pageFromParams } from "@/lib/searchParams";
 
@@ -37,6 +46,7 @@ import { MemberFilter } from "../components/MemberFilter";
 import { PaymentLogTable } from "../components/PaymentLogTable";
 import { SalesLogTable } from "../components/SalesLogTable";
 import { ServiceChargeLogTable } from "../components/ServiceChargeLogTable";
+import { priorDebtNewUntil } from "../priorDebt";
 import { staffEarliestPaymentDay, staffPaymentDaysBeforeToday } from "../range";
 
 type SalesTab =
@@ -135,7 +145,8 @@ function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T
  * The Owner also has the sales sections (§12 Sales in the history, roadmap 6.5.30): everything
  * sold in one list, and each kind on its own, with a «پرداخت شده / پرداخت نشده» choice. Under the
  * sales and the payments, the Owner reads what every row of every page comes to (§12 Totals in the
- * history, roadmap 6.5.32).
+ * history, roadmap 6.5.32). Under the sales they also read the old debts paid in the range and
+ * what the range took in with them, to hold a day against the drawer (roadmap 6.5.41).
  *
  * Every filter lives in the URL (`/history?tab=payments&from=2026-09-29&member=…&page=2`), like the
  * cafe's order history, so a reload, the back button or a shared link opens the same rows.
@@ -408,10 +419,13 @@ export function HistoryPage() {
                 {isSalesTab(state.tab) && sales.isSuccess && sales.data.totalCount > 0 && (
                   <SalesLogTable items={sales.data.items} />
                 )}
+                {/* A day with no sale of its own can still hold an old debt paid: the totals then
+                    show for it, so the drawer still adds up (6.5.41). */}
                 {isSalesTab(state.tab) &&
                   sales.isSuccess &&
-                  sales.data.totalCount > 0 &&
-                  salesTotals.isSuccess && (
+                  salesTotals.isSuccess &&
+                  (sales.data.totalCount > 0 ||
+                    isPositiveMoney(salesTotals.data.priorDebtPaid)) && (
                     <HistoryTotals
                       totals={[
                         { label: "مبلغ", amount: salesTotals.data.amount, icon: ReceiptText },
@@ -421,6 +435,24 @@ export function HistoryPage() {
                           icon: BanknoteArrowDown,
                         },
                         { label: "مانده", amount: salesTotals.data.remaining, icon: Hourglass },
+                        // The second row, each under the tile it goes with (§12 Totals, 6.5.41).
+                        // With no «از تاریخ» no sale is before the range, so there is none.
+                        ...(state.from === undefined
+                          ? []
+                          : [
+                              {
+                                label: "پرداخت بدهی قبلی",
+                                amount: salesTotals.data.priorDebtPaid,
+                                icon: HandCoins,
+                                newUntil: priorDebtNewUntil,
+                              },
+                              {
+                                label: "دریافتی با بدهی قبلی",
+                                amount: salesTotals.data.netPaidWithPriorDebt,
+                                icon: Wallet,
+                                newUntil: priorDebtNewUntil,
+                              },
+                            ]),
                       ]}
                     />
                   )}
