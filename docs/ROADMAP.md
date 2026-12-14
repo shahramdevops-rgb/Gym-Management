@@ -2144,9 +2144,9 @@ end of the day, day by day, and only when the Owner turns a day on.
       saved («تغییرها ثبت شد.»), a day on with no hour refused, the red line on the map and the red
       box in a free locker's box; at 1440, 390 and 360px, light and dark. At 390px the hour box ran
       off the card, so on a phone the day's name and the boxes are narrower (`max-lg:` only)
-- [ ] **At release:** `lastEntryNewUntil` (`web/src/features/settings/lastEntry.ts`, the card's and
-      the menu item's «جدید») set to a week after the release night, and `./backup.sh run` before
-      the migration
+- [x] **At release:** `lastEntryNewUntil` (`web/src/features/settings/lastEntry.ts`, the card's and
+      the menu item's «جدید») 2026-12-22, a week after the release night, and `./backup.sh run`
+      before the migration: released in `20261214-0412-46ef00c` (1405/09/23), recorded under 6.5.41
 
 Done when: the Owner turns Saturday on at 21:00 and saves, and at 21:01 on a Saturday the desk's
 map says entry is closed, a free locker shows the red box, and the API refuses every way in, while
@@ -2185,8 +2185,28 @@ during the range, cash and card, for the range's sales and older ones. Claude's 
 - [x] The screen walked in Chrome (Playwright) on the demo gym (scratch database, fake SMS sender),
       two old debts paid today: today 560,000 + 2,280,000 = 2,840,000, the payments' «خالص» to the
       toman; هوازی alone, a past day, no start date; at 1440 and 390px, nothing off the screen
-- [ ] **At release:** `priorDebtNewUntil` (`web/src/features/history/priorDebt.ts`) set to a week
-      after the release night, like 6.5.40's `lastEntryNewUntil`
+- [x] **At release:** `priorDebtNewUntil` (`web/src/features/history/priorDebt.ts`) 2026-12-22, a
+      week after the release night, like 6.5.40's `lastEntryNewUntil`
+- [x] **Released 1405/09/23 (2026-12-14), 04:12, as `20261214-0412-46ef00c`** (previous
+      `20261126-0314-64cecdd`): 6.5.40, the last entry of each day (with the Microsoft packages at
+      10.0.16), and 6.5.41 above, both merged into `main` with `--no-ff` (`09ba648`, `c28801b`); the
+      developer held 6.5.40 back a few hours so the two went out together
+  - Before: on `c28801b` backend 4066 and Vitest 1586 green, lint, format and build clean, no
+    warning; `npm run e2e` 23 green; README screenshots taken again (`46ef00c`, pictures only)
+  - Migrations: `AddLastEntrySchedule` (a new table and its one row, every day empty; nothing
+    before is touched)
+  - Server: looked first (TAG `20261126-0314-64cecdd`, api and postgres healthy, disk 17%, 2.7 GiB
+    memory available); `./backup.sh run` → `gym-20261214-040458.dump` (6,215,019 bytes, sha256
+    `21a5674c…0e893171`) and `files-20261214-040458.tar.gz` (112 bytes, `0af2cda9…86dc998b`), both
+    copied to `D:\gymbackups`, the hashes matching; `release.sh` typed by the developer in their own
+    Git Bash, with an `ssh-agent` started in that window
+  - After: api healthy on the new tag, no `ERR`/`FTL` line in the API's log since the start; from
+    outside, the panel's `/health` (`Healthy`), the panel, the app, the public page and `/shop/`
+    answer 200; read-only: `last_entry_schedules` holds its one row with no day set (so the
+    migration ran; the history query was written with `"MigrationId"`, which this database calls
+    `migration_id`), 694 members and 1243 plans (473 and 719 at the last release)
+  - A rollback to `20261126-0314-64cecdd` is harmless: the old version never reads the new table,
+    and 6.5.41 changed no schema
 
 Done when: an old plan's debt paid today shows in today's «همهٔ فروش‌ها» as «پرداخت بدهی قبلی»,
 and «دریافتی با بدهی قبلی» equals the money that came in that day, today or any day before.
