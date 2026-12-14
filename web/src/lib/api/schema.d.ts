@@ -4729,6 +4729,10 @@ export interface components {
             netPaid: number | string;
             /** Format: double */
             remaining: number | string;
+            /** Format: double */
+            priorDebtPaid: number | string;
+            /** Format: double */
+            netPaidWithPriorDebt: number | string;
         };
         SaleSummary: {
             description: string;

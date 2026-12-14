@@ -52,7 +52,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         var totals = await SalesTotalsOkAsync(owner, token, TodayRange());
 
         // 900 + 50 + 600 + 200 + 60; paid 100 + 50 + 60; owed 800 + 600 + 200.
-        totals.ShouldBe(new SalesTotalsResponse(1_810_000m, 210_000m, 1_600_000m));
+        totals.ShouldBe(new SalesTotalsResponse(1_810_000m, 210_000m, 1_600_000m, 0m, 210_000m));
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&source=Analysis")).Amount.ShouldBe(200_000m);
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&source=Other")).Amount.ShouldBe(70_000m);
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&source=CafeOrder"))
-            .ShouldBe(new SalesTotalsResponse(60_000m, 60_000m, 0m));
+            .ShouldBe(new SalesTotalsResponse(60_000m, 60_000m, 0m, 0m, 60_000m));
     }
 
     [Theory]
@@ -113,11 +113,11 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
 
         // A free plan is paid and adds nothing (§4); a partial payment still owes (§12).
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&paid=Paid"))
-            .ShouldBe(new SalesTotalsResponse(900_000m, 900_000m, 0m));
+            .ShouldBe(new SalesTotalsResponse(900_000m, 900_000m, 0m, 0m, 900_000m));
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&paid=Unpaid"))
-            .ShouldBe(new SalesTotalsResponse(1_500_000m, 100_000m, 1_400_000m));
+            .ShouldBe(new SalesTotalsResponse(1_500_000m, 100_000m, 1_400_000m, 0m, 100_000m));
         (await SalesTotalsOkAsync(owner, token, TodayRange()))
-            .ShouldBe(new SalesTotalsResponse(2_400_000m, 1_000_000m, 1_400_000m));
+            .ShouldBe(new SalesTotalsResponse(2_400_000m, 1_000_000m, 1_400_000m, 0m, 1_000_000m));
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
 
         // Both stay listed under «همه», marked; neither adds to the figures.
         list.TotalCount.ShouldBe(4);
-        totals.ShouldBe(new SalesTotalsResponse(940_000m, 0m, 940_000m));
+        totals.ShouldBe(new SalesTotalsResponse(940_000m, 0m, 940_000m, 0m, 0m));
     }
 
     [Fact]
@@ -169,7 +169,129 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
 
         var totals = await SalesTotalsOkAsync(owner, token, TodayRange());
 
-        totals.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m));
+        totals.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 0m, 0m));
+    }
+
+    // ---- Prior debt paid, «پرداخت بدهی قبلی» (6.5.41) ----
+
+    [Fact]
+    public async Task SalesTotals_OldSalePaidToday_CountsAsPriorDebtAndMatchesTheDaysPayments()
+    {
+        var (owner, token) = await OwnerClientAsync();
+        var old = await AssignOkAsync(owner, token, (await AddMemberAsync("علی رضایی")).Id, price: 800_000m);
+        await MoveSubscriptionSaleAsync(old.Id, StartOfDay(Today().AddDays(-3)));
+        await PayOkAsync(owner, token, $"/api/subscriptions/{old.Id}/payments", 300_000m, "Cash");
+        var sold = await AssignOkAsync(owner, token, (await AddMemberAsync("مریم کاظمی")).Id, price: 900_000m);
+        await PayOkAsync(owner, token, $"/api/subscriptions/{sold.Id}/payments", 100_000m, "Card");
+
+        var totals = await SalesTotalsOkAsync(owner, token, TodayRange());
+        var payments = await PaymentTotalsOkAsync(owner, token, TodayRange());
+
+        // The old plan is no sale of today, but its 300,000 came in today: the day's money is both.
+        totals.ShouldBe(new SalesTotalsResponse(900_000m, 100_000m, 800_000m, 300_000m, 400_000m));
+        totals.NetPaidWithPriorDebt.ShouldBe(payments.Net);
+    }
+
+    [Fact]
+    public async Task SalesTotals_PriorDebt_CountsOnlyMoneyTakenInsideTheRange()
+    {
+        var (owner, token) = await OwnerClientAsync();
+        var old = await AssignOkAsync(owner, token, (await AddMemberAsync("علی رضایی")).Id, price: 800_000m);
+        await MoveSubscriptionSaleAsync(old.Id, StartOfDay(Today().AddDays(-5)));
+        var earlier = await PayOkAsync(owner, token, $"/api/subscriptions/{old.Id}/payments", 100_000m, "Cash");
+        await MovePaymentAsync(earlier.Id, StartOfDay(Today().AddDays(-4)).AddHours(2));
+        await PayOkAsync(owner, token, $"/api/subscriptions/{old.Id}/payments", 200_000m, "Cash");
+
+        (await SalesTotalsOkAsync(owner, token, DayRange(Today().AddDays(-1), Today()))).PriorDebtPaid.ShouldBe(200_000m);
+        (await SalesTotalsOkAsync(owner, token, DayRange(Today().AddDays(-4), Today().AddDays(-4)))).PriorDebtPaid.ShouldBe(100_000m);
+        (await SalesTotalsOkAsync(owner, token, DayRange(Today().AddDays(-3), Today().AddDays(-1)))).PriorDebtPaid.ShouldBe(0m);
+        // From the day it was sold on, the plan is a sale of the range: its money is «دریافتی».
+        (await SalesTotalsOkAsync(owner, token, DayRange(Today().AddDays(-5), Today())))
+            .ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 300_000m));
+    }
+
+    [Fact]
+    public async Task SalesTotals_PastDay_NetPaidWithPriorDebtIsOnlyThatDaysMoney()
+    {
+        var (owner, token) = await OwnerClientAsync();
+        var yesterday = Today().AddDays(-1);
+        var plan = await AssignOkAsync(owner, token, (await AddMemberAsync("علی رضایی")).Id, price: 800_000m);
+        await MoveSubscriptionSaleAsync(plan.Id, StartOfDay(yesterday));
+        var first = await PayOkAsync(owner, token, $"/api/subscriptions/{plan.Id}/payments", 100_000m, "Cash");
+        await MovePaymentAsync(first.Id, StartOfDay(yesterday).AddHours(1));
+        await PayOkAsync(owner, token, $"/api/subscriptions/{plan.Id}/payments", 200_000m, "Card");
+
+        var thatDay = await SalesTotalsOkAsync(owner, token, DayRange(yesterday, yesterday));
+        var thatDaysPayments = await PaymentTotalsOkAsync(owner, token, DayRange(yesterday, yesterday));
+        var today = await SalesTotalsOkAsync(owner, token, TodayRange());
+
+        // «دریافتی» counts today's 200,000 on yesterday's plan; the drawer of yesterday never saw it.
+        thatDay.ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 100_000m));
+        thatDay.NetPaidWithPriorDebt.ShouldBe(thatDaysPayments.Net);
+        today.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 200_000m, 200_000m));
+    }
+
+    [Fact]
+    public async Task SalesTotals_PriorDebt_TakesRefundsOffAndLeavesCancelledSalesOut()
+    {
+        var (owner, token) = await OwnerClientAsync();
+        var refunded = await AssignOkAsync(owner, token, (await AddMemberAsync("علی رضایی")).Id, price: 800_000m);
+        await MoveSubscriptionSaleAsync(refunded.Id, StartOfDay(Today().AddDays(-3)));
+        var paid = await PayOkAsync(owner, token, $"/api/subscriptions/{refunded.Id}/payments", 300_000m, "Cash");
+        await RefundAsync(refunded.Id, 50_000m, paid);
+        var cancelled = await AssignOkAsync(owner, token, (await AddMemberAsync("مریم کاظمی")).Id, price: 600_000m);
+        await MoveSubscriptionSaleAsync(cancelled.Id, StartOfDay(Today().AddDays(-3)));
+        await PayOkAsync(owner, token, $"/api/subscriptions/{cancelled.Id}/payments", 200_000m, "Cash");
+        await PostOkAsync(owner, token, $"/api/subscriptions/{cancelled.Id}/cancel", new { reason = "انصراف" });
+
+        var totals = await SalesTotalsOkAsync(owner, token, TodayRange());
+
+        totals.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 250_000m, 250_000m));
+    }
+
+    [Fact]
+    public async Task SalesTotals_PriorDebt_FollowsKindMemberAndPaidFilters()
+    {
+        var (owner, token) = await OwnerClientAsync();
+        var ali = await AddMemberAsync("علی رضایی");
+        var aliPlan = await AssignOkAsync(owner, token, ali.Id, price: 800_000m);
+        await MoveSubscriptionSaleAsync(aliPlan.Id, StartOfDay(Today().AddDays(-3)));
+        await PayOkAsync(owner, token, $"/api/subscriptions/{aliPlan.Id}/payments", 800_000m, "Cash");
+        var visit = await TestLockers.CheckInOkAsync(owner, token, ali.Id);
+        var cardio = await RecordChargeOkAsync(owner, token, visit.Id, "Cardio", 50_000m);
+        await MoveChargeAsync(cardio.Id, Today().AddDays(-3));
+        await PayOkAsync(owner, token, $"/api/service-charges/{cardio.Id}/payments", 20_000m, "Cash");
+        var maryamPlan = await AssignOkAsync(owner, token, (await AddMemberAsync("مریم کاظمی")).Id, price: 600_000m);
+        await MoveSubscriptionSaleAsync(maryamPlan.Id, StartOfDay(Today().AddDays(-3)));
+        await PayOkAsync(owner, token, $"/api/subscriptions/{maryamPlan.Id}/payments", 100_000m, "Card");
+
+        async Task<decimal> PriorDebtPaid(string filter) =>
+            (await SalesTotalsOkAsync(owner, token, TodayRange() + filter)).PriorDebtPaid;
+
+        (await PriorDebtPaid("")).ShouldBe(920_000m);
+        (await PriorDebtPaid("&source=Subscription")).ShouldBe(900_000m);
+        (await PriorDebtPaid("&source=Cardio")).ShouldBe(20_000m);
+        (await PriorDebtPaid("&source=CafeOrder")).ShouldBe(0m);
+        (await PriorDebtPaid($"&memberId={ali.Id}")).ShouldBe(820_000m);
+        // «وضعیت پرداخت» reads the older sale as it stands now: Ali's plan is paid off.
+        (await PriorDebtPaid("&paid=Paid")).ShouldBe(800_000m);
+        (await PriorDebtPaid("&paid=Unpaid")).ShouldBe(120_000m);
+    }
+
+    [Fact]
+    public async Task SalesTotals_NoStartDate_HasNoPriorDebt()
+    {
+        var (owner, token) = await OwnerClientAsync();
+        var member = await AddMemberAsync("علی رضایی");
+        var old = await AssignOkAsync(owner, token, member.Id, price: 800_000m);
+        await MoveSubscriptionSaleAsync(old.Id, StartOfDay(Today().AddDays(-3)));
+        await PayOkAsync(owner, token, $"/api/subscriptions/{old.Id}/payments", 300_000m, "Cash");
+
+        // With no start, the old plan is a sale of the range itself.
+        (await SalesTotalsOkAsync(owner, token, $"memberId={member.Id}"))
+            .ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 300_000m));
+        (await SalesTotalsOkAsync(owner, token, $"to={Iso(Today())}"))
+            .ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 300_000m));
     }
 
     [Fact]
@@ -313,7 +435,13 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
 
     private DateOnly Today() => Fixture.Services.GetRequiredService<IGymCalendar>().Today();
 
-    private string TodayRange() => $"from={Iso(Today())}&to={Iso(Today())}";
+    private string TodayRange() => DayRange(Today(), Today());
+
+    private static string DayRange(DateOnly from, DateOnly to) => $"from={Iso(from)}&to={Iso(to)}";
+
+    /// <summary>A moment early in <paramref name="date"/>, in the gym's time zone.</summary>
+    private DateTimeOffset StartOfDay(DateOnly date) =>
+        Fixture.Services.GetRequiredService<IGymCalendar>().StartOfDayUtc(date).AddHours(1);
 
     private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -450,6 +578,30 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
             $"UPDATE payments SET paid_at = {paidAt} WHERE id = {paymentId}",
             TestContext.Current.CancellationToken);
+    }
+
+    private async Task MoveChargeAsync(Guid chargeId, DateOnly chargedOn)
+    {
+        await using var scope = Fixture.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
+            $"UPDATE service_charges SET charged_on = {chargedOn} WHERE id = {chargeId}",
+            TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// A refund on a plan that stays live, written straight to the table: the desk refunds only by
+    /// cancelling (§4, 6.5.37), but older rows hold such refunds and they must still come off.
+    /// </summary>
+    private async Task RefundAsync(Guid subscriptionId, decimal amount, Application.Payments.PaymentResponse paid)
+    {
+        var refund = Payment.RegisterRefundForSubscription(
+            subscriptionId, amount, PaymentMethod.Cash, referenceNumber: null, "اضافه پرداخت",
+            paid.ReceivedByUserId, paid.PaidAt).Value;
+
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Payments.Add(refund);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task MoveSubscriptionSaleAsync(Guid subscriptionId, DateTimeOffset createdAt)

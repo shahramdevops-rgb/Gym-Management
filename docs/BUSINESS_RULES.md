@@ -2531,6 +2531,26 @@ without adding up the rows.
   - «مانده»: what is still owed, each sale's `amount − net paid` never below zero (as §5's debt).
   - A cancelled subscription or cafe order and a voided charge count toward none of the three. Their
     row stays in the list under «همه», marked; their money already came back as a refund (§5).
+- **Old debts paid, under the sales figures** (asked by the developer, 1405/09/23, roadmap 6.5.41,
+  so the day's sales add up to the drawer): a second row of two tiles, each under the one it goes
+  with.
+  - «پرداخت بدهی قبلی», under «مبلغ»: money taken in the range, by when it was taken (`PaidAt`, as
+    in «پرداخت‌ها»), on sales that belong to a day before the range. Refunds taken in the range on
+    those sales come off. The older sales follow the section's own filters: its kind, the member,
+    and «وضعیت پرداخت», read as the older sale stands now. A cancelled or voided one counts
+    toward nothing, as above.
+  - «دریافتی با بدهی قبلی», under «دریافتی»: the money that came in during the range, cash, card
+    and transfer, for the range's own sales and older ones together (decided by the developer,
+    1405/09/23: what the drawer and the card reader took in that day, whether the debt was from
+    yesterday or a year ago). Payments minus refunds, by `PaidAt`, with the same filters and the
+    same cancelled and voided sales left out.
+    - For today it is «دریافتی» + «پرداخت بدهی قبلی». For a day in the past it can be less: «دریافتی»
+      also counts what was paid later on that day's sales (above), and that money came in on
+      another day.
+    - In «همهٔ فروش‌ها», with no member or «وضعیت پرداخت» chosen and no money of the range on a
+      cancelled or voided sale, it equals the payments' «خالص» for the range.
+  - With no «از تاریخ» no sale is before the range, so the two tiles are not shown. A range with no
+    sale of its own but an old debt paid still shows the totals.
 - **«پرداخت‌ها»** shows «دریافتی» (the payments), «بازگشت» (the refunds) and «خالص» (payments −
   refunds). Every payment and refund counts, a cancelled or voided item's included: the money did
   move, in and back out.
