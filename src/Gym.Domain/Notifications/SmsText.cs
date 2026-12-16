@@ -395,6 +395,22 @@ public static class SmsText
         WithOptOut(
             $"{FirstName(memberFullName)} عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی {Fit(trainerFullName, MaxTrainerNameWords)} ثبت شد. {FinalConfirmation}\n{GymSignature}");
 
+    /// <summary>
+    /// To the member who came first among their trainer's students of the Jalali month just over (task
+    /// 15.7t, BUSINESS_RULES.md §15 <i>The month's top students</i>): the month, the trainer and the
+    /// share of sessions on time (written by Claude, accepted by the developer 1405/09/25; two parts).
+    /// </summary>
+    /// <param name="month">The Jalali month, 1 to 12.</param>
+    /// <param name="percent">The share on time, in whole percents rounded down.</param>
+    public static string ForTopStudent(string memberFullName, string trainerFullName, int month, int percent)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(percent);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(percent, 100);
+
+        return WithOptOut(
+            $"{FirstName(memberFullName)} عزیز، تبریک! در {JalaliCalendar.MonthName(month)} نفر اول شاگردان مربی {Fit(trainerFullName, MaxTrainerNameWords)} شدی؛ {Number(percent)}٪ سانس‌ها رو به‌موقع اومدی.\n{GymSignature}");
+    }
+
     /// <summary><c>2026-11-07</c> → <c>شنبه</c>.</summary>
     public static string DayName(DateOnly date) => DayNames[(int)date.DayOfWeek];
 

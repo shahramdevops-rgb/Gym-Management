@@ -505,6 +505,27 @@ public sealed class SmsTextTests
         SmsParts.Count(SmsText.ForScheduleRequest(LongName, LongName)).ShouldBeLessThanOrEqualTo(2);
     }
 
+    // ---- The month's first student's SMS (task 15.7t) ----
+
+    [Fact]
+    public void ForTopStudent_NamesTheMonthTheTrainerAndTheShare()
+    {
+        SmsText.ForTopStudent("سید علی رضایی", "مهدی نوری", 9, 96)
+            .ShouldBe("علی عزیز، تبریک! در آذر نفر اول شاگردان مربی مهدی نوری شدی؛ ۹۶٪ سانس‌ها رو به‌موقع اومدی.\nباشگاه پاسارگاد" + OptOutLine);
+    }
+
+    [Fact]
+    public void ForTopStudent_LongestNamesAndAFullShare_StayTwoParts()
+    {
+        SmsParts.Count(SmsText.ForTopStudent(LongName, LongName, 2, 100)).ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public void ForTopStudent_ShareOutside0To100_Throws(int percent) =>
+        Should.Throw<ArgumentOutOfRangeException>(() => SmsText.ForTopStudent("علی رضایی", "مهدی نوری", 9, percent));
+
     // ---- The cancelled session's SMS (task 15.6c) ----
 
     /// <summary>A Saturday: 1405/08/16.</summary>

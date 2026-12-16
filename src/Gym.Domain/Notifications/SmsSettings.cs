@@ -238,6 +238,13 @@ public sealed class SmsSettings : Entity
     /// </summary>
     public bool ScheduleRequestEnabled { get; private set; }
 
+    /// <summary>
+    /// The member's SMS when they came first among their trainer's students in a month (§15 <i>The
+    /// month's top students</i>, task 15.7t). Only a switch: it goes the morning the month is
+    /// announced, at 10:00.
+    /// </summary>
+    public bool TopStudentEnabled { get; private set; }
+
     /// <summary>Postgres <c>xmin</c>, so a stale edit cannot overwrite a newer one.</summary>
     public uint Version { get; private set; }
 
@@ -394,6 +401,10 @@ public sealed class SmsSettings : Entity
         // Sent at the student's pick on the site, not by a daily run.
         NotificationKind.ScheduleRequest => new(
             ScheduleRequestEnabled, Threshold: null, SendTime: null),
+
+        // Queued by the month's announcement, not by a daily run.
+        NotificationKind.TopStudent => new(
+            TopStudentEnabled, Threshold: null, SendTime: null),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown notification kind."),
     };
 
@@ -417,6 +428,7 @@ public sealed class SmsSettings : Entity
     /// <param name="coachingWelcomeEnabled">The member's SMS after picking a trainer: a switch only (task 15.7r).</param>
     /// <param name="renewalWelcomeEnabled">The member's SMS after asking for a renewal: a switch only (task 15.7r).</param>
     /// <param name="scheduleRequestEnabled">The trainer's SMS after a student picked their sessions: a switch only (task 15.6d).</param>
+    /// <param name="topStudentEnabled">The member's SMS for coming first in a month: a switch only (task 15.7t).</param>
     public Result Update(
         bool enabled,
         SmsKindSettings subscriptionExpiring,
@@ -439,7 +451,8 @@ public sealed class SmsSettings : Entity
         SmsKindSettings coachingPeriodEnding,
         bool coachingWelcomeEnabled,
         bool renewalWelcomeEnabled,
-        bool scheduleRequestEnabled)
+        bool scheduleRequestEnabled,
+        bool topStudentEnabled)
     {
         ArgumentNullException.ThrowIfNull(subscriptionExpiring);
         ArgumentNullException.ThrowIfNull(lowSessions);
@@ -524,6 +537,7 @@ public sealed class SmsSettings : Entity
         CoachingWelcomeEnabled = coachingWelcomeEnabled;
         RenewalWelcomeEnabled = renewalWelcomeEnabled;
         ScheduleRequestEnabled = scheduleRequestEnabled;
+        TopStudentEnabled = topStudentEnabled;
 
         return Result.Success();
     }

@@ -5619,11 +5619,53 @@ its own. The developer answered three questions and changed the third answer (be
     coaching) and 305 (the new file, audit, lib); lint, format and `tsc -b` clean. Screens walked at 390 px, light and
     dark, over `dev:site` with a mocked API. The full run, review and the whole `npm run e2e` with
     the batch after 15.7t
-- [ ] **15.7t** *queued* (the developer, 1405/09/25): **the month's top 3 students**. A filter
-      shows the trainer their 3 best students of the month; each of the three is told in the app
-      they were 1st, 2nd or 3rd this month, with the percentage of sessions they came to on time.
-      The details (what "best" counts, which month, ties, where the news shows) are to be talked
-      over with the developer at its plan
+- [ ] **15.7t, «برترهای ماه»** (the developer, 1405/09/25; plan approved and built the same day,
+      2026-12-16, on `task/15.7t-top-students` from 15.7s's `7d92188`). BUSINESS_RULES.md §15 *The
+      month's top students*. A filter shows the trainer their 3 best students of the month; each of
+      the three is told in the app they were 1st, 2nd or 3rd, with the percentage of sessions they
+      came to on time; the first also by SMS
+  - **The plan, taken as Claude proposed it** («اره شروع کن»): the share on time (early and on time
+    over early, on time, late, «خارج از سانس» and absent; leave, cancelled, «روز دیگر» and other
+    trainers' sessions in neither), at least 8 sessions, ties by sessions on time then fewer
+    absences, then a shared place; the trainer's students at the month's end; the students told only
+    of a month over, on its next month's first night; the trainer sees this month «تا امروز» and any
+    month before; the card on the member's home until «دیدم», 30 days at most, no SMS. *While
+    building:* no place with no session on time; a missed night made up within the first 7 days
+  - **The first place's SMS, asked after the build** («به نفر اول فقط پیام بدیم», then «بریم» to
+    Claude's proposal): kind `TopStudent`, «{نام کوچک} عزیز، تبریک! در {ماه} نفر اول شاگردان مربی
+    {مربی} شدی؛ ۹۶٪ سانس‌ها رو به‌موقع اومدی.» + «باشگاه پاسارگاد», two parts; ties both get it;
+    10:00 the morning of the announcement; its own switch «شاگرد برتر ماه» under «اپ باشگاه»,
+    starting off, with a «جدید» badge; one per student, trainer and month (unique index); only an
+    active member; «دیدم» does not stop it. `SmsText.ForTopStudent`, `Notification.ForTopStudent`
+    (the month's first day in `report_date`), `JalaliCalendar.MonthName`, `SmsSettings.TopStudentEnabled`;
+    `TopStudentSms` (queued by the run after its commit) and `SendTopStudentSmsHandler`, Hangfire's
+    `TopStudentSmsJob`; the panel's card in «تنظیمات پیامک» (`topStudentNewUntil`, set at release)
+  - **Domain**: `JalaliMonth` (Common: first and last day, previous, next, compare);
+    `TopStudents` (`Count`, `Rank`, `Percent`, `MonthToAnnounce`, `MinSessions` 8,
+    `AnnounceWithinDays` 7); entities `MonthlyTopStudent` (place, counts, `AnnouncedOn`, `SeenAt`)
+    and `TopStudentsRun` (one per month); `Coaching.TopStudentsMonthInvalid`
+  - **Application**: `TopStudentsReading` (the student's «حضور» marks for the trainer's sessions of
+    the month, shared by the run and the page); `GetTopStudents` (kept rows for a month told, worked
+    out otherwise); `AnnounceTopStudents`, a Hangfire job every night at 00:30 (`coaching-top-students`),
+    under the coaching lock; `GetMyTopPlaces` / `SeeMyTopPlaces`
+  - **API**: `GET /api/site/coaching/top-students?year&month` (trainer),
+    `GET /api/site/coaching/my-top-places` and `POST .../my-top-places/seen` (member)
+  - **Migration** `AddTopStudents`: the tables `monthly_top_students` (unique trainer, month and
+    student; checks on month, place 1–3 and the counts) and `top_students_runs` (unique month);
+    `sms_settings.top_student_enabled` (false); the notifications' kind checks widened to
+    `TopStudent` and the index `ix_notifications_one_top_student_per_member_trainer_month`.
+    Additive: no server row is touched
+  - **Screens** (`web/src/site/coaching/`): «برترهای ماه» beside the search box of «شاگردان من»
+    (`TopStudentsPanel`, the attendance's `MonthNavigator`); the member's `MyTopPlaceCard` under
+    «خبر مربی»; `topPlaces.ts` for the labels and the card's sentence. No «جدید» badge (site)
+  - **Tests**: domain `JalaliMonthTests` 12, `TopStudentsTests` 18, `MonthlyTopStudentTests` 6,
+    and for the SMS `SmsTextTests` +4, `NotificationTests` +2, `JalaliCalendarTests` +5; integration
+    `TopStudentsTests` 20, `TopStudentSmsTests` 12, `SmsSettingsEndpointTests` +3, `SmsSamplesTests`;
+    Vitest `TopStudents.test.tsx` 10, `SmsSettingsPage.test.tsx` +1. Filtered runs green: domain 1643,
+    integration 955 (Notifications, Coaching, Bookings, Audit, Persistence, Architecture) and 468
+    before the SMS (with SiteAuth, Security), Vitest 291 (sms, audit, site coaching and home) and 608
+    (site, audit, lib); lint, format and `tsc -b` clean. Screens walked at 390 px, light and dark, over `dev:site` with a mocked API.
+    The full run, review and the whole `npm run e2e` with the batch, next
 
 ### Release 3 — The monthly assessment (priority 2)
 

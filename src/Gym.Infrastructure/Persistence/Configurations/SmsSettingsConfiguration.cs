@@ -141,6 +141,7 @@ public sealed class SmsSettingsConfiguration : IEntityTypeConfiguration<SmsSetti
             CoachingWelcomeEnabled = false,
             RenewalWelcomeEnabled = false,
             ScheduleRequestEnabled = false,
+            TopStudentEnabled = false,
         });
     }
 

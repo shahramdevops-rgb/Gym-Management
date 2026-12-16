@@ -68,4 +68,12 @@ public enum NotificationKind
     /// confirm them (task 15.6d), sent at once, at most one a day per member and trainer.
     /// </summary>
     ScheduleRequest,
+
+    /// <summary>
+    /// To a member: they came first among their trainer's students of the Jalali month just over
+    /// (task 15.7t, BUSINESS_RULES.md §15 <i>The month's top students</i>), sent the morning the month
+    /// is told, at most one per member, trainer and month. Only the first place; the second and third
+    /// are told in the app only.
+    /// </summary>
+    TopStudent,
 }

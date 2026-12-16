@@ -188,6 +188,9 @@ export const errorMessages: Record<string, string> = {
   // «شاگردان قبلی» (15.7s)
   "Coaching.StudentNotInactive":
     "فقط شاگردی که دورهٔ مربی‌گری‌اش تمام شده و تمدید نشده به شاگردان قبلی می‌رود.",
+  // «برترهای ماه» (15.7t)
+  "Coaching.TopStudentsMonthInvalid":
+    "برترهای این ماه را نمی‌شود دید؛ ماهی تا همین ماه را انتخاب کنید.",
 
   // The trainer's timetable (site)
   "Timetable.CapacityOutOfRange": "ظرفیت هر سانس باید بین ۱ تا ۵۰ نفر باشد.",

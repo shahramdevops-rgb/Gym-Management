@@ -336,3 +336,21 @@ when a student the trainer let pick their sessions presses «ارسال برای
   (`SmsText.MaxMemberNameWords`). **Two parts** with «لغو11», whatever the names.
 - One a day per student and trainer: a second pick the same day reaches the trainer in the app
   only.
+
+### The month's first student (`TopStudent`, to the member)
+
+Written by Claude with 15.7t, approved by the developer on 1405/09/25 (2026-12-16, «بریم»). Sent
+the morning after a Jalali month ends, at 10:00, to each student who came first among their
+trainer's students (BUSINESS_RULES.md §15 *The month's top students*).
+
+```
+{first name} عزیز، تبریک! در {month} نفر اول شاگردان مربی {trainer} شدی؛ {percent}٪ سانس‌ها رو به‌موقع اومدی.
+باشگاه پاسارگاد
+```
+
+- The month by its name only («آذر»), the trainer cut to 3 words (`SmsText.MaxTrainerNameWords`),
+  the share in whole percents, rounded down. The settings page's sample is the month before today's,
+  «علی شریفی‌پور» and ۹۲٪.
+- **Two parts** with «لغو11», even with the longest names and ۱۰۰٪ (`SmsTextTests`). «همین‌طور
+  ادامه بده!» was left out: it made three.
+- One per student, trainer and month; the second and third places get none.

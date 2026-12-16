@@ -69,9 +69,12 @@ public sealed class SmsSettingsTests
             coachingPeriodEnding: new(true, 10, new TimeOnly(12, 0)),
             coachingWelcomeEnabled: true,
             renewalWelcomeEnabled: true,
-            scheduleRequestEnabled: true);
+            scheduleRequestEnabled: true,
+            topStudentEnabled: true);
 
         result.IsSuccess.ShouldBeTrue();
+        settings.TopStudentEnabled.ShouldBeTrue();
+        settings.For(NotificationKind.TopStudent).ShouldBe(new SmsKindSettings(true, null, null));
         settings.CoachingWelcomeEnabled.ShouldBeTrue();
         settings.RenewalWelcomeEnabled.ShouldBeTrue();
         settings.ScheduleRequestEnabled.ShouldBeTrue();
@@ -770,7 +773,8 @@ public sealed class SmsSettingsTests
         SmsKindSettings? coachingPeriodEnding = null,
         bool coachingWelcomeEnabled = false,
         bool renewalWelcomeEnabled = false,
-        bool scheduleRequestEnabled = false) =>
+        bool scheduleRequestEnabled = false,
+        bool topStudentEnabled = false) =>
         settings.Update(
             enabled,
             subscriptionExpiring ?? SmsKindSettings.Off,
@@ -793,7 +797,8 @@ public sealed class SmsSettingsTests
             coachingPeriodEnding ?? SmsSettings.CoachingPeriodEndingAtStart,
             coachingWelcomeEnabled,
             renewalWelcomeEnabled,
-            scheduleRequestEnabled);
+            scheduleRequestEnabled,
+            topStudentEnabled);
 
     /// <summary>
     /// The one row the migration seeds. There is no public constructor, on purpose: nothing in the

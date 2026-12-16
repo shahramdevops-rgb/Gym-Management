@@ -48,6 +48,7 @@ const empty: SmsSettings = {
   coachingWelcome: { enabled: false, morningSendTime: "10:00:00" },
   renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
   scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
+  topStudent: { enabled: false, morningSendTime: "10:00:00" },
   version: 1,
 };
 
@@ -83,6 +84,7 @@ const filled: SmsSettings = {
   coachingWelcome: { enabled: false, morningSendTime: "10:00:00" },
   renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
   scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
+  topStudent: { enabled: false, morningSendTime: "10:00:00" },
   version: 5,
 };
 
@@ -139,6 +141,10 @@ const samples: SmsSamples = {
   ),
   scheduleRequest: sample(
     "مهدی عزیز، سید علی رضایی برنامهٔ سانس‌هایش را در اپ باشگاه چید و منتظر تأیید شماست.\nلغو11",
+    2,
+  ),
+  topStudent: sample(
+    "علی عزیز، تبریک! در آذر نفر اول شاگردان مربی علی شریفی‌پور شدی؛ ۹۲٪ سانس‌ها رو به‌موقع اومدی.\nباشگاه پاسارگاد\nلغو11",
     2,
   ),
 };
@@ -477,6 +483,7 @@ describe("SmsSettingsPage", () => {
       coachingWelcome: { enabled: false },
       renewalWelcome: { enabled: false },
       scheduleRequest: { enabled: false },
+      topStudent: { enabled: false },
       version: empty.version,
     });
   });
@@ -906,6 +913,29 @@ describe("SmsSettingsPage", () => {
     expect(await screen.findByText("تغییرها ثبت شد.")).toBeInTheDocument();
     const body = await api.requestsTo("PUT", "/api/sms/settings")[0]!.clone().json();
     expect(body.scheduleRequest).toEqual({ enabled: true });
+  });
+
+  it("SmsSettingsPage_TopStudent_IsANewSwitchWithItsText", async () => {
+    const api = ownerWith(empty, {
+      "PUT /api/sms/settings": () => json(200, { ...filled, version: 2 }),
+    });
+    renderApp("/sms-settings", { session: session() });
+
+    const card = await screen.findByRole("group", { name: "شاگرد برتر ماه" });
+    expect(switchOf("شاگرد برتر ماه")).not.toBeChecked();
+    expect(within(card).queryAllByRole("textbox")).toHaveLength(0);
+    expect(within(card).getByText(/نفر اول شاگردان مربی‌اش/)).toBeInTheDocument();
+    expect(within(card).getByText(/صبح همان روز ساعت ۱۰:۰۰/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(previewOf("شاگرد برتر ماه")).toHaveTextContent("در آذر نفر اول شاگردان مربی"),
+    );
+
+    fireEvent.click(switchOf("شاگرد برتر ماه"));
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+
+    expect(await screen.findByText("تغییرها ثبت شد.")).toBeInTheDocument();
+    const body = await api.requestsTo("PUT", "/api/sms/settings")[0]!.clone().json();
+    expect(body.topStudent).toEqual({ enabled: true });
   });
 
   it("SmsSettingsPage_SessionCancelled_IsOnlyASwitchWithItsTwoTexts", async () => {

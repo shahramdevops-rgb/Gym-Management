@@ -102,6 +102,12 @@ const coachingWelcomeNewUntil = "2026-12-25";
  */
 const scheduleRequestNewUntil = "2026-12-25";
 
+/**
+ * «جدید» on the SMS of a month's first student (task 15.7t): a week from the release, set to the
+ * release night + 8 days when it goes out, as above.
+ */
+const topStudentNewUntil = "2026-12-25";
+
 /** Each kind's words on the page (BUSINESS_RULES.md §10 *The four kinds*; the texts in docs/sms-texts.md). */
 const kindText: Record<SmsKind, KindText> = {
   subscriptionExpiring: {
@@ -381,6 +387,7 @@ function SmsSettingsForm({ current, notice, onNotice, onStale, stale }: SmsSetti
           kind="renewalWelcome"
           morningSendTime={current.renewalWelcome.morningSendTime}
         />
+        <TopStudentFieldset form={form} morningSendTime={current.topStudent.morningSendTime} />
       </KindSection>
 
       <div className="sticky bottom-0 z-10 border-t bg-background/95 py-3 backdrop-blur">
@@ -908,6 +915,24 @@ function ScheduleRequestFieldset({ form, morningSendTime }: TrainerRequestFields
       description={`وقتی شاگردی که مربی اجازهٔ چیدن برنامه به او داده، سانس‌هایش را در اپ باشگاه می‌چیند و برای تأیید می‌فرستد، به خود مربی. همان لحظه فرستاده می‌شود؛ برنامه‌ای که بعد از ساعت ۲۲ فرستاده شود، صبح روز بعد ساعت ${morning}، اگر هنوز در انتظار تأیید باشد. برای هر شاگرد و هر مربی روزی یک پیامک.`}
       preview={<SamplePreview kind="scheduleRequest" />}
       toggle={<OnSwitch {...form.register("scheduleRequest.enabled")} />}
+    />
+  );
+}
+
+/**
+ * The SMS of a month's first student (BUSINESS_RULES.md §15 *The month's top students*, task 15.7t):
+ * only a switch. It goes to the student's own number, the morning the month is announced.
+ */
+function TopStudentFieldset({ form, morningSendTime }: TrainerRequestFieldsetProps) {
+  const morning = toPersianDigits(morningSendTime.slice(0, 5));
+
+  return (
+    <KindCard
+      title="شاگرد برتر ماه"
+      badge={<NewBadge until={topStudentNewUntil} />}
+      description={`به شاگردی که در ماه گذشته نفر اول شاگردان مربی‌اش شده: بیشترین درصد سانس‌های به‌موقع، با دست‌کم ۸ سانس. نتیجهٔ هر ماه شب اول ماه بعد اعلام می‌شود و پیامک صبح همان روز ساعت ${morning} می‌رود. اگر دو نفر با هم نفر اول باشند، هر دو پیامک می‌گیرند. برای هر شاگرد و هر مربی ماهی یک پیامک؛ نفر دوم و سوم فقط در اپ باخبر می‌شوند.`}
+      preview={<SamplePreview kind="topStudent" />}
+      toggle={<OnSwitch {...form.register("topStudent.enabled")} />}
     />
   );
 }

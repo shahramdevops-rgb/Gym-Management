@@ -82,8 +82,15 @@ public static class NotificationConstraints
     public const string OneScheduleRequestPerMemberTrainerAndDay = "ix_notifications_one_schedule_request_per_member_trainer_day";
 
     /// <summary>
+    /// One <c>TopStudent</c> per member, trainer and month (BUSINESS_RULES.md §15 <i>The month's top
+    /// students</i>, task 15.7t); the report date holds the month's first day.
+    /// </summary>
+    public const string OneTopStudentPerMemberTrainerAndMonth = "ix_notifications_one_top_student_per_member_trainer_month";
+
+    /// <summary>
     /// Only the SMS about a coaching request name a trainer, and they always do: the trainer's (task
-    /// 15.4c), the member's two (task 15.7r) and the trainer's about a student's pick (task 15.6d).
+    /// 15.4c), the member's two (task 15.7r), the trainer's about a student's pick (task 15.6d) and the
+    /// month's first student's (task 15.7t).
     /// </summary>
     public const string TrainerOnlyForCoachingRequests = "ck_notifications_trainer_only_for_coaching_requests";
 

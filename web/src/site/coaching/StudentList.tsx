@@ -1,4 +1,4 @@
-import { ArchiveRestore, ArchiveX, ArrowRight } from "lucide-react";
+import { ArchiveRestore, ArchiveX, ArrowRight, Trophy } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router";
 
@@ -18,6 +18,7 @@ import { sitePaths } from "../paths";
 import { useBringStudentBack, useMoveStudentToPast, useStudents, type Students } from "./api";
 import { periodMark, periodState, soonDaysOf, studentsOf, type StudentPart } from "./period";
 import { matchesStudent } from "./studentSearch";
+import { TopStudentsPanel } from "./TopStudentsPanel";
 
 type Student = Students["students"][number];
 
@@ -44,12 +45,15 @@ const emptyTexts: Record<Exclude<StudentPart, "active">, string> = {
  * the SMS settings' days for the period's last days (15.7n), or over (15.7h). Since 15.7s a third
  * page, «شاگردان قبلی»: «به قبلی‌ها» under an inactive student's name moves them there, the ones the
  * trainer feels will not renew, and «بازگرداندن» takes one back (§15 *Past students*); neither asks
- * first, since each undoes the other.
+ * first, since each undoes the other. Since 15.7t «شاگردان من» has the filter «برترهای ماه» beside
+ * the search box: pressed, the month's top three take the list's place (`TopStudentsPanel`, §15 *The
+ * month's top students*); pressed again, the list comes back.
  */
 export function StudentListPage({ part }: { part: StudentPart }) {
   const me = useSiteMe();
   const students = useStudents();
   const [query, setQuery] = useState("");
+  const [showTop, setShowTop] = useState(false);
 
   if (me.data !== undefined && me.data.trainer === null) {
     return <Navigate to={sitePaths.home} replace />;
@@ -94,14 +98,35 @@ export function StudentListPage({ part }: { part: StudentPart }) {
               </p>
             ) : (
               <>
-                <Input
-                  type="search"
-                  aria-label="جست‌وجوی شاگرد"
-                  placeholder="نام یا شماره"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-                {found.length === 0 ? (
+                <div className="flex items-center gap-2">
+                  {!showTop && (
+                    <div className="min-w-0 flex-1">
+                      <Input
+                        type="search"
+                        aria-label="جست‌وجوی شاگرد"
+                        placeholder="نام یا شماره"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                      />
+                    </div>
+                  )}
+                  {part === "active" && (
+                    <Button
+                      type="button"
+                      variant={showTop ? "default" : "outline"}
+                      size="sm"
+                      aria-pressed={showTop}
+                      className="ms-auto shrink-0"
+                      onClick={() => setShowTop(!showTop)}
+                    >
+                      <Trophy aria-hidden />
+                      برترهای ماه
+                    </Button>
+                  )}
+                </div>
+                {showTop ? (
+                  <TopStudentsPanel />
+                ) : found.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     شاگردی با این نام یا شماره پیدا نشد.
                   </p>

@@ -1892,7 +1892,8 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   messages, so the page cannot show a wording the members do not get. The kinds are grouped by who
   receives them: the members, the Owner, the broadcast, and what the site app sets off («اپ باشگاه»:
   the trainer's «انتخاب مربی» of §15, 15.4c; the student's «لغو سانس», 15.6c; the member's
-  «ثبت انتخاب مربی» and «ثبت درخواست تمدید», 15.7r; the trainer's «برنامه‌چینی شاگرد», 15.6d). The coaching period's last days (§15 *The coaching period*) goes to
+  «ثبت انتخاب مربی» and «ثبت درخواست تمدید», 15.7r; the trainer's «برنامه‌چینی شاگرد», 15.6d; the
+  student's «شاگرد برتر ماه», 15.7t). The coaching period's last days (§15 *The coaching period*) goes to
   the student, so it is with the members' kinds, with its *N* (3 to 14 days); its sample trainer is
   «علی شریفی‌پور» (the developer, 1405/08/24). Its *N* is **the one number that is never empty**,
   so it is not "empty until the Owner decides" like the others: the trainer's mark in «شاگردان من»
@@ -3487,6 +3488,66 @@ by the developer the same day («تو شروع کن»), unless marked otherwise.
   opening its own page with its own search, not shown while there is none; «شاگردان غیرفعال (n)» no
   longer counts them. Their profile reads «شاگرد قبلی» beside the name, and its «بازگشت» goes back to
   «شاگردان قبلی».
+
+### The month's top students (شاگردان برتر ماه, 15.7t)
+*Asked by the developer* (1405/09/25): a filter shows the trainer their three best students of the
+month, and each of the three is told in the app they were first, second or third, with the share of
+sessions they came to on time. The details proposed by Claude with the plan and accepted by the
+developer the same day («اره شروع کن»), unless marked otherwise.
+- **"Best" is the share of sessions on time**, counted from each student's attendance as their
+  «حضور» shows it, and only the sessions with this trainer:
+
+  | The session's state | Counts | On time |
+  |---|---|---|
+  | «زودتر از موعد» | yes | yes |
+  | «به‌موقع» | yes | yes |
+  | «با تأخیر» | yes | no |
+  | «خارج از سانس» | yes | no |
+  | «غایب» | yes | no |
+  | «مرخصی» (did not come) | no | no |
+  | «مرخصی داشت» (came anyway) | as it went | as it went |
+  | «لغو شد» | no | no |
+  | «روز دیگر», a session with another trainer, one not over yet | no | no |
+
+  A VIP session counts as any other. The order uses the exact share; the page and the card show it
+  in whole percents, rounded down (99.5% reads ۹۹٪).
+- **At least 8 sessions that count in the month** to be ranked (*decided by the developer*), so two
+  sessions both on time do not make someone first. *Proposed by Claude while building:* a student
+  with no session on time is not ranked either (nobody is told they were first with ۰٪).
+- **Equal students**: the higher share first, then more sessions on time, then fewer absences. Equal
+  in all three, they share a place, and the next comes as many places lower (two firsts, then a
+  third), so more than three may be shown.
+- **Who**: the trainer's students at the month's end (active, inactive or «قبلی»); one whose coaching
+  ended before the month's end is not ranked with that trainer.
+- **The month is the Jalali month.** The trainer sees the month now («تا امروز؛ تا پایان ماه ممکن است
+  عوض شود.») and any month before it, with «ماه قبل» / «ماه بعد».
+- **The students are told only of a month that is over**, on the next month's first night, by a
+  nightly run (00:30); the month now changes every day. *Proposed by Claude while building:* a night
+  missed (the server down) is made up in the next month's first 7 days; a month whose first 7 days
+  passed before the release is never told. A month is told once, even when nobody had a place.
+- **What was told is kept** (`monthly_top_students`): attendance is never stored, so a check-in the
+  desk cancels later would change the order; the trainer's page shows a month told as it was told,
+  with «به شاگردان اعلام شد.», and any other month worked out as it is now.
+- **The trainer's filter**: «برترهای ماه» beside the search box of «شاگردان من»; pressed, the month's
+  top students take the list's place, each with «نفر اول / دوم / سوم», «۱۲ از ۱۳ سانس به‌موقع» and
+  the share; pressed again, the list comes back. A name opens the profile only for someone still the
+  trainer's student.
+- **The student's card «شاگرد برتر ماه»**, right under «خبر مربی» on the home: «تبریک! در آذر ۱۴۰۵
+  نفر اول شاگردان {مربی} بودید؛ ۹۲٪ سانس‌ها را به‌موقع آمدید.», until «دیدم», 30 days at most, as
+  «خبر مربی». Only an active member sees it, as the rest of their area.
+- **The first place also gets an SMS** «شاگرد برتر ماه» (§10, under «اپ باشگاه»; *asked by the
+  developer* after the build, 1405/09/25: «به نفر اول فقط پیام بدیم»; the details proposed by Claude
+  and accepted the same day, «بریم»): «{نام کوچک} عزیز، تبریک! در {ماه} نفر اول شاگردان مربی
+  {مربی} شدی؛ ۹۶٪ سانس‌ها رو به‌موقع اومدی.» then «باشگاه پاسارگاد» and «لغو11», two parts.
+  - Only the first: the second and third are told in the app only. Two who share the first place
+    both get it.
+  - It goes at **10:00 the morning of the announcement** (the run is at night); a run made up
+    within 08:00–22:00 sends at once, after 22:00 at 10:00 the next morning.
+  - **One per student, trainer and month**, held by the database too.
+  - Only to an active member. «دیدم» on the card does not stop it: the card and the SMS are two ways
+    of telling.
+  - It **starts off**, with a «جدید» badge on its card. On «پیامک‌ها» it is under the member's name.
+- The kept rows, the run and «دیدم» are in the audit log (§11), by «سیستم» for the run.
 
 ### Monthly assessment (ارزیابی ماهانه)
 - **The trainer uploads the body analysis as the device's PDF**, and records progress photos, for

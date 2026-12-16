@@ -241,6 +241,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
         reread.CoachingWelcome.ShouldBe(new CoachingWelcomeSettingsResponse(true, new TimeOnly(10, 0)));
         reread.RenewalWelcome.ShouldBe(new CoachingWelcomeSettingsResponse(true, new TimeOnly(10, 0)));
         reread.ScheduleRequest.ShouldBe(new TrainerRequestSettingsResponse(true, new TimeOnly(10, 0)));
+        reread.TopStudent.ShouldBe(new TrainerRequestSettingsResponse(true, new TimeOnly(10, 0)));
     }
 
     // ---- The subscription receipt (task 10.9) ----
@@ -282,6 +283,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
             version = read.Version,
         });
 
@@ -386,6 +388,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
             version = read.Version,
         });
 
@@ -471,6 +474,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
             version = read.Version,
         });
 
@@ -536,6 +540,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
             version = read.Version,
         });
 
@@ -660,6 +665,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
             version = read.Version,
         });
 
@@ -720,6 +726,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingPeriodEnding = PeriodEndingAtStart,
             coachingWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
             version = read.Version,
         });
 
@@ -785,6 +792,66 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
         await ShouldHaveFieldErrorAsync(response, "scheduleRequest", "Sms.SettingsIncomplete");
     }
 
+    // ---- The month's first student's SMS (task 15.7t) ----
+
+    [Fact]
+    public async Task Get_Fresh_HasTopStudentOffWithTheMorningTime()
+    {
+        var (client, token, _) = await OwnerClientAsync();
+
+        var read = await GetOkAsync(client, token);
+
+        read.TopStudent.ShouldBe(new TrainerRequestSettingsResponse(false, SmsSettings.MorningSendTime));
+    }
+
+    [Fact]
+    public async Task Update_TopStudentOn_IsSavedOnItsOwn()
+    {
+        var (client, token, _) = await OwnerClientAsync();
+        var before = await GetOkAsync(client, token);
+
+        using var response = await UpdateAsync(client, token, Body(
+            before.Version, enabled: true, topStudent: new { enabled = true }));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var reread = await GetOkAsync(client, token);
+        reread.TopStudent.Enabled.ShouldBeTrue();
+        reread.ScheduleRequest.Enabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Update_TopStudentLeftOut_Returns400SettingsIncomplete()
+    {
+        var (client, token, _) = await OwnerClientAsync();
+        var read = await GetOkAsync(client, token);
+
+        using var response = await UpdateAsync(client, token, new
+        {
+            enabled = false,
+            subscriptionExpiring = Off,
+            lowSessions = LowSessionsOff,
+            birthday = Off,
+            payableDue = Off,
+            ownerPhone = (string?)null,
+            dailyReport = ReportOff,
+            subscriptionReceipt = ReceiptOff,
+            welcome = WelcomeOff,
+            welcomeBack = WelcomeBackOff,
+            debtReminder = DebtReminderOff,
+            absence = AbsenceOff,
+            broadcast = BroadcastOff,
+            trainerRequest = TrainerRequestOff,
+            sessionCancelled = SessionCancelledOff,
+            coachingPeriodEnding = PeriodEndingAtStart,
+            coachingWelcome = CoachingWelcomeOff,
+            renewalWelcome = CoachingWelcomeOff,
+            scheduleRequest = TrainerRequestOff,
+            version = read.Version,
+        });
+
+        await ShouldHaveFieldErrorAsync(response, "topStudent", "Sms.SettingsIncomplete");
+    }
+
     // ---- The cancelled session's SMS (task 15.6c) ----
 
     [Fact]
@@ -826,6 +893,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
             version = read.Version,
         });
 
@@ -977,6 +1045,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
             version = read.Version,
         });
 
@@ -1178,6 +1247,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
             version = read.Version,
         });
 
@@ -1294,7 +1364,8 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
         object? coachingPeriodEnding = null,
         object? coachingWelcome = null,
         object? renewalWelcome = null,
-        object? scheduleRequest = null) =>
+        object? scheduleRequest = null,
+        object? topStudent = null) =>
         new
         {
             enabled,
@@ -1316,6 +1387,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = coachingWelcome ?? CoachingWelcomeOff,
             renewalWelcome = renewalWelcome ?? CoachingWelcomeOff,
             scheduleRequest = scheduleRequest ?? TrainerRequestOff,
+            topStudent = topStudent ?? TrainerRequestOff,
             version,
         };
 
@@ -1347,7 +1419,8 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
         coachingPeriodEnding: Kind(true, 7, "12:00:00"),
         coachingWelcome: new { enabled = true },
         renewalWelcome: new { enabled = true },
-        scheduleRequest: new { enabled = true });
+        scheduleRequest: new { enabled = true },
+        topStudent: new { enabled = true });
 
     private async Task<(HttpClient Client, string Token)> StaffClientAsync()
     {

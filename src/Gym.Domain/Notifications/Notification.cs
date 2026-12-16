@@ -22,7 +22,8 @@ namespace Gym.Domain.Notifications;
 /// <see cref="NotificationKind.RenewalWelcome"/> and one <see cref="NotificationKind.ScheduleRequest"/> per
 /// member, trainer and day, one
 /// <see cref="NotificationKind.SessionCancelled"/> per member and change of the timetable, one
-/// <see cref="NotificationKind.CoachingPeriodEnding"/> per trainer link and last day), a second
+/// <see cref="NotificationKind.CoachingPeriodEnding"/> per trainer link and last day, one
+/// <see cref="NotificationKind.TopStudent"/> per member, trainer and month), a second
 /// run, or a second server, cannot write the same event again, so it cannot pay for it twice.
 /// </para>
 /// <para>
@@ -351,6 +352,27 @@ public sealed class Notification : Entity
         notification.MemberId = memberId;
         notification.TrainerId = trainerId;
         notification.ReportDate = requestedOn;
+
+        return notification;
+    }
+
+    /// <summary>
+    /// The member came first among their trainer's students of a Jalali month
+    /// (<see cref="NotificationKind.TopStudent"/>, task 15.7t, BUSINESS_RULES.md §15 <i>The month's top
+    /// students</i>). Named like the coaching SMS: the member, the trainer, and the month's first day
+    /// in <see cref="ReportDate"/>.
+    /// </summary>
+    /// <param name="monthStartsOn">The Gregorian first day of the Jalali month: at most one per member, trainer and month.</param>
+    /// <param name="memberRecipient">The member's number.</param>
+    public static Notification ForTopStudent(Guid memberId, Guid trainerId, DateOnly monthStartsOn, string memberRecipient, string text)
+    {
+        CheckId(memberId, nameof(memberId));
+        CheckId(trainerId, nameof(trainerId));
+
+        var notification = Create(NotificationKind.TopStudent, memberRecipient, text);
+        notification.MemberId = memberId;
+        notification.TrainerId = trainerId;
+        notification.ReportDate = monthStartsOn;
 
         return notification;
     }

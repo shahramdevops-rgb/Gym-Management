@@ -28,6 +28,7 @@ export const smsKindLabels: Record<SmsMessageKind, string> = {
   CoachingWelcome: "ثبت انتخاب مربی",
   RenewalWelcome: "ثبت درخواست تمدید",
   ScheduleRequest: "برنامه‌چینی شاگرد",
+  TopStudent: "شاگرد برتر ماه",
 };
 
 export const smsStatusLabels: Record<SmsMessageStatus, string> = {

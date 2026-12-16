@@ -37,6 +37,8 @@
     "TrainerLink": "مربی عضو",
     "CoachingPeriod": "دورهٔ مربی‌گری شاگرد",
     "RenewalRequest": "درخواست تمدید شاگرد",
+    "MonthlyTopStudent": "شاگرد برتر ماه",
+    "TopStudentsRun": "اعلام شاگردان برتر ماه",
     "WeekPattern": "الگوی هفتگی مربی",
     "WeekPatternSession": "سانس الگوی هفتگی",
     "TimetableDay": "روز جداگانهٔ برنامهٔ مربی",
@@ -235,6 +237,7 @@
     "CoachingWelcomeEnabled": { "label": "ثبت انتخاب مربی: روشن" },
     "RenewalWelcomeEnabled": { "label": "ثبت درخواست تمدید: روشن" },
     "ScheduleRequestEnabled": { "label": "برنامه‌چینی شاگرد: روشن" },
+    "TopStudentEnabled": { "label": "شاگرد برتر ماه: روشن" },
 
     "Audience": { "label": "گیرندگان", "format": "broadcastAudience" },
     "StopReason": { "label": "دلیل توقف", "format": "broadcastStopReason" },
@@ -293,6 +296,20 @@
       "LinkId": { "label": "مربی عضو", "format": "reference" },
       "StartsOn": { "label": "از تاریخ" },
       "EndsOn": { "label": "تا تاریخ" }
+    },
+    "MonthlyTopStudent": {
+      "Year": { "label": "سال" },
+      "Month": { "label": "ماه" },
+      "Place": { "label": "رتبه" },
+      "Sessions": { "label": "سانس‌های حساب‌شده" },
+      "OnTime": { "label": "سانس‌های به‌موقع" },
+      "Absent": { "label": "غیبت‌ها" },
+      "AnnouncedOn": { "label": "روز اعلام" },
+      "SeenAt": { "label": "زمان دیدن" }
+    },
+    "TopStudentsRun": {
+      "Year": { "label": "سال" },
+      "Month": { "label": "ماه" }
     },
     "RenewalRequest": {
       "LinkId": { "label": "مربی عضو", "format": "reference" },

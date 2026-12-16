@@ -356,6 +356,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site/coaching/my-top-places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMyTopPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/coaching/my-top-places/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SeeMyTopPlaces"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/site/coaching/students": {
         parameters: {
             query?: never;
@@ -495,6 +527,22 @@ export interface paths {
         put?: never;
         post: operations["MoveStudentToPast"];
         delete: operations["BringStudentBack"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/coaching/top-students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetTopStudents"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4137,6 +4185,22 @@ export interface components {
             openings: components["schemas"]["OpeningResponse"][];
             selfPick: null | components["schemas"]["SelfPickResponse"];
         };
+        MyTopPlaceResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            year: number | string;
+            /** Format: int32 */
+            month: number | string;
+            /** Format: int32 */
+            place: number | string;
+            /** Format: int32 */
+            percent: number | string;
+            trainerName: string;
+        };
+        MyTopPlacesResponse: {
+            items: components["schemas"]["MyTopPlaceResponse"][];
+        };
         MyTrainerLinkResponse: {
             /** Format: uuid */
             trainerId: string;
@@ -4209,7 +4273,7 @@ export interface components {
             signInCodeLimitReached: boolean;
         };
         /** @enum {unknown} */
-        NotificationKind: "SubscriptionExpiring" | "LowSessions" | "Birthday" | "PayableDue" | "DailyReport" | "SubscriptionReceipt" | "Welcome" | "DebtReminder" | "Absence" | "Broadcast" | "WelcomeBack" | "TrainerRequest" | "SessionCancelled" | "CoachingPeriodEnding" | "CoachingWelcome" | "RenewalWelcome" | "ScheduleRequest";
+        NotificationKind: "SubscriptionExpiring" | "LowSessions" | "Birthday" | "PayableDue" | "DailyReport" | "SubscriptionReceipt" | "Welcome" | "DebtReminder" | "Absence" | "Broadcast" | "WelcomeBack" | "TrainerRequest" | "SessionCancelled" | "CoachingPeriodEnding" | "CoachingWelcome" | "RenewalWelcome" | "ScheduleRequest" | "TopStudent";
         /** @enum {unknown} */
         NotificationStatus: "Pending" | "Sent" | "Failed" | "Unknown";
         OldDebtResponse: {
@@ -5416,6 +5480,7 @@ export interface components {
             coachingWelcome: components["schemas"]["SmsSample"];
             renewalWelcome: components["schemas"]["SmsSample"];
             scheduleRequest: components["schemas"]["SmsSample"];
+            topStudent: components["schemas"]["SmsSample"];
         };
         SmsSettingsResponse: {
             enabled: boolean;
@@ -5437,6 +5502,7 @@ export interface components {
             coachingWelcome: components["schemas"]["CoachingWelcomeSettingsResponse"];
             renewalWelcome: components["schemas"]["CoachingWelcomeSettingsResponse"];
             scheduleRequest: components["schemas"]["TrainerRequestSettingsResponse"];
+            topStudent: components["schemas"]["TrainerRequestSettingsResponse"];
             /** Format: uint32 */
             version: number | string;
         };
@@ -5627,6 +5693,29 @@ export interface components {
             /** Format: double */
             amount: number | string;
         };
+        TopStudentResponse: {
+            /** Format: uuid */
+            memberId: string;
+            fullName: string;
+            /** Format: int32 */
+            place: number | string;
+            /** Format: int32 */
+            sessions: number | string;
+            /** Format: int32 */
+            onTime: number | string;
+            /** Format: int32 */
+            percent: number | string;
+            isStudent: boolean;
+        };
+        TopStudentsResponse: {
+            /** Format: int32 */
+            year: number | string;
+            /** Format: int32 */
+            month: number | string;
+            isOver: boolean;
+            announced: boolean;
+            students: components["schemas"]["TopStudentResponse"][];
+        };
         TouchedSessionResponse: {
             /** Format: date */
             date: string;
@@ -5802,6 +5891,7 @@ export interface components {
             coachingWelcome: components["schemas"]["CoachingWelcomeSettings"];
             renewalWelcome: components["schemas"]["CoachingWelcomeSettings"];
             scheduleRequest: components["schemas"]["TrainerRequestSettings"];
+            topStudent: components["schemas"]["TrainerRequestSettings"];
             /** Format: uint32 */
             version: number | string;
         };
@@ -6948,6 +7038,104 @@ export interface operations {
             };
         };
     };
+    GetMyTopPlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTopPlacesResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SeeMyTopPlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeeCoachingNewsCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTopPlacesResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetStudents: {
         parameters: {
             query?: never;
@@ -7560,6 +7748,65 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTopStudents: {
+        parameters: {
+            query: {
+                year: number | string;
+                month: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopStudentsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -18,6 +18,18 @@ public static class JalaliCalendar
 
     private static readonly PersianCalendar Calendar = new();
 
+    private static readonly string[] MonthNames =
+        ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+
+    /// <summary><c>9</c> → «آذر»: a month's name, as the app writes it.</summary>
+    public static string MonthName(int month)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(month, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(month, Esfand);
+
+        return MonthNames[month - 1];
+    }
+
     /// <summary>The Jalali year, month and day of <paramref name="date"/>.</summary>
     public static (int Year, int Month, int Day) Parts(DateOnly date)
     {

@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Domain.Common;
 using Gym.Domain.Notifications;
 using Gym.Domain.Payables;
 
@@ -26,6 +27,9 @@ public sealed class GetSmsSamplesHandler(IGymCalendar calendar)
 
     /// <summary>The sample session's start, for the cancelled session's SMS (task 15.6c).</summary>
     public static readonly TimeOnly SampleSessionStart = new(18, 30);
+
+    /// <summary>The sample share of sessions on time, for the month's first student's SMS (task 15.7t).</summary>
+    public const int SampleTopStudentPercent = 92;
 
     public SmsSamplesResponse Handle()
     {
@@ -61,7 +65,9 @@ public sealed class GetSmsSamplesHandler(IGymCalendar calendar)
                 SampleMemberName, SamplePeriodTrainerName, SmsSettings.DefaultCoachingPeriodEndingDays)),
             CoachingWelcome: Sample(SmsText.ForCoachingWelcome(SampleMemberName, SampleTrainerName)),
             RenewalWelcome: Sample(SmsText.ForRenewalWelcome(SampleMemberName, SamplePeriodTrainerName)),
-            ScheduleRequest: Sample(SmsText.ForScheduleRequest(SampleTrainerName, SampleMemberName)));
+            ScheduleRequest: Sample(SmsText.ForScheduleRequest(SampleTrainerName, SampleMemberName)),
+            TopStudent: Sample(SmsText.ForTopStudent(
+                SampleMemberName, SamplePeriodTrainerName, JalaliMonth.Of(today).Previous().Month, SampleTopStudentPercent)));
     }
 
     private static SmsSample Sample(string text) => new(text, SmsParts.Count(text));

@@ -249,7 +249,7 @@ public sealed class DailyReportTests(DatabaseFixture fixture) : DatabaseTestBase
             debtReminderMinAmount: null,
             absence: SmsKindSettings.Off,
             broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
-            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false, scheduleRequestEnabled: false).IsSuccess.ShouldBeTrue();
+            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false, scheduleRequestEnabled: false, topStudentEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

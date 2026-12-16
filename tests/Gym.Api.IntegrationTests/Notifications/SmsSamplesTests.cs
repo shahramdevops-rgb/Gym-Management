@@ -66,12 +66,17 @@ public sealed class SmsSamplesTests(DatabaseFixture fixture) : DatabaseTestBase(
             "مهدی عزیز، سید علی رضایی برنامهٔ سانس‌هایش را در اپ باشگاه چید و منتظر تأیید شماست.\nلغو11");
         samples.ScheduleRequest.Parts.ShouldBe(2);
 
+        // Task 15.7t: the month's first student's, for the month before today's (شهریور), two parts.
+        samples.TopStudent.Text.ShouldBe(SmsText.ForTopStudent("سید علی رضایی", "علی شریفی‌پور", 6, 92));
+        samples.TopStudent.Text.ShouldContain("در شهریور نفر اول");
+        samples.TopStudent.Parts.ShouldBe(2);
+
         foreach (var sample in new[]
                  {
                      samples.SubscriptionExpiring, samples.LowSessions, samples.Birthday, samples.PayableDue,
                      samples.DailyReport, samples.SubscriptionReceipt, samples.Welcome, samples.DebtReminder,
                      samples.Absence, samples.CoachingPeriodEnding, samples.CoachingWelcome, samples.RenewalWelcome,
-                     samples.ScheduleRequest,
+                     samples.ScheduleRequest, samples.TopStudent,
                  }.Concat(samples.WelcomeBack))
         {
             sample.Text.ShouldEndWith($"\n{SmsText.OptOut}");

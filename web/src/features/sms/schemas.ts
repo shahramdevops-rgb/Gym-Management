@@ -240,6 +240,10 @@ export const smsSettingsSchema = z
     scheduleRequest: z.object({
       enabled: z.boolean(),
     }),
+    /** The member's SMS when they came first among their trainer's students in a month (task 15.7t): only a switch. */
+    topStudent: z.object({
+      enabled: z.boolean(),
+    }),
   })
   .superRefine((values, context) => {
     for (const kind of smsKinds) {
@@ -419,6 +423,7 @@ export function toFormValues(settings: SmsSettings): SmsSettingsValues {
     coachingWelcome: { enabled: settings.coachingWelcome.enabled },
     renewalWelcome: { enabled: settings.renewalWelcome.enabled },
     scheduleRequest: { enabled: settings.scheduleRequest.enabled },
+    topStudent: { enabled: settings.topStudent.enabled },
   };
 }
 
@@ -485,6 +490,7 @@ export function toInput(
     coachingWelcome: { enabled: values.coachingWelcome.enabled },
     renewalWelcome: { enabled: values.renewalWelcome.enabled },
     scheduleRequest: { enabled: values.scheduleRequest.enabled },
+    topStudent: { enabled: values.topStudent.enabled },
     version,
   };
 }

@@ -51,6 +51,7 @@ const settingsOn: SmsSettings = {
   coachingWelcome: { enabled: false, morningSendTime: "10:00:00" },
   renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
   scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
+  topStudent: { enabled: false, morningSendTime: "10:00:00" },
   version: 7,
 };
 

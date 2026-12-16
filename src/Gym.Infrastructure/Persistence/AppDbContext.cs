@@ -113,6 +113,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<RenewalRequest> RenewalRequests => Set<RenewalRequest>();
 
+    public DbSet<MonthlyTopStudent> MonthlyTopStudents => Set<MonthlyTopStudent>();
+
+    public DbSet<TopStudentsRun> TopStudentsRuns => Set<TopStudentsRun>();
+
     public DbSet<WeekPattern> WeekPatterns => Set<WeekPattern>();
 
     public DbSet<TimetableDay> TimetableDays => Set<TimetableDay>();

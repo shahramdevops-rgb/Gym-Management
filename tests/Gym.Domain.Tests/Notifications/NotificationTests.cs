@@ -228,6 +228,28 @@ public sealed class NotificationTests
     public void ForScheduleRequest_EmptyTrainerId_Throws() =>
         Should.Throw<ArgumentException>(() => Notification.ForScheduleRequest(Guid.NewGuid(), Guid.Empty, new DateOnly(2026, 12, 16), Phone, Text));
 
+    [Fact]
+    public void ForTopStudent_GoesToTheMemberAboutTheTrainerForTheMonth()
+    {
+        var memberId = Guid.NewGuid();
+        var trainerId = Guid.NewGuid();
+        var monthStartsOn = new DateOnly(2026, 10, 23);
+
+        var notification = Notification.ForTopStudent(memberId, trainerId, monthStartsOn, Phone, Text);
+
+        notification.Kind.ShouldBe(NotificationKind.TopStudent);
+        notification.MemberId.ShouldBe(memberId);
+        notification.TrainerId.ShouldBe(trainerId);
+        notification.ReportDate.ShouldBe(monthStartsOn);
+        notification.Recipient.ShouldBe(Phone);
+        notification.Status.ShouldBe(NotificationStatus.Pending);
+        notification.SubscriptionId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ForTopStudent_EmptyMemberId_Throws() =>
+        Should.Throw<ArgumentException>(() => Notification.ForTopStudent(Guid.Empty, Guid.NewGuid(), new DateOnly(2026, 10, 23), Phone, Text));
+
     [Theory]
     [InlineData(NotificationKind.CoachingWelcome)]
     [InlineData(NotificationKind.RenewalWelcome)]

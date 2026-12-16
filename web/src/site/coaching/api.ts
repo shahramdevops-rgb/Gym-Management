@@ -335,3 +335,69 @@ export function useSeeStudentNews() {
     return data;
   });
 }
+
+// ---- «برترهای ماه» (roadmap 15.7t) ----
+
+export type TopStudents = components["schemas"]["TopStudentsResponse"];
+export type TopStudent = components["schemas"]["TopStudentResponse"];
+export type MyTopPlaces = components["schemas"]["MyTopPlacesResponse"];
+export type MyTopPlace = components["schemas"]["MyTopPlaceResponse"];
+
+export const myTopPlacesQueryKey = ["site", "coaching", "my-top-places"] as const;
+
+const topStudentsKey = (year: number, month: number) =>
+  ["site", "coaching", "top-students", year, month] as const;
+
+/**
+ * The trainer's top three of a Jalali month (BUSINESS_RULES.md §15 *The month's top students*): the
+ * month now worked out up to today, a month over as its students were told. Read only while the
+ * filter is open, since only the open filter mounts it.
+ */
+export function useTopStudents(year: number, month: number) {
+  return useQuery({
+    queryKey: topStudentsKey(year, month),
+    queryFn: async () => {
+      const { data, error } = await siteApi.GET("/api/site/coaching/top-students", {
+        params: { query: { year, month } },
+      });
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  });
+}
+
+/** «شاگرد برتر ماه» on the member's home: the months they were among a trainer's top three, until «دیدم». */
+export function useMyTopPlaces() {
+  return useQuery({
+    queryKey: myTopPlacesQueryKey,
+    refetchOnWindowFocus: true,
+    queryFn: async () => {
+      const { data, error } = await siteApi.GET("/api/site/coaching/my-top-places");
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  });
+}
+
+/** «دیدم» on «شاگرد برتر ماه»: answers with the card as it is after it. */
+export function useSeeMyTopPlaces() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { data, error } = await siteApi.POST("/api/site/coaching/my-top-places/seen", {
+        body: { ids },
+      });
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+    onSuccess: (places) => queryClient.setQueryData(myTopPlacesQueryKey, places),
+    onError: () => void queryClient.invalidateQueries({ queryKey: myTopPlacesQueryKey }),
+  });
+}

@@ -119,6 +119,14 @@ public static class CoachingErrors
         "Only a student whose coaching period is over and was not renewed can be moved to the past students.");
 
     /// <summary>
+    /// «برترهای ماه» (15.7t) reads a Jalali month up to this one: a month that does not exist, or one
+    /// still to come, has nothing to rank.
+    /// </summary>
+    public static readonly Error TopStudentsMonthInvalid = Error.Validation(
+        "Coaching.TopStudentsMonthInvalid",
+        "The month must be a Jalali month up to the current one.");
+
+    /// <summary>
     /// A coaching period is <see cref="CoachingPeriod.MinDays"/> to <see cref="CoachingPeriod.MaxDays"/>
     /// days; the days left of a link made before 15.7h, from <see cref="CoachingPeriod.MinDaysLeft"/>.
     /// </summary>

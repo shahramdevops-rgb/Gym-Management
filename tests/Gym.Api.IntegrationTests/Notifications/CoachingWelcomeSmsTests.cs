@@ -465,7 +465,7 @@ public sealed class CoachingWelcomeSmsTests(DatabaseFixture fixture) : DatabaseT
             sessionCancelledEnabled: false,
             coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
             coachingWelcomeEnabled: coachingWelcome,
-            renewalWelcomeEnabled: renewalWelcome, scheduleRequestEnabled: false).IsSuccess.ShouldBeTrue();
+            renewalWelcomeEnabled: renewalWelcome, scheduleRequestEnabled: false, topStudentEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

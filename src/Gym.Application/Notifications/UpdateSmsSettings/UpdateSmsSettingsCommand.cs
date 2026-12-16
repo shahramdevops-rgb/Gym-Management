@@ -17,6 +17,7 @@ namespace Gym.Application.Notifications.UpdateSmsSettings;
 /// <param name="CoachingWelcome">The member's SMS switch after picking a trainer (task 15.7r).</param>
 /// <param name="RenewalWelcome">The member's SMS switch after asking for a renewal (task 15.7r).</param>
 /// <param name="ScheduleRequest">The trainer's SMS switch after a student picked their sessions (task 15.6d).</param>
+/// <param name="TopStudent">The member's SMS switch for coming first in a month (task 15.7t).</param>
 /// <param name="Version">The <c>version</c> from the settings as they were read before editing.</param>
 public sealed record UpdateSmsSettingsCommand(
     bool Enabled,
@@ -38,4 +39,5 @@ public sealed record UpdateSmsSettingsCommand(
     CoachingWelcomeSettings CoachingWelcome,
     CoachingWelcomeSettings RenewalWelcome,
     TrainerRequestSettings ScheduleRequest,
+    TrainerRequestSettings TopStudent,
     uint Version);

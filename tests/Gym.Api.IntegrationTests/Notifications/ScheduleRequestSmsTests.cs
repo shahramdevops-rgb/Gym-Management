@@ -254,7 +254,7 @@ public sealed class ScheduleRequestSmsTests(DatabaseFixture fixture) : DatabaseT
             absence: SmsKindSettings.Off,
             broadcastEnabled: false,
             trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
-            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false, scheduleRequestEnabled: scheduleRequest).IsSuccess.ShouldBeTrue();
+            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false, scheduleRequestEnabled: scheduleRequest, topStudentEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
