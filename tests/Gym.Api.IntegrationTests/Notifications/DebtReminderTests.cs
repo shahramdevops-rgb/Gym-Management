@@ -238,7 +238,8 @@ public sealed class DebtReminderTests(DatabaseFixture fixture) : DatabaseTestBas
             debtReminder: new SmsKindSettings(true, DaysAfter, new TimeOnly(11, 0)),
             debtReminderMinAmount: MinAmount,
             absence: SmsKindSettings.Off,
-            broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart).IsSuccess.ShouldBeTrue();
+            broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
+            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

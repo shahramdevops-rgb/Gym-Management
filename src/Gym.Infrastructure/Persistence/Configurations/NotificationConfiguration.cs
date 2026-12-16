@@ -24,7 +24,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         {
             table.HasCheckConstraint(
                 "ck_notifications_kind",
-                "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding')");
+                "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding', 'CoachingWelcome', 'RenewalWelcome')");
             table.HasCheckConstraint(
                 "ck_notifications_status",
                 "status IN ('Pending', 'Sent', 'Failed', 'Unknown')");
@@ -62,7 +62,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
                 "(kind = 'Broadcast' AND member_id IS NOT NULL AND broadcast_id IS NOT NULL " +
                 "AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL " +
                 "AND debt_since IS NULL AND absent_since IS NULL) OR " +
-                "(kind = 'TrainerRequest' AND member_id IS NOT NULL AND report_date IS NOT NULL " +
+                "(kind IN ('TrainerRequest', 'CoachingWelcome', 'RenewalWelcome') AND member_id IS NOT NULL AND report_date IS NOT NULL " +
                 "AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL " +
                 "AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR " +
                 "(kind = 'SessionCancelled' AND member_id IS NOT NULL " +
@@ -72,11 +72,12 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
                 "AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL " +
                 "AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL)");
 
-            // Task 15.4c: the trainer's SMS always names its trainer, and no other kind does. Apart
-            // from the check above, so the rows written before it need nothing new.
+            // Task 15.4c: the trainer's SMS always names its trainer, and so do the member's two after
+            // a coaching request (task 15.7r); no other kind does. Apart from the check above, so the
+            // rows written before it need nothing new.
             table.HasCheckConstraint(
-                NotificationConstraints.TrainerOnlyForTrainerRequest,
-                "(kind = 'TrainerRequest') = (trainer_id IS NOT NULL)");
+                NotificationConstraints.TrainerOnlyForCoachingRequests,
+                "(kind IN ('TrainerRequest', 'CoachingWelcome', 'RenewalWelcome')) = (trainer_id IS NOT NULL)");
 
             // Task 15.6c: the cancelled session's SMS always names the trainer's save, and no other
             // kind does. Apart from the check above, for the same reason.
@@ -196,6 +197,22 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
             .IsUnique()
             .HasFilter("kind = 'TrainerRequest'")
             .HasDatabaseName(NotificationConstraints.OneTrainerRequestPerMemberTrainerAndDay);
+
+        // The member's two after a coaching request (task 15.7r), once a day per member and trainer
+        // each, as the trainer's. Named, because the three indexes are on the same columns.
+        builder.HasIndex(
+                notification => new { notification.MemberId, notification.TrainerId, notification.ReportDate },
+                NotificationConstraints.OneCoachingWelcomePerMemberTrainerAndDay)
+            .IsUnique()
+            .HasFilter("kind = 'CoachingWelcome'")
+            .HasDatabaseName(NotificationConstraints.OneCoachingWelcomePerMemberTrainerAndDay);
+
+        builder.HasIndex(
+                notification => new { notification.MemberId, notification.TrainerId, notification.ReportDate },
+                NotificationConstraints.OneRenewalWelcomePerMemberTrainerAndDay)
+            .IsUnique()
+            .HasFilter("kind = 'RenewalWelcome'")
+            .HasDatabaseName(NotificationConstraints.OneRenewalWelcomePerMemberTrainerAndDay);
 
         // Once per member and trainer's save (task 15.6c): however many of their sessions it cancelled.
         builder.HasIndex(notification => new { notification.MemberId, notification.TimetableChangeId })

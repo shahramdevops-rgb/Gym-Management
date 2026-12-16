@@ -3242,6 +3242,14 @@ export interface components {
         CoachingNewsResponse: {
             items: components["schemas"]["CoachingNewsItemResponse"][];
         };
+        CoachingWelcomeSettings: {
+            enabled: boolean;
+        };
+        CoachingWelcomeSettingsResponse: {
+            enabled: boolean;
+            /** Format: time */
+            morningSendTime: string;
+        };
         CreateCafeOrderCommand: {
             /** Format: uuid */
             memberId: null | string;
@@ -4036,6 +4044,7 @@ export interface components {
             /** Format: uuid */
             trainerId: string;
             fullName: string;
+            phoneNumber: string;
             /** Format: date */
             since: string;
             /** Format: date */
@@ -4049,6 +4058,7 @@ export interface components {
             /** Format: uuid */
             trainerId: string;
             fullName: string;
+            phoneNumber: string;
             /** Format: date */
             requestedOn: string;
         };
@@ -4102,7 +4112,7 @@ export interface components {
             signInCodeLimitReached: boolean;
         };
         /** @enum {unknown} */
-        NotificationKind: "SubscriptionExpiring" | "LowSessions" | "Birthday" | "PayableDue" | "DailyReport" | "SubscriptionReceipt" | "Welcome" | "DebtReminder" | "Absence" | "Broadcast" | "WelcomeBack" | "TrainerRequest" | "SessionCancelled" | "CoachingPeriodEnding";
+        NotificationKind: "SubscriptionExpiring" | "LowSessions" | "Birthday" | "PayableDue" | "DailyReport" | "SubscriptionReceipt" | "Welcome" | "DebtReminder" | "Absence" | "Broadcast" | "WelcomeBack" | "TrainerRequest" | "SessionCancelled" | "CoachingPeriodEnding" | "CoachingWelcome" | "RenewalWelcome";
         /** @enum {unknown} */
         NotificationStatus: "Pending" | "Sent" | "Failed" | "Unknown";
         OldDebtResponse: {
@@ -5267,6 +5277,8 @@ export interface components {
             trainerRequest: components["schemas"]["SmsSample"];
             sessionCancelled: components["schemas"]["SmsSample"][];
             coachingPeriodEnding: components["schemas"]["SmsSample"];
+            coachingWelcome: components["schemas"]["SmsSample"];
+            renewalWelcome: components["schemas"]["SmsSample"];
         };
         SmsSettingsResponse: {
             enabled: boolean;
@@ -5285,6 +5297,8 @@ export interface components {
             trainerRequest: components["schemas"]["TrainerRequestSettingsResponse"];
             sessionCancelled: components["schemas"]["SessionCancelledSettingsResponse"];
             coachingPeriodEnding: components["schemas"]["SmsKindSettings"];
+            coachingWelcome: components["schemas"]["CoachingWelcomeSettingsResponse"];
+            renewalWelcome: components["schemas"]["CoachingWelcomeSettingsResponse"];
             /** Format: uint32 */
             version: number | string;
         };
@@ -5641,6 +5655,8 @@ export interface components {
             trainerRequest: components["schemas"]["TrainerRequestSettings"];
             sessionCancelled: components["schemas"]["SessionCancelledSettings"];
             coachingPeriodEnding: components["schemas"]["SmsKindSettings"];
+            coachingWelcome: components["schemas"]["CoachingWelcomeSettings"];
+            renewalWelcome: components["schemas"]["CoachingWelcomeSettings"];
             /** Format: uint32 */
             version: number | string;
         };

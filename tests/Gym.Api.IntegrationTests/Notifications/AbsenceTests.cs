@@ -235,7 +235,8 @@ public sealed class AbsenceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
             debtReminder: SmsKindSettings.Off,
             debtReminderMinAmount: null,
             absence: new SmsKindSettings(true, DaysAway, new TimeOnly(11, 0)),
-            broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart).IsSuccess.ShouldBeTrue();
+            broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
+            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

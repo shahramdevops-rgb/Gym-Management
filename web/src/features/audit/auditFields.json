@@ -230,6 +230,8 @@
     "CoachingPeriodEndingEnabled": { "label": "پایان دورهٔ مربی‌گری: روشن" },
     "CoachingPeriodEndingDays": { "label": "پایان دورهٔ مربی‌گری: چند روز مانده" },
     "CoachingPeriodEndingSendTime": { "label": "پایان دورهٔ مربی‌گری: ساعت ارسال" },
+    "CoachingWelcomeEnabled": { "label": "ثبت انتخاب مربی: روشن" },
+    "RenewalWelcomeEnabled": { "label": "ثبت درخواست تمدید: روشن" },
 
     "Audience": { "label": "گیرندگان", "format": "broadcastAudience" },
     "StopReason": { "label": "دلیل توقف", "format": "broadcastStopReason" },

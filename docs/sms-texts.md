@@ -272,7 +272,8 @@ Written by Claude and accepted by the developer on 1405/08/24 (2026-11-15), buil
 (BUSINESS_RULES.md §15 *The period's last days*), once per link and last day.
 
 ```
-{first name} عزیز، {days} روز تا پایان دورهٔ مربی‌گری‌ات با مربی {trainer} مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده.
+{first name} عزیز، {days} روز تا پایان دورهٔ مربی‌گری‌ات با مربی {trainer} مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده:
+https://app.pasargadgymplus.ir
 باشگاه پاسارگاد
 ```
 
@@ -282,6 +283,41 @@ Written by Claude and accepted by the developer on 1405/08/24 (2026-11-15), buil
   speaks of a trainer, so it says who sends it.
 - The trainer keeps the first 3 words of their name (`SmsText.MaxTrainerNameWords`), as in the
   cancelled session's SMS. The settings page's sample trainer is «علی شریفی‌پور».
-- **Three parts**: 137 characters with the page's sample names, and two parts hold 134. Pointed out
-  to the developer with 15.7n; the wording stays as accepted unless they shorten it.
-- It points to «درخواست تمدید» in «مربی من», which comes with 15.7o.
+- **Three parts**: 137 characters with the page's sample names before the address, and two parts
+  hold 134. Pointed out to the developer with 15.7n; the wording stays as accepted unless they
+  shorten it.
+- It points to «درخواست تمدید» in «مربی من», which comes with 15.7o. **The app's address on its
+  own line** (`SmsText.SiteAppAddress`), after «بده:», was asked by the developer on 1405/09/25
+  (2026-12-16, 15.7r), so the student opens the app from the SMS. Still three parts (a Persian
+  text's three parts hold 201 characters).
+
+### A trainer picked (`CoachingWelcome`, to the member)
+
+Written by Claude with 15.7r on 1405/09/25 (2026-12-16), from the developer's ask: welcome the
+member, and say the final confirmation comes after the fee is paid and the deposit receipt is
+sent to the trainer. Sent when a member picks a trainer in the site app (BUSINESS_RULES.md §15
+*A member and their trainer*), only while the request still waits.
+
+```
+{first name} عزیز، خوش اومدی! درخواستت برای مربی‌گری {trainer} ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.
+باشگاه پاسارگاد
+```
+
+- The trainer keeps the first 3 words of their name (`SmsText.MaxTrainerNameWords`); the settings
+  page's sample trainer is «مهدی نوری».
+- «باشگاه پاسارگاد» on its own line, as in the period's SMS, since the text speaks of a trainer.
+- **Three parts** with the page's sample names (`SmsTextTests`).
+
+### A renewal asked (`RenewalWelcome`, to the member)
+
+Written by Claude with 15.7r on 1405/09/25 (2026-12-16), as the one above. Sent when a member
+presses «درخواست تمدید» in «مربی من» (BUSINESS_RULES.md §15 *The coaching period*), only while the
+request still waits.
+
+```
+{first name} عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی {trainer} ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.
+باشگاه پاسارگاد
+```
+
+- The same rules as the one above; the settings page's sample trainer is «علی شریفی‌پور», as in
+  the period's SMS. **Three parts.**

@@ -18,7 +18,8 @@ namespace Gym.Domain.Notifications;
 /// <see cref="NotificationKind.Absence"/> and one <see cref="NotificationKind.WelcomeBack"/> per member and
 /// absence, one
 /// <see cref="NotificationKind.Broadcast"/> per member and broadcast, one
-/// <see cref="NotificationKind.TrainerRequest"/> per member, trainer and day, one
+/// <see cref="NotificationKind.TrainerRequest"/>, one <see cref="NotificationKind.CoachingWelcome"/> and one
+/// <see cref="NotificationKind.RenewalWelcome"/> per member, trainer and day, one
 /// <see cref="NotificationKind.SessionCancelled"/> per member and change of the timetable, one
 /// <see cref="NotificationKind.CoachingPeriodEnding"/> per trainer link and last day), a second
 /// run, or a second server, cannot write the same event again, so it cannot pay for it twice.
@@ -82,7 +83,8 @@ public sealed class Notification : Entity
     /// <summary>
     /// Set for <see cref="NotificationKind.DailyReport"/>: the gym's day the report is about, one per
     /// day. Set for <see cref="NotificationKind.TrainerRequest"/> too: the gym's day of the request,
-    /// one per member, trainer and day (task 15.4c).
+    /// one per member, trainer and day (task 15.4c); and for the member's two welcomes the same way
+    /// (<see cref="NotificationKind.CoachingWelcome"/>, <see cref="NotificationKind.RenewalWelcome"/>, task 15.7r).
     /// </summary>
     public DateOnly? ReportDate { get; private set; }
 
@@ -105,7 +107,10 @@ public sealed class Notification : Entity
     /// </summary>
     public Guid? BroadcastId { get; private set; }
 
-    /// <summary>Set for <see cref="NotificationKind.TrainerRequest"/> only: the trainer it goes to (task 15.4c).</summary>
+    /// <summary>
+    /// Set for <see cref="NotificationKind.TrainerRequest"/>: the trainer it goes to (task 15.4c); and for
+    /// the member's two welcomes, the trainer the request is for (task 15.7r). No other kind sets it.
+    /// </summary>
     public Guid? TrainerId { get; private set; }
 
     /// <summary>
@@ -293,6 +298,33 @@ public sealed class Notification : Entity
         CheckId(trainerId, nameof(trainerId));
 
         var notification = Create(NotificationKind.TrainerRequest, trainerRecipient, text);
+        notification.MemberId = memberId;
+        notification.TrainerId = trainerId;
+        notification.ReportDate = requestedOn;
+
+        return notification;
+    }
+
+    /// <summary>
+    /// The member's own SMS after they picked a trainer (<see cref="NotificationKind.CoachingWelcome"/>)
+    /// or asked for a renewal (<see cref="NotificationKind.RenewalWelcome"/>) on the site (task 15.7r,
+    /// BUSINESS_RULES.md §15). Named like the trainer's SMS: the member, the trainer and the gym's day.
+    /// </summary>
+    /// <param name="kind"><see cref="NotificationKind.CoachingWelcome"/> or <see cref="NotificationKind.RenewalWelcome"/>.</param>
+    /// <param name="requestedOn">The gym's day of the request: at most one of each kind per member, trainer and day.</param>
+    /// <param name="memberRecipient">The member's number.</param>
+    public static Notification ForCoachingWelcome(
+        NotificationKind kind, Guid memberId, Guid trainerId, DateOnly requestedOn, string memberRecipient, string text)
+    {
+        if (kind is not (NotificationKind.CoachingWelcome or NotificationKind.RenewalWelcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only the two welcomes of a coaching request.");
+        }
+
+        CheckId(memberId, nameof(memberId));
+        CheckId(trainerId, nameof(trainerId));
+
+        var notification = Create(kind, memberRecipient, text);
         notification.MemberId = memberId;
         notification.TrainerId = trainerId;
         notification.ReportDate = requestedOn;

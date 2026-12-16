@@ -41,14 +41,13 @@ public sealed class CoachingTests(DatabaseFixture fixture) : DatabaseTestBase(fi
     // ---- The member's list of trainers ----
 
     [Fact]
-    public async Task ListTrainers_TrainersNow_ByNameWithoutStoppedOnesOrTheMemberThemself()
+    public async Task ListTrainers_TrainersNow_ByNameWithoutStoppedOnes()
     {
         await AddMemberAsync(MemberPhone);
         var reza = await AddTrainerAsync("رضا محمدی", TrainerPhone);
         var ali = await AddTrainerAsync("علی کریمی", OtherTrainerPhone);
         var stopped = await AddTrainerAsync("بهرام نوری", "+989371234567");
         await StopAsync(stopped.Id);
-        await AddTrainerAsync("خود عضو", MemberPhone);
         using var client = Fixture.CreateClient();
         var token = await SignInAsync(client, MemberPhone);
 
@@ -59,6 +58,22 @@ public sealed class CoachingTests(DatabaseFixture fixture) : DatabaseTestBase(fi
             .Select(trainer => trainer.GetProperty("trainerId").GetGuid())
             .ToList();
         trainers.ShouldBe([reza.Id, ali.Id]);
+    }
+
+    [Fact]
+    public async Task ListTrainers_AMemberWhoIsATrainerNow_Returns422()
+    {
+        // Task 15.7r: a trainer picks no trainer (the developer, 1405/09/25).
+        await AddMemberAsync(MemberPhone);
+        await AddTrainerAsync("رضا محمدی", TrainerPhone);
+        await AddTrainerAsync("خود عضو", MemberPhone);
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client, MemberPhone);
+
+        using var response = await client.SendAsync(Get(TrainersPath, token), TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadErrorCodeAsync()).ShouldBe(CoachingErrors.TrainerCannotPick.Code);
     }
 
     // ---- The member's request ----
@@ -79,6 +94,7 @@ public sealed class CoachingTests(DatabaseFixture fixture) : DatabaseTestBase(fi
         var request = body.GetProperty("request");
         request.GetProperty("trainerId").GetGuid().ShouldBe(trainer.Id);
         request.GetProperty("fullName").GetString().ShouldBe("رضا محمدی");
+        request.GetProperty("phoneNumber").GetString().ShouldBe(TrainerPhone);
         request.GetProperty("requestedOn").GetString().ShouldBe(Today().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
         using var mine = await client.SendAsync(Get(MyTrainerPath, token), TestContext.Current.CancellationToken);
@@ -136,18 +152,39 @@ public sealed class CoachingTests(DatabaseFixture fixture) : DatabaseTestBase(fi
     }
 
     [Fact]
-    public async Task Request_ThemselfAsTrainer_Returns422()
+    public async Task Request_ByATrainerNow_Returns422AndMakesNoRequest()
     {
-        // One person, member and trainer with one phone.
+        // One person, member and trainer with one phone: no trainer at all, themselves included (task 15.7r).
         await AddMemberAsync(MemberPhone);
         var self = await AddTrainerAsync("علی کریمی", MemberPhone);
+        var other = await AddTrainerAsync("رضا محمدی", TrainerPhone);
         using var client = Fixture.CreateClient();
         var token = await SignInAsync(client, MemberPhone);
 
-        using var response = await RequestAsync(client, token, self.Id);
+        using var another = await RequestAsync(client, token, other.Id);
+        using var themselves = await RequestAsync(client, token, self.Id);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        (await response.ReadErrorCodeAsync()).ShouldBe(CoachingErrors.CannotPickYourself.Code);
+        another.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await another.ReadErrorCodeAsync()).ShouldBe(CoachingErrors.TrainerCannotPick.Code);
+        themselves.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await RequestsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Request_ByAStoppedTrainer_WaitsForTheAnswer()
+    {
+        // Stopped, they are a member like any other again.
+        await AddMemberAsync(MemberPhone);
+        var self = await AddTrainerAsync("علی کریمی", MemberPhone);
+        await StopAsync(self.Id);
+        var other = await AddTrainerAsync("رضا محمدی", TrainerPhone);
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client, MemberPhone);
+
+        using var response = await RequestAsync(client, token, other.Id);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await RequestsAsync()).ShouldHaveSingleItem().Status.ShouldBe(TrainerRequestStatus.Pending);
     }
 
     [Fact]
@@ -265,6 +302,7 @@ public sealed class CoachingTests(DatabaseFixture fixture) : DatabaseTestBase(fi
         using var mine = await client.SendAsync(Get(MyTrainerPath, memberToken), TestContext.Current.CancellationToken);
         var mineBody = await mine.ReadJsonAsync();
         mineBody.GetProperty("trainer").GetProperty("trainerId").GetGuid().ShouldBe(trainer.Id);
+        mineBody.GetProperty("trainer").GetProperty("phoneNumber").GetString().ShouldBe(TrainerPhone);
         mineBody.GetProperty("request").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 

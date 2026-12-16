@@ -66,8 +66,20 @@ public static class NotificationConstraints
     /// <summary>Each kind fills the ids of its own event and leaves the others empty.</summary>
     public const string EventMatchesKind = "ck_notifications_event_matches_kind";
 
-    /// <summary>Only the trainer's SMS names a trainer, and it always does (task 15.4c).</summary>
-    public const string TrainerOnlyForTrainerRequest = "ck_notifications_trainer_only_for_trainer_request";
+    /// <summary>
+    /// One <c>CoachingWelcome</c> per member, trainer and gym day (BUSINESS_RULES.md §15, task 15.7r):
+    /// asking again that day costs nothing more. Shorter than the kind's name, for Postgres's 63.
+    /// </summary>
+    public const string OneCoachingWelcomePerMemberTrainerAndDay = "ix_notifications_one_coaching_welcome_per_member_trainer_day";
+
+    /// <summary>One <c>RenewalWelcome</c> per member, trainer and gym day, the same (task 15.7r).</summary>
+    public const string OneRenewalWelcomePerMemberTrainerAndDay = "ix_notifications_one_renewal_welcome_per_member_trainer_day";
+
+    /// <summary>
+    /// Only the SMS about a coaching request name a trainer, and they always do: the trainer's (task
+    /// 15.4c) and the member's two (task 15.7r).
+    /// </summary>
+    public const string TrainerOnlyForCoachingRequests = "ck_notifications_trainer_only_for_coaching_requests";
 
     /// <summary>Only the cancelled session's SMS names a trainer's save, and it always does (task 15.6c).</summary>
     public const string ChangeOnlyForSessionCancelled = "ck_notifications_change_only_for_session_cancelled";

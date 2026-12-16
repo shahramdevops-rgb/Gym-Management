@@ -228,6 +228,14 @@ export const smsSettingsSchema = z
     }),
     /** The student's SMS when their coaching period has a few days left (task 15.7n): days and a time. */
     coachingPeriodEnding: kindSchema,
+    /** The member's SMS after picking a trainer on the site (task 15.7r): only a switch. */
+    coachingWelcome: z.object({
+      enabled: z.boolean(),
+    }),
+    /** The member's SMS after asking for a renewal on the site (task 15.7r): only a switch. */
+    renewalWelcome: z.object({
+      enabled: z.boolean(),
+    }),
   })
   .superRefine((values, context) => {
     for (const kind of smsKinds) {
@@ -404,6 +412,8 @@ export function toFormValues(settings: SmsSettings): SmsSettingsValues {
     trainerRequest: { enabled: settings.trainerRequest.enabled },
     sessionCancelled: { enabled: settings.sessionCancelled.enabled },
     coachingPeriodEnding: kindValues(settings.coachingPeriodEnding),
+    coachingWelcome: { enabled: settings.coachingWelcome.enabled },
+    renewalWelcome: { enabled: settings.renewalWelcome.enabled },
   };
 }
 
@@ -467,6 +477,8 @@ export function toInput(
     trainerRequest: { enabled: values.trainerRequest.enabled },
     sessionCancelled: { enabled: values.sessionCancelled.enabled },
     coachingPeriodEnding: kindInput(values.coachingPeriodEnding),
+    coachingWelcome: { enabled: values.coachingWelcome.enabled },
+    renewalWelcome: { enabled: values.renewalWelcome.enabled },
     version,
   };
 }

@@ -4,8 +4,16 @@ import { json, mockApi, problem } from "@/test/mockApi";
 
 import { renderSite, siteAccess } from "../test/renderSite";
 
-const reza = { trainerId: "0199a000-0000-7000-8000-000000000201", fullName: "رضا کریمی" };
-const sara = { trainerId: "0199a000-0000-7000-8000-000000000202", fullName: "سارا احمدی" };
+const reza = {
+  trainerId: "0199a000-0000-7000-8000-000000000201",
+  fullName: "رضا کریمی",
+  phoneNumber: "+989351234567",
+};
+const sara = {
+  trainerId: "0199a000-0000-7000-8000-000000000202",
+  fullName: "سارا احمدی",
+  phoneNumber: "+989361234567",
+};
 
 const withTrainer = { trainer: { ...reza, since: "2026-10-20" }, request: null };
 const changing = {
@@ -53,6 +61,43 @@ describe("MyTrainerCard", () => {
     expect(await card.findByText("رضا کریمی")).toBeInTheDocument();
     expect(card.getByText(/در انتظار پاسخ است/)).toHaveTextContent("سارا احمدی");
     expect(card.getByRole("link", { name: "تغییر مربی" })).toBeInTheDocument();
+  });
+
+  it("MyTrainer_WithTrainer_ShowsTheirNumberToCall", async () => {
+    // 15.7r: the member sends the trainer the fee's receipt.
+    mockApi({
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/coaching/my-trainer": () => json(200, withTrainer),
+    });
+
+    renderSite("/", { access: siteAccess() });
+
+    const card = await myTrainerCard();
+    expect(await card.findByRole("link", { name: "۰۹۳۵ ۱۲۳ ۴۵۶۷" })).toHaveAttribute(
+      "href",
+      "tel:+989351234567",
+    );
+    expect(card.getByRole("link", { name: "تماس با رضا کریمی" })).toBeInTheDocument();
+  });
+
+  it("MyTrainer_RequestWaiting_WelcomesAndSaysTheTrainerConfirmsAfterTheReceipt", async () => {
+    mockApi({
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/coaching/my-trainer": () => json(200, changing),
+    });
+
+    renderSite("/", { access: siteAccess() });
+
+    const card = await myTrainerCard();
+    expect(
+      await card.findByText(
+        "خوش آمدید! پس از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شود.",
+      ),
+    ).toBeInTheDocument();
+    expect(card.getByRole("link", { name: "تماس با سارا احمدی" })).toHaveAttribute(
+      "href",
+      "tel:+989361234567",
+    );
   });
 
   it("MyTrainer_Cancel_TakesTheRequestBack", async () => {

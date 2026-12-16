@@ -45,6 +45,8 @@ const empty: SmsSettings = {
   trainerRequest: { enabled: false, morningSendTime: "10:00:00" },
   sessionCancelled: { enabled: false, openingSendTime: "08:00:00", daysAhead: 7 },
   coachingPeriodEnding: { enabled: false, threshold: 7, sendTime: null },
+  coachingWelcome: { enabled: false, morningSendTime: "10:00:00" },
+  renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
   version: 1,
 };
 
@@ -77,6 +79,8 @@ const filled: SmsSettings = {
   trainerRequest: { enabled: false, morningSendTime: "10:00:00" },
   sessionCancelled: { enabled: false, openingSendTime: "08:00:00", daysAhead: 7 },
   coachingPeriodEnding: { enabled: false, threshold: 7, sendTime: null },
+  coachingWelcome: { enabled: false, morningSendTime: "10:00:00" },
+  renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
   version: 5,
 };
 
@@ -120,7 +124,15 @@ const samples: SmsSamples = {
     sample("علی عزیز، … و ۵ سانس دیگر لغو شد؛ همه را در اپ «باشگاه من» ببینید.\nلغو11", 2),
   ],
   coachingPeriodEnding: sample(
-    "علی عزیز، ۷ روز تا پایان دورهٔ مربی‌گری‌ات با مربی علی شریفی‌پور مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده.\nباشگاه پاسارگاد\nلغو11",
+    "علی عزیز، ۷ روز تا پایان دورهٔ مربی‌گری‌ات با مربی علی شریفی‌پور مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده:\nhttps://app.pasargadgymplus.ir\nباشگاه پاسارگاد\nلغو11",
+    3,
+  ),
+  coachingWelcome: sample(
+    "علی عزیز، خوش اومدی! درخواستت برای مربی‌گری مهدی نوری ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.\nباشگاه پاسارگاد\nلغو11",
+    3,
+  ),
+  renewalWelcome: sample(
+    "علی عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی علی شریفی‌پور ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.\nباشگاه پاسارگاد\nلغو11",
     3,
   ),
 };
@@ -456,6 +468,8 @@ describe("SmsSettingsPage", () => {
       trainerRequest: { enabled: false },
       sessionCancelled: { enabled: false },
       coachingPeriodEnding: { enabled: false, threshold: 7, sendTime: null },
+      coachingWelcome: { enabled: false },
+      renewalWelcome: { enabled: false },
       version: empty.version,
     });
   });
@@ -824,6 +838,42 @@ describe("SmsSettingsPage", () => {
     expect(await screen.findByText("تغییرها ثبت شد.")).toBeInTheDocument();
     const body = await api.requestsTo("PUT", "/api/sms/settings")[0]!.clone().json();
     expect(body.trainerRequest).toEqual({ enabled: true });
+  });
+
+  it.each([
+    ["ثبت انتخاب مربی", "مربی انتخاب می‌کند", "خوش اومدی! درخواستت برای مربی‌گری مهدی نوری ثبت شد"],
+    [
+      "ثبت درخواست تمدید",
+      "درخواست تمدید دوره می‌دهد",
+      "درخواست تمدید دوره‌ات با مربی علی شریفی‌پور ثبت شد",
+    ],
+  ])("SmsSettingsPage_%s_IsOnlyASwitchWithItsText", async (name, when, text) => {
+    ownerWith(empty);
+    renderApp("/sms-settings", { session: session() });
+
+    const card = await screen.findByRole("group", { name });
+    expect(switchOf(name)).not.toBeChecked();
+    expect(within(card).queryAllByRole("textbox")).toHaveLength(0);
+    expect(within(card).getByText(new RegExp(when))).toBeInTheDocument();
+    expect(within(card).getByText(/صبح روز بعد ساعت ۱۰:۰۰/)).toBeInTheDocument();
+    await waitFor(() => expect(previewOf(name)).toHaveTextContent(text));
+  });
+
+  it("SmsSettingsPage_BothWelcomesTurnedOn_SendsEachSwitch", async () => {
+    const api = ownerWith(empty, {
+      "PUT /api/sms/settings": () => json(200, { ...filled, version: 2 }),
+    });
+    renderApp("/sms-settings", { session: session() });
+    await screen.findByRole("group", { name: "ثبت انتخاب مربی" });
+
+    fireEvent.click(switchOf("ثبت انتخاب مربی"));
+    fireEvent.click(switchOf("ثبت درخواست تمدید"));
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+
+    expect(await screen.findByText("تغییرها ثبت شد.")).toBeInTheDocument();
+    const body = await api.requestsTo("PUT", "/api/sms/settings")[0]!.clone().json();
+    expect(body.coachingWelcome).toEqual({ enabled: true });
+    expect(body.renewalWelcome).toEqual({ enabled: true });
   });
 
   it("SmsSettingsPage_SessionCancelled_IsOnlyASwitchWithItsTwoTexts", async () => {

@@ -66,9 +66,15 @@ public sealed class SmsSettingsTests
             broadcastEnabled: true,
             trainerRequestEnabled: true,
             sessionCancelledEnabled: true,
-            coachingPeriodEnding: new(true, 10, new TimeOnly(12, 0)));
+            coachingPeriodEnding: new(true, 10, new TimeOnly(12, 0)),
+            coachingWelcomeEnabled: true,
+            renewalWelcomeEnabled: true);
 
         result.IsSuccess.ShouldBeTrue();
+        settings.CoachingWelcomeEnabled.ShouldBeTrue();
+        settings.RenewalWelcomeEnabled.ShouldBeTrue();
+        settings.For(NotificationKind.CoachingWelcome).ShouldBe(new SmsKindSettings(true, null, null));
+        settings.For(NotificationKind.RenewalWelcome).ShouldBe(new SmsKindSettings(true, null, null));
         settings.Enabled.ShouldBeTrue();
         settings.For(NotificationKind.SubscriptionExpiring).ShouldBe(new SmsKindSettings(true, 7, new TimeOnly(9, 0)));
         settings.LowSessions.ShouldBe(new LowSessionsSettings(true, 8, 15, 1, 2, 3, new TimeOnly(9, 15)));
@@ -759,7 +765,9 @@ public sealed class SmsSettingsTests
         bool broadcastEnabled = false,
         bool trainerRequestEnabled = false,
         bool sessionCancelledEnabled = false,
-        SmsKindSettings? coachingPeriodEnding = null) =>
+        SmsKindSettings? coachingPeriodEnding = null,
+        bool coachingWelcomeEnabled = false,
+        bool renewalWelcomeEnabled = false) =>
         settings.Update(
             enabled,
             subscriptionExpiring ?? SmsKindSettings.Off,
@@ -779,7 +787,9 @@ public sealed class SmsSettingsTests
             broadcastEnabled,
             trainerRequestEnabled,
             sessionCancelledEnabled,
-            coachingPeriodEnding ?? SmsSettings.CoachingPeriodEndingAtStart);
+            coachingPeriodEnding ?? SmsSettings.CoachingPeriodEndingAtStart,
+            coachingWelcomeEnabled,
+            renewalWelcomeEnabled);
 
     /// <summary>
     /// The one row the migration seeds. There is no public constructor, on purpose: nothing in the

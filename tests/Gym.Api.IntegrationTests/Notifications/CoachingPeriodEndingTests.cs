@@ -326,7 +326,9 @@ public sealed class CoachingPeriodEndingTests(DatabaseFixture fixture) : Databas
             broadcastEnabled: false,
             trainerRequestEnabled: false,
             sessionCancelledEnabled: false,
-            coachingPeriodEnding: new SmsKindSettings(enabled, daysBefore, new TimeOnly(11, 0))).IsSuccess.ShouldBeTrue();
+            coachingPeriodEnding: new SmsKindSettings(enabled, daysBefore, new TimeOnly(11, 0)),
+            coachingWelcomeEnabled: false,
+            renewalWelcomeEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

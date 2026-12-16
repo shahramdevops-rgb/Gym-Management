@@ -50,4 +50,16 @@ public enum NotificationKind
     /// period</i>), by a daily run, once per trainer link and last day.
     /// </summary>
     CoachingPeriodEnding,
+
+    /// <summary>
+    /// To the member: they picked a trainer on the site (task 15.7r): the welcome and how the trainer's
+    /// confirmation comes, sent at once, at most one a day per member and trainer.
+    /// </summary>
+    CoachingWelcome,
+
+    /// <summary>
+    /// To the member: they asked their trainer for a renewal (task 15.7r), the same as
+    /// <see cref="CoachingWelcome"/> for a «درخواست تمدید».
+    /// </summary>
+    RenewalWelcome,
 }

@@ -163,7 +163,7 @@ export const errorMessages: Record<string, string> = {
     "عضویت شما در باشگاه غیرفعال است. برای فعال شدن آن به پذیرش باشگاه مراجعه کنید.",
   "Coaching.NotATrainer": "مربی‌گری شما تمام شده است.",
   "Coaching.TrainerNotFound": "این مربی دیگر در باشگاه مربی نیست.",
-  "Coaching.CannotPickYourself": "نمی‌توانید خودتان را به‌عنوان مربی انتخاب کنید.",
+  "Coaching.TrainerCannotPick": "مربی‌ها نمی‌توانند مربی انتخاب کنند.",
   "Coaching.AlreadyYourTrainer": "این مربی هم‌اکنون مربی شماست.",
   "Coaching.TooManyRequestsToday":
     "امروز به اندازهٔ کافی درخواست مربی داده‌اید. فردا دوباره امتحان کنید.",

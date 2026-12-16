@@ -518,11 +518,52 @@ public sealed class SmsTextTests
     }
 
     [Fact]
-    public void ForCoachingPeriodEnding_IsTheAgreedTextWithTheGymOnItsOwnLine()
+    public void ForCoachingPeriodEnding_IsTheAgreedTextWithTheAppsLinkAndTheGymOnTheirOwnLines()
     {
+        // The link since task 15.7r (the developer, 1405/09/25).
         SmsText.ForCoachingPeriodEnding("سید علی رضایی", "علی شریفی‌پور", daysLeft: 7)
-            .ShouldBe("علی عزیز، ۷ روز تا پایان دورهٔ مربی‌گری‌ات با مربی علی شریفی‌پور مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده."
+            .ShouldBe("علی عزیز، ۷ روز تا پایان دورهٔ مربی‌گری‌ات با مربی علی شریفی‌پور مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده:"
+                + "\nhttps://app.pasargadgymplus.ir"
                 + "\nباشگاه پاسارگاد" + OptOutLine);
+    }
+
+    [Fact]
+    public void ForCoachingPeriodEnding_LongestNames_StayThreeParts()
+    {
+        // The link costs no part more: it was three parts before it too.
+        SmsParts.Count(SmsText.ForCoachingPeriodEnding(LongName, LongName, daysLeft: 14)).ShouldBe(3);
+    }
+
+    // ---- The member's two after a coaching request (task 15.7r) ----
+
+    [Fact]
+    public void ForCoachingWelcome_IsTheAgreedTextWithTheGymOnItsOwnLine()
+    {
+        SmsText.ForCoachingWelcome("سید علی رضایی", "مهدی نوری")
+            .ShouldBe("علی عزیز، خوش اومدی! درخواستت برای مربی‌گری مهدی نوری ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه."
+                + "\nباشگاه پاسارگاد" + OptOutLine);
+    }
+
+    [Fact]
+    public void ForRenewalWelcome_IsTheAgreedTextWithTheGymOnItsOwnLine()
+    {
+        SmsText.ForRenewalWelcome("سید علی رضایی", "علی شریفی‌پور")
+            .ShouldBe("علی عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی علی شریفی‌پور ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه."
+                + "\nباشگاه پاسارگاد" + OptOutLine);
+    }
+
+    [Fact]
+    public void ForCoachingWelcomeAndRenewal_LongTrainerName_KeepsItsFirstThreeWords()
+    {
+        SmsText.ForCoachingWelcome("علی رضایی", LongName).ShouldContain("برای مربی‌گری سید محمد حسین ثبت شد.");
+        SmsText.ForRenewalWelcome("علی رضایی", LongName).ShouldContain("با مربی سید محمد حسین ثبت شد.");
+    }
+
+    [Fact]
+    public void ForCoachingWelcomeAndRenewal_LongestNames_StayThreeParts()
+    {
+        SmsParts.Count(SmsText.ForCoachingWelcome(LongName, LongName)).ShouldBe(3);
+        SmsParts.Count(SmsText.ForRenewalWelcome(LongName, LongName)).ShouldBe(3);
     }
 
     [Fact]

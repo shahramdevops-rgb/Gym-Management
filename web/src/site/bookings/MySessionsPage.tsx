@@ -80,9 +80,12 @@ export function MySessionsPage() {
             <p className="text-sm text-muted-foreground">
               مربی ندارید؛ سانس‌ها را مربی‌تان برایتان می‌چیند.
             </p>
-            <Button asChild variant="secondary" className="w-full">
-              <Link to={sitePaths.trainers}>انتخاب مربی</Link>
-            </Button>
+            {/* A trainer who is also a member picks no trainer (15.7r). */}
+            {me.data?.trainer == null && (
+              <Button asChild variant="secondary" className="w-full">
+                <Link to={sitePaths.trainers}>انتخاب مربی</Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (

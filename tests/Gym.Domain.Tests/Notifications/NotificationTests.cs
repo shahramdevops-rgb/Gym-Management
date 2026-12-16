@@ -206,6 +206,31 @@ public sealed class NotificationTests
     public void ForTrainerRequest_EmptyTrainerId_Throws() =>
         Should.Throw<ArgumentException>(() => Notification.ForTrainerRequest(Guid.NewGuid(), Guid.Empty, new DateOnly(2026, 10, 29), Phone, Text));
 
+    [Theory]
+    [InlineData(NotificationKind.CoachingWelcome)]
+    [InlineData(NotificationKind.RenewalWelcome)]
+    public void ForCoachingWelcome_GoesToTheMemberAboutTheTrainerOnTheDayOfTheRequest(NotificationKind kind)
+    {
+        var memberId = Guid.NewGuid();
+        var trainerId = Guid.NewGuid();
+        var day = new DateOnly(2026, 12, 16);
+
+        var notification = Notification.ForCoachingWelcome(kind, memberId, trainerId, day, Phone, Text);
+
+        notification.Kind.ShouldBe(kind);
+        notification.MemberId.ShouldBe(memberId);
+        notification.TrainerId.ShouldBe(trainerId);
+        notification.ReportDate.ShouldBe(day);
+        notification.Recipient.ShouldBe(Phone);
+        notification.Status.ShouldBe(NotificationStatus.Pending);
+        notification.SubscriptionId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ForCoachingWelcome_AnotherKind_Throws() =>
+        Should.Throw<ArgumentOutOfRangeException>(() => Notification.ForCoachingWelcome(
+            NotificationKind.TrainerRequest, Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 12, 16), Phone, Text));
+
     [Fact]
     public void ForSessionCancelled_GoesToTheMemberAboutTheTrainersSave()
     {

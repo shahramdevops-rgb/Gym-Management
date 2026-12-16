@@ -22,10 +22,13 @@ public static class CoachingErrors
         "Coaching.TrainerNotFound",
         "No trainer now has that id.");
 
-    /// <summary>A trainer who is also a member cannot be their own trainer.</summary>
-    public static readonly Error CannotPickYourself = Error.BusinessRule(
-        "Coaching.CannotPickYourself",
-        "A trainer cannot pick themselves.");
+    /// <summary>
+    /// A trainer now who is also a member picks no trainer at all, themselves included (BUSINESS_RULES.md
+    /// §15 <i>A member and their trainer</i>, the developer, 1405/09/25, task 15.7r).
+    /// </summary>
+    public static readonly Error TrainerCannotPick = Error.BusinessRule(
+        "Coaching.TrainerCannotPick",
+        "A trainer cannot pick a trainer.");
 
     public static readonly Error AlreadyYourTrainer = Error.Conflict(
         "Coaching.AlreadyYourTrainer",

@@ -40,9 +40,11 @@ public sealed partial class SendDailySmsHandler(
         // sale of a first plan (SendWelcomeHandler), the welcome back after a check-in
         // (SendWelcomeBackHandler), the broadcast from its page (RunBroadcastHandler) and the
         // trainer's SMS at a member's request (SendTrainerRequestSmsHandler) and the cancelled
-        // session's at the trainer's save (SendSessionCancelledSmsHandler), never by a daily run.
+        // session's at the trainer's save (SendSessionCancelledSmsHandler), and the member's after a
+        // coaching request at that request (SendCoachingWelcomeHandler), never by a daily run.
         if (kind is NotificationKind.SubscriptionReceipt or NotificationKind.Welcome or NotificationKind.WelcomeBack
-            or NotificationKind.Broadcast or NotificationKind.TrainerRequest or NotificationKind.SessionCancelled)
+            or NotificationKind.Broadcast or NotificationKind.TrainerRequest or NotificationKind.SessionCancelled
+            or NotificationKind.CoachingWelcome or NotificationKind.RenewalWelcome)
         {
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind has no daily run.");
         }

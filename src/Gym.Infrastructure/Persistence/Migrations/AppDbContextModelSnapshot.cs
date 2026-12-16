@@ -2532,6 +2532,16 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_notifications_one_absence_per_member_and_absence")
                         .HasFilter("kind = 'Absence'");
 
+                    b.HasIndex(new[] { "MemberId", "TrainerId", "ReportDate" }, "ix_notifications_one_coaching_welcome_per_member_trainer_day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notifications_one_coaching_welcome_per_member_trainer_day")
+                        .HasFilter("kind = 'CoachingWelcome'");
+
+                    b.HasIndex(new[] { "MemberId", "TrainerId", "ReportDate" }, "ix_notifications_one_renewal_welcome_per_member_trainer_day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notifications_one_renewal_welcome_per_member_trainer_day")
+                        .HasFilter("kind = 'RenewalWelcome'");
+
                     b.HasIndex(new[] { "MemberId", "AbsentSince" }, "ix_notifications_one_welcome_back_per_member_and_absence")
                         .IsUnique()
                         .HasDatabaseName("ix_notifications_one_welcome_back_per_member_and_absence")
@@ -2551,9 +2561,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_notifications_delivery_only_when_sent", "delivery IS NULL OR status = 'Sent'");
 
-                            t.HasCheckConstraint("ck_notifications_event_matches_kind", "(kind IN ('SubscriptionExpiring', 'LowSessions', 'SubscriptionReceipt', 'Welcome') AND member_id IS NOT NULL AND subscription_id IS NOT NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Birthday' AND member_id IS NOT NULL AND jalali_year IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'PayableDue' AND payable_id IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DailyReport' AND report_date IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DebtReminder' AND member_id IS NOT NULL AND debt_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind IN ('Absence', 'WelcomeBack') AND member_id IS NOT NULL AND absent_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Broadcast' AND member_id IS NOT NULL AND broadcast_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL) OR (kind = 'TrainerRequest' AND member_id IS NOT NULL AND report_date IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'SessionCancelled' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'CoachingPeriodEnding' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL)");
+                            t.HasCheckConstraint("ck_notifications_event_matches_kind", "(kind IN ('SubscriptionExpiring', 'LowSessions', 'SubscriptionReceipt', 'Welcome') AND member_id IS NOT NULL AND subscription_id IS NOT NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Birthday' AND member_id IS NOT NULL AND jalali_year IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'PayableDue' AND payable_id IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DailyReport' AND report_date IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DebtReminder' AND member_id IS NOT NULL AND debt_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind IN ('Absence', 'WelcomeBack') AND member_id IS NOT NULL AND absent_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Broadcast' AND member_id IS NOT NULL AND broadcast_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL) OR (kind IN ('TrainerRequest', 'CoachingWelcome', 'RenewalWelcome') AND member_id IS NOT NULL AND report_date IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'SessionCancelled' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'CoachingPeriodEnding' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL)");
 
-                            t.HasCheckConstraint("ck_notifications_kind", "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding')");
+                            t.HasCheckConstraint("ck_notifications_kind", "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding', 'CoachingWelcome', 'RenewalWelcome')");
 
                             t.HasCheckConstraint("ck_notifications_link_only_for_coaching_period_ending", "(kind = 'CoachingPeriodEnding') = (trainer_link_id IS NOT NULL) AND (kind = 'CoachingPeriodEnding') = (period_ends_on IS NOT NULL)");
 
@@ -2567,7 +2577,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_notifications_text_not_blank", "btrim(text) <> ''");
 
-                            t.HasCheckConstraint("ck_notifications_trainer_only_for_trainer_request", "(kind = 'TrainerRequest') = (trainer_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_notifications_trainer_only_for_coaching_requests", "(kind IN ('TrainerRequest', 'CoachingWelcome', 'RenewalWelcome')) = (trainer_id IS NOT NULL)");
                         });
                 });
 
@@ -2699,6 +2709,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("coaching_period_ending_send_time");
 
+                    b.Property<bool>("CoachingWelcomeEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("coaching_welcome_enabled");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2785,6 +2799,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly?>("PayableDueSendTime")
                         .HasColumnType("time without time zone")
                         .HasColumnName("payable_due_send_time");
+
+                    b.Property<bool>("RenewalWelcomeEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("renewal_welcome_enabled");
 
                     b.Property<bool>("SessionCancelledEnabled")
                         .HasColumnType("boolean")
@@ -2893,6 +2911,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             BroadcastEnabled = false,
                             CoachingPeriodEndingDays = 7,
                             CoachingPeriodEndingEnabled = false,
+                            CoachingWelcomeEnabled = false,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DailyReportEnabled = false,
                             DailyReportSendTime = new TimeOnly(22, 45, 0),
@@ -2902,6 +2921,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             LowSessionsMediumPlanMax = 15,
                             LowSessionsSmallPlanMax = 8,
                             PayableDueEnabled = false,
+                            RenewalWelcomeEnabled = false,
                             SessionCancelledEnabled = false,
                             SubscriptionExpiringEnabled = false,
                             SubscriptionReceiptEnabled = false,

@@ -138,6 +138,8 @@ public sealed class SmsSettingsConfiguration : IEntityTypeConfiguration<SmsSetti
             SessionCancelledEnabled = false,
             CoachingPeriodEndingEnabled = false,
             CoachingPeriodEndingDays = SmsSettings.DefaultCoachingPeriodEndingDays,
+            CoachingWelcomeEnabled = false,
+            RenewalWelcomeEnabled = false,
         });
     }
 

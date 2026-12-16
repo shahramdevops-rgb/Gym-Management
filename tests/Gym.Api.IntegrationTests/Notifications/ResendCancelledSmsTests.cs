@@ -102,7 +102,8 @@ public sealed class ResendCancelledSmsTests(DatabaseFixture fixture) : DatabaseT
             subscriptionReceiptEnabled: false,
             welcomeEnabled: false,
             welcomeBackEnabled: false, debtReminder: SmsKindSettings.Off, debtReminderMinAmount: null,
-            absence: SmsKindSettings.Off, broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart));
+            absence: SmsKindSettings.Off, broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
+            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false));
         var report = Notification.ForDailyReport(Today, OwnerPhone, "گزارش باشگاه پاسارگاد ۰۷/۱۶\nورود: ۸۵");
         Cancel(report, At(Today, 22, 45));
         await SaveAsync(report);
@@ -336,7 +337,8 @@ public sealed class ResendCancelledSmsTests(DatabaseFixture fixture) : DatabaseT
             debtReminder: SmsKindSettings.Off,
             debtReminderMinAmount: null,
             absence: SmsKindSettings.Off,
-            broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart));
+            broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
+            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false));
 
     private async Task SaveSettingsAsync(Func<SmsSettings, Result> update)
     {

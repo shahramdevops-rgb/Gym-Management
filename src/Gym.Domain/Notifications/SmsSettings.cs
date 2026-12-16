@@ -219,6 +219,18 @@ public sealed class SmsSettings : Entity
 
     public TimeOnly? CoachingPeriodEndingSendTime { get; private set; }
 
+    /// <summary>
+    /// The member's SMS when they pick a trainer on the site (§15 <i>A member and their trainer</i>, task
+    /// 15.7r). Only a switch, like the trainer's: it goes to the member's own number, at once.
+    /// </summary>
+    public bool CoachingWelcomeEnabled { get; private set; }
+
+    /// <summary>
+    /// The member's SMS when they ask their trainer for a renewal (§15 <i>The coaching period</i>, task
+    /// 15.7r). Only a switch, like <see cref="CoachingWelcomeEnabled"/>.
+    /// </summary>
+    public bool RenewalWelcomeEnabled { get; private set; }
+
     /// <summary>Postgres <c>xmin</c>, so a stale edit cannot overwrite a newer one.</summary>
     public uint Version { get; private set; }
 
@@ -241,8 +253,8 @@ public sealed class SmsSettings : Entity
         kind is NotificationKind.DailyReport or NotificationKind.WelcomeBack ? DailyReportLatestSendTime : LatestSendTime;
 
     /// <summary>
-    /// When a receipt, a welcome or a trainer's SMS asked for now is to be sent (§10 <i>The
-    /// subscription receipt</i>, <i>The welcome</i>; §15): <c>null</c> for at once, within 08:00–22:00; otherwise 10:00 the next
+    /// When a receipt, a welcome, a trainer's SMS or a member's after a coaching request asked for now is
+    /// to be sent (§10 <i>The subscription receipt</i>, <i>The welcome</i>; §15): <c>null</c> for at once, within 08:00–22:00; otherwise 10:00 the next
     /// morning, which is the same day before 08:00 and the day after once it is past 22:00. A local
     /// date and time in the gym's zone.
     /// </summary>
@@ -365,6 +377,12 @@ public sealed class SmsSettings : Entity
         // Sent at the trainer's save on the site, not by a daily run.
         NotificationKind.SessionCancelled => new(
             SessionCancelledEnabled, Threshold: null, SendTime: null),
+
+        // Sent at the member's request on the site, not by a daily run.
+        NotificationKind.CoachingWelcome => new(
+            CoachingWelcomeEnabled, Threshold: null, SendTime: null),
+        NotificationKind.RenewalWelcome => new(
+            RenewalWelcomeEnabled, Threshold: null, SendTime: null),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown notification kind."),
     };
 
@@ -385,6 +403,8 @@ public sealed class SmsSettings : Entity
     /// <param name="trainerRequestEnabled">The trainer's SMS switch: nothing to fill in (task 15.4c).</param>
     /// <param name="sessionCancelledEnabled">The cancelled session's SMS switch: nothing to fill in (task 15.6c).</param>
     /// <param name="coachingPeriodEnding">The coaching period's last days: switch, days (never empty) and time (task 15.7n).</param>
+    /// <param name="coachingWelcomeEnabled">The member's SMS after picking a trainer: a switch only (task 15.7r).</param>
+    /// <param name="renewalWelcomeEnabled">The member's SMS after asking for a renewal: a switch only (task 15.7r).</param>
     public Result Update(
         bool enabled,
         SmsKindSettings subscriptionExpiring,
@@ -404,7 +424,9 @@ public sealed class SmsSettings : Entity
         bool broadcastEnabled,
         bool trainerRequestEnabled,
         bool sessionCancelledEnabled,
-        SmsKindSettings coachingPeriodEnding)
+        SmsKindSettings coachingPeriodEnding,
+        bool coachingWelcomeEnabled,
+        bool renewalWelcomeEnabled)
     {
         ArgumentNullException.ThrowIfNull(subscriptionExpiring);
         ArgumentNullException.ThrowIfNull(lowSessions);
@@ -485,6 +507,9 @@ public sealed class SmsSettings : Entity
         CoachingPeriodEndingEnabled = coachingPeriodEnding.Enabled;
         CoachingPeriodEndingDays = periodEndingDays;
         CoachingPeriodEndingSendTime = coachingPeriodEnding.SendTime;
+
+        CoachingWelcomeEnabled = coachingWelcomeEnabled;
+        RenewalWelcomeEnabled = renewalWelcomeEnabled;
 
         return Result.Success();
     }

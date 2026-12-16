@@ -110,6 +110,36 @@ describe("the member's «سانس‌های من»", () => {
     expect(screen.queryByRole("heading", { name: "سانس‌های من" })).not.toBeInTheDocument();
   });
 
+  it("Page_NoTrainer_OffersToPickOne", async () => {
+    mockApi({
+      ...emptyHome,
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/me/sessions": () =>
+        json(200, { ...mine([]), trainerName: null, schedule: null }),
+    });
+
+    renderSite("/sessions", { access: siteAccess() });
+
+    expect(await screen.findByText(/مربی ندارید؛/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "انتخاب مربی" })).toHaveAttribute("href", "/trainers");
+  });
+
+  it("Page_TrainerWhoIsAlsoAMember_IsNotOfferedATrainer", async () => {
+    // 15.7r: a trainer picks no trainer.
+    const both = { member: siteAccess().me.member, trainer };
+    mockApi({
+      ...emptyHome,
+      "GET /api/site/me": () => json(200, both),
+      "GET /api/site/me/sessions": () =>
+        json(200, { ...mine([]), trainerName: null, schedule: null }),
+    });
+
+    renderSite("/sessions", { access: siteAccess(both) });
+
+    expect(await screen.findByText(/مربی ندارید؛/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "انتخاب مربی" })).not.toBeInTheDocument();
+  });
+
   it("Page_Dates_ShownOneWeekAtATimeFromToday", async () => {
     mockApi({
       "GET /api/site/me": () => json(200, siteAccess().me),

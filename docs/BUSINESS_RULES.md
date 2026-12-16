@@ -1875,6 +1875,7 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   | Welcome back | on/off | half an hour after the check-in, 08:00 until midnight |
   | Broadcast | on/off | sent at once from its own page, 08:00–22:00 |
   | Coaching period's last days (§15, 15.7n) | on/off, days left, send time | 3–14 days; never empty, 7 to start with |
+  | A trainer picked, a renewal asked (§15, 15.7r; two kinds) | on/off each | sent at once; after 22:00 at 10:00, fixed |
 
   Every send time is between **08:00 and 22:00** (Asia/Tehran), both included, on a quarter hour
   (:00, :15, :30, :45), chosen as an hour and a minute (decided with the developer, 1405/07/14,
@@ -1888,8 +1889,9 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   its settings, the text exactly as the code writes it, with a sample member («سید علی رضایی», named
   «علی») and sample figures, and how many SMS parts it takes. It is built by the same code as the real
   messages, so the page cannot show a wording the members do not get. The kinds are grouped by who
-  receives them: the members, the Owner, the broadcast, and the trainers («پیامک به مربیان», with
-  the one kind of §15, 15.4c). The coaching period's last days (§15 *The coaching period*) goes to
+  receives them: the members, the Owner, the broadcast, and what the site app sets off («اپ باشگاه»:
+  the trainer's «انتخاب مربی» of §15, 15.4c; the student's «لغو سانس», 15.6c; the member's
+  «ثبت انتخاب مربی» and «ثبت درخواست تمدید», 15.7r). The coaching period's last days (§15 *The coaching period*) goes to
   the student, so it is with the members' kinds, with its *N* (3 to 14 days); its sample trainer is
   «علی شریفی‌پور» (the developer, 1405/08/24). Its *N* is **the one number that is never empty**,
   so it is not "empty until the Owner decides" like the others: the trainer's mark in «شاگردان من»
@@ -2775,6 +2777,12 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     *Decided by the developer* (1405/08/05, 15.2).
   - **A stopped trainer loses the trainer's area within 15 minutes** (the access token's life); a
     trainer who is also a member keeps the member's area. *Proposed by Claude, 15.2.*
+  - **A trainer's app is for coaching** (*asked by the developer*, 1405/09/25, 15.7r, "the trainer's
+    page is too crowded"): the home of a trainer who is also a member shows only the trainer's
+    area, with a card «اشتراک و سوابق من» at its foot. It opens a page of its own with the member's
+    area (plan, debt, sessions, history, details, news), without «مربی من» (*A trainer picks no
+    trainer*, below). A member who is not a trainer sees their home as before. The card's name may
+    change after the developer sees it.
   - **A stopped trainer who is still signed in and is not a member** sees «مربی‌گری شما تمام شده
     است» and is signed out of the site. *Decided by the developer* (1405/08/05, 15.2); the screen
     comes with the site app (15.3), where «me» already answers with neither area.
@@ -2815,7 +2823,9 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     «شاگردان من» on the home, so a finger cannot hit it by mistake (*asked by the developer*,
     1405/08/19, 15.7g).
   - **The trainer sees each student's name and phone** in «شاگردان من», and the same in the
-    requests waiting for them.
+    requests waiting for them. **The member sees their trainer's phone** in «مربی من», with a call
+    button, and the same while their request waits (*asked by the developer*, 1405/09/25, 15.7r:
+    "the students have it, but show it anyway").
   - **The trainer hears of a new request in the app and by SMS** (15.4c): its own kind,
     «انتخاب مربی», in «تنظیمات پیامک» under «پیامک به مربیان», off at first like every kind (§10),
     sent at once, at 10:00 the next morning when the request comes after 22:00. The text, chosen by the developer:
@@ -2831,12 +2841,34 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     member was deactivated meanwhile. The switch counts as it is when the request is made, and
     again when the SMS goes, like the welcome (§10). In «پیامک‌ها» the message is listed under the
     trainer's name, with no link to the member.
+  - **The member is welcomed and told what comes next** (*asked by the developer*, 1405/09/25,
+    15.7r): the fee is paid and the deposit receipt sent to the trainer, then the trainer confirms.
+    - **In the app**, while the request waits, «مربی من» reads «خوش آمدید! پس از پرداخت شهریه و
+      فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شود.»
+    - **By SMS to the member** (the developer: "really send them as SMS too"): its own kind,
+      «ثبت انتخاب مربی», under «اپ باشگاه» in «تنظیمات پیامک», off at first like every kind (§10),
+      sent at once, at 10:00 the next morning when the request comes after 22:00. The text, written
+      by Claude: «{نام کوچک عضو} عزیز، خوش اومدی! درخواستت برای مربی‌گری {نام کامل مربی} ثبت شد. بعد
+      از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.» then «باشگاه
+      پاسارگاد» and «لغو11» on their own lines; the trainer's name keeps its first 3 words, as in
+      the period's SMS (three SMS parts, `docs/sms-texts.md`).
+    - *Proposed by Claude, built with it, as the trainer's SMS above*: at most one a day for one
+      member and one trainer (the database holds it); only for a request still waiting when it is
+      sent, with the trainer still a trainer and the member still active; the switch counts when
+      the request is made and again when the SMS goes. In «پیامک‌ها» it is listed under the
+      member's name.
   - **At most 5 requests a day per member** (the gym's day), whatever became of them, so changing
     back and forth cannot cost many SMS (`Coaching.TooManyRequestsToday`).
   - *Proposed by Claude, accepted with the plan* (1405/08/07): a request does not expire; after a
     decline the member may ask again, the same trainer too; no plan is needed to ask (picking a
-    trainer is not entering the gym, §7); a trainer who is also a member cannot pick themselves
-    (same phone); only trainers now are listed, by name only until 14.1's photos and details.
+    trainer is not entering the gym, §7); only trainers now are listed, by name only until 14.1's
+    photos and details.
+  - **A trainer picks no trainer** (*decided by the developer*, 1405/09/25, 15.7r, in place of "a
+    trainer who is also a member cannot pick themselves"): a person who is a trainer now and a
+    member with the same phone has no «انتخاب مربی», neither on the home nor in «سانس‌های من», and
+    the server refuses the list and the request (`Coaching.TrainerCannotPick`). No trainer is
+    another trainer's student (the developer: "we have no such thing"). A trainer the Owner stops
+    is a member like any other, and may pick.
   - **A member the desk deactivates** cannot ask (their area is shut, *Signing up and signing
     in*). Their link stays, and their trainer sees them marked «غیرفعال»; a request they made
     before is left out of the trainer's list and cannot be accepted until the desk activates them
@@ -2920,12 +2952,23 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
       cannot be answered there until the desk activates them again, as a request to be a trainer
       (*A member and their trainer*); they cannot ask meanwhile, their area being shut. A «تمدید»
       on «برنامهٔ ثابت» still answers it.
-    - **Asking needs no confirmation and has no daily limit**: it costs no SMS, and it can be taken
-      back. «رد کردن» asks nothing either, since the member may ask again.
+    - **Asking needs no confirmation and has no daily limit**: it costs at most one SMS a day, the
+      member's own below (15.7r), and it can be taken back. «رد کردن» asks nothing either, since
+      the member may ask again.
     - **The member is not told of a renewal by a card**: the waiting line goes, and «مربی من» shows
       the new days left.
     - The request is kept, never deleted, with the last day it was asked about; everything here is
       in the audit log as «سیستم» (§11), as the site's other actions.
+  - **The member is welcomed back and told what comes next** (*asked by the developer*,
+    1405/09/25, 15.7r), as when they pick a trainer (*A member and their trainer*):
+    - **In the app**, while it waits: «خوشحالیم که دوباره با ما ادامه می‌دهید! پس از پرداخت شهریه و
+      فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شود.»
+    - **By SMS to the member**: its own kind, «ثبت درخواست تمدید», with its own switch beside
+      «ثبت انتخاب مربی», and the same rules (at once, or 10:00 after 22:00; only while the request
+      still waits; at most one a day for one member and one trainer). The text, written by Claude:
+      «{نام کوچک عضو} عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی {نام کامل مربی}
+      ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.» then
+      «باشگاه پاسارگاد» and «لغو11» (three SMS parts). Still no SMS to the trainer.
 - **The period's last days (پیامک پایان دوره)** (*decided by the developer*, 1405/08/24, in place
   of "no SMS for it"; the details proposed by Claude and accepted):
   - **One SMS to the student** when the coaching has **at most *N* days left** (its last day counts
@@ -2940,7 +2983,9 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     (it would come in its first days). A missed run sends it the next day, with the real days left.
   - **What it says** (written by Claude, accepted by the developer 1405/08/24): «{name} عزیز، {days}
     روز تا پایان دورهٔ مربی‌گری‌ات با مربی {نام کامل مربی} مونده. برای ادامه، از اپ باشگاه
-    درخواست تمدید بده.» then «باشگاه پاسارگاد» and «لغو11» on their own lines. *{name}* is the
+    درخواست تمدید بده:» then the app's address `https://app.pasargadgymplus.ir`, «باشگاه پاسارگاد»
+    and «لغو11», each on its own line (the address *asked by the developer*, 1405/09/25, 15.7r, so
+    the student opens the app and presses «درخواست تمدید»; still three SMS parts). *{name}* is the
     member's first name (§10), *{days}* the real days left.
   - **No SMS to the trainer**: they see the mark in «شاگردان من» from the same day (below).
   - **Built with 15.7n** (1405/08/28; *proposed by Claude with the plan, accepted by the developer*):

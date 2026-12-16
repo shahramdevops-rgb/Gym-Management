@@ -90,6 +90,12 @@ interface KindText {
  */
 const periodEndingNewUntil = "2026-11-28";
 
+/**
+ * «جدید» on the two cards of the member's SMS after a coaching request (task 15.7r): a week from the
+ * release. Set to the release night + 8 days when it goes out (BUSINESS_RULES.md, the badge's week).
+ */
+const coachingWelcomeNewUntil = "2026-12-25";
+
 /** Each kind's words on the page (BUSINESS_RULES.md §10 *The four kinds*; the texts in docs/sms-texts.md). */
 const kindText: Record<SmsKind, KindText> = {
   subscriptionExpiring: {
@@ -354,6 +360,16 @@ function SmsSettingsForm({ current, notice, onNotice, onStale, stale }: SmsSetti
           form={form}
           openingSendTime={current.sessionCancelled.openingSendTime}
           daysAhead={current.sessionCancelled.daysAhead}
+        />
+        <CoachingWelcomeFieldset
+          form={form}
+          kind="coachingWelcome"
+          morningSendTime={current.coachingWelcome.morningSendTime}
+        />
+        <CoachingWelcomeFieldset
+          form={form}
+          kind="renewalWelcome"
+          morningSendTime={current.renewalWelcome.morningSendTime}
         />
       </KindSection>
 
@@ -863,6 +879,34 @@ function TrainerRequestFieldset({ form, morningSendTime }: TrainerRequestFieldse
       description={`وقتی عضوی در اپ باشگاه مربی را انتخاب می‌کند، به خود مربی. همان لحظه فرستاده می‌شود؛ درخواستی که بعد از ساعت ۲۲ ثبت شود، صبح روز بعد ساعت ${morning}، اگر هنوز در انتظار پاسخ باشد. برای هر عضو و هر مربی روزی یک پیامک؛ درخواست‌های بعدی همان روز فقط در اپ دیده می‌شوند.`}
       preview={<SamplePreview kind="trainerRequest" />}
       toggle={<OnSwitch {...form.register("trainerRequest.enabled")} />}
+    />
+  );
+}
+
+interface CoachingWelcomeFieldsetProps {
+  form: UseFormReturn<SmsSettingsValues>;
+  kind: "coachingWelcome" | "renewalWelcome";
+  /** `HH:mm:ss` from the API: when the SMS for a request after 22:00 goes, fixed in the code. */
+  morningSendTime: string;
+}
+
+/**
+ * The member's own SMS after a coaching request on the site (BUSINESS_RULES.md §15, task 15.7r):
+ * after «انتخاب مربی» or after «درخواست تمدید», each only a switch. It goes to the member: the
+ * welcome, and that the trainer confirms once the fee is paid and its receipt sent to them.
+ */
+function CoachingWelcomeFieldset({ form, kind, morningSendTime }: CoachingWelcomeFieldsetProps) {
+  const morning = toPersianDigits(morningSendTime.slice(0, 5));
+  const renewal = kind === "renewalWelcome";
+  const what = renewal ? "از مربی‌اش درخواست تمدید دوره می‌دهد" : "مربی انتخاب می‌کند";
+
+  return (
+    <KindCard
+      title={renewal ? "ثبت درخواست تمدید" : "ثبت انتخاب مربی"}
+      badge={<NewBadge until={coachingWelcomeNewUntil} />}
+      description={`وقتی عضوی در اپ باشگاه ${what}، به خود عضو: خوش‌آمد، و اینکه پس از پرداخت شهریه و فرستادن فیش برای مربی، تأیید نهایی انجام می‌شود. همان لحظه فرستاده می‌شود؛ درخواستی که بعد از ساعت ۲۲ ثبت شود، صبح روز بعد ساعت ${morning}، اگر هنوز در انتظار پاسخ باشد. برای هر عضو و هر مربی روزی یک پیامک.`}
+      preview={<SamplePreview kind={kind} />}
+      toggle={<OnSwitch {...form.register(`${kind}.enabled`)} />}
     />
   );
 }

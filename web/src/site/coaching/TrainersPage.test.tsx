@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 
 import { json, mockApi, problem } from "@/test/mockApi";
 
-import { activeMember, renderSite, siteAccess } from "../test/renderSite";
+import { activeMember, emptyHome, renderSite, siteAccess, trainer } from "../test/renderSite";
 
 const reza = { trainerId: "0199a000-0000-7000-8000-000000000201", fullName: "رضا کریمی" };
 const sara = { trainerId: "0199a000-0000-7000-8000-000000000202", fullName: "سارا احمدی" };
@@ -26,6 +26,18 @@ function row(name: string) {
 }
 
 describe("TrainersPage", () => {
+  it("Trainers_TrainerWhoIsAlsoAMember_GoesHome", async () => {
+    // 15.7r: a trainer picks no trainer, even by typing the address.
+    const both = { member: activeMember, trainer };
+    const api = mockApi({ ...emptyHome, "GET /api/site/me": () => json(200, both) });
+
+    renderSite("/trainers", { access: siteAccess(both) });
+
+    expect(await screen.findByRole("heading", { name: "شاگردان من" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "انتخاب مربی" })).not.toBeInTheDocument();
+    expect(api.requestsTo("POST", "/api/site/coaching/my-trainer/request")).toHaveLength(0);
+  });
+
   it("Trainers_ChangingTrainer_MarksTheTrainerAndTheOneAsked", async () => {
     mockApi({
       "GET /api/site/me": () => json(200, siteAccess().me),

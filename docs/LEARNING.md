@@ -2687,3 +2687,14 @@ The question that started this was whether a gym that is entirely internal — I
 - **Money is computed where it is exact.** The browser never adds money (§13: no amount is held as a JavaScript number), so the API returns every figure itself, and the page only formats it.
 - **Testing Library reads an element's own text.** `getByText("پرداخت بدهی قبلی")` matches the `<dt>` even with the «جدید» badge inside it, because the matcher reads only the element's own text nodes, not its children's. So the existing `getByText(label).nextSibling` checks kept working after `StatTile` got a `badge`.
 - **My notes:**
+
+## 15.7r — The trainer's app for coaching, and the member welcomed when they ask
+
+- **Refuse on the server what the screen hides.** Hiding «انتخاب مربی» from a trainer is only half the rule: a typed `/trainers` or a direct API call would still work. `CoachingAccess.PickingMemberAsync` refuses it in the two handlers (`Coaching.TrainerCannotPick`), so the page, the route and the API cannot disagree.
+- **Queue after the commit, decide again when sending.** The welcome SMS is queued only once the request is saved, so a failed save sends nothing; the Hangfire job then checks everything again (still waiting, trainer and member still active, switch still on, inside 08:00–22:00), because minutes or a night may pass between the two.
+- **Write the row before you send.** `SendCoachingWelcomeHandler` writes the notification as `Pending` first; the partial unique index (member, trainer, day, per kind) refuses a second row, so a double press or a retried job cannot pay for two SMS.
+- **Widening a check constraint is drop and re-add.** Postgres cannot alter a check constraint in place, so the migration drops `ck_notifications_kind` and its two neighbours and adds them back with the new kinds. Every existing row still passes, which is what "never refuse existing rows" asks.
+- **Name the recipient by the kind, not by a column.** `SmsRecipientNames` used "has a trainer id" to mean "goes to the trainer"; the new kinds have a trainer id but go to the member. Asking the kind instead (`TrainerRequest` with a trainer) fixed the history page, and a test caught it.
+- **One screen, two homes.** `MemberCards` holds the member's area once; the plain member's home and the trainer's «اشتراک و سوابق من» both draw it, with `isTrainer` hiding «مربی من». Moving the card list into one component kept the two from drifting.
+- **A date-bound badge is not a test's business.** The «جدید» badge shows until a date, so a test asserting it would start failing a week later. Its own tests fix the clock (`vi.setSystemTime`); the card's tests leave it out.
+- **My notes:**

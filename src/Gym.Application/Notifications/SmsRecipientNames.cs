@@ -9,6 +9,10 @@ namespace Gym.Application.Notifications;
 /// Who each message in the SMS history went to, by name: the member for a member's kind, the trainer
 /// for the trainer's SMS (task 15.4c), nobody for the Owner's. Two queries for a whole page.
 /// </summary>
+/// <remarks>
+/// By the kind, not by whether a trainer is named: the member's two after a coaching request (task
+/// 15.7r) name their trainer too, and go to the member.
+/// </remarks>
 public static class SmsRecipientNames
 {
     /// <returns>The name for each message that has one, by the message's id.</returns>
@@ -20,12 +24,12 @@ public static class SmsRecipientNames
 
         // The trainer's SMS also names the member it is about; it goes to the trainer.
         var memberIds = notifications
-            .Where(notification => notification.TrainerId is null && notification.MemberId is not null)
+            .Where(notification => !GoesToTheTrainer(notification) && notification.MemberId is not null)
             .Select(notification => notification.MemberId!.Value)
             .Distinct()
             .ToList();
         var trainerIds = notifications
-            .Where(notification => notification.TrainerId is not null)
+            .Where(GoesToTheTrainer)
             .Select(notification => notification.TrainerId!.Value)
             .Distinct()
             .ToList();
@@ -46,8 +50,8 @@ public static class SmsRecipientNames
         {
             var name = notification switch
             {
-                { TrainerId: { } trainerId } => trainers.GetValueOrDefault(trainerId),
-                { MemberId: { } memberId } => members.GetValueOrDefault(memberId),
+                { Kind: NotificationKind.TrainerRequest, TrainerId: { } trainerId } => trainers.GetValueOrDefault(trainerId),
+                { Kind: not NotificationKind.TrainerRequest, MemberId: { } memberId } => members.GetValueOrDefault(memberId),
                 _ => null,
             };
             if (name is not null)
@@ -58,4 +62,7 @@ public static class SmsRecipientNames
 
         return names;
     }
+
+    private static bool GoesToTheTrainer(Notification notification) =>
+        notification.Kind == NotificationKind.TrainerRequest && notification.TrainerId is not null;
 }

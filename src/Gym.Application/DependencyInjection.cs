@@ -132,6 +132,7 @@ using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
 using Gym.Application.Notifications.SendSessionCancelledSms;
 using Gym.Application.Notifications.SendTrainerRequestSms;
+using Gym.Application.Notifications.SendCoachingWelcome;
 using Gym.Application.Notifications.SendWelcomeBack;
 using Gym.Application.Notifications.SendDailySms;
 using Gym.Application.Notifications.UpdateSmsSettings;
@@ -498,6 +499,8 @@ public static class DependencyInjection
         services.AddScoped<SendTrainerRequestSmsHandler>();
         services.AddScoped<SessionCancelledSms>();
         services.AddScoped<SendSessionCancelledSmsHandler>();
+        services.AddScoped<CoachingWelcomeSms>();
+        services.AddScoped<SendCoachingWelcomeHandler>();
         services.AddScoped<CheckSmsDeliveryHandler>();
         services.AddScoped<GetSmsCreditHandler>();
         services.AddScoped<GetSmsSamplesHandler>();

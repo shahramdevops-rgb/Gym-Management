@@ -4998,6 +4998,17 @@ through magenta (about 335 at 60%). A cardio door turned greenish the same way.
         and the trainer can still place them too: both can. Confirming by the trainer, as a
         request like 15.4's, is to decide at its plan. With it, a short video for students: how
         to find and pick sessions (asked 1405/08/19; a screen recording, opened from the app)
+    - **Answered by the developer on 1405/09/25 (2026-12-16)**, to be written into §15 at its
+      plan, in its own session:
+      - **Only the students the trainer allows** (one by one) define their own sessions; **never
+        VIP** (15.6e), not at all
+      - **One fixed weekly program for the whole coaching period**, picked once, not week by week.
+        If a trainer later wants otherwise, a "varying, for the whole month" choice is added then
+      - **The trainer sets the cap** (how many sessions a week)
+      - **The trainer confirms** the student's program; once the student has built it, the trainer
+        is told **in the app and by SMS** («فلانی برنامه‌اش را چید»)
+      - **Simple**: a table (grid) of the trainer's sessions, picked with easy taps, so the student
+        is not lost. The students' video only if it turns out to be needed
 
 #### 15.7 Attendance for the trainer (پیگیری حضور)
 Decided 1405/08/13 (§15 *Attendance for the trainer*): on time up to 15 minutes after the start,
@@ -5503,6 +5514,51 @@ its own. The developer answered three questions and changed the third answer (be
     there, 719 plans (0 free), 473 members
   - A rollback to `20261120-1351-072ea6d` is harmless: `is_free` has a default and `free_reason`
     may be empty, so the old version reads and writes the same rows
+
+- [ ] **15.7r, the trainer's app for coaching, and the member welcomed when they ask** (asked by
+      the developer 1405/09/25, 2026-12-16; built the same day on `task/15.7r-coaching-requests`,
+      from `main` `cd2645a`). BUSINESS_RULES.md §15 (*A trainer picks no trainer*, the trainer's
+      phone, *The member is welcomed*, the renewal's welcome, the period's SMS with the app's
+      address, *A trainer's app is for coaching*), §10 *SMS settings*, `docs/sms-texts.md`
+  - **A trainer picks no trainer**: `CoachingAccess.PickingMemberAsync` refuses a person who is a
+    trainer now (`Coaching.TrainerCannotPick`, in place of `CannotPickYourself`), for the list and
+    the request; the site hides «انتخاب مربی» on the home and in «سانس‌های من», and `/trainers`
+    goes home. A stopped trainer picks like any member
+  - **The period's SMS** (`CoachingPeriodEnding`) ends «...درخواست تمدید بده:» with
+    `https://app.pasargadgymplus.ir` on its own line (`SmsText.SiteAppAddress`); still 3 parts
+  - **Two new SMS kinds to the member**, `CoachingWelcome` and `RenewalWelcome`, each its own
+    switch («ثبت انتخاب مربی», «ثبت درخواست تمدید») under «اپ باشگاه», off at first, with a «جدید»
+    badge until `coachingWelcomeNewUntil` (set to the release night plus 8 days when releasing):
+    queued after the request's commit (`CoachingWelcomeSms`), sent by a Hangfire job
+    (`CoachingWelcomeSmsJob`, `SendCoachingWelcomeHandler`) at once, or 10:00 after 22:00; only
+    while the request waits, the trainer active and the member active; one per kind, member,
+    trainer and day (two partial unique indexes); listed under the member's name in «پیامک‌ها»
+  - **In the app**: «مربی من» shows the trainer's phone with a call button (`MyTrainerResponse`
+    gains `PhoneNumber`), and the waiting request and renewal welcome the member and say what
+    comes next
+  - **A trainer's home is for coaching**: for a trainer who is also a member, only the trainer's
+    cards and a card «اشتراک و سوابق من» (`/membership`, `MembershipPage`, `MemberCards`) with the
+    member's area, without «مربی من»; a plain member's home unchanged. `LinkCard` shared by both
+  - **Migration** `AddCoachingWelcomeSms`: two boolean columns on `sms_settings` (false), the
+    notifications' kind, event and trainer check constraints widened to the two kinds, two
+    indexes. Additive: every server row passes as it is
+  - **Tests**: domain (texts and their parts, `Notification.ForCoachingWelcome`); integration
+    (`CoachingWelcomeSmsTests`, the trainer refused, the phones, the settings and samples);
+    Vitest (the trainer's home and «اشتراک و سوابق من», `/trainers` and «سانس‌های من» for a
+    trainer, the phone and the welcomes in «مربی من», the two SMS cards)
+  - **Full run** (1405/09/25): backend 4096 green, Vitest 1597, lint, format and `tsc -b` clean;
+    screens walked at 390 px on a scratch database with the Fake SMS. `npm run e2e` before the
+    release
+- [ ] **15.7s** *queued* (the developer, 1405/09/25): **«شاگردان قبلی»**. In «شاگردان غیرفعال»
+      (a student whose period is over: they decide whether to renew), a button per student moves
+      them to a new group «شاگردان قبلی», for those the trainer feels will not renew. To ask at
+      its plan: does it end the link (as «پایان مربی‌گری») or only hide them; can the trainer bring
+      one back; does a «درخواست تمدید» or a new «انتخاب مربی» bring them back; is the student told
+- [ ] **15.7t** *queued* (the developer, 1405/09/25): **the month's top 3 students**. A filter
+      shows the trainer their 3 best students of the month; each of the three is told in the app
+      they were 1st, 2nd or 3rd this month, with the percentage of sessions they came to on time.
+      The details (what "best" counts, which month, ties, where the news shows) are to be talked
+      over with the developer at its plan
 
 ### Release 3 — The monthly assessment (priority 2)
 

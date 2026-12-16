@@ -70,6 +70,10 @@ describe("the member's «درخواست تمدید»", () => {
     fireEvent.click(await mine.findByRole("button", { name: "درخواست تمدید" }));
 
     expect(await mine.findByText("درخواست تمدید در انتظار پاسخ مربی")).toBeInTheDocument();
+    // 15.7r: what the member's SMS says, in the app too.
+    expect(mine.getByText(/خوشحالیم که دوباره با ما ادامه می‌دهید!/)).toHaveTextContent(
+      "تأیید نهایی انجام می‌شود.",
+    );
     expect(mine.queryByRole("button", { name: "درخواست تمدید" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(api.requestsTo("POST", askPath)).toHaveLength(1);

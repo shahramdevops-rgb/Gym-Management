@@ -29,6 +29,8 @@ export const sitePaths = {
   studentAttendancePattern: "/students/:memberId/attendance",
   /** The member's «حضور من», by Jalali month (15.7j). */
   myAttendance: "/my-attendance",
+  /** «اشتراک و سوابق من»: the member's area of one who is also a trainer (15.7r). */
+  membership: "/membership",
 } as const;
 
 /**

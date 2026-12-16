@@ -356,8 +356,35 @@ public static class SmsText
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(daysLeft);
 
         return WithOptOut(
-            $"{FirstName(memberFullName)} عزیز، {Number(daysLeft)} روز تا پایان دورهٔ مربی‌گری‌ات با مربی {Fit(trainerFullName, MaxTrainerNameWords)} مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده.\n{GymSignature}");
+            $"{FirstName(memberFullName)} عزیز، {Number(daysLeft)} روز تا پایان دورهٔ مربی‌گری‌ات با مربی {Fit(trainerFullName, MaxTrainerNameWords)} مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده:\n{SiteAppAddress}\n{GymSignature}");
     }
+
+    /// <summary>
+    /// The site app's address, on a line of its own in the coaching period's SMS (the developer,
+    /// 1405/09/25, task 15.7r), so the student opens «مربی من» and its «درخواست تمدید» with one tap.
+    /// With its scheme, so every phone's messaging app makes it a link.
+    /// </summary>
+    public const string SiteAppAddress = "https://app.pasargadgymplus.ir";
+
+    /// <summary>The second sentence of both welcomes (the developer's words, 1405/09/25, task 15.7r).</summary>
+    private const string FinalConfirmation = "بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.";
+
+    /// <summary>
+    /// To the member who picked a trainer on the site (task 15.7r, BUSINESS_RULES.md §15 <i>A member
+    /// and their trainer</i>): the welcome, and that the trainer confirms once the fee is paid and the
+    /// receipt sent to them (written by Claude from the developer's words, 1405/09/25).
+    /// </summary>
+    public static string ForCoachingWelcome(string memberFullName, string trainerFullName) =>
+        WithOptOut(
+            $"{FirstName(memberFullName)} عزیز، خوش اومدی! درخواستت برای مربی‌گری {Fit(trainerFullName, MaxTrainerNameWords)} ثبت شد. {FinalConfirmation}\n{GymSignature}");
+
+    /// <summary>
+    /// To the member who asked their trainer for a renewal (task 15.7r, BUSINESS_RULES.md §15 <i>The
+    /// coaching period</i>): the same, for staying on.
+    /// </summary>
+    public static string ForRenewalWelcome(string memberFullName, string trainerFullName) =>
+        WithOptOut(
+            $"{FirstName(memberFullName)} عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی {Fit(trainerFullName, MaxTrainerNameWords)} ثبت شد. {FinalConfirmation}\n{GymSignature}");
 
     /// <summary><c>2026-11-07</c> → <c>شنبه</c>.</summary>
     public static string DayName(DateOnly date) => DayNames[(int)date.DayOfWeek];
