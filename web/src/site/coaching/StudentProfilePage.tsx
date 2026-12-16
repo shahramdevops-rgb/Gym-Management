@@ -15,11 +15,26 @@ import { CallButton } from "../components/Person";
 import { SiteFrame } from "../components/SiteFrame";
 import { sitePaths } from "../paths";
 import { useStudents } from "./api";
-import { isActiveStudent, periodMark, periodState, periodValue, soonDaysOf } from "./period";
+import {
+  periodMark,
+  periodState,
+  periodValue,
+  soonDaysOf,
+  studentPartOf,
+  type StudentPart,
+} from "./period";
+
+/** Back to the list the student is in. */
+const listOf: Record<StudentPart, string> = {
+  active: sitePaths.students,
+  inactive: sitePaths.inactiveStudents,
+  past: sitePaths.pastStudents,
+};
 
 /**
  * A student's profile (BUSINESS_RULES.md §15 *The student's profile and every visit in the month*,
- * 15.7p), opened from their name in «شاگردان من», «شاگردان غیرفعال» and the day page: name, phone
+ * 15.7p), opened from their name in «شاگردان من», «شاگردان غیرفعال», «شاگردان قبلی» (15.7s, marked
+ * «شاگرد قبلی» beside the name) and the day page: name, phone
  * (the one place its number shows, the developer, 1405/08/29; a tap on it or on the call icon calls
  * them), since when they are the trainer's, the coaching period with its last day and
  * days left, in amber when the trainer has something to do (the mark of «شاگردان من»), and the
@@ -47,11 +62,8 @@ export function StudentProfilePage() {
     state !== null &&
     students.data !== undefined &&
     periodMark(state, soonDaysOf(students.data)) !== null;
-  // Back to the list the student is in.
-  const backTo =
-    student === undefined || isActiveStudent(student.periodEndsOn, today)
-      ? sitePaths.students
-      : sitePaths.inactiveStudents;
+  const part = student === undefined ? "active" : studentPartOf(student, today);
+  const backTo = listOf[part];
 
   return (
     <SiteFrame>
@@ -64,6 +76,7 @@ export function StudentProfilePage() {
         <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold">
           {student?.fullName ?? "شاگرد"}
           {student !== undefined && !student.isActive && <Badge variant="secondary">غیرفعال</Badge>}
+          {part === "past" && <Badge variant="secondary">شاگرد قبلی</Badge>}
         </h1>
       </div>
 

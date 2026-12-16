@@ -111,6 +111,14 @@ public static class CoachingErrors
         "A student can be let pick their sessions only once their coaching period is given.");
 
     /// <summary>
+    /// «شاگردان قبلی» (15.7s) takes only an inactive student: their coaching period is over and was
+    /// not renewed. One whose coaching runs, or who has no period yet, is still active.
+    /// </summary>
+    public static readonly Error StudentNotInactive = Error.BusinessRule(
+        "Coaching.StudentNotInactive",
+        "Only a student whose coaching period is over and was not renewed can be moved to the past students.");
+
+    /// <summary>
     /// A coaching period is <see cref="CoachingPeriod.MinDays"/> to <see cref="CoachingPeriod.MaxDays"/>
     /// days; the days left of a link made before 15.7h, from <see cref="CoachingPeriod.MinDaysLeft"/>.
     /// </summary>

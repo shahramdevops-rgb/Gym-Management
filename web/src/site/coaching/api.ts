@@ -235,6 +235,35 @@ export function useEndStudent() {
   });
 }
 
+/**
+ * «به قبلی‌ها» (roadmap 15.7s): an inactive student goes to «شاگردان قبلی», the ones the trainer
+ * feels will not renew. The link stays and the member is told nothing; it can be undone.
+ */
+export function useMoveStudentToPast() {
+  return useStudentsAction(async (memberId) => {
+    const { data, error } = await siteApi.POST("/api/site/coaching/students/{memberId}/past", {
+      params: { path: { memberId } },
+    });
+    if (error !== undefined) {
+      throw error;
+    }
+    return data;
+  });
+}
+
+/** «بازگرداندن» (roadmap 15.7s): out of «شاگردان قبلی», back among «شاگردان غیرفعال». */
+export function useBringStudentBack() {
+  return useStudentsAction(async (memberId) => {
+    const { data, error } = await siteApi.DELETE("/api/site/coaching/students/{memberId}/past", {
+      params: { path: { memberId } },
+    });
+    if (error !== undefined) {
+      throw error;
+    }
+    return data;
+  });
+}
+
 // ---- The news each side is told of (roadmap 15.4d) ----
 
 /**

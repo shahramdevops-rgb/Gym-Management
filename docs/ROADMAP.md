@@ -5588,11 +5588,37 @@ its own. The developer answered three questions and changed the third answer (be
   - **Full run** (1405/09/25): backend 4096 green, Vitest 1597, lint, format and `tsc -b` clean;
     screens walked at 390 px on a scratch database with the Fake SMS. `npm run e2e` before the
     release
-- [ ] **15.7s** *queued* (the developer, 1405/09/25): **«شاگردان قبلی»**. In «شاگردان غیرفعال»
-      (a student whose period is over: they decide whether to renew), a button per student moves
-      them to a new group «شاگردان قبلی», for those the trainer feels will not renew. To ask at
-      its plan: does it end the link (as «پایان مربی‌گری») or only hide them; can the trainer bring
-      one back; does a «درخواست تمدید» or a new «انتخاب مربی» bring them back; is the student told
+- [ ] **15.7s, «شاگردان قبلی»** (the developer, 1405/09/25; plan approved and built the same day,
+      2026-12-16, on `task/15.7s-past-students` from 15.6d's `195d5fc`). BUSINESS_RULES.md §15
+      *Past students*. In «شاگردان غیرفعال» (a student whose period is over: they decide whether to
+      renew), a button per student moves them to a new group «شاگردان قبلی», for those the trainer
+      feels will not renew
+  - **The plan's four questions, answered as Claude proposed** («تو شروع کن»): the link stays (only
+    the trainer's sorting; «پایان مربی‌گری» still ends it); «بازگرداندن» takes one back to «شاگردان
+    غیرفعال»; their «درخواست تمدید» reaches «درخواست‌ها» as before and any «تمدید» brings them
+    straight to «شاگردان من» (picking the same trainer again is refused as ever, another trainer
+    accepting ends the link); the member is told nothing
+  - **Domain**: `TrainerLink.MovedToPastOn` (the gym's day), `MoveToPast(today)` only while open and
+    inactive (`IsInactiveOn`, else `Coaching.StudentNotInactive`; a second move keeps the first
+    day), `BringBack()`, and `Renew` clears it
+  - **API**: `POST` / `DELETE /api/site/coaching/students/{memberId}/past` (`MoveStudentToPast`,
+    `BringStudentBack`, under the coaching lock), both answering `StudentsResponse`;
+    `StudentResponse.MovedToPastOn`. Audit label «انتقال به شاگردان قبلی»
+  - **Migration** `AddPastStudents`: the nullable column `trainer_links.moved_to_past_on` and the
+    check `ck_trainer_links_moved_to_past_on_not_before_started_on`. Additive: every server row
+    stays null and passes
+  - **Screens** (`web/src/site/coaching/`): `studentPartOf` gives each student active, inactive or
+    past (a running period is active whatever the mark says); the home's card «شاگردان قبلی (n)»
+    under «شاگردان غیرفعال», not shown while empty; `PastStudentsPage` (`/students/past`) on
+    `StudentListPage`; «به قبلی‌ها» / «بازگرداندن» under the name (not beside «حضور» and «برنامه»,
+    so the row keeps its room at 390 px), no question first, a refusal shown under the name; the
+    profile's «شاگرد قبلی» badge and its «بازگشت» to the student's own list
+  - **Tests**: domain `TrainerLinkTests` 10 new (25 in all); integration `PastStudentsTests` 13;
+    Vitest `PastStudents.test.tsx` 8. Filtered runs green: domain Coaching 158, integration 187
+    (Coaching, Audit, Persistence, Architecture with the error catalog), Vitest 87 (site
+    coaching) and 305 (the new file, audit, lib); lint, format and `tsc -b` clean. Screens walked at 390 px, light and
+    dark, over `dev:site` with a mocked API. The full run, review and the whole `npm run e2e` with
+    the batch after 15.7t
 - [ ] **15.7t** *queued* (the developer, 1405/09/25): **the month's top 3 students**. A filter
       shows the trainer their 3 best students of the month; each of the three is told in the app
       they were 1st, 2nd or 3rd this month, with the percentage of sessions they came to on time.

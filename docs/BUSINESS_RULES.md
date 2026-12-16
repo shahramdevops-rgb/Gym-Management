@@ -3032,6 +3032,8 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
   - **Since 15.7p the inactive ones have a card and a page of their own**, «شاگردان غیرفعال (n)»
     (*The student's profile and every visit in the month* below), in place of the closed part; the
     page «شاگردان من» lists and searches the active ones only.
+  - **Since 15.7s the trainer may move an inactive one to «شاگردان قبلی»**, those they feel will
+    not renew (*Past students* below); the link stays.
 
 ### The member's own records (15.5)
 - **The member sees in the app everything the panel's profile holds about them, except the SMS
@@ -3461,6 +3463,30 @@ three proposals accepted as offered.
   day's page after their period ends, and the days between a period's end and a late «تمدید» list
   nothing of theirs. A student with no period yet («دوره را مشخص کنید») is active and stays. Their
   own «حضور» page is unchanged.
+
+### Past students (شاگردان قبلی, 15.7s)
+*Asked by the developer* (1405/09/25): a third group beside «شاگردان من» and «شاگردان غیرفعال», for
+the inactive students the trainer feels will not renew. The details proposed by Claude and accepted
+by the developer the same day («تو شروع کن»), unless marked otherwise.
+- **Only the trainer's own sorting; the link stays.** A student in «شاگردان قبلی» is still the
+  trainer's student, as an inactive one is (*«شاگردان من» in two parts*): «حضور», «برنامهٔ ثابت»,
+  «تمدید» and «پایان مربی‌گری» work as before. To stop altogether the trainer still ends the
+  coaching.
+- **Only an inactive student goes there**: one whose period is over and was not renewed. One whose
+  coaching runs, or who has no period yet («دوره را مشخص کنید»), cannot (`Coaching.StudentNotInactive`).
+- **«به قبلی‌ها»** under each name in «شاگردان غیرفعال» moves the student; **«بازگرداندن»** under
+  each name in «شاگردان قبلی» takes them back to «شاگردان غیرفعال». Neither asks first, since each
+  undoes the other. The day they were moved is kept (and in the audit log, §11), shown nowhere.
+- **A «تمدید» brings them straight back to «شاگردان من»**, from «برنامهٔ ثابت» or on their «درخواست
+  تمدید», whichever comes first.
+- **The member is told nothing**: no SMS, no card; «مربی من» reads as before («دوره تمام شد», and
+  «درخواست تمدید», whose request reaches the trainer's «درخواست‌ها» as any other). They cannot pick
+  the same trainer again, who is still theirs; another trainer accepting them ends the link, and
+  they leave every list of the former trainer, as before.
+- **On the trainer's home**, «شاگردان قبلی (n)» is a card of its own right under «شاگردان غیرفعال»,
+  opening its own page with its own search, not shown while there is none; «شاگردان غیرفعال (n)» no
+  longer counts them. Their profile reads «شاگرد قبلی» beside the name, and its «بازگشت» goes back to
+  «شاگردان قبلی».
 
 ### Monthly assessment (ارزیابی ماهانه)
 - **The trainer uploads the body analysis as the device's PDF**, and records progress photos, for

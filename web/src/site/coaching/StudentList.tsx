@@ -1,5 +1,5 @@
-import { ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { ArchiveRestore, ArchiveX, ArrowRight } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router";
 
 import { LoadingState } from "@/components/States";
@@ -15,7 +15,7 @@ import { useSiteMe } from "../auth/api";
 import { Person } from "../components/Person";
 import { SiteFrame } from "../components/SiteFrame";
 import { sitePaths } from "../paths";
-import { useStudents, type Students } from "./api";
+import { useBringStudentBack, useMoveStudentToPast, useStudents, type Students } from "./api";
 import { periodMark, periodState, soonDaysOf, studentsOf, type StudentPart } from "./period";
 import { matchesStudent } from "./studentSearch";
 
@@ -24,6 +24,12 @@ type Student = Students["students"][number];
 const titles: Record<StudentPart, string> = {
   active: "شاگردان من",
   inactive: "شاگردان غیرفعال",
+  past: "شاگردان قبلی",
+};
+
+const emptyTexts: Record<Exclude<StudentPart, "active">, string> = {
+  inactive: "شاگرد غیرفعالی ندارید.",
+  past: "شاگرد قبلی ندارید.",
 };
 
 /**
@@ -35,7 +41,10 @@ const titles: Record<StudentPart, string> = {
  * sessions (15.6b; the button's short name, the developer's, 1405/08/20). A search box finds a
  * student of this page by name or phone (15.7d). «پایان مربی‌گری» is at the foot of «برنامهٔ ثابت»
  * (15.7g). A student whose coaching period needs the trainer is marked: not given yet, ending within
- * the SMS settings' days for the period's last days (15.7n), or over (15.7h).
+ * the SMS settings' days for the period's last days (15.7n), or over (15.7h). Since 15.7s a third
+ * page, «شاگردان قبلی»: «به قبلی‌ها» under an inactive student's name moves them there, the ones the
+ * trainer feels will not renew, and «بازگرداندن» takes one back (§15 *Past students*); neither asks
+ * first, since each undoes the other.
  */
 export function StudentListPage({ part }: { part: StudentPart }) {
   const me = useSiteMe();
@@ -77,8 +86,8 @@ export function StudentListPage({ part }: { part: StudentPart }) {
           <CardContent className="space-y-3">
             {shown.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {part === "inactive"
-                  ? "شاگرد غیرفعالی ندارید."
+                {part !== "active"
+                  ? emptyTexts[part]
                   : list.length === 0
                     ? "هنوز شاگردی ندارید."
                     : "شاگرد فعالی ندارید."}
@@ -98,6 +107,7 @@ export function StudentListPage({ part }: { part: StudentPart }) {
                   </p>
                 ) : (
                   <StudentRows
+                    part={part}
                     label={titles[part]}
                     students={found}
                     today={today}
@@ -114,11 +124,13 @@ export function StudentListPage({ part }: { part: StudentPart }) {
 }
 
 function StudentRows({
+  part,
   label,
   students,
   today,
   soonDays,
 }: {
+  part: StudentPart;
   label: string;
   students: Student[];
   today: string;
@@ -141,6 +153,8 @@ function StudentRows({
               inactive={!student.isActive}
               to={sitePaths.studentProfile(student.memberId)}
             />
+            {part === "inactive" && <MoveToPast student={student} />}
+            {part === "past" && <BringBack student={student} />}
           </div>
           <div className="flex shrink-0 gap-2">
             <Button asChild variant="secondary" size="sm">
@@ -163,6 +177,74 @@ function StudentRows({
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * «به قبلی‌ها» (15.7s): under the name rather than beside «حضور» and «برنامه», so the row's buttons
+ * keep their room on a phone. The student leaves this page at once; a refusal shows under the name.
+ */
+function MoveToPast({ student }: { student: Student }) {
+  const move = useMoveStudentToPast();
+
+  return (
+    <PartAction
+      label="به قبلی‌ها"
+      ariaLabel={`انتقال ${student.fullName} به شاگردان قبلی`}
+      icon={<ArchiveX aria-hidden />}
+      pending={move.isPending}
+      error={move.isError ? errorMessage(move.error) : null}
+      onClick={() => move.mutate(student.memberId)}
+    />
+  );
+}
+
+/** «بازگرداندن» (15.7s): back among «شاگردان غیرفعال». */
+function BringBack({ student }: { student: Student }) {
+  const back = useBringStudentBack();
+
+  return (
+    <PartAction
+      label="بازگرداندن"
+      ariaLabel={`بازگرداندن ${student.fullName} به شاگردان غیرفعال`}
+      icon={<ArchiveRestore aria-hidden />}
+      pending={back.isPending}
+      error={back.isError ? errorMessage(back.error) : null}
+      onClick={() => back.mutate(student.memberId)}
+    />
+  );
+}
+
+function PartAction({
+  label,
+  ariaLabel,
+  icon,
+  pending,
+  error,
+  onClick,
+}: {
+  label: string;
+  ariaLabel: string;
+  icon: ReactNode;
+  pending: boolean;
+  error: string | null;
+  onClick: () => void;
+}) {
+  return (
+    <div className="mt-2 space-y-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label={ariaLabel}
+        disabled={pending}
+        onClick={onClick}
+      >
+        {icon}
+        {label}
+      </Button>
+      {error !== null && <p className="text-sm text-destructive">{error}</p>}
+    </div>
   );
 }
 

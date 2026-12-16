@@ -64,6 +64,16 @@ public sealed class TrainerLink : Entity
     public int? SelfPickPerWeek { get; private set; }
 
     /// <summary>
+    /// The gym's day the trainer moved this inactive student to «شاگردان قبلی» (15.7s), the ones they
+    /// feel will not renew; <c>null</c> while they are not there. Only the trainer's own sorting: the
+    /// link stays open and the member is told nothing (BUSINESS_RULES.md §15 <i>Past students</i>).
+    /// </summary>
+    public DateOnly? MovedToPastOn { get; private set; }
+
+    /// <summary>Whether the student is in «شاگردان قبلی» (15.7s).</summary>
+    public bool IsPast => MovedToPastOn is not null;
+
+    /// <summary>
     /// The coaching periods (15.7h), in the order given. Empty for a link made before 15.7h whose
     /// trainer has not typed the days left yet. Loaded only when included.
     /// </summary>
@@ -120,6 +130,9 @@ public sealed class TrainerLink : Entity
         var startsOn = PeriodEndsOn is { } lastDay && lastDay >= today ? lastDay.AddDays(1) : today;
         var period = CoachingPeriod.Of(Id, startsOn, days);
         _periods.Add(period);
+
+        // A renewed student is active again, so «شاگردان قبلی» no longer holds them (15.7s).
+        MovedToPastOn = null;
 
         return period;
     }
@@ -226,6 +239,47 @@ public sealed class TrainerLink : Entity
         }
 
         SelfPickPerWeek = perWeek;
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// «به قبلی‌ها» (15.7s): the trainer moves an inactive student to «شاگردان قبلی». Only one whose
+    /// period is over and was not renewed (<see cref="IsInactiveOn"/>); one already there stays as
+    /// they were, keeping the first day. Needs <see cref="Periods"/> loaded.
+    /// </summary>
+    /// <param name="today">The gym's today.</param>
+    public Result MoveToPast(DateOnly today)
+    {
+        if (!IsOpen)
+        {
+            return Result.Failure(CoachingErrors.LinkAlreadyEnded);
+        }
+
+        if (!IsInactiveOn(today))
+        {
+            return Result.Failure(CoachingErrors.StudentNotInactive);
+        }
+
+        // Inactive means a period ended before today, so today is after the link began; the database
+        // holds that too.
+        MovedToPastOn ??= today;
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// «بازگرداندن» (15.7s): the trainer takes the student out of «شاگردان قبلی», back to «شاگردان
+    /// غیرفعال». One not there stays as they are.
+    /// </summary>
+    public Result BringBack()
+    {
+        if (!IsOpen)
+        {
+            return Result.Failure(CoachingErrors.LinkAlreadyEnded);
+        }
+
+        MovedToPastOn = null;
 
         return Result.Success();
     }

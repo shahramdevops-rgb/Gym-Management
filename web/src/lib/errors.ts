@@ -185,6 +185,9 @@ export const errorMessages: Record<string, string> = {
   "Coaching.RenewalNoLongerPending": "این درخواست تمدید دیگر در انتظار پاسخ نیست. صفحه تازه شد.",
   "Coaching.SelfPickPerWeekOutOfRange": "تعداد سانس در هفته باید از ۱ تا ۷ باشد.",
   "Coaching.SelfPickNeedsPeriod": "برای این کار اول دورهٔ مربی‌گری این شاگرد را مشخص کنید.",
+  // «شاگردان قبلی» (15.7s)
+  "Coaching.StudentNotInactive":
+    "فقط شاگردی که دورهٔ مربی‌گری‌اش تمام شده و تمدید نشده به شاگردان قبلی می‌رود.",
 
   // The trainer's timetable (site)
   "Timetable.CapacityOutOfRange": "ظرفیت هر سانس باید بین ۱ تا ۵۰ نفر باشد.",

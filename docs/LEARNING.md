@@ -2710,3 +2710,13 @@ The question that started this was whether a gym that is entirely internal — I
 - **A record type and a class with the same name collide.** A static class `SelfPick` next to a record property `SelfPick` made `SelfPick.ForMemberAsync` resolve to the property (CS0120). Renaming the class (`StudentPicks`) is clearer than qualifying every call.
 - **Test fixtures must follow the API's shape.** `undefined !== null` let the new card render with no data in old Vitest fixtures that lacked `selfPick`. The fix was adding the field to the fixtures (the API always sends it), not loosening the page's check.
 - **My notes:**
+
+## 15.7s — «شاگردان قبلی» (past students)
+
+- **A mark, not an end.** Moving a student to «شاگردان قبلی» is one nullable date on the link (`MovedToPastOn`), not a new status or a closed link. The link keeps everything it did (sessions, «تمدید», «پایان مربی‌گری»), so no other handler had to learn about the new group; only the lists read it.
+- **Let the rule that changes the state clear the mark.** `TrainerLink.Renew` sets `MovedToPastOn` back to null itself, so every way of renewing (from «برنامهٔ ثابت», from a «درخواست تمدید») brings the student back without each handler remembering to.
+- **Reuse the existing rule for "inactive".** `MoveToPast` asks `IsInactiveOn(today)`, the same rule 15.7q wrote for the day page, so "inactive" means one thing on the server and the screen (`studentPartOf`) cannot drift from it.
+- **Idempotent actions need no confirmation.** Moving a student back and forth changes nothing that cannot be undone with one tap, so neither button asks first; a second move keeps the first day, as a second deactivation changes nothing.
+- **REST verbs for a toggle.** `POST …/past` puts the student there and `DELETE …/past` takes them out: one resource, two verbs, instead of two action URLs.
+- **Mock only the API's own paths.** A Playwright route on `**/api/**` also caught Vite's module `src/site/api/siteAuthFetch.ts`, so the app never loaded; matching `url.pathname.startsWith("/api/")` mocks the server and nothing else.
+- **My notes:**

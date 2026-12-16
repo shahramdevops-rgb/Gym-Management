@@ -20,6 +20,10 @@ import { periodMark, periodState, soonDaysOf, studentsOf } from "./period";
  * opening their own page (`InactiveStudentsPage`); not shown while there is none, as «درخواست‌ها»
  * is not (§15 *The student's profile and every visit in the month*).
  *
+ * Under that since 15.7s, «شاگردان قبلی (n)», the inactive students the trainer moved there, the ones
+ * they feel will not renew (§15 *Past students*), opening `PastStudentsPage`; not shown while there is
+ * none either. «شاگردان غیرفعال» no longer counts them.
+ *
  * The counts come from the same read as the waiting requests' card (`useStudents`), which the home
  * makes anyway, so the cards cost no request of their own.
  */
@@ -29,6 +33,7 @@ export function TrainerArea() {
   const list = students.data?.students;
   const active = list === undefined ? undefined : studentsOf(list, "active", today);
   const inactive = list === undefined ? [] : studentsOf(list, "inactive", today);
+  const past = list === undefined ? [] : studentsOf(list, "past", today);
   const soonDays = students.data === undefined ? 0 : soonDaysOf(students.data);
   const needing =
     active?.filter(
@@ -44,6 +49,9 @@ export function TrainerArea() {
       </LinkCard>
       {inactive.length > 0 && (
         <LinkCard to={sitePaths.inactiveStudents} title="شاگردان غیرفعال" count={inactive.length} />
+      )}
+      {past.length > 0 && (
+        <LinkCard to={sitePaths.pastStudents} title="شاگردان قبلی" count={past.length} />
       )}
     </>
   );

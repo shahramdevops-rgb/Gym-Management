@@ -78,7 +78,8 @@ public sealed record StudentsResponse(
                 pair.Member.PhoneNumber,
                 pair.Link.StartedOn,
                 pair.Member.IsActive,
-                db.CoachingPeriods.Where(period => period.LinkId == pair.Link.Id).Max(period => (DateOnly?)period.EndsOn)))
+                db.CoachingPeriods.Where(period => period.LinkId == pair.Link.Id).Max(period => (DateOnly?)period.EndsOn),
+                pair.Link.MovedToPastOn))
             .ToListAsync(cancellationToken);
 
         var periodSoonDays = await CoachingPeriods.SoonDaysAsync(db, cancellationToken);
@@ -111,4 +112,9 @@ public sealed record RenewalRequestResponse(
 /// <param name="Since">The day the trainer accepted.</param>
 /// <param name="IsActive">False once the desk has deactivated the member.</param>
 /// <param name="PeriodEndsOn">The coaching period's last day (15.7h); <c>null</c> for a link made before it whose days left are not typed yet.</param>
-public sealed record StudentResponse(Guid MemberId, string FullName, string PhoneNumber, DateOnly Since, bool IsActive, DateOnly? PeriodEndsOn);
+/// <param name="MovedToPastOn">
+/// The day the trainer moved this inactive student to «شاگردان قبلی» (15.7s); <c>null</c> while they
+/// are not there. A «تمدید» clears it.
+/// </param>
+public sealed record StudentResponse(
+    Guid MemberId, string FullName, string PhoneNumber, DateOnly Since, bool IsActive, DateOnly? PeriodEndsOn, DateOnly? MovedToPastOn);

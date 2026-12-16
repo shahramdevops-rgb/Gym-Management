@@ -30,6 +30,11 @@ public sealed class TrainerLinkConfiguration : IEntityTypeConfiguration<TrainerL
             table.HasCheckConstraint(
                 "ck_trainer_links_self_pick_per_week",
                 $"self_pick_per_week IS NULL OR self_pick_per_week BETWEEN {TrainerLink.MinSelfPickPerWeek} AND {TrainerLink.MaxSelfPickPerWeek}");
+
+            // «شاگردان قبلی» (task 15.7s): a student goes there after their link began, never before.
+            table.HasCheckConstraint(
+                "ck_trainer_links_moved_to_past_on_not_before_started_on",
+                "moved_to_past_on IS NULL OR moved_to_past_on >= started_on");
         });
 
         builder.Property(link => link.EndReason).HasConversion<string>().HasMaxLength(20);

@@ -1483,6 +1483,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("member_id");
 
+                    b.Property<DateOnly?>("MovedToPastOn")
+                        .HasColumnType("date")
+                        .HasColumnName("moved_to_past_on");
+
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid")
                         .HasColumnName("request_id");
@@ -1537,6 +1541,8 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_trainer_links_end_seen_at_with_ended_on", "end_seen_at IS NULL OR ended_on IS NOT NULL");
 
                             t.HasCheckConstraint("ck_trainer_links_ended_on_not_before_started_on", "ended_on IS NULL OR ended_on >= started_on");
+
+                            t.HasCheckConstraint("ck_trainer_links_moved_to_past_on_not_before_started_on", "moved_to_past_on IS NULL OR moved_to_past_on >= started_on");
 
                             t.HasCheckConstraint("ck_trainer_links_self_pick_per_week", "self_pick_per_week IS NULL OR self_pick_per_week BETWEEN 1 AND 7");
                         });

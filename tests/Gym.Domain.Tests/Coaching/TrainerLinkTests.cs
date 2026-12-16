@@ -144,6 +144,120 @@ public sealed class TrainerLinkTests
         link.SelfPickPerWeek.ShouldBeNull();
     }
 
+    // ---- «شاگردان قبلی» (15.7s) ----
+
+    /// <summary>The first day after <see cref="Open"/>'s 30 days: the period is over.</summary>
+    private static readonly DateOnly PeriodOver = StartedOn.AddDays(CoachingPeriod.DefaultDays);
+
+    [Fact]
+    public void MoveToPast_PeriodOver_MovesThemToday()
+    {
+        var link = Open();
+
+        link.MoveToPast(PeriodOver).IsSuccess.ShouldBeTrue();
+
+        link.MovedToPastOn.ShouldBe(PeriodOver);
+        link.IsPast.ShouldBeTrue();
+        link.IsOpen.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void MoveToPast_PeriodsLastDay_FailsWithStudentNotInactive()
+    {
+        // The last day still counts: the coaching runs, so the student is active.
+        var link = Open();
+
+        link.MoveToPast(PeriodOver.AddDays(-1)).Error.ShouldBe(CoachingErrors.StudentNotInactive);
+
+        link.MovedToPastOn.ShouldBeNull();
+    }
+
+    [Fact]
+    public void MoveToPast_LinkWithoutPeriod_FailsWithStudentNotInactive()
+    {
+        // A link from before the periods is active until the trainer types its days left.
+        var link = (TrainerLink)Activator.CreateInstance(typeof(TrainerLink), nonPublic: true)!;
+
+        link.MoveToPast(PeriodOver).Error.ShouldBe(CoachingErrors.StudentNotInactive);
+    }
+
+    [Fact]
+    public void MoveToPast_AlreadyThere_KeepsTheFirstDay()
+    {
+        var link = Open();
+        link.MoveToPast(PeriodOver).IsSuccess.ShouldBeTrue();
+
+        link.MoveToPast(PeriodOver.AddDays(4)).IsSuccess.ShouldBeTrue();
+
+        link.MovedToPastOn.ShouldBe(PeriodOver);
+    }
+
+    [Fact]
+    public void MoveToPast_EndedLink_FailsWithLinkAlreadyEnded()
+    {
+        var link = Open();
+        link.End(PeriodOver, TrainerLinkEndReason.ByTrainer).IsSuccess.ShouldBeTrue();
+
+        link.MoveToPast(PeriodOver).Error.ShouldBe(CoachingErrors.LinkAlreadyEnded);
+    }
+
+    [Fact]
+    public void BringBack_Past_TakesThemOut()
+    {
+        var link = Open();
+        link.MoveToPast(PeriodOver).IsSuccess.ShouldBeTrue();
+
+        link.BringBack().IsSuccess.ShouldBeTrue();
+
+        link.MovedToPastOn.ShouldBeNull();
+        link.IsPast.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void BringBack_NotPast_ChangesNothing()
+    {
+        var link = Open();
+
+        link.BringBack().IsSuccess.ShouldBeTrue();
+
+        link.MovedToPastOn.ShouldBeNull();
+    }
+
+    [Fact]
+    public void BringBack_EndedLink_FailsWithLinkAlreadyEnded()
+    {
+        var link = Open();
+        link.MoveToPast(PeriodOver).IsSuccess.ShouldBeTrue();
+        link.End(PeriodOver, TrainerLinkEndReason.ByMember).IsSuccess.ShouldBeTrue();
+
+        link.BringBack().Error.ShouldBe(CoachingErrors.LinkAlreadyEnded);
+
+        link.MovedToPastOn.ShouldBe(PeriodOver);
+    }
+
+    [Fact]
+    public void Renew_Past_TakesThemOut()
+    {
+        // A «تمدید» brings the student straight back to «شاگردان من».
+        var link = Open();
+        link.MoveToPast(PeriodOver).IsSuccess.ShouldBeTrue();
+
+        link.Renew(30, PeriodOver.AddDays(2)).IsSuccess.ShouldBeTrue();
+
+        link.MovedToPastOn.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Renew_WrongDays_KeepsThemPast()
+    {
+        var link = Open();
+        link.MoveToPast(PeriodOver).IsSuccess.ShouldBeTrue();
+
+        link.Renew(CoachingPeriod.MaxDays + 1, PeriodOver).Error.ShouldBe(CoachingErrors.PeriodDaysOutOfRange);
+
+        link.MovedToPastOn.ShouldBe(PeriodOver);
+    }
+
     private static TrainerLink Open() =>
         TrainerRequest.Create(Guid.CreateVersion7(), Guid.CreateVersion7(), StartedOn, madeToday: 0).Value.Accept(StartedOn).Value;
 }

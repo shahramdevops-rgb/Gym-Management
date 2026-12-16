@@ -7,6 +7,7 @@ using Gym.Application.Bookings;
 using Gym.Application.Coaching;
 using Gym.Application.Coaching.AcceptRenewalRequest;
 using Gym.Application.Coaching.AcceptTrainerRequest;
+using Gym.Application.Coaching.BringStudentBack;
 using Gym.Application.Coaching.CancelRenewalRequest;
 using Gym.Application.Coaching.CancelTrainerRequest;
 using Gym.Application.Coaching.DeclineRenewalRequest;
@@ -18,6 +19,7 @@ using Gym.Application.Coaching.GetMyTrainer;
 using Gym.Application.Coaching.GetStudentNews;
 using Gym.Application.Coaching.GetStudents;
 using Gym.Application.Coaching.ListTrainerChoices;
+using Gym.Application.Coaching.MoveStudentToPast;
 using Gym.Application.Coaching.RenewCoachingPeriod;
 using Gym.Application.Coaching.RequestRenewal;
 using Gym.Application.Coaching.RequestTrainer;
@@ -179,6 +181,22 @@ public static class SiteCoachingEndpoints
             .WithName("SetCoachingDaysLeft")
             .Produces<StudentScheduleResponse>()
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // «شاگردان قبلی» (15.7s): an inactive student moved there («به قبلی‌ها»), or taken back («بازگرداندن»).
+        trainer.MapPost("/students/{memberId:guid}/past", async (Guid memberId, ClaimsPrincipal user, MoveStudentToPastHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), memberId, ct)).ToHttpResult())
+            .WithName("MoveStudentToPast")
+            .Produces<StudentsResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        trainer.MapDelete("/students/{memberId:guid}/past", async (Guid memberId, ClaimsPrincipal user, BringStudentBackHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), memberId, ct)).ToHttpResult())
+            .WithName("BringStudentBack")
+            .Produces<StudentsResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
