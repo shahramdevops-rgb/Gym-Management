@@ -19,7 +19,8 @@ namespace Gym.Domain.Notifications;
 /// absence, one
 /// <see cref="NotificationKind.Broadcast"/> per member and broadcast, one
 /// <see cref="NotificationKind.TrainerRequest"/>, one <see cref="NotificationKind.CoachingWelcome"/> and one
-/// <see cref="NotificationKind.RenewalWelcome"/> per member, trainer and day, one
+/// <see cref="NotificationKind.RenewalWelcome"/> and one <see cref="NotificationKind.ScheduleRequest"/> per
+/// member, trainer and day, one
 /// <see cref="NotificationKind.SessionCancelled"/> per member and change of the timetable, one
 /// <see cref="NotificationKind.CoachingPeriodEnding"/> per trainer link and last day), a second
 /// run, or a second server, cannot write the same event again, so it cannot pay for it twice.
@@ -298,6 +299,28 @@ public sealed class Notification : Entity
         CheckId(trainerId, nameof(trainerId));
 
         var notification = Create(NotificationKind.TrainerRequest, trainerRecipient, text);
+        notification.MemberId = memberId;
+        notification.TrainerId = trainerId;
+        notification.ReportDate = requestedOn;
+
+        return notification;
+    }
+
+    /// <summary>
+    /// A student picked their own sessions on the site and waits for this trainer to confirm them
+    /// (<see cref="NotificationKind.ScheduleRequest"/>, task 15.6d, BUSINESS_RULES.md §15 <i>The student
+    /// picks their sessions</i>). Named like <see cref="ForTrainerRequest"/>: the member, the trainer and
+    /// the gym's day.
+    /// </summary>
+    /// <param name="requestedOn">The gym's day of the pick: at most one per member, trainer and day.</param>
+    /// <param name="trainerRecipient">The trainer's number.</param>
+    public static Notification ForScheduleRequest(
+        Guid memberId, Guid trainerId, DateOnly requestedOn, string trainerRecipient, string text)
+    {
+        CheckId(memberId, nameof(memberId));
+        CheckId(trainerId, nameof(trainerId));
+
+        var notification = Create(NotificationKind.ScheduleRequest, trainerRecipient, text);
         notification.MemberId = memberId;
         notification.TrainerId = trainerId;
         notification.ReportDate = requestedOn;

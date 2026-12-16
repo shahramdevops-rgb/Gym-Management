@@ -321,3 +321,18 @@ request still waits.
 
 - The same rules as the one above; the settings page's sample trainer is «علی شریفی‌پور», as in
   the period's SMS. **Three parts.**
+
+### A student's pick sent (`ScheduleRequest`, to the trainer)
+
+Written by Claude with 15.6d's plan, approved by the developer on 1405/09/25 (2026-12-16). Sent
+when a student the trainer let pick their sessions presses «ارسال برای مربی» in «سانس‌های من»
+(BUSINESS_RULES.md §15 *The student picks their sessions*), only while the pick still waits.
+
+```
+{trainer's first name} عزیز، {student's full name} برنامهٔ سانس‌هایش را در اپ باشگاه چید و منتظر تأیید شماست.
+```
+
+- As «انتخاب مربی» above: the trainer by first name, the student in full, cut to 4 words
+  (`SmsText.MaxMemberNameWords`). **Two parts** with «لغو11», whatever the names.
+- One a day per student and trainer: a second pick the same day reaches the trainer in the app
+  only.

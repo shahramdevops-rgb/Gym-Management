@@ -76,7 +76,8 @@ public sealed class UpdateSmsSettingsHandler(IAppDbContext db, IPhoneNormalizer 
             command.SessionCancelled.Enabled,
             command.CoachingPeriodEnding,
             command.CoachingWelcome.Enabled,
-            command.RenewalWelcome.Enabled);
+            command.RenewalWelcome.Enabled,
+            command.ScheduleRequest.Enabled);
         if (updated.IsFailure)
         {
             return Result.Failure<SmsSettingsResponse>(updated.Error);

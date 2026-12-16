@@ -183,6 +183,8 @@ export const errorMessages: Record<string, string> = {
   "Coaching.NoRenewalRequest": "درخواست تمدیدی در انتظار پاسخ ندارید.",
   "Coaching.RenewalRequestNotFound": "این درخواست تمدید پیدا نشد.",
   "Coaching.RenewalNoLongerPending": "این درخواست تمدید دیگر در انتظار پاسخ نیست. صفحه تازه شد.",
+  "Coaching.SelfPickPerWeekOutOfRange": "تعداد سانس در هفته باید از ۱ تا ۷ باشد.",
+  "Coaching.SelfPickNeedsPeriod": "برای این کار اول دورهٔ مربی‌گری این شاگرد را مشخص کنید.",
 
   // The trainer's timetable (site)
   "Timetable.CapacityOutOfRange": "ظرفیت هر سانس باید بین ۱ تا ۵۰ نفر باشد.",
@@ -227,6 +229,16 @@ export const errorMessages: Record<string, string> = {
   "Bookings.MoveOutOfSchedule": "فقط به سانسی تا آخرین روز برنامه‌تان می‌توان جابه‌جا شد.",
   "Bookings.AttendanceRangeInvalid": "بازهٔ تاریخ حضور معتبر نیست.",
   "Bookings.AttendanceDayInFuture": "حضور روزهای آینده هنوز معلوم نیست.",
+  "Bookings.SelfPickNotAllowed": "مربی‌تان دیگر اجازهٔ چیدن برنامه را نداده است. صفحه تازه شد.",
+  "Bookings.SelfPickTooMany": "بیش از تعدادی که مربی اجازه داده سانس انتخاب شده است.",
+  "Bookings.SelfPickOnePerDay": "در هر روز فقط یک سانس می‌توان انتخاب کرد.",
+  "Bookings.SelfPickNotOffered":
+    "یکی از سانس‌ها دیگر در برنامهٔ هفتگی مربی نیست. صفحه تازه شد؛ دوباره انتخاب کنید.",
+  "Bookings.PeriodOver": "دورهٔ مربی‌گری تمام شده است؛ تا تمدید دوره، برنامه‌ای چیده نمی‌شود.",
+  "Bookings.NoScheduleRequest": "برنامه‌ای در انتظار تأیید مربی ندارید. صفحه تازه شد.",
+  "Bookings.ScheduleRequestNotFound": "این برنامهٔ چیده‌شده پیدا نشد. صفحه تازه شد.",
+  "Bookings.ScheduleRequestNotWaiting":
+    "این برنامهٔ چیده‌شده دیگر در انتظار تأیید نیست. صفحه تازه شد.",
 
   // Members
   "Members.NotFound": "عضو پیدا نشد.",

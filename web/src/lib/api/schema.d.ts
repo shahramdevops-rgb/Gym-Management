@@ -788,6 +788,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site/coaching/students/{memberId}/schedule/self-pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetSelfPick"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/site/timetable/days/{date}/students": {
         parameters: {
             query?: never;
@@ -916,6 +932,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site/coaching/schedule-requests/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcceptScheduleRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/coaching/schedule-requests/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclineScheduleRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/site/me/sessions": {
         parameters: {
             query?: never;
@@ -990,6 +1038,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["MoveMySession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/me/sessions/schedule-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestMySchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/me/sessions/schedule-request/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelMyScheduleRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4039,6 +4119,7 @@ export interface components {
             schedule: null | components["schemas"]["FixedScheduleResponse"];
             sessions: components["schemas"]["PlaceResponse"][];
             openings: components["schemas"]["OpeningResponse"][];
+            selfPick: null | components["schemas"]["SelfPickResponse"];
         };
         MyTrainerLinkResponse: {
             /** Format: uuid */
@@ -4112,7 +4193,7 @@ export interface components {
             signInCodeLimitReached: boolean;
         };
         /** @enum {unknown} */
-        NotificationKind: "SubscriptionExpiring" | "LowSessions" | "Birthday" | "PayableDue" | "DailyReport" | "SubscriptionReceipt" | "Welcome" | "DebtReminder" | "Absence" | "Broadcast" | "WelcomeBack" | "TrainerRequest" | "SessionCancelled" | "CoachingPeriodEnding" | "CoachingWelcome" | "RenewalWelcome";
+        NotificationKind: "SubscriptionExpiring" | "LowSessions" | "Birthday" | "PayableDue" | "DailyReport" | "SubscriptionReceipt" | "Welcome" | "DebtReminder" | "Absence" | "Broadcast" | "WelcomeBack" | "TrainerRequest" | "SessionCancelled" | "CoachingPeriodEnding" | "CoachingWelcome" | "RenewalWelcome" | "ScheduleRequest";
         /** @enum {unknown} */
         NotificationStatus: "Pending" | "Sent" | "Failed" | "Unknown";
         OldDebtResponse: {
@@ -4676,6 +4757,9 @@ export interface components {
             /** Format: date-time */
             sendAgainAt: string;
         };
+        RequestMyScheduleCommand: {
+            slots: components["schemas"]["WeeklySlotItem"][];
+        };
         RequestTrainerCommand: {
             /** Format: uuid */
             trainerId: string;
@@ -4756,12 +4840,44 @@ export interface components {
             sessions: number | string;
             full: components["schemas"]["SessionDateResponse"][];
         };
+        ScheduleRequestItemResponse: {
+            /** Format: uuid */
+            memberId: string;
+            fullName: string;
+            phoneNumber: string;
+            request: components["schemas"]["ScheduleRequestResponse"];
+        };
+        ScheduleRequestResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            requestedOn: string;
+            slots: components["schemas"]["WeeklySlotResponse"][];
+        };
         SeeCoachingNewsCommand: {
             ids: null | string[];
         };
         SeeMyCancellationsCommand: {
             /** Format: date-time */
             upTo: string;
+        };
+        SelfPickChoiceResponse: {
+            day: components["schemas"]["DayOfWeek"];
+            /** Format: time */
+            start: string;
+            /** Format: time */
+            end: string;
+            full: boolean;
+        };
+        SelfPickResponse: {
+            /** Format: int32 */
+            perWeek: number | string;
+            periodOver: boolean;
+            /** Format: date */
+            endsOn: null | string;
+            choices: components["schemas"]["SelfPickChoiceResponse"][];
+            waiting: null | components["schemas"]["ScheduleRequestResponse"];
+            declined: boolean;
         };
         SellFreeSubscriptionCommand: {
             /** Format: int32 */
@@ -4877,6 +4993,10 @@ export interface components {
         SetCoachingDaysLeftCommand: {
             /** Format: int32 */
             daysLeft: number | string;
+        };
+        SetSelfPickCommand: {
+            /** Format: int32 */
+            perWeek: null | number | string;
         };
         SetSessionNoteCommand: {
             /** Format: time */
@@ -5279,6 +5399,7 @@ export interface components {
             coachingPeriodEnding: components["schemas"]["SmsSample"];
             coachingWelcome: components["schemas"]["SmsSample"];
             renewalWelcome: components["schemas"]["SmsSample"];
+            scheduleRequest: components["schemas"]["SmsSample"];
         };
         SmsSettingsResponse: {
             enabled: boolean;
@@ -5299,6 +5420,7 @@ export interface components {
             coachingPeriodEnding: components["schemas"]["SmsKindSettings"];
             coachingWelcome: components["schemas"]["CoachingWelcomeSettingsResponse"];
             renewalWelcome: components["schemas"]["CoachingWelcomeSettingsResponse"];
+            scheduleRequest: components["schemas"]["TrainerRequestSettingsResponse"];
             /** Format: uint32 */
             version: number | string;
         };
@@ -5358,6 +5480,9 @@ export interface components {
             periodEndsOn: null | string;
             schedule: null | components["schemas"]["FixedScheduleResponse"];
             sessions: components["schemas"]["PlaceResponse"][];
+            /** Format: int32 */
+            selfPickPerWeek: null | number | string;
+            scheduleRequest: null | components["schemas"]["ScheduleRequestResponse"];
         };
         StudentsResponse: {
             requests: components["schemas"]["StudentRequestResponse"][];
@@ -5365,6 +5490,7 @@ export interface components {
             students: components["schemas"]["StudentResponse"][];
             /** Format: int32 */
             periodSoonDays: number | string;
+            scheduleRequests: components["schemas"]["ScheduleRequestItemResponse"][];
         };
         StudentToRescheduleResponse: {
             /** Format: uuid */
@@ -5657,6 +5783,7 @@ export interface components {
             coachingPeriodEnding: components["schemas"]["SmsKindSettings"];
             coachingWelcome: components["schemas"]["CoachingWelcomeSettings"];
             renewalWelcome: components["schemas"]["CoachingWelcomeSettings"];
+            scheduleRequest: components["schemas"]["TrainerRequestSettings"];
             /** Format: uint32 */
             version: number | string;
         };
@@ -8612,6 +8739,86 @@ export interface operations {
             };
         };
     };
+    SetSelfPick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSelfPickCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentScheduleResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetSessionStudents: {
         parameters: {
             query?: never;
@@ -9115,6 +9322,140 @@ export interface operations {
             };
         };
     };
+    AcceptScheduleRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleCheckResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeclineScheduleRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetMySessions: {
         parameters: {
             query?: never;
@@ -9402,6 +9743,131 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestMySchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestMyScheduleCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySessionsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelMyScheduleRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySessionsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -30,6 +30,8 @@ function student(schedule: unknown = null, sessions: unknown[] = []) {
     fullName: "سارا احمدی",
     schedule,
     sessions,
+    selfPickPerWeek: null,
+    scheduleRequest: null,
   };
 }
 

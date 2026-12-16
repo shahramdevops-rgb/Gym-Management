@@ -1,4 +1,6 @@
+using Gym.Application.Bookings;
 using Gym.Application.Common;
+using Gym.Domain.Bookings;
 using Gym.Domain.Coaching;
 
 using Microsoft.EntityFrameworkCore;
@@ -24,11 +26,16 @@ namespace Gym.Application.Coaching;
 /// The students' «درخواست تمدید» waiting for the trainer (15.7o), shown in «درخواست‌ها» beside the
 /// requests to be a trainer; a deactivated member's is left out, as theirs are.
 /// </param>
+/// <param name="ScheduleRequests">
+/// The programs students picked themselves, waiting for the trainer (15.6d), in «درخواست‌ها» too; a
+/// deactivated member's is left out, as theirs are.
+/// </param>
 public sealed record StudentsResponse(
     IReadOnlyList<StudentRequestResponse> Requests,
     IReadOnlyList<RenewalRequestResponse> RenewalRequests,
     IReadOnlyList<StudentResponse> Students,
-    int PeriodSoonDays)
+    int PeriodSoonDays,
+    IReadOnlyList<ScheduleRequestItemResponse> ScheduleRequests)
 {
     public static async Task<StudentsResponse> ForAsync(IAppDbContext db, Guid trainerId, CancellationToken cancellationToken)
     {
@@ -76,9 +83,24 @@ public sealed record StudentsResponse(
 
         var periodSoonDays = await CoachingPeriods.SoonDaysAsync(db, cancellationToken);
 
-        return new StudentsResponse(requests, renewals, students, periodSoonDays);
+        var picks = await db.ScheduleRequests.AsNoTracking()
+            .Include(request => request.Slots)
+            .Where(request => request.TrainerId == trainerId && request.Status == ScheduleRequestStatus.Waiting)
+            .Join(db.Members.Where(member => member.IsActive), request => request.MemberId, member => member.Id,
+                (request, member) => new { Request = request, member.FullName, member.PhoneNumber })
+            .OrderBy(pair => pair.Request.CreatedAt)
+            .ToListAsync(cancellationToken);
+        var scheduleRequests = picks
+            .Select(pair => new ScheduleRequestItemResponse(
+                pair.Request.MemberId, pair.FullName, pair.PhoneNumber, ScheduleRequestResponse.From(pair.Request)))
+            .ToList();
+
+        return new StudentsResponse(requests, renewals, students, periodSoonDays, scheduleRequests);
     }
 }
+
+/// <summary>A student's pick in «درخواست‌ها» (15.6d), with who sent it.</summary>
+public sealed record ScheduleRequestItemResponse(Guid MemberId, string FullName, string PhoneNumber, ScheduleRequestResponse Request);
 
 public sealed record StudentRequestResponse(Guid RequestId, Guid MemberId, string FullName, string PhoneNumber, DateOnly RequestedOn);
 

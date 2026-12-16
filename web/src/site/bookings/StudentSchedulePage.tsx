@@ -51,6 +51,7 @@ import {
 import { SessionNotes } from "../timetable/SessionNotes";
 import { PlaceBadges } from "./PlaceBadges";
 import { PlacesByWeek } from "./PlacesByWeek";
+import { StudentSelfPickCard } from "./StudentSelfPickCard";
 
 /**
  * A student from before the coaching period (15.7h) has none until the trainer types the days left:
@@ -65,7 +66,8 @@ const daysWithoutPeriod = 8 * 7 - 1;
  * no room keeps everything as it was and is named. Only a trainer reaches it. Ending the coaching
  * («پایان مربی‌گری») sits at its foot, away from the home, so a finger cannot hit it by mistake (15.7g).
  * The coaching period comes first (15.7h): the program ends on its last day or before, and a period
- * that is over takes no program until «تمدید».
+ * that is over takes no program until «تمدید». «برنامه‌چینی شاگرد» (15.6d) lets the student pick
+ * the program, for the trainer to confirm there; the trainer's own «تغییر برنامه» stays.
  */
 export function StudentSchedulePage() {
   const { memberId = "" } = useParams();
@@ -102,6 +104,7 @@ export function StudentSchedulePage() {
         <>
           <PeriodCard student={schedule.data} />
           <ScheduleCard student={schedule.data} />
+          <StudentSelfPickCard student={schedule.data} />
           <PlacesCard student={schedule.data} />
           <EndCoachingCard student={schedule.data} />
         </>

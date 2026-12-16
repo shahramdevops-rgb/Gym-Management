@@ -47,6 +47,22 @@ public sealed class TrainerLink : Entity
     /// <summary>Postgres <c>xmin</c>: the second of two changes at once fails instead of overwriting.</summary>
     public uint Version { get; private set; }
 
+    /// <summary>The fewest sessions a week the trainer may let a student pick (15.6d).</summary>
+    public const int MinSelfPickPerWeek = 1;
+
+    /// <summary>
+    /// The most: one a day, every day of the week (BUSINESS_RULES.md §15 <i>The student picks their
+    /// sessions</i>, proposed by Claude and accepted, 1405/09/25).
+    /// </summary>
+    public const int MaxSelfPickPerWeek = 7;
+
+    /// <summary>
+    /// «برنامه‌چینی شاگرد» (15.6d): how many sessions a week this student may pick themselves from
+    /// the trainer's weekly pattern, for the trainer to confirm; <c>null</c> while the trainer has not
+    /// allowed it. Allowed one student at a time (decided by the developer, 1405/09/25).
+    /// </summary>
+    public int? SelfPickPerWeek { get; private set; }
+
     /// <summary>
     /// The coaching periods (15.7h), in the order given. Empty for a link made before 15.7h whose
     /// trainer has not typed the days left yet. Loaded only when included.
@@ -185,6 +201,37 @@ public sealed class TrainerLink : Entity
 
         return Result.Success();
     }
+
+    /// <summary>
+    /// The trainer lets the student pick up to <paramref name="perWeek"/> sessions a week themselves
+    /// (15.6d), or changes that number. Only with a coaching period: the program the student picks
+    /// runs to its last day, so a link from before the periods gets its days left first. Needs
+    /// <see cref="Periods"/> loaded.
+    /// </summary>
+    public Result AllowSelfPick(int perWeek)
+    {
+        if (!IsOpen)
+        {
+            return Result.Failure(CoachingErrors.LinkAlreadyEnded);
+        }
+
+        if (perWeek is < MinSelfPickPerWeek or > MaxSelfPickPerWeek)
+        {
+            return Result.Failure(CoachingErrors.SelfPickPerWeekOutOfRange);
+        }
+
+        if (_periods.Count == 0)
+        {
+            return Result.Failure(CoachingErrors.SelfPickNeedsPeriod);
+        }
+
+        SelfPickPerWeek = perWeek;
+
+        return Result.Success();
+    }
+
+    /// <summary>The trainer takes the permission back; a pick waiting for them is the caller's to close.</summary>
+    public void StopSelfPick() => SelfPickPerWeek = null;
 
     /// <summary>The side told of the end pressed «دیدم» (task 15.4d). A second press keeps the first moment.</summary>
     /// <exception cref="InvalidOperationException">The link is still open.</exception>

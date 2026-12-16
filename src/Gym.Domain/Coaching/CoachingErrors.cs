@@ -97,6 +97,19 @@ public static class CoachingErrors
         "Coaching.RenewalNoLongerPending",
         "The renewal request is no longer waiting for an answer.");
 
+    /// <summary>«برنامه‌چینی شاگرد» (15.6d): one to seven sessions a week, one a day at most.</summary>
+    public static readonly Error SelfPickPerWeekOutOfRange = Error.Validation(
+        "Coaching.SelfPickPerWeekOutOfRange",
+        $"A student may be let pick {TrainerLink.MinSelfPickPerWeek} to {TrainerLink.MaxSelfPickPerWeek} sessions a week.");
+
+    /// <summary>
+    /// The program a student picks runs to the coaching period's last day (15.6d): a link from before
+    /// the periods gets its days left first.
+    /// </summary>
+    public static readonly Error SelfPickNeedsPeriod = Error.BusinessRule(
+        "Coaching.SelfPickNeedsPeriod",
+        "A student can be let pick their sessions only once their coaching period is given.");
+
     /// <summary>
     /// A coaching period is <see cref="CoachingPeriod.MinDays"/> to <see cref="CoachingPeriod.MaxDays"/>
     /// days; the days left of a link made before 15.7h, from <see cref="CoachingPeriod.MinDaysLeft"/>.

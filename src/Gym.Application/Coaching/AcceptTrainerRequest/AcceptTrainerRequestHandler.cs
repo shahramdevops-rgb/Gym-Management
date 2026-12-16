@@ -1,3 +1,4 @@
+using Gym.Application.Bookings;
 using Gym.Application.Common;
 using Gym.Domain.Coaching;
 using Gym.Domain.Common;
@@ -64,6 +65,7 @@ public sealed class AcceptTrainerRequestHandler(IAppDbContext db, IGymCalendar c
         {
             earlier.End(today, TrainerLinkEndReason.NewTrainer);
             await RenewalRequests.CloseForEndedLinksAsync(db, [earlier.Id], cancellationToken);
+            await ScheduleRequests.CloseForEndedLinksAsync(db, [earlier.Id], cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
 

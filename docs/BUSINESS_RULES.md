@@ -1876,6 +1876,7 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   | Broadcast | on/off | sent at once from its own page, 08:00–22:00 |
   | Coaching period's last days (§15, 15.7n) | on/off, days left, send time | 3–14 days; never empty, 7 to start with |
   | A trainer picked, a renewal asked (§15, 15.7r; two kinds) | on/off each | sent at once; after 22:00 at 10:00, fixed |
+  | A student's pick sent (§15, 15.6d) | on/off | sent at once; after 22:00 at 10:00, fixed; starts off |
 
   Every send time is between **08:00 and 22:00** (Asia/Tehran), both included, on a quarter hour
   (:00, :15, :30, :45), chosen as an hour and a minute (decided with the developer, 1405/07/14,
@@ -1891,7 +1892,7 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   messages, so the page cannot show a wording the members do not get. The kinds are grouped by who
   receives them: the members, the Owner, the broadcast, and what the site app sets off («اپ باشگاه»:
   the trainer's «انتخاب مربی» of §15, 15.4c; the student's «لغو سانس», 15.6c; the member's
-  «ثبت انتخاب مربی» and «ثبت درخواست تمدید», 15.7r). The coaching period's last days (§15 *The coaching period*) goes to
+  «ثبت انتخاب مربی» and «ثبت درخواست تمدید», 15.7r; the trainer's «برنامه‌چینی شاگرد», 15.6d). The coaching period's last days (§15 *The coaching period*) goes to
   the student, so it is with the members' kinds, with its *N* (3 to 14 days); its sample trainer is
   «علی شریفی‌پور» (the developer, 1405/08/24). Its *N* is **the one number that is never empty**,
   so it is not "empty until the Owner decides" like the others: the trainer's mark in «شاگردان من»
@@ -3118,12 +3119,9 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
   may leave or move one single date (to another session of the same trainer with room). The
   booking records who made it, and the fixed slot is its own record, so the next point can come
   later.
-  - *Queued, not built:* the student picking their own days and times within what the trainer
-    allows (e.g. "three days a week, eight weeks"), and the trainer confirming it, as a request
-    like 15.4's. **Wanted later** (*the developer*, 1405/08/19, in place of "only if it is
-    needed"): the student picks their own sessions from the trainer's times, and the trainer can
-    still place them too: both can. A short video showing a student how to find and pick sessions
-    waits for it (ROADMAP 15.6d).
+  - *Built in 15.6d* (1405/09/25): the trainer may let a student pick their own weekly sessions
+    from the trainer's times, for the trainer to confirm; the trainer still places them too, so
+    both can (*The student picks their sessions*, below).
 - **Students in sessions, decided with 15.6b's plan** (*Decided by the developer*, 1405/08/09: the
   first four asked one by one, the rest proposed by Claude and accepted as a whole):
   - **The capacity is a ceiling**, for the trainer too: a session with no room takes no one, and a
@@ -3341,6 +3339,67 @@ marked *proposed* were Claude's, accepted with the plan.
     another of the same trainer's sessions with room, until the session starts.
 - **The «نمی‌آیم»s saved before 15.7i stay leaves** («مرخصی»), as if accepted; nothing is refused
   or removed.
+
+### The student picks their sessions (برنامه‌چینی شاگرد, 15.6d)
+*Wanted by the developer*, 1405/08/19 (in place of "only if it is needed"); *built* 1405/09/25
+with Claude's plan, approved as a whole the same day. The points marked *proposed* were Claude's,
+accepted with the plan.
+- **The trainer allows it, one student at a time**, on that student's «برنامهٔ ثابت»: the card
+  «برنامه‌چینی شاگرد», «اجازه دادن» with **«حداکثر سانس در هفته»**, 1 to 7, 3 to start with
+  (*proposed*). «تغییر تعداد» changes the number. «برداشتن اجازه» takes it back, asking first when
+  a pick waits. **It needs a coaching period** (*The coaching period*), since the program ends on
+  the period's last day. For a student from before the periods, the card says «برای این کار اول
+  دورهٔ مربی‌گری را مشخص کنید.».
+- **The student picks from a grid** in «سانس‌های من» («برنامه‌تان را بچینید»), built from the
+  trainer's latest weekly pattern. Its rows are the session times; its columns are only the days
+  that have a session (*proposed*).
+  - **VIP sessions are not offered.**
+  - **At most one session a day**, and at most the trainer's number a week (*proposed*).
+  - A session with any date full shows «پر» and cannot be picked. A date counts as full when other
+    students fill it, between today and the program's last day.
+  - The grid starts from the pick waiting. With none, it starts from the student's program, as far
+    as the grid still offers it.
+  - The student picks no dates: «ارسال برای مربی» sends the weekly sessions.
+- **A pick holds no place while it waits** (*proposed*): the room is counted when it is sent and
+  again when the trainer confirms it.
+- **The trainer confirms or declines** with «تأیید» and «رد», neither asking first. The buttons
+  are in «درخواست‌ها» on the home, counted in its title, and on the student's «برنامهٔ ثابت».
+  - **«تأیید» saves it exactly as the trainer's own «ذخیره برنامه»**. It applies from now:
+    today's started sessions stay as they were. It runs to the period's last day, never past the
+    timetable's 12 weeks. It is saved whole or not at all.
+  - **If a date has filled since the pick was sent**, nothing is saved and the pick keeps waiting.
+    The trainer sees the full dates, to raise the capacity or decline.
+  - A period that is over takes no «تأیید» until «تمدید».
+- **What the student sees:**
+  - While the pick waits: «در انتظار تأیید مربی», with «تغییر انتخاب» and «لغو درخواست».
+  - Once accepted, the pick is their program («برنامهٔ ثابت» and the dates).
+  - Once declined: «مربی برنامه‌تان را تأیید نکرد؛ می‌توانید دوباره بچینید.». The note stays until
+    they pick again or the trainer saves a program.
+- **The student may pick again after a confirmation** (*proposed*), and each new pick goes to the
+  trainer again. Only one pick waits per student at a time, held by the database too; a new pick
+  replaces the one waiting.
+- **The trainer can still place the student** with their own «تغییر برنامه». A pick closes without
+  an answer when:
+  - the student takes it back («لغو درخواست»);
+  - the student sends another;
+  - the trainer saves a program for the student themselves;
+  - the trainer takes the permission back, which hides the grid too;
+  - the coaching ends, from either side or because the trainer is stopped, as a renewal request
+    does.
+  A student the desk deactivates leaves «درخواست‌ها», as with the other requests.
+- **When the period is over**, the student cannot send and the trainer cannot confirm until
+  «تمدید». The grid says so.
+- **The member's home** says it too: «مربی‌تان اجازه داده سانس‌هایتان را خودتان بچینید.» with
+  «چیدن برنامه», or «برنامه‌ای که چیدید در انتظار تأیید مربی است.» with «دیدن برنامه». The
+  member's texts are plural, as the rest of «سانس‌های من» (the plan wrote them singular).
+- **The trainer's SMS «برنامه‌چینی شاگرد»** (§10, under «اپ باشگاه») goes to the trainer when a
+  student sends a pick: «{نام کوچک مربی} عزیز، {نام کامل شاگرد} برنامهٔ سانس‌هایش را در اپ باشگاه
+  چید و منتظر تأیید شماست.» then «لغو11».
+  - It is sent at once. After 22:00 it goes at 10:00 the next morning, if the pick still waits.
+  - At most one a day goes per student and trainer, held by the database too.
+  - It **starts off**, with a «جدید» badge on its card.
+- **No how-to video for now**: one is made only if the grid confuses students.
+- Every change is in the audit log (§11): the permission on the link, each pick and its outcome.
 
 ### The member's own attendance (حضور من, 15.7j)
 *Asked with 15.7a and kept for later* (the developer, 1405/08/13); *built* 1405/08/19, Claude's

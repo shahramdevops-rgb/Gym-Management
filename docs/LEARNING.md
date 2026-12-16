@@ -2698,3 +2698,15 @@ The question that started this was whether a gym that is entirely internal — I
 - **One screen, two homes.** `MemberCards` holds the member's area once; the plain member's home and the trainer's «اشتراک و سوابق من» both draw it, with `isTrainer` hiding «مربی من». Moving the card list into one component kept the two from drifting.
 - **A date-bound badge is not a test's business.** The «جدید» badge shows until a date, so a test asserting it would start failing a week later. Its own tests fix the clock (`vi.setSystemTime`); the card's tests leave it out.
 - **My notes:**
+
+## 15.6d — The student picks their sessions, the trainer confirms (برنامه‌چینی شاگرد)
+
+- **A request that holds nothing.** The student's pick is its own record (`ScheduleRequest`) and holds no place while it waits. The room is counted twice: when it is sent (to refuse a full session at once) and when the trainer confirms (since others may have filled it meanwhile). Reserving at send time would block other students for a pick that may be declined.
+- **Reuse the path that already saves, do not copy it.** «تأیید» calls the same `FixedScheduleChange.ApplyAsync` as the trainer's own «ذخیره برنامه»: from now, whole or nothing, today's started sessions kept. A second copy of that logic would drift the first time one of them changed.
+- **Check by writing, then roll back.** `ApplyAsync` writes the new program and counts the fit inside the transaction. When a date is full the handler returns without committing, so nothing stays. The database's own count under the trainer's lock is the truth, not a guess made before writing.
+- **One waiting per link, in the database.** A partial unique index (`WHERE status = 'Waiting'`) makes "a new pick replaces the old one" a rule Postgres enforces too. The handler closes the old pick (Replaced) and saves before adding the new one, or its own insert would hit the index.
+- **Every way out has a name.** A pick can close eight ways (accepted, declined, cancelled, replaced, superseded, permission stopped, link ended). Each one is a status of its own, so the audit log and later screens can tell "the trainer said no" from "the trainer did it himself".
+- **Close what depends on a link where the link ends.** Every handler that ends a link already called `RenewalRequests.CloseForEndedLinksAsync`; the picks' twin sits right beside it. Putting new clean-ups next to existing ones keeps one place to look.
+- **A record type and a class with the same name collide.** A static class `SelfPick` next to a record property `SelfPick` made `SelfPick.ForMemberAsync` resolve to the property (CS0120). Renaming the class (`StudentPicks`) is clearer than qualifying every call.
+- **Test fixtures must follow the API's shape.** `undefined !== null` let the new card render with no data in old Vitest fixtures that lacked `selfPick`. The fix was adding the field to the fixtures (the API always sends it), not loosening the page's check.
+- **My notes:**

@@ -383,6 +383,149 @@ public sealed class BookingRulesTests
         BookingRules.Impact(places.ToList(), _ => [Session(13, 5)], _ => [Session(13, 5) with { IsVip = true }]).ShouldBeEmpty();
     }
 
+    // ---- The student picks their sessions (15.6d) ----
+
+    [Fact]
+    public void CheckSelfPick_UpToTheNumberOnePerDay_Succeeds()
+    {
+        BookingRules.CheckSelfPick([Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Monday, 17)], perWeek: 2).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void CheckSelfPick_MoreThanTheNumber_FailsWithSelfPickTooMany()
+    {
+        BookingRules.CheckSelfPick([Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Monday, 13)], perWeek: 1)
+            .Error.ShouldBe(BookingErrors.SelfPickTooMany);
+    }
+
+    [Fact]
+    public void CheckSelfPick_TwoOnOneDay_FailsWithSelfPickOnePerDay()
+    {
+        BookingRules.CheckSelfPick([Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Saturday, 17)], perWeek: 3)
+            .Error.ShouldBe(BookingErrors.SelfPickOnePerDay);
+    }
+
+    [Fact]
+    public void CheckSelfPick_TheSameSessionTwice_FailsAsASchedulesWould()
+    {
+        BookingRules.CheckSelfPick([Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Saturday, 13)], perWeek: 3)
+            .Error.ShouldBe(BookingErrors.DuplicateSlot);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(5, true)]
+    [InlineData(-1, false)]
+    public void PeriodRuns_ItsLastDayStillCounts(int lastDayFromToday, bool runs)
+    {
+        BookingRules.PeriodRuns(Today.AddDays(lastDayFromToday), Today).ShouldBe(runs);
+    }
+
+    [Fact]
+    public void PeriodRuns_NoPeriod_IsFalse()
+    {
+        BookingRules.PeriodRuns(periodEndsOn: null, Today).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void SelfPickEndsOn_PeriodWithinTheTimetable_IsItsLastDay()
+    {
+        BookingRules.SelfPickEndsOn(Today.AddDays(20), Today).ShouldBe(Today.AddDays(20));
+    }
+
+    [Fact]
+    public void SelfPickEndsOn_PeriodPastTheTimetable_IsTheTimetablesLastDay()
+    {
+        BookingRules.SelfPickEndsOn(Today.AddDays(200), Today).ShouldBe(TimetableRules.LastDay(Today));
+    }
+
+    [Fact]
+    public void SelfPickChoices_EverySessionWithADate_IsOfferedFreeByDayThenTime()
+    {
+        var choices = BookingRules.SelfPickChoices(
+            [Slot(DayOfWeek.Monday, 13), Slot(DayOfWeek.Saturday, 17), Slot(DayOfWeek.Saturday, 13)],
+            MemberId,
+            [],
+            _ => [Session(13, 5), Session(17, 5)],
+            Today,
+            Today.AddDays(13),
+            Noon);
+
+        // By DayOfWeek, as PlaceResponse's: the screen puts them in the gym's week.
+        choices.ShouldBe(
+        [
+            new SelfPickChoice(Slot(DayOfWeek.Monday, 13), Full: false),
+            new SelfPickChoice(Slot(DayOfWeek.Saturday, 13), Full: false),
+            new SelfPickChoice(Slot(DayOfWeek.Saturday, 17), Full: false),
+        ]);
+    }
+
+    [Fact]
+    public void SelfPickChoices_OneDateFullOfOthers_IsFull()
+    {
+        var other = OtherSchedule(Today, Today.AddDays(13), Slot(DayOfWeek.Monday, 13));
+        // The second Monday has room for one: the other student fills it.
+        var choices = BookingRules.SelfPickChoices(
+            [Slot(DayOfWeek.Monday, 13)],
+            MemberId,
+            [Place(other, Today.AddDays(9), 13)],
+            date => [Session(13, date == Today.AddDays(9) ? 1 : 5)],
+            Today,
+            Today.AddDays(13),
+            Noon);
+
+        choices.ShouldBe([new SelfPickChoice(Slot(DayOfWeek.Monday, 13), Full: true)]);
+    }
+
+    [Fact]
+    public void SelfPickChoices_TheStudentsOwnPlace_DoesNotFillIt()
+    {
+        var own = Schedule(Today, Today.AddDays(13), Slot(DayOfWeek.Monday, 13));
+        var choices = BookingRules.SelfPickChoices(
+            [Slot(DayOfWeek.Monday, 13)],
+            MemberId,
+            [Place(own, Today.AddDays(2), 13)],
+            _ => [Session(13, 1)],
+            Today,
+            Today.AddDays(13),
+            Noon);
+
+        choices.ShouldBe([new SelfPickChoice(Slot(DayOfWeek.Monday, 13), Full: false)]);
+    }
+
+    [Fact]
+    public void SelfPickChoices_TodaysStartedSessionFull_IsPassedOver()
+    {
+        // Today is a Saturday: its 9:00 has started at noon and its full date is not counted.
+        var other = OtherSchedule(Today, Today, Slot(DayOfWeek.Saturday, 9));
+        var choices = BookingRules.SelfPickChoices(
+            [Slot(DayOfWeek.Saturday, 9)],
+            MemberId,
+            [Place(other, Today, 9)],
+            _ => [Session(9, 1)],
+            Today,
+            Today.AddDays(13),
+            Noon);
+
+        choices.ShouldBe([new SelfPickChoice(Slot(DayOfWeek.Saturday, 9), Full: false)]);
+    }
+
+    [Fact]
+    public void SelfPickChoices_ASessionWithNoDateLeft_IsNotOffered()
+    {
+        // Mondays are a holiday over the whole range: nothing to come to.
+        var choices = BookingRules.SelfPickChoices(
+            [Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Monday, 13)],
+            MemberId,
+            [],
+            date => date.DayOfWeek == DayOfWeek.Monday ? [] : [Session(13, 5)],
+            Today,
+            Today.AddDays(13),
+            Noon);
+
+        choices.ShouldBe([new SelfPickChoice(Slot(DayOfWeek.Saturday, 13), Full: false)]);
+    }
+
     // ---- Helpers ----
 
     internal static WeeklySlot Slot(DayOfWeek day, int hour) => new(day, new TimeOnly(hour, 0), new TimeOnly(hour + 1, 0));

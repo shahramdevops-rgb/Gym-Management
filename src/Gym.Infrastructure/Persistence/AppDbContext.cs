@@ -127,6 +127,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
 
+    public DbSet<ScheduleRequest> ScheduleRequests => Set<ScheduleRequest>();
+
     public DbSet<SessionCancellation> SessionCancellations => Set<SessionCancellation>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>

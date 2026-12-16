@@ -22,21 +22,27 @@ namespace Gym.Application.Bookings;
 /// The trainer's sessions from now to the schedule's last date that have not started, have room,
 /// and the member is not in: where a date can be moved to.
 /// </param>
+/// <param name="SelfPick">
+/// «برنامه‌ات را بچین» (15.6d): the sessions they may pick for their trainer to confirm; <c>null</c>
+/// while the trainer has not allowed it.
+/// </param>
 public sealed record MySessionsResponse(
     DateOnly Today,
     string? TrainerName,
     FixedScheduleResponse? Schedule,
     IReadOnlyList<PlaceResponse> Sessions,
-    IReadOnlyList<OpeningResponse> Openings)
+    IReadOnlyList<OpeningResponse> Openings,
+    SelfPickResponse? SelfPick)
 {
     internal static async Task<MySessionsResponse> ForAsync(
         IAppDbContext db, Guid memberId, DateOnly today, TimeOnly timeOfDay, CancellationToken cancellationToken)
     {
         var link = await db.TrainerLinks.AsNoTracking()
+            .Include(row => row.Periods)
             .SingleOrDefaultAsync(row => row.MemberId == memberId && row.EndedOn == null, cancellationToken);
         if (link is null)
         {
-            return new MySessionsResponse(today, TrainerName: null, Schedule: null, [], []);
+            return new MySessionsResponse(today, TrainerName: null, Schedule: null, [], [], SelfPick: null);
         }
 
         var trainerName = await db.Trainers.Where(trainer => trainer.Id == link.TrainerId).Select(trainer => trainer.FullName).SingleAsync(cancellationToken);
@@ -64,8 +70,9 @@ public sealed record MySessionsResponse(
             .ToList();
 
         List<OpeningResponse> openings = latest is null ? [] : OpeningsUntil(link, schedules.Max(schedule => schedule.EndsOn), timetable, trainerPlaces, today, timeOfDay);
+        var selfPick = await StudentPicks.ForMemberAsync(db, link, schedules, today, timeOfDay, cancellationToken);
 
-        return new MySessionsResponse(today, trainerName, latest is null ? null : FixedScheduleResponse.From(latest), sessions, openings);
+        return new MySessionsResponse(today, trainerName, latest is null ? null : FixedScheduleResponse.From(latest), sessions, openings, selfPick);
     }
 
     /// <summary>The last date a member of <paramref name="link"/> may move a session to: their schedules' last; <c>null</c> without one.</summary>

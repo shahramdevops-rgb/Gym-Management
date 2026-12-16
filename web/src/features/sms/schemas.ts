@@ -236,6 +236,10 @@ export const smsSettingsSchema = z
     renewalWelcome: z.object({
       enabled: z.boolean(),
     }),
+    /** The trainer's SMS when a student sends the sessions they picked (task 15.6d): only a switch. */
+    scheduleRequest: z.object({
+      enabled: z.boolean(),
+    }),
   })
   .superRefine((values, context) => {
     for (const kind of smsKinds) {
@@ -414,6 +418,7 @@ export function toFormValues(settings: SmsSettings): SmsSettingsValues {
     coachingPeriodEnding: kindValues(settings.coachingPeriodEnding),
     coachingWelcome: { enabled: settings.coachingWelcome.enabled },
     renewalWelcome: { enabled: settings.renewalWelcome.enabled },
+    scheduleRequest: { enabled: settings.scheduleRequest.enabled },
   };
 }
 
@@ -479,6 +484,7 @@ export function toInput(
     coachingPeriodEnding: kindInput(values.coachingPeriodEnding),
     coachingWelcome: { enabled: values.coachingWelcome.enabled },
     renewalWelcome: { enabled: values.renewalWelcome.enabled },
+    scheduleRequest: { enabled: values.scheduleRequest.enabled },
     version,
   };
 }

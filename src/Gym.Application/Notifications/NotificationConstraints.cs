@@ -76,8 +76,14 @@ public static class NotificationConstraints
     public const string OneRenewalWelcomePerMemberTrainerAndDay = "ix_notifications_one_renewal_welcome_per_member_trainer_day";
 
     /// <summary>
+    /// One <c>ScheduleRequest</c> per member, trainer and gym day (BUSINESS_RULES.md §15, task 15.6d):
+    /// a student who picks again that day reaches the trainer in the app only.
+    /// </summary>
+    public const string OneScheduleRequestPerMemberTrainerAndDay = "ix_notifications_one_schedule_request_per_member_trainer_day";
+
+    /// <summary>
     /// Only the SMS about a coaching request name a trainer, and they always do: the trainer's (task
-    /// 15.4c) and the member's two (task 15.7r).
+    /// 15.4c), the member's two (task 15.7r) and the trainer's about a student's pick (task 15.6d).
     /// </summary>
     public const string TrainerOnlyForCoachingRequests = "ck_notifications_trainer_only_for_coaching_requests";
 

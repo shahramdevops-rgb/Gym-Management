@@ -50,8 +50,8 @@ public static class SmsRecipientNames
         {
             var name = notification switch
             {
-                { Kind: NotificationKind.TrainerRequest, TrainerId: { } trainerId } => trainers.GetValueOrDefault(trainerId),
-                { Kind: not NotificationKind.TrainerRequest, MemberId: { } memberId } => members.GetValueOrDefault(memberId),
+                { Kind: NotificationKind.TrainerRequest or NotificationKind.ScheduleRequest, TrainerId: { } trainerId } => trainers.GetValueOrDefault(trainerId),
+                { Kind: not (NotificationKind.TrainerRequest or NotificationKind.ScheduleRequest), MemberId: { } memberId } => members.GetValueOrDefault(memberId),
                 _ => null,
             };
             if (name is not null)
@@ -64,5 +64,5 @@ public static class SmsRecipientNames
     }
 
     private static bool GoesToTheTrainer(Notification notification) =>
-        notification.Kind == NotificationKind.TrainerRequest && notification.TrainerId is not null;
+        notification.Kind is NotificationKind.TrainerRequest or NotificationKind.ScheduleRequest && notification.TrainerId is not null;
 }

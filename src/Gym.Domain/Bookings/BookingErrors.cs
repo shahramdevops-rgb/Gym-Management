@@ -104,4 +104,46 @@ public static class BookingErrors
     public static readonly Error LeaveNotWaiting = Error.Conflict(
         "Bookings.LeaveNotWaiting",
         "The leave request is no longer waiting for an answer.");
+
+    /// <summary>Only a student the trainer allowed picks their own sessions (15.6d).</summary>
+    public static readonly Error SelfPickNotAllowed = Error.Forbidden(
+        "Bookings.SelfPickNotAllowed",
+        "The trainer has not let this student pick their own sessions.");
+
+    /// <summary>At most as many weekly sessions as the trainer allowed this student (15.6d).</summary>
+    public static readonly Error SelfPickTooMany = Error.Validation(
+        "Bookings.SelfPickTooMany",
+        "More sessions a week were picked than the trainer allows.");
+
+    /// <summary>One session a day at most (15.6d, proposed by Claude and accepted, 1405/09/25).</summary>
+    public static readonly Error SelfPickOnePerDay = Error.Validation(
+        "Bookings.SelfPickOnePerDay",
+        "A student picks one session a day at most.");
+
+    /// <summary>A student picks only sessions of the trainer's weekly pattern, never a VIP one (15.6d).</summary>
+    public static readonly Error SelfPickNotOffered = Error.BusinessRule(
+        "Bookings.SelfPickNotOffered",
+        "That session is not one a student may pick: not in the trainer's weekly pattern, or VIP.");
+
+    /// <summary>
+    /// A coaching that is over (or never had a period) takes no picked program until it is renewed
+    /// (15.6d): the student cannot send one and the trainer cannot confirm one.
+    /// </summary>
+    public static readonly Error PeriodOver = Error.BusinessRule(
+        "Bookings.PeriodOver",
+        "The coaching period is over: no program is picked or confirmed until it is renewed.");
+
+    public static readonly Error NoScheduleRequest = Error.Conflict(
+        "Bookings.NoScheduleRequest",
+        "The member has no picked program waiting for the trainer.");
+
+    /// <summary>No pick of the trainer's students has that id, or its member was deactivated at the desk since sending it.</summary>
+    public static readonly Error ScheduleRequestNotFound = Error.NotFound(
+        "Bookings.ScheduleRequestNotFound",
+        "The trainer has no picked program with that id.");
+
+    /// <summary>Answered, taken back, replaced, or closed meanwhile.</summary>
+    public static readonly Error ScheduleRequestNotWaiting = Error.Conflict(
+        "Bookings.ScheduleRequestNotWaiting",
+        "The picked program is no longer waiting for the trainer.");
 }

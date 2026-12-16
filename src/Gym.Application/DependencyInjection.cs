@@ -23,9 +23,12 @@ using Gym.Application.Auth.GetCurrentUser;
 using Gym.Application.Auth.Login;
 using Gym.Application.Auth.Logout;
 using Gym.Application.Auth.Refresh;
+using Gym.Application.Bookings.AcceptScheduleRequest;
 using Gym.Application.Bookings.AnswerLeaveRequest;
 using Gym.Application.Bookings.CancelMyLeave;
+using Gym.Application.Bookings.CancelMyScheduleRequest;
 using Gym.Application.Bookings.CheckStudentSchedule;
+using Gym.Application.Bookings.DeclineScheduleRequest;
 using Gym.Application.Bookings.EndStudentSchedule;
 using Gym.Application.Bookings.GetLeaveRequests;
 using Gym.Application.Bookings.GetMyAttendance;
@@ -38,8 +41,10 @@ using Gym.Application.Bookings.GetTrainerDay;
 using Gym.Application.Bookings.LeaveMySession;
 using Gym.Application.Bookings.MoveMySession;
 using Gym.Application.Bookings.RemoveSessionStudent;
+using Gym.Application.Bookings.RequestMySchedule;
 using Gym.Application.Bookings.ReturnToMySession;
 using Gym.Application.Bookings.SeeMyCancellations;
+using Gym.Application.Bookings.SetSelfPick;
 using Gym.Application.Bookings.SetStudentSchedule;
 using Gym.Application.Cafe.CancelCafeOrder;
 using Gym.Application.Cafe.CreateCafeOrder;
@@ -133,6 +138,7 @@ using Gym.Application.Notifications.SendWelcome;
 using Gym.Application.Notifications.SendSessionCancelledSms;
 using Gym.Application.Notifications.SendTrainerRequestSms;
 using Gym.Application.Notifications.SendCoachingWelcome;
+using Gym.Application.Notifications.SendScheduleRequestSms;
 using Gym.Application.Notifications.SendWelcomeBack;
 using Gym.Application.Notifications.SendDailySms;
 using Gym.Application.Notifications.UpdateSmsSettings;
@@ -336,6 +342,13 @@ public static class DependencyInjection
         services.AddScoped<ReturnToMySessionHandler>();
         services.AddScoped<MoveMySessionHandler>();
 
+        // The student picks their own sessions, the trainer confirms (BUSINESS_RULES.md §15, task 15.6d).
+        services.AddScoped<SetSelfPickHandler>();
+        services.AddScoped<RequestMyScheduleHandler>();
+        services.AddScoped<CancelMyScheduleRequestHandler>();
+        services.AddScoped<AcceptScheduleRequestHandler>();
+        services.AddScoped<DeclineScheduleRequestHandler>();
+
         // A cancelled session told to its students (BUSINESS_RULES.md §15, task 15.6c).
         services.AddScoped<GetMyCancellationsHandler>();
         services.AddScoped<SeeMyCancellationsHandler>();
@@ -501,6 +514,8 @@ public static class DependencyInjection
         services.AddScoped<SendSessionCancelledSmsHandler>();
         services.AddScoped<CoachingWelcomeSms>();
         services.AddScoped<SendCoachingWelcomeHandler>();
+        services.AddScoped<ScheduleRequestSms>();
+        services.AddScoped<SendScheduleRequestSmsHandler>();
         services.AddScoped<CheckSmsDeliveryHandler>();
         services.AddScoped<GetSmsCreditHandler>();
         services.AddScoped<GetSmsSamplesHandler>();

@@ -87,6 +87,63 @@ public sealed class TrainerLinkTests
         Should.Throw<InvalidOperationException>(() => link.MarkEndSeen(DateTimeOffset.UnixEpoch));
     }
 
+    // ---- The student picks their sessions (15.6d) ----
+
+    [Theory]
+    [InlineData(TrainerLink.MinSelfPickPerWeek)]
+    [InlineData(3)]
+    [InlineData(TrainerLink.MaxSelfPickPerWeek)]
+    public void AllowSelfPick_InRange_KeepsTheNumber(int perWeek)
+    {
+        var link = Open();
+
+        link.AllowSelfPick(perWeek).IsSuccess.ShouldBeTrue();
+
+        link.SelfPickPerWeek.ShouldBe(perWeek);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void AllowSelfPick_OutOfRange_FailsAndKeepsTheOld(int perWeek)
+    {
+        var link = Open();
+        link.AllowSelfPick(2).IsSuccess.ShouldBeTrue();
+
+        link.AllowSelfPick(perWeek).Error.ShouldBe(CoachingErrors.SelfPickPerWeekOutOfRange);
+
+        link.SelfPickPerWeek.ShouldBe(2);
+    }
+
+    [Fact]
+    public void AllowSelfPick_LinkWithoutPeriod_FailsWithSelfPickNeedsPeriod()
+    {
+        var link = (TrainerLink)Activator.CreateInstance(typeof(TrainerLink), nonPublic: true)!;
+
+        link.AllowSelfPick(3).Error.ShouldBe(CoachingErrors.SelfPickNeedsPeriod);
+        link.SelfPickPerWeek.ShouldBeNull();
+    }
+
+    [Fact]
+    public void AllowSelfPick_EndedLink_FailsWithLinkAlreadyEnded()
+    {
+        var link = Open();
+        link.End(StartedOn.AddDays(3), TrainerLinkEndReason.ByTrainer).IsSuccess.ShouldBeTrue();
+
+        link.AllowSelfPick(3).Error.ShouldBe(CoachingErrors.LinkAlreadyEnded);
+    }
+
+    [Fact]
+    public void StopSelfPick_Allowed_TakesItBack()
+    {
+        var link = Open();
+        link.AllowSelfPick(3).IsSuccess.ShouldBeTrue();
+
+        link.StopSelfPick();
+
+        link.SelfPickPerWeek.ShouldBeNull();
+    }
+
     private static TrainerLink Open() =>
         TrainerRequest.Create(Guid.CreateVersion7(), Guid.CreateVersion7(), StartedOn, madeToday: 0).Value.Accept(StartedOn).Value;
 }

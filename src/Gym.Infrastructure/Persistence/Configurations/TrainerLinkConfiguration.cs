@@ -25,6 +25,11 @@ public sealed class TrainerLinkConfiguration : IEntityTypeConfiguration<TrainerL
 
             // Only an end can be seen (task 15.4d).
             table.HasCheckConstraint("ck_trainer_links_end_seen_at_with_ended_on", "end_seen_at IS NULL OR ended_on IS NOT NULL");
+
+            // «برنامه‌چینی شاگرد» (task 15.6d): one to seven sessions a week, or not allowed.
+            table.HasCheckConstraint(
+                "ck_trainer_links_self_pick_per_week",
+                $"self_pick_per_week IS NULL OR self_pick_per_week BETWEEN {TrainerLink.MinSelfPickPerWeek} AND {TrainerLink.MaxSelfPickPerWeek}");
         });
 
         builder.Property(link => link.EndReason).HasConversion<string>().HasMaxLength(20);

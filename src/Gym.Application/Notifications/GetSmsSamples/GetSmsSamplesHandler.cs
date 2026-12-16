@@ -60,7 +60,8 @@ public sealed class GetSmsSamplesHandler(IGymCalendar calendar)
             CoachingPeriodEnding: Sample(SmsText.ForCoachingPeriodEnding(
                 SampleMemberName, SamplePeriodTrainerName, SmsSettings.DefaultCoachingPeriodEndingDays)),
             CoachingWelcome: Sample(SmsText.ForCoachingWelcome(SampleMemberName, SampleTrainerName)),
-            RenewalWelcome: Sample(SmsText.ForRenewalWelcome(SampleMemberName, SamplePeriodTrainerName)));
+            RenewalWelcome: Sample(SmsText.ForRenewalWelcome(SampleMemberName, SamplePeriodTrainerName)),
+            ScheduleRequest: Sample(SmsText.ForScheduleRequest(SampleTrainerName, SampleMemberName)));
     }
 
     private static SmsSample Sample(string text) => new(text, SmsParts.Count(text));

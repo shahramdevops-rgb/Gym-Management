@@ -14,4 +14,7 @@ public static class CoachingConstraints
 
     /// <summary>A link has one renewal request waiting at most (15.7o).</summary>
     public const string OnePendingRenewal = "ux_renewal_requests_one_pending_per_link";
+
+    /// <summary>A link has one program the student picked waiting for the trainer at most (15.6d).</summary>
+    public const string OneWaitingSchedulePick = "ux_schedule_requests_one_waiting_per_link";
 }

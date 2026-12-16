@@ -51,6 +51,8 @@ function student(periodEndsOn: string | null, schedule: unknown = null) {
     periodEndsOn,
     schedule,
     sessions: [],
+    selfPickPerWeek: null,
+    scheduleRequest: null,
   };
 }
 

@@ -177,7 +177,7 @@ public sealed class SmsRunScheduleTests(DatabaseFixture fixture) : DatabaseTestB
             debtReminderMinAmount: null,
             absence: SmsKindSettings.Off,
             broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
-            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false).IsSuccess.ShouldBeTrue();
+            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false, scheduleRequestEnabled: false).IsSuccess.ShouldBeTrue();
 
         return settings;
     }

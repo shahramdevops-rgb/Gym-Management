@@ -67,6 +67,9 @@ internal sealed class RecordingWelcomeBackScheduler : RecordingSmsJobScheduler, 
 /// <summary>The trainer's SMS asked for (task 15.4c): <c>SubscriptionId</c> is then the request.</summary>
 internal sealed class RecordingTrainerRequestSmsScheduler : RecordingSmsJobScheduler, ITrainerRequestSmsScheduler;
 
+/// <summary>The trainer's SMS about a student's picked program (task 15.6d): <c>SubscriptionId</c> is then the pick.</summary>
+internal sealed class RecordingScheduleRequestSmsScheduler : RecordingSmsJobScheduler, IScheduleRequestSmsScheduler;
+
 /// <summary>
 /// The cancelled session's SMS asked for (task 15.6c), named by the trainer's save and the student, as
 /// the others are by one id.

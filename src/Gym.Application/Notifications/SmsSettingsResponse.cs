@@ -24,6 +24,7 @@ public sealed record SmsSettingsResponse(
     SmsKindSettings CoachingPeriodEnding,
     CoachingWelcomeSettingsResponse CoachingWelcome,
     CoachingWelcomeSettingsResponse RenewalWelcome,
+    TrainerRequestSettingsResponse ScheduleRequest,
     uint Version)
 {
     public static SmsSettingsResponse From(SmsSettings settings)
@@ -53,6 +54,7 @@ public sealed record SmsSettingsResponse(
             settings.For(NotificationKind.CoachingPeriodEnding),
             new CoachingWelcomeSettingsResponse(settings.CoachingWelcomeEnabled, SmsSettings.MorningSendTime),
             new CoachingWelcomeSettingsResponse(settings.RenewalWelcomeEnabled, SmsSettings.MorningSendTime),
+            new TrainerRequestSettingsResponse(settings.ScheduleRequestEnabled, SmsSettings.MorningSendTime),
             settings.Version);
     }
 }

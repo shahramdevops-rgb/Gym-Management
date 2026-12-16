@@ -4,9 +4,12 @@ using Gym.Api.Authorization;
 using Gym.Api.Common;
 using Gym.Api.Filters;
 using Gym.Application.Bookings;
+using Gym.Application.Bookings.AcceptScheduleRequest;
 using Gym.Application.Bookings.AnswerLeaveRequest;
 using Gym.Application.Bookings.CancelMyLeave;
+using Gym.Application.Bookings.CancelMyScheduleRequest;
 using Gym.Application.Bookings.CheckStudentSchedule;
+using Gym.Application.Bookings.DeclineScheduleRequest;
 using Gym.Application.Bookings.EndStudentSchedule;
 using Gym.Application.Bookings.GetLeaveRequests;
 using Gym.Application.Bookings.GetMyAttendance;
@@ -19,9 +22,12 @@ using Gym.Application.Bookings.GetTrainerDay;
 using Gym.Application.Bookings.LeaveMySession;
 using Gym.Application.Bookings.MoveMySession;
 using Gym.Application.Bookings.RemoveSessionStudent;
+using Gym.Application.Bookings.RequestMySchedule;
 using Gym.Application.Bookings.ReturnToMySession;
 using Gym.Application.Bookings.SeeMyCancellations;
+using Gym.Application.Bookings.SetSelfPick;
 using Gym.Application.Bookings.SetStudentSchedule;
+using Gym.Application.Coaching;
 
 namespace Gym.Api.Endpoints;
 
@@ -70,6 +76,14 @@ public static class SiteBookingEndpoints
                 (await handler.Handle(SiteUser.AccountId(user), memberId, ct)).ToHttpResult())
             .WithName("EndStudentSchedule")
             .Produces<StudentScheduleResponse>();
+
+        // «برنامه‌چینی شاگرد» (15.6d): the student may pick up to this many sessions a week; null takes it back.
+        schedule.MapPut("/self-pick", async (Guid memberId, ClaimsPrincipal user, SetSelfPickCommand command, SetSelfPickHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), memberId, command, ct)).ToHttpResult())
+            .WithName("SetSelfPick")
+            .Produces<StudentScheduleResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         var roster = app.MapGroup($"{SitePaths.Root}/timetable/days/{{date}}/students")
             .WithTags("Site bookings")
@@ -135,6 +149,20 @@ public static class SiteBookingEndpoints
             .Produces<LeaveRequestsResponse>()
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // A program a student picked (15.6d), in «درخواست‌ها»: «تأیید» saves it as the trainer's own
+        // save would, or names the dates that filled meanwhile and keeps nothing; «رد» asks nothing.
+        attendance.MapPost("/schedule-requests/{id:guid}/accept", async (Guid id, ClaimsPrincipal user, AcceptScheduleRequestHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), id, ct)).ToHttpResult())
+            .WithName("AcceptScheduleRequest")
+            .Produces<ScheduleCheckResponse>()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        attendance.MapPost("/schedule-requests/{id:guid}/decline", async (Guid id, ClaimsPrincipal user, DeclineScheduleRequestHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), id, ct)).ToHttpResult())
+            .WithName("DeclineScheduleRequest")
+            .Produces<StudentsResponse>()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         var mine = app.MapGroup($"{SitePaths.Root}/me/sessions")
             .WithTags("Site bookings")
             .RequireAuthorization(Policies.SiteMember)
@@ -172,6 +200,21 @@ public static class SiteBookingEndpoints
             .WithName("MoveMySession")
             .Produces<MySessionsResponse>()
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        // «برنامه‌ات را بچین» (15.6d): the weekly sessions the student picked, for the trainer to confirm.
+        mine.MapPost("/schedule-request", async (ClaimsPrincipal user, RequestMyScheduleCommand command, RequestMyScheduleHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), command, ct)).ToHttpResult())
+            .AddEndpointFilter<ValidationFilter<RequestMyScheduleCommand>>()
+            .WithName("RequestMySchedule")
+            .Produces<MySessionsResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        mine.MapPost("/schedule-request/cancel", async (ClaimsPrincipal user, CancelMyScheduleRequestHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), ct)).ToHttpResult())
+            .WithName("CancelMyScheduleRequest")
+            .Produces<MySessionsResponse>()
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         // «حضور من» (BUSINESS_RULES.md §15 The member's own attendance, 15.7j): read only.
         app.MapGet($"{SitePaths.Root}/me/attendance", async (DateOnly from, DateOnly to, ClaimsPrincipal user, GetMyAttendanceHandler handler, CancellationToken ct) =>

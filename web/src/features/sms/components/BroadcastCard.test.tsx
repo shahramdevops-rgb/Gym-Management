@@ -50,6 +50,7 @@ const settingsOn: SmsSettings = {
   coachingPeriodEnding: { enabled: false, threshold: 7, sendTime: null },
   coachingWelcome: { enabled: false, morningSendTime: "10:00:00" },
   renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
+  scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
   version: 7,
 };
 

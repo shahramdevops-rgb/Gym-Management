@@ -47,6 +47,8 @@
     "SessionBooking": "سانس جابه‌جاشدهٔ شاگرد",
     "SessionCancellation": "سانس لغوشدهٔ شاگرد",
     "LeaveRequest": "درخواست مرخصی شاگرد",
+    "ScheduleRequest": "برنامهٔ چیدهٔ شاگرد",
+    "ScheduleRequestSlot": "سانس برنامهٔ چیدهٔ شاگرد",
     "SessionNote": "یادداشت سانس یک روز",
     "ShopSettings": "راه‌های تماس فروشگاه",
     "ShopCategory": "دستهٔ فروشگاه",
@@ -232,6 +234,7 @@
     "CoachingPeriodEndingSendTime": { "label": "پایان دورهٔ مربی‌گری: ساعت ارسال" },
     "CoachingWelcomeEnabled": { "label": "ثبت انتخاب مربی: روشن" },
     "RenewalWelcomeEnabled": { "label": "ثبت درخواست تمدید: روشن" },
+    "ScheduleRequestEnabled": { "label": "برنامه‌چینی شاگرد: روشن" },
 
     "Audience": { "label": "گیرندگان", "format": "broadcastAudience" },
     "StopReason": { "label": "دلیل توقف", "format": "broadcastStopReason" },
@@ -282,7 +285,8 @@
     "TrainerLink": {
       "StartedOn": { "label": "شروع" },
       "EndedOn": { "label": "پایان" },
-      "EndSeenAt": { "label": "زمان دیدن پایان" }
+      "EndSeenAt": { "label": "زمان دیدن پایان" },
+      "SelfPickPerWeek": { "label": "برنامه‌چینی شاگرد: حداکثر سانس در هفته" }
     },
     "CoachingPeriod": {
       "LinkId": { "label": "مربی عضو", "format": "reference" },
@@ -345,6 +349,18 @@
       "Start": { "label": "شروع" },
       "End": { "label": "پایان" },
       "Status": { "label": "وضعیت", "format": "leaveRequestStatus" }
+    },
+    "ScheduleRequest": {
+      "LinkId": { "label": "مربی عضو", "format": "reference" },
+      "RequestedOn": { "label": "روز فرستادن" },
+      "Status": { "label": "وضعیت", "format": "scheduleRequestStatus" },
+      "AnsweredOn": { "label": "روز پاسخ مربی" }
+    },
+    "ScheduleRequestSlot": {
+      "RequestId": { "label": "برنامهٔ چیده", "format": "reference" },
+      "Day": { "label": "روز هفته", "format": "dayOfWeek" },
+      "Start": { "label": "شروع" },
+      "End": { "label": "پایان" }
     },
     "SessionCancellation": {
       "ChangeId": { "label": "ذخیرهٔ برنامهٔ مربی", "format": "reference" },

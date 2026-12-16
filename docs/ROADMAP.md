@@ -4993,13 +4993,52 @@ through magenta (about 335 at 60%). A cardio door turned greenish the same way.
         from 07:00 to 22:00 on the quarter hour (`Timetable.OutsideHours`, `MinuteStep` 15), the
         hour boxes 07 to 22 and the minutes 00/15/30/45. Migration `LimitSessionHours` changes the
         time checks of the six session tables (none on the server yet)
-  - [ ] **15.6d** *queued* (the developer, 1405/08/09; **wanted later**, 1405/08/19): the member
-        picks their own sessions from the trainer's times (e.g. three days a week for eight weeks),
-        and the trainer can still place them too: both can. Confirming by the trainer, as a
-        request like 15.4's, is to decide at its plan. With it, a short video for students: how
-        to find and pick sessions (asked 1405/08/19; a screen recording, opened from the app)
-    - **Answered by the developer on 1405/09/25 (2026-12-16)**, to be written into §15 at its
-      plan, in its own session:
+  - [ ] **15.6d, the student picks their sessions, the trainer confirms** (the developer,
+        1405/08/09; **wanted later**, 1405/08/19; plan approved and built 1405/09/25, 2026-12-16,
+        on `task/15.6d-member-picks-sessions` from 15.7r's `8bc8c38`). BUSINESS_RULES.md §15
+        *The student picks their sessions*, §10 *SMS settings*, `docs/sms-texts.md`
+    - **The permission**: `TrainerLink.SelfPickPerWeek` (1–7, `AllowSelfPick` needs a period,
+      `StopSelfPick`); `PUT /api/site/coaching/students/{memberId}/schedule/self-pick`
+      (`SetSelfPickHandler`; `null` takes it back and closes the pick waiting). The card
+      «برنامه‌چینی شاگرد» on «برنامهٔ ثابت» (`StudentSelfPickCard`), 3 to start with
+    - **The pick**: `ScheduleRequest` + `ScheduleRequestSlot` (Domain, Bookings), eight statuses
+      (Waiting, Accepted, Declined, Cancelled, Replaced, Superseded, PermissionStopped,
+      LinkEnded). `BookingRules.CheckSelfPick` (count, one a day), `SelfPickChoices` (the
+      latest pattern's non-VIP sessions, «پر» when a date is full of others), `SelfPickEndsOn`,
+      `PeriodRuns`. `POST /api/site/me/sessions/schedule-request` (and `/cancel`);
+      `MySessionsResponse.SelfPick` feeds the grid (`SelfPickCard`, a real table, rows the times,
+      columns the days with a session) and the home's line
+    - **The answer**: `POST /api/site/coaching/schedule-requests/{id}/accept` saves through
+      `FixedScheduleChange` (from now to the period's last day; full dates → nothing saved,
+      `ScheduleCheckResponse.Full`), `/decline`. Listed in «درخواست‌ها»
+      (`StudentsResponse.ScheduleRequests`, counted) and on «برنامهٔ ثابت»
+      (`StudentScheduleResponse.ScheduleRequest`), both through `ScheduleRequestAnswer`. Closed by
+      the trainer's own save (Superseded), the permission taken back, and every link end
+      (`ScheduleRequests.CloseForEndedLinksAsync` beside the renewals')
+    - **The SMS** `ScheduleRequest` to the trainer: «برنامه‌چینی شاگرد» under «اپ باشگاه», off at
+      first, «جدید» until `scheduleRequestNewUntil` (set to the release night plus 8 days when
+      releasing); `ScheduleRequestSms` after the commit, `ScheduleRequestSmsJob` /
+      `SendScheduleRequestSmsHandler` at once or 10:00 after 22:00, only while the pick waits; one
+      per member, trainer and day (partial unique index)
+    - **Errors**: `Bookings.SelfPickNotAllowed`, `SelfPickTooMany`, `SelfPickOnePerDay`,
+      `SelfPickNotOffered`, `PeriodOver`, `NoScheduleRequest`, `ScheduleRequestNotFound`,
+      `ScheduleRequestNotWaiting`; `Coaching.SelfPickPerWeekOutOfRange`, `SelfPickNeedsPeriod`
+    - **Migration** `AddScheduleRequests`: `trainer_links.self_pick_per_week` (null, 1–7 check),
+      `sms_settings.schedule_request_enabled` (false), the tables `schedule_requests` (one waiting
+      per link, partial unique) and `schedule_request_slots`, the notifications' kind, event and
+      trainer checks widened. Additive: every server row passes as it is
+    - **Tests**: domain (`ScheduleRequestTests`, the rules, `TrainerLink.AllowSelfPick`, the text,
+      `Notification.ForScheduleRequest`); integration (`ScheduleRequestTests` 30,
+      `ScheduleRequestSmsTests` 8, the settings and samples); Vitest (`SelfPick.test.tsx` 15, the
+      SMS card). Filtered runs green: domain 1586, integration 981 (Coaching, Bookings,
+      Notifications, Timetables, Architecture, Persistence, Admin, Audit, the error catalog),
+      Vitest 472 (site, SMS, audit); lint, format and `tsc -b` clean. A new e2e,
+      `siteSelfPick.spec.ts` (two phones at 390 px: allow, pick, confirm, the program on both
+      sides), green alone on the production stack; its screenshots walked, which moved the home's
+      «چیدن برنامه» to a primary button and gave «برنامهٔ ثابت» its own empty text. The full run,
+      review and the whole `npm run e2e` with the batch after 15.7t
+    - **No students' video for now**: only if the grid confuses them
+    - **Answered by the developer on 1405/09/25 (2026-12-16)**, before the plan:
       - **Only the students the trainer allows** (one by one) define their own sessions; **never
         VIP** (15.6e), not at all
       - **One fixed weekly program for the whole coaching period**, picked once, not week by week.

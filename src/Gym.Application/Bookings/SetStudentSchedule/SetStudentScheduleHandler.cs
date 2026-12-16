@@ -42,6 +42,10 @@ public sealed class SetStudentScheduleHandler(IAppDbContext db, IGymCalendar cal
             return Result.Failure<StudentScheduleResponse>(BookingErrors.SessionFull);
         }
 
+        // The trainer placed the student themselves: a program the student picked and sent is
+        // closed (15.6d), so it cannot be confirmed over this one later.
+        await ScheduleRequests.CloseWaitingAsync(db, applied.Value.Link.Id, ScheduleRequestStatus.Superseded, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return await StudentScheduleResponse.ForAsync(db, applied.Value.Link, today, timeOfDay, cancellationToken);

@@ -40,7 +40,14 @@ const openings = [
 ];
 
 function mine(list = sessions) {
-  return { today, trainerName: trainer.fullName, schedule, sessions: list, openings };
+  return {
+    today,
+    trainerName: trainer.fullName,
+    schedule,
+    sessions: list,
+    openings,
+    selfPick: null,
+  };
 }
 
 async function bodyOf(request: Request) {

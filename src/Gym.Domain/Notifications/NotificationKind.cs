@@ -62,4 +62,10 @@ public enum NotificationKind
     /// <see cref="CoachingWelcome"/> for a «درخواست تمدید».
     /// </summary>
     RenewalWelcome,
+
+    /// <summary>
+    /// To a trainer: a student picked their own sessions on the site and waits for the trainer to
+    /// confirm them (task 15.6d), sent at once, at most one a day per member and trainer.
+    /// </summary>
+    ScheduleRequest,
 }

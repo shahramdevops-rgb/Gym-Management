@@ -12,7 +12,8 @@ public sealed record SmsSample(string Text, int Parts);
 /// SMS (task 15.4c) names a sample trainer and member; the cancelled session's (task 15.6c) has its
 /// two texts, one session and several. The coaching period's (task 15.7n) has 7 days left, the
 /// number the settings start at. The member's two after a coaching request (task 15.7r) name the
-/// sample member and a sample trainer.
+/// sample member and a sample trainer; the trainer's about a student's pick (task 15.6d) as the
+/// trainer's SMS.
 /// </summary>
 public sealed record SmsSamplesResponse(
     SmsSample SubscriptionExpiring,
@@ -29,4 +30,5 @@ public sealed record SmsSamplesResponse(
     IReadOnlyList<SmsSample> SessionCancelled,
     SmsSample CoachingPeriodEnding,
     SmsSample CoachingWelcome,
-    SmsSample RenewalWelcome);
+    SmsSample RenewalWelcome,
+    SmsSample ScheduleRequest);

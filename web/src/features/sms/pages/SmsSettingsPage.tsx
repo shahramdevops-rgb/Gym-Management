@@ -96,6 +96,12 @@ const periodEndingNewUntil = "2026-11-28";
  */
 const coachingWelcomeNewUntil = "2026-12-25";
 
+/**
+ * «جدید» on the trainer's SMS when a student sends the sessions they picked (task 15.6d): a week
+ * from the release, set to the release night + 8 days when it goes out, as above.
+ */
+const scheduleRequestNewUntil = "2026-12-25";
+
 /** Each kind's words on the page (BUSINESS_RULES.md §10 *The four kinds*; the texts in docs/sms-texts.md). */
 const kindText: Record<SmsKind, KindText> = {
   subscriptionExpiring: {
@@ -355,6 +361,10 @@ function SmsSettingsForm({ current, notice, onNotice, onStale, stale }: SmsSetti
         <TrainerRequestFieldset
           form={form}
           morningSendTime={current.trainerRequest.morningSendTime}
+        />
+        <ScheduleRequestFieldset
+          form={form}
+          morningSendTime={current.scheduleRequest.morningSendTime}
         />
         <SessionCancelledFieldset
           form={form}
@@ -879,6 +889,25 @@ function TrainerRequestFieldset({ form, morningSendTime }: TrainerRequestFieldse
       description={`وقتی عضوی در اپ باشگاه مربی را انتخاب می‌کند، به خود مربی. همان لحظه فرستاده می‌شود؛ درخواستی که بعد از ساعت ۲۲ ثبت شود، صبح روز بعد ساعت ${morning}، اگر هنوز در انتظار پاسخ باشد. برای هر عضو و هر مربی روزی یک پیامک؛ درخواست‌های بعدی همان روز فقط در اپ دیده می‌شوند.`}
       preview={<SamplePreview kind="trainerRequest" />}
       toggle={<OnSwitch {...form.register("trainerRequest.enabled")} />}
+    />
+  );
+}
+
+/**
+ * The trainer's SMS when a student they let pick their sessions sends the pick (BUSINESS_RULES.md
+ * §15 *The student picks their sessions*, task 15.6d): only a switch. It goes to the trainer's own
+ * number, as «انتخاب مربی» does.
+ */
+function ScheduleRequestFieldset({ form, morningSendTime }: TrainerRequestFieldsetProps) {
+  const morning = toPersianDigits(morningSendTime.slice(0, 5));
+
+  return (
+    <KindCard
+      title="برنامه‌چینی شاگرد"
+      badge={<NewBadge until={scheduleRequestNewUntil} />}
+      description={`وقتی شاگردی که مربی اجازهٔ چیدن برنامه به او داده، سانس‌هایش را در اپ باشگاه می‌چیند و برای تأیید می‌فرستد، به خود مربی. همان لحظه فرستاده می‌شود؛ برنامه‌ای که بعد از ساعت ۲۲ فرستاده شود، صبح روز بعد ساعت ${morning}، اگر هنوز در انتظار تأیید باشد. برای هر شاگرد و هر مربی روزی یک پیامک.`}
+      preview={<SamplePreview kind="scheduleRequest" />}
+      toggle={<OnSwitch {...form.register("scheduleRequest.enabled")} />}
     />
   );
 }

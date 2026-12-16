@@ -1,3 +1,4 @@
+using Gym.Application.Bookings;
 using Gym.Application.Common;
 using Gym.Domain.Coaching;
 
@@ -26,6 +27,7 @@ public static class TrainerStudents
         }
 
         await RenewalRequests.CloseForEndedLinksAsync(db, links.Select(link => link.Id).ToList(), cancellationToken);
+        await ScheduleRequests.CloseForEndedLinksAsync(db, links.Select(link => link.Id).ToList(), cancellationToken);
 
         var waiting = await db.TrainerRequests
             .Where(request => request.TrainerId == trainerId && request.Status == TrainerRequestStatus.Pending)

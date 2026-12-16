@@ -126,6 +126,8 @@ public interface IAppDbContext
 
     DbSet<LeaveRequest> LeaveRequests { get; }
 
+    DbSet<ScheduleRequest> ScheduleRequests { get; }
+
     DbSet<SessionCancellation> SessionCancellations { get; }
 
     /// <summary>

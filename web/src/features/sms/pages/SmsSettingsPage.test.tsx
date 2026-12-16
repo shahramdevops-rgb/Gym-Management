@@ -47,6 +47,7 @@ const empty: SmsSettings = {
   coachingPeriodEnding: { enabled: false, threshold: 7, sendTime: null },
   coachingWelcome: { enabled: false, morningSendTime: "10:00:00" },
   renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
+  scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
   version: 1,
 };
 
@@ -81,6 +82,7 @@ const filled: SmsSettings = {
   coachingPeriodEnding: { enabled: false, threshold: 7, sendTime: null },
   coachingWelcome: { enabled: false, morningSendTime: "10:00:00" },
   renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
+  scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
   version: 5,
 };
 
@@ -134,6 +136,10 @@ const samples: SmsSamples = {
   renewalWelcome: sample(
     "علی عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی علی شریفی‌پور ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.\nباشگاه پاسارگاد\nلغو11",
     3,
+  ),
+  scheduleRequest: sample(
+    "مهدی عزیز، سید علی رضایی برنامهٔ سانس‌هایش را در اپ باشگاه چید و منتظر تأیید شماست.\nلغو11",
+    2,
   ),
 };
 
@@ -470,6 +476,7 @@ describe("SmsSettingsPage", () => {
       coachingPeriodEnding: { enabled: false, threshold: 7, sendTime: null },
       coachingWelcome: { enabled: false },
       renewalWelcome: { enabled: false },
+      scheduleRequest: { enabled: false },
       version: empty.version,
     });
   });
@@ -874,6 +881,31 @@ describe("SmsSettingsPage", () => {
     const body = await api.requestsTo("PUT", "/api/sms/settings")[0]!.clone().json();
     expect(body.coachingWelcome).toEqual({ enabled: true });
     expect(body.renewalWelcome).toEqual({ enabled: true });
+  });
+
+  it("SmsSettingsPage_ScheduleRequest_IsANewSwitchWithItsText", async () => {
+    const api = ownerWith(empty, {
+      "PUT /api/sms/settings": () => json(200, { ...filled, version: 2 }),
+    });
+    renderApp("/sms-settings", { session: session() });
+
+    const card = await screen.findByRole("group", { name: "برنامه‌چینی شاگرد" });
+    expect(switchOf("برنامه‌چینی شاگرد")).not.toBeChecked();
+    expect(within(card).queryAllByRole("textbox")).toHaveLength(0);
+    expect(within(card).getByText(/سانس‌هایش را در اپ باشگاه می‌چیند/)).toBeInTheDocument();
+    expect(within(card).getByText(/صبح روز بعد ساعت ۱۰:۰۰/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(previewOf("برنامه‌چینی شاگرد")).toHaveTextContent(
+        "سید علی رضایی برنامهٔ سانس‌هایش را در اپ باشگاه چید",
+      ),
+    );
+
+    fireEvent.click(switchOf("برنامه‌چینی شاگرد"));
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+
+    expect(await screen.findByText("تغییرها ثبت شد.")).toBeInTheDocument();
+    const body = await api.requestsTo("PUT", "/api/sms/settings")[0]!.clone().json();
+    expect(body.scheduleRequest).toEqual({ enabled: true });
   });
 
   it("SmsSettingsPage_SessionCancelled_IsOnlyASwitchWithItsTwoTexts", async () => {

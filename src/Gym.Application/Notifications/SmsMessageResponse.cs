@@ -53,7 +53,7 @@ public sealed record SmsMessageResponse(
             notification.Kind,
             notification.Status,
             notification.Recipient,
-            notification.Kind == NotificationKind.TrainerRequest ? null : notification.MemberId,
+            notification.Kind is NotificationKind.TrainerRequest or NotificationKind.ScheduleRequest ? null : notification.MemberId,
             memberName,
             notification.PayableId,
             notification.BroadcastId,

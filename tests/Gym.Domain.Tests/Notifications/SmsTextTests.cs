@@ -484,6 +484,27 @@ public sealed class SmsTextTests
         SmsParts.Count(SmsText.ForTrainerRequest(LongName, LongName)).ShouldBeLessThanOrEqualTo(2);
     }
 
+    // ---- The trainer's SMS when a student sends their pick (task 15.6d) ----
+
+    [Fact]
+    public void ForScheduleRequest_NamesTheTrainerByFirstNameAndTheStudentInFull()
+    {
+        SmsText.ForScheduleRequest("مهدی نوری", "لیلا کاظمی")
+            .ShouldBe("مهدی عزیز، لیلا کاظمی برنامهٔ سانس‌هایش را در اپ باشگاه چید و منتظر تأیید شماست." + OptOutLine);
+    }
+
+    [Fact]
+    public void ForScheduleRequest_LongStudentName_KeepsItsFirstFourWords()
+    {
+        SmsText.ForScheduleRequest("مهدی نوری", LongName).ShouldContain("، سید محمد حسین علی برنامهٔ");
+    }
+
+    [Fact]
+    public void ForScheduleRequest_LongestNames_StayTwoParts()
+    {
+        SmsParts.Count(SmsText.ForScheduleRequest(LongName, LongName)).ShouldBeLessThanOrEqualTo(2);
+    }
+
     // ---- The cancelled session's SMS (task 15.6c) ----
 
     /// <summary>A Saturday: 1405/08/16.</summary>

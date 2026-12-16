@@ -323,6 +323,15 @@ public static class SmsText
         WithOptOut($"{FirstName(trainerFullName)} عزیز، {Fit(memberFullName, MaxMemberNameWords)} شما را به‌عنوان مربی خود در باشگاه پاسارگاد انتخاب کرده است.");
 
     /// <summary>
+    /// To the trainer whose student picked their own sessions on the site (task 15.6d, BUSINESS_RULES.md
+    /// §15 <i>The student picks their sessions</i>): as <see cref="ForTrainerRequest"/>, the trainer by
+    /// first name and the student by full name; written by Claude from the developer's «فلانی
+    /// برنامه‌اش را چید», accepted with the plan (1405/09/25).
+    /// </summary>
+    public static string ForScheduleRequest(string trainerFullName, string memberFullName) =>
+        WithOptOut($"{FirstName(trainerFullName)} عزیز، {Fit(memberFullName, MaxMemberNameWords)} برنامهٔ سانس‌هایش را در اپ باشگاه چید و منتظر تأیید شماست.");
+
+    /// <summary>
     /// To the student whose trainer cancelled a session they were in (task 15.6c, BUSINESS_RULES.md §15
     /// <i>Timetable and attendance</i>): the nearest date cancelled, its day of the week and time, and
     /// how many more the same save cancelled, which the app lists.
