@@ -4993,7 +4993,7 @@ through magenta (about 335 at 60%). A cardio door turned greenish the same way.
         from 07:00 to 22:00 on the quarter hour (`Timetable.OutsideHours`, `MinuteStep` 15), the
         hour boxes 07 to 22 and the minutes 00/15/30/45. Migration `LimitSessionHours` changes the
         time checks of the six session tables (none on the server yet)
-  - [ ] **15.6d, the student picks their sessions, the trainer confirms** (the developer,
+  - [x] **15.6d, the student picks their sessions, the trainer confirms** (the developer,
         1405/08/09; **wanted later**, 1405/08/19; plan approved and built 1405/09/25, 2026-12-16,
         on `task/15.6d-member-picks-sessions` from 15.7r's `8bc8c38`). BUSINESS_RULES.md §15
         *The student picks their sessions*, §10 *SMS settings*, `docs/sms-texts.md`
@@ -5576,7 +5576,7 @@ its own. The developer answered three questions and changed the third answer (be
   - A rollback to `20261120-1351-072ea6d` is harmless: `is_free` has a default and `free_reason`
     may be empty, so the old version reads and writes the same rows
 
-- [ ] **15.7r, the trainer's app for coaching, and the member welcomed when they ask** (asked by
+- [x] **15.7r, the trainer's app for coaching, and the member welcomed when they ask** (asked by
       the developer 1405/09/25, 2026-12-16; built the same day on `task/15.7r-coaching-requests`,
       from `main` `cd2645a`). BUSINESS_RULES.md §15 (*A trainer picks no trainer*, the trainer's
       phone, *The member is welcomed*, the renewal's welcome, the period's SMS with the app's
@@ -5621,7 +5621,7 @@ its own. The developer answered three questions and changed the third answer (be
     («ثبت انتخاب مربی», «ثبت درخواست تمدید», «برنامه‌چینی شاگرد», «شاگرد برتر ماه») have sent
     nothing: a notification's kind is stored as text, and the older version cannot read the new
     kinds. The new tables and columns it simply ignores
-- [ ] **15.7s, «شاگردان قبلی»** (the developer, 1405/09/25; plan approved and built the same day,
+- [x] **15.7s, «شاگردان قبلی»** (the developer, 1405/09/25; plan approved and built the same day,
       2026-12-16, on `task/15.7s-past-students` from 15.6d's `195d5fc`). BUSINESS_RULES.md §15
       *Past students*. In «شاگردان غیرفعال» (a student whose period is over: they decide whether to
       renew), a button per student moves them to a new group «شاگردان قبلی», for those the trainer
@@ -5655,7 +5655,7 @@ its own. The developer answered three questions and changed the third answer (be
   - **Review** (1405/09/26, 2026-12-17, with the batch): no bug. Tests added: integration
     `PastStudentsTests` +2 (another trainer's student, a member) and «تمدید» checked on the list;
     Vitest's «بازگرداندن» now follows the list as it changes
-- [ ] **15.7t, «برترهای ماه»** (the developer, 1405/09/25; plan approved and built the same day,
+- [x] **15.7t, «برترهای ماه»** (the developer, 1405/09/25; plan approved and built the same day,
       2026-12-16, on `task/15.7t-top-students` from 15.7s's `7d92188`). BUSINESS_RULES.md §15 *The
       month's top students*. A filter shows the trainer their 3 best students of the month; each of
       the three is told in the app they were 1st, 2nd or 3rd, with the percentage of sessions they
@@ -5710,6 +5710,31 @@ its own. The developer answered three questions and changed the third answer (be
     4307 and Vitest 1634 green, lint, format and build clean, no warning; `npm run e2e` 24 green;
     README screenshots taken again. Committed, not merged: released on another night (the «جدید»
     dates, now 2026-12-25, set again to that night plus 8 days)
+- [x] **Released 1405/09/27 (2026-12-18), 00:12, as `20261218-0012-3d4df8e`** (previous
+      `20261214-0412-46ef00c`), late at night: 15.7r, 15.6d, 15.7s and 15.7t, merged into `main`
+      with `--no-ff` as `b095529`. 15.6g (a pick holds its places) is built after this release
+  - Before: on `a861f75` backend 4307 and Vitest 1634 green, lint, format and build clean;
+    `npm run e2e` 24 green; README screenshots taken again (`a861f75`). On `main` the merged tree is
+    the same as the tested one, plus the three «جدید» dates (`coachingWelcomeNewUntil`,
+    `scheduleRequestNewUntil`, `topStudentNewUntil`) set to 2026-12-26 (`3d4df8e`: shown until
+    1405/10/04); the SMS pages' Vitest (157) and format green on it
+  - Migrations: `AddCoachingWelcomeSms`, `AddScheduleRequests`, `AddPastStudents`,
+    `AddTopStudents`: new tables and columns only; the four new `sms_settings` switches start off;
+    `ck_notifications_event_matches_kind`, `ck_notifications_kind` and the trainer check are the old
+    clauses plus the new kinds, so every old row passes; `self_pick_per_week` and
+    `moved_to_past_on` are empty on the old links
+  - Server: `./backup.sh run` → `gym-20261218-001027.dump` (6,680,978 bytes) and
+    `files-20261218-001027.tar.gz` (112 bytes, no uploaded file yet), the dump copied to
+    `D:\gymbackups` with its size matching; `release.sh` typed by the developer in their own Git
+    Bash, with an `ssh-agent` started in that window
+  - After: from outside, the panel's `/health` (`Healthy`), the panel, the app, the public page,
+    `/shop/` and `/api/site/shop/showcase` answer 200
+  - A rollback to `20261214-0412-46ef00c` is harmless only while none of the four new SMS kinds
+    (`CoachingWelcome`, `RenewalWelcome`, `ScheduleRequest`, `TopStudent`) has been stored: the old
+    version reads a notification's kind as text and knows none of them. It never reads the new
+    tables and columns
+  - Afterwards (the developer): one period-end SMS test-sent through Kavenegar, now that it carries
+    `app.pasargadgymplus.ir`
 
 ### Release 3 — The monthly assessment (priority 2)
 
