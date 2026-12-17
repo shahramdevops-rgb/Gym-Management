@@ -90,6 +90,27 @@ public static class BookingRules
     }
 
     /// <summary>
+    /// The picked weekly sessions that still have a date from <paramref name="today"/> to
+    /// <paramref name="endsOn"/>, the program «تأیید» saves. A pick confirmed days after it was sent,
+    /// in the period's last week, may hold a day that no longer comes before the end (picked on a
+    /// Saturday, confirmed on the Sunday of a period ending that Wednesday): it has nothing left to
+    /// save, so it is left out rather than refusing the rest as a session the trainer does not have
+    /// (decided by the developer, 1405/09/26, until a pick holds its places while it waits).
+    /// </summary>
+    public static IReadOnlyList<WeeklySlot> WithDatesLeft(IEnumerable<WeeklySlot> slots, DateOnly today, DateOnly endsOn)
+    {
+        ArgumentNullException.ThrowIfNull(slots);
+
+        var days = new HashSet<DayOfWeek>();
+        for (var date = today; date <= endsOn && days.Count < 7; date = date.AddDays(1))
+        {
+            days.Add(date.DayOfWeek);
+        }
+
+        return slots.Where(slot => days.Contains(slot.Day)).ToList();
+    }
+
+    /// <summary>
     /// The weekly sessions a student may pick from <paramref name="offered"/> (15.6d), each with
     /// whether it is full: a session with no room for <paramref name="memberId"/> on one of its dates
     /// from <paramref name="today"/> to <paramref name="to"/> would keep the program from being saved

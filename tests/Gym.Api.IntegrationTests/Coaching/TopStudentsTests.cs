@@ -99,6 +99,24 @@ public sealed class TopStudentsTests(DatabaseFixture fixture) : DatabaseTestBase
     }
 
     [Fact]
+    public async Task TopStudents_MemberTheDeskDeactivated_LeftOutAndTheNextMoveUp()
+    {
+        // Ali would be first, but would get no card and no SMS (decided by the developer, 1405/09/26).
+        var gym = await GymAsync();
+        await using (var scope = Fixture.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var ali = await db.Members.SingleAsync(member => member.Id == gym.MemberIds[0], TestContext.Current.CancellationToken);
+            ali.Deactivate();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var top = await TopAsync(gym, At(gym.Month.Next().FirstDay, 10, 0));
+
+        top.Students.Select(row => (row.FullName, row.Place)).ShouldBe([("سارا احمدی", 1), ("مینا رضایی", 2), ("رضا نوری", 3)]);
+    }
+
+    [Fact]
     public async Task TopStudents_MonthAnnounced_ReadsWhatTheStudentsWereTold()
     {
         // Told on the first night; the link ending afterwards changes nothing of what was told.

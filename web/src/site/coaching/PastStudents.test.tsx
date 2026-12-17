@@ -132,10 +132,15 @@ describe("past students", () => {
   });
 
   it("PastStudents_BringBack_SendsAndTheStudentGoesBackAmongTheInactive", async () => {
+    let hamidPast = true;
     const api = mockApi({
       "GET /api/site/me": () => json(200, trainerOnly),
-      "GET /api/site/coaching/students": () => json(200, studentsResponse(students())),
-      [`DELETE ${pastPath(hamidId)}`]: () => json(200, studentsResponse(students(false, false))),
+      "GET /api/site/coaching/students": () =>
+        json(200, studentsResponse(students(false, hamidPast))),
+      [`DELETE ${pastPath(hamidId)}`]: () => {
+        hamidPast = false;
+        return json(200, studentsResponse(students(false, false)));
+      },
     });
     renderSite("/students/past", { access: siteAccess(trainerOnly) });
     const list = within(await screen.findByRole("list", { name: "شاگردان قبلی" }));
@@ -145,6 +150,11 @@ describe("past students", () => {
     expect(await screen.findByText("شاگرد قبلی ندارید.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "شاگردان قبلی (۰)", level: 1 })).toBeVisible();
     expect(api.requestsTo("DELETE", pastPath(hamidId))).toHaveLength(1);
+
+    // Back on the home, Hamid counts among the inactive again and the past card is gone.
+    fireEvent.click(screen.getByRole("link", { name: "بازگشت" }));
+    expect(await screen.findByRole("link", { name: "شاگردان غیرفعال (۳)" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^شاگردان قبلی/ })).not.toBeInTheDocument();
   });
 
   it("Students_Active_NoMoveButton", async () => {

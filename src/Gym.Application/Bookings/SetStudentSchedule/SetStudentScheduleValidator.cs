@@ -10,6 +10,7 @@ public sealed class SetStudentScheduleValidator : AbstractValidator<SetStudentSc
     public SetStudentScheduleValidator()
     {
         RuleFor(command => command.Slots)
+            .Cascade(CascadeMode.Stop)
             .NotNull()
             .Must(slots => slots.Count <= BookingRules.MaxSlots)
             .WithErrorCode(BookingErrors.TooManySlots.Code).WithMessage(BookingErrors.TooManySlots.Description);

@@ -57,8 +57,18 @@ public sealed class AcceptScheduleRequestHandler(IAppDbContext db, IGymCalendar 
             return Result.Failure<ScheduleCheckResponse>(BookingErrors.PeriodOver);
         }
 
-        var slots = request.WeeklySlots().Select(slot => new WeeklySlotItem(slot.Day, slot.Start, slot.End)).ToList();
-        var program = new SetStudentScheduleCommand(today, BookingRules.SelfPickEndsOn(periodEndsOn!.Value, today), slots);
+        // A day with no date left before the end has nothing to save, so it is left out (1405/09/26);
+        // with none left at all, the period is over as far as this pick goes.
+        var endsOn = BookingRules.SelfPickEndsOn(periodEndsOn!.Value, today);
+        var slots = BookingRules.WithDatesLeft(request.WeeklySlots(), today, endsOn)
+            .Select(slot => new WeeklySlotItem(slot.Day, slot.Start, slot.End))
+            .ToList();
+        if (slots.Count == 0)
+        {
+            return Result.Failure<ScheduleCheckResponse>(BookingErrors.PeriodOver);
+        }
+
+        var program = new SetStudentScheduleCommand(today, endsOn, slots);
         var applied = await FixedScheduleChange.ApplyAsync(db, trainer.Value.Id, request.MemberId, program, today, calendar.TimeOfDay(), cancellationToken);
         if (applied.IsFailure)
         {

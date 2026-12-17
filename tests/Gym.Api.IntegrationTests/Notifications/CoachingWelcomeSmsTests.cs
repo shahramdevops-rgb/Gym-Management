@@ -52,7 +52,11 @@ public sealed class CoachingWelcomeSmsTests(DatabaseFixture fixture) : DatabaseT
 
         var requestId = await RequestTrainerAsync(gym);
 
-        scheduler.Asked.ShouldHaveSingleItem().ShouldBe((NotificationKind.CoachingWelcome, requestId, (DateTimeOffset?)null));
+        // The API runs on the real clock, so when is left to the fake-clock tests below: at night it
+        // waits for 10:00, which this test would otherwise fail on between 22:00 and 08:00.
+        var asked = scheduler.Asked.ShouldHaveSingleItem();
+        asked.Kind.ShouldBe(NotificationKind.CoachingWelcome);
+        asked.RequestId.ShouldBe(requestId);
     }
 
     [Fact]
@@ -250,6 +254,91 @@ public sealed class CoachingWelcomeSmsTests(DatabaseFixture fixture) : DatabaseT
     }
 
     [Fact]
+    public async Task Handle_TrainerStoppedSinceTheRequest_SendsNothing()
+    {
+        // §15: only while the trainer is still a trainer.
+        await TurnOnAsync();
+        var gym = await GymAsync();
+        var requestId = await RequestTrainerAsync(gym);
+        var (owner, ownerToken) = await OwnerClientAsync();
+        using var stopped = await owner.SendAsync(
+            new HttpRequestMessage(HttpMethod.Post, $"/api/trainers/{gym.TrainerId}/stop").WithBearer(ownerToken),
+            TestContext.Current.CancellationToken);
+        stopped.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var sender = new ScriptedSmsSender();
+
+        var outcome = await HandleAsync(NotificationKind.CoachingWelcome, requestId, sender, At(Today(), 12, 0));
+
+        outcome.ShouldBe(CoachingWelcomeOutcome.NoLongerDue);
+        sender.Requests.ShouldBeEmpty();
+        (await NotificationsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_MemberDeactivatedSinceTheRequest_SendsNothing()
+    {
+        // §15: only while the member is still active.
+        await TurnOnAsync();
+        var gym = await GymAsync();
+        var requestId = await RequestTrainerAsync(gym);
+        await using (var scope = Fixture.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var member = await db.Members.SingleAsync(row => row.Id == gym.MemberId, TestContext.Current.CancellationToken);
+            member.Deactivate();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var sender = new ScriptedSmsSender();
+
+        var outcome = await HandleAsync(NotificationKind.CoachingWelcome, requestId, sender, At(Today(), 12, 0));
+
+        outcome.ShouldBe(CoachingWelcomeOutcome.NoLongerDue);
+        sender.Requests.ShouldBeEmpty();
+        (await NotificationsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_RowLeftPendingByAStoppedJob_MarksItUnknownAndSendsNothing()
+    {
+        // A Hangfire retry after a job that stopped between writing the row and sending must not send twice.
+        await TurnOnAsync();
+        var gym = await GymAsync();
+        var requestId = await RequestTrainerAsync(gym);
+        await using (var scope = Fixture.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Notifications.Add(Notification.ForCoachingWelcome(
+                NotificationKind.CoachingWelcome, gym.MemberId, gym.TrainerId, Today(), MemberPhone, "متن"));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var sender = new ScriptedSmsSender();
+
+        var outcome = await HandleAsync(NotificationKind.CoachingWelcome, requestId, sender, At(Today(), 12, 0));
+
+        outcome.ShouldBe(CoachingWelcomeOutcome.Interrupted);
+        sender.Requests.ShouldBeEmpty();
+        (await NotificationsAsync()).ShouldHaveSingleItem().Status.ShouldBe(NotificationStatus.Unknown);
+    }
+
+    [Fact]
+    public async Task Handle_EveryTryFails_GivesUpAndIsFailed()
+    {
+        await TurnOnAsync();
+        var gym = await GymAsync();
+        var requestId = await RequestTrainerAsync(gym);
+        var mayPass = new SmsSendResult(SmsSendOutcome.RetryableFailure, ErrorCode: 409);
+        var sender = new ScriptedSmsSender(mayPass, mayPass, mayPass);
+
+        var outcome = await HandleAsync(NotificationKind.CoachingWelcome, requestId, sender, At(Today(), 12, 0));
+
+        outcome.ShouldBe(CoachingWelcomeOutcome.Failed);
+        sender.Requests.Count.ShouldBe(NoWait.MaxAttempts);
+        (await NotificationsAsync()).ShouldHaveSingleItem().Status.ShouldBe(NotificationStatus.Failed);
+    }
+
+    [Fact]
     public async Task Handle_RunAtNight_WaitsFor10()
     {
         await TurnOnAsync();
@@ -285,6 +374,24 @@ public sealed class CoachingWelcomeSmsTests(DatabaseFixture fixture) : DatabaseT
         var refused = await Should.ThrowAsync<UniqueConstraintException>(
             () => db.SaveChangesAsync(TestContext.Current.CancellationToken));
         refused.ConstraintName.ShouldBe(NotificationConstraints.OneCoachingWelcomePerMemberTrainerAndDay);
+    }
+
+    [Fact]
+    public async Task Database_SecondRenewalWelcomeForTheSameMemberTrainerAndDay_IsRefused()
+    {
+        var member = await AddMemberAsync();
+        var trainer = await AddTrainerAsync();
+        var day = Today();
+
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Notifications.Add(Notification.ForCoachingWelcome(NotificationKind.RenewalWelcome, member.Id, trainer.Id, day, MemberPhone, "متن"));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        db.Notifications.Add(Notification.ForCoachingWelcome(NotificationKind.RenewalWelcome, member.Id, trainer.Id, day, MemberPhone, "متن"));
+        var refused = await Should.ThrowAsync<UniqueConstraintException>(
+            () => db.SaveChangesAsync(TestContext.Current.CancellationToken));
+        refused.ConstraintName.ShouldBe(NotificationConstraints.OneRenewalWelcomePerMemberTrainerAndDay);
     }
 
     [Fact]

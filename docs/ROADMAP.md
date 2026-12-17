@@ -5048,6 +5048,28 @@ through magenta (about 335 at 60%). A cardio door turned greenish the same way.
         is told **in the app and by SMS** («فلانی برنامه‌اش را چید»)
       - **Simple**: a table (grid) of the trainer's sessions, picked with easy taps, so the student
         is not lost. The students' video only if it turns out to be needed
+    - **Review and the full run** (1405/09/26, 2026-12-17, with the batch): fixed before the
+      release:
+      - the student's current program, when it ends before the period, could not be sent as it is
+        (`nothingNewIn`)
+      - two trainers saving at once could give a 500: `SetStudentSchedule` now takes the coaching
+        lock before the trainer's, as every handler taking both does
+      - a missing `slots` list gave a 500 in four validators: `Cascade(CascadeMode.Stop)`, now 400
+      - a failed save left the lists stale (the error now refreshes them too); a trainer's own save
+        refreshes «درخواست‌ها»
+      - the home's and the card's texts for a period over or a pick waiting
+      - **«تأیید» in the period's last week** (decided by the developer): `BookingRules.WithDatesLeft`
+        leaves out a picked day with no date left; none left → `Bookings.PeriodOver`, the pick
+        waits. The real fix is 15.6g
+      - **Lowering the number or a later VIP**: accepted as sent (decided by the developer)
+      - Tests added: domain `WithDatesLeft` 3; integration `ScheduleRequestTests` +7 (the last
+        week, no day left, no list, another trainer's pick and student, the link ended by either
+        side); Vitest `SelfPick.test.tsx` +2
+  - [ ] **15.6g, a pick holds its places while it waits** (decided by the developer, 1405/09/26,
+        to build after the release; BUSINESS_RULES.md §15 *The student picks their sessions*): the
+        places of a pick sent are held so nobody else fills them; «رد», «لغو درخواست» and every
+        other close free them; «تأیید» only makes them the fixed program, so a late «تأیید» never
+        finds a date full and `WithDatesLeft` may go. Plan first
 
 #### 15.7 Attendance for the trainer (پیگیری حضور)
 Decided 1405/08/13 (§15 *Attendance for the trainer*): on time up to 15 minutes after the start,
@@ -5588,6 +5610,17 @@ its own. The developer answered three questions and changed the third answer (be
   - **Full run** (1405/09/25): backend 4096 green, Vitest 1597, lint, format and `tsc -b` clean;
     screens walked at 390 px on a scratch database with the Fake SMS. `npm run e2e` before the
     release
+  - **Review** (1405/09/26, 2026-12-17, with the batch): `RequestTrainer_CoachingWelcomeOn_...`
+    failed at night (the API runs on the real clock, so after 22:00 the SMS is due at 10:00): it
+    now checks only the kind and the request. Tests added in `CoachingWelcomeSmsTests` (trainer
+    stopped, member deactivated, a row left pending by a stopped job, every try failing, the
+    renewal welcome's index). A trainer who is also a student stays as it is (decided by the
+    developer, rare). The period-end SMS now carries the app's address: test-send one through
+    Kavenegar after the release, in case a link is held back
+  - **A rollback** to an older version is harmless only while the four new SMS switches
+    («ثبت انتخاب مربی», «ثبت درخواست تمدید», «برنامه‌چینی شاگرد», «شاگرد برتر ماه») have sent
+    nothing: a notification's kind is stored as text, and the older version cannot read the new
+    kinds. The new tables and columns it simply ignores
 - [ ] **15.7s, «شاگردان قبلی»** (the developer, 1405/09/25; plan approved and built the same day,
       2026-12-16, on `task/15.7s-past-students` from 15.6d's `195d5fc`). BUSINESS_RULES.md §15
       *Past students*. In «شاگردان غیرفعال» (a student whose period is over: they decide whether to
@@ -5619,6 +5652,9 @@ its own. The developer answered three questions and changed the third answer (be
     coaching) and 305 (the new file, audit, lib); lint, format and `tsc -b` clean. Screens walked at 390 px, light and
     dark, over `dev:site` with a mocked API. The full run, review and the whole `npm run e2e` with
     the batch after 15.7t
+  - **Review** (1405/09/26, 2026-12-17, with the batch): no bug. Tests added: integration
+    `PastStudentsTests` +2 (another trainer's student, a member) and «تمدید» checked on the list;
+    Vitest's «بازگرداندن» now follows the list as it changes
 - [ ] **15.7t, «برترهای ماه»** (the developer, 1405/09/25; plan approved and built the same day,
       2026-12-16, on `task/15.7t-top-students` from 15.7s's `7d92188`). BUSINESS_RULES.md §15 *The
       month's top students*. A filter shows the trainer their 3 best students of the month; each of
@@ -5666,6 +5702,14 @@ its own. The developer answered three questions and changed the third answer (be
     before the SMS (with SiteAuth, Security), Vitest 291 (sms, audit, site coaching and home) and 608
     (site, audit, lib); lint, format and `tsc -b` clean. Screens walked at 390 px, light and dark, over `dev:site` with a mocked API.
     The full run, review and the whole `npm run e2e` with the batch, next
+  - **Review** (1405/09/26, 2026-12-17, with the batch): a member the desk deactivated is no longer
+    ranked (decided by the developer; `TopStudentsReading`, integration +1). The rest the review
+    raised (the filter button, an SMS lost if its job is lost) left as it is by the developer: not
+    serious
+  - **The batch's full run after the review** (15.7r, 15.6d, 15.7s, 15.7t, 2026-12-17): backend
+    4307 and Vitest 1634 green, lint, format and build clean, no warning; `npm run e2e` 24 green;
+    README screenshots taken again. Committed, not merged: released on another night (the «جدید»
+    dates, now 2026-12-25, set again to that night plus 8 days)
 
 ### Release 3 — The monthly assessment (priority 2)
 

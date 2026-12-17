@@ -10,7 +10,13 @@ namespace Gym.Application.Bookings.SetStudentSchedule;
 /// puts a member in a session</i>): saved whole, or not at all when one of its dates has no room.
 /// The trainer's check before it (<c>CheckStudentScheduleHandler</c>) names those dates.
 /// </summary>
-/// <remarks>Under the trainer's row lock, as the timetable's changes, so the room is counted by one change at a time.</remarks>
+/// <remarks>
+/// Under the trainer's row lock, as the timetable's changes, so the room is counted by one change at a
+/// time; and first under the gym-wide coaching lock, because the save closes a waiting pick (15.6d)
+/// that the student's «لغو درخواست», the trainer's «رد» and a link's end change under that lock alone.
+/// Without it the two saves meet on the pick's row and the loser's concurrency check fails with a 500.
+/// Always coaching first, then trainer, as in <c>AcceptScheduleRequestHandler</c>, so no deadlock.
+/// </remarks>
 public sealed class SetStudentScheduleHandler(IAppDbContext db, IGymCalendar calendar)
 {
     public async Task<Result<StudentScheduleResponse>> Handle(
@@ -19,6 +25,7 @@ public sealed class SetStudentScheduleHandler(IAppDbContext db, IGymCalendar cal
         ArgumentNullException.ThrowIfNull(command);
 
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        await db.LockCoachingAsync(cancellationToken);
 
         var trainer = await CoachingAccess.TrainerAsync(db, siteAccountId, cancellationToken);
         if (trainer.IsFailure)

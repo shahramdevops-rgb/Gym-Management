@@ -135,6 +135,44 @@ describe("the student picks their sessions (15.6d)", () => {
     expect(cell("دوشنبه ۱۳:۰۰ تا ۱۴:۰۰، پر")).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("Pick_ProgramEndsBeforeThePeriod_CanBeSentAsItIs", async () => {
+    // After a «تمدید» the program still ends on the old last day: sending it again carries it on.
+    const program = {
+      startsOn: "2026-10-24",
+      endsOn: "2026-12-18",
+      slots: [saturday13, wednesday13],
+    };
+    const api = mockApi({
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/me/sessions": () => json(200, mine({}, program)),
+      "POST /api/site/me/sessions/schedule-request": () => json(200, mine({ waiting }, program)),
+    });
+    renderSite("/sessions", { access: siteAccess() });
+
+    const pick = await card("برنامه‌تان را بچینید");
+    const send = pick.getByRole("button", { name: "ارسال برای مربی" });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+
+    expect(await pick.findByText("در انتظار تأیید مربی")).toBeInTheDocument();
+    const [sent] = api.requestsTo("POST", "/api/site/me/sessions/schedule-request");
+    expect(await bodyOf(sent!)).toEqual({ slots: [saturday13, wednesday13] });
+  });
+
+  it("Pick_ProgramRunsToThePeriodsEnd_TheSameIsNotSentAgain", async () => {
+    const program = { startsOn: "2026-10-24", endsOn: "2026-12-20", slots: [saturday13] };
+    mockApi({
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/me/sessions": () => json(200, mine({}, program)),
+    });
+    renderSite("/sessions", { access: siteAccess() });
+
+    const pick = await card("برنامه‌تان را بچینید");
+    expect(pick.getByRole("button", { name: "ارسال برای مربی" })).toBeDisabled();
+    fireEvent.click(cell("چهارشنبه ۱۳:۰۰ تا ۱۴:۰۰"));
+    expect(pick.getByRole("button", { name: "ارسال برای مربی" })).toBeEnabled();
+  });
+
   it("Pick_Waiting_SaysSoCanBeChangedOrCancelled", async () => {
     const api = mockApi({
       "GET /api/site/me": () => json(200, siteAccess().me),

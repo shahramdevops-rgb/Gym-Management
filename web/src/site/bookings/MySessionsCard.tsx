@@ -61,9 +61,9 @@ export function MySessionsCard() {
             )}
             {coming.length === 0 ? (
               // With «چیدن برنامه» above, «not yet» would say the opposite.
-              !(mine.data.schedule === null && selfPick !== null) && (
+              !(mine.data.schedule === null && selfPick !== null && !selfPick.periodOver) && (
                 <p className="text-sm text-muted-foreground">
-                  {mine.data.schedule === null
+                  {mine.data.schedule === null && selfPick === null
                     ? "مربی‌تان هنوز برنامهٔ سانسی برایتان نچیده است."
                     : "سانسی در پیش ندارید."}
                 </p>

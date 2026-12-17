@@ -11,6 +11,7 @@ public sealed class RequestMyScheduleValidator : AbstractValidator<RequestMySche
     public RequestMyScheduleValidator()
     {
         RuleFor(command => command.Slots)
+            .Cascade(CascadeMode.Stop)
             .NotNull()
             .Must(slots => slots.Count <= TrainerLink.MaxSelfPickPerWeek)
             .WithErrorCode(BookingErrors.SelfPickTooMany.Code).WithMessage(BookingErrors.SelfPickTooMany.Description);

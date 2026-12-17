@@ -151,6 +151,30 @@ public sealed class PastStudentsTests(DatabaseFixture fixture) : DatabaseTestBas
         back.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task BringBack_AnotherTrainersStudent_Returns404AndTheMarkStays()
+    {
+        var gym = await PastGymAsync();
+        await AddTrainerAsync("مهدی رحیمی", OtherTrainerPhone);
+        var otherToken = await SignInAsync(gym.Client, OtherTrainerPhone);
+
+        using var back = await BringBackAsync(gym, otherToken);
+
+        back.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await LinkAsync()).MovedToPastOn.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task BringBack_AsMember_Returns403()
+    {
+        var gym = await PastGymAsync();
+
+        using var back = await BringBackAsync(gym, gym.MemberToken);
+
+        back.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await LinkAsync()).MovedToPastOn.ShouldNotBeNull();
+    }
+
     // ---- A «تمدید» brings them straight back ----
 
     [Fact]
@@ -162,6 +186,12 @@ public sealed class PastStudentsTests(DatabaseFixture fixture) : DatabaseTestBas
 
         renewed.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await LinkAsync()).MovedToPastOn.ShouldBeNull();
+        var student = (await GetJsonAsync(gym.Client, StudentsPath, gym.TrainerToken))
+            .GetProperty("students").EnumerateArray().ShouldHaveSingleItem();
+        student.GetProperty("movedToPastOn").ValueKind.ShouldBe(JsonValueKind.Null);
+        // Active again: the new period runs from today.
+        DateOnly.Parse(student.GetProperty("periodEndsOn").GetString()!, CultureInfo.InvariantCulture)
+            .ShouldBeGreaterThanOrEqualTo(Today());
     }
 
     [Fact]
@@ -237,7 +267,7 @@ public sealed class PastStudentsTests(DatabaseFixture fixture) : DatabaseTestBas
         return gym;
     }
 
-    /// <summary>A student whose 30-day period ended ten days ago: an inactive one.</summary>
+    /// <summary>A student whose 30-day period ended eleven days ago (from 40 days back to 11): an inactive one.</summary>
     private async Task<Gym> InactiveGymAsync()
     {
         var gym = await LinkedGymAsync(days: 30);
@@ -272,9 +302,9 @@ public sealed class PastStudentsTests(DatabaseFixture fixture) : DatabaseTestBas
             Send(HttpMethod.Post, $"{StudentsPath}/{gym.MemberId}/past", token ?? gym.TrainerToken),
             TestContext.Current.CancellationToken);
 
-    private static Task<HttpResponseMessage> BringBackAsync(Gym gym) =>
+    private static Task<HttpResponseMessage> BringBackAsync(Gym gym, string? token = null) =>
         gym.Client.SendAsync(
-            Send(HttpMethod.Delete, $"{StudentsPath}/{gym.MemberId}/past", gym.TrainerToken),
+            Send(HttpMethod.Delete, $"{StudentsPath}/{gym.MemberId}/past", token ?? gym.TrainerToken),
             TestContext.Current.CancellationToken);
 
     /// <summary>Moves the link's only period <paramref name="daysBack"/> days back, as if accepted then.</summary>

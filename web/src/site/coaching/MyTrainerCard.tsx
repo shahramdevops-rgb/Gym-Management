@@ -155,7 +155,8 @@ export function MyTrainerCard() {
  * «درخواست تمدید» (BUSINESS_RULES.md §15 *The coaching period*, roadmap 15.7o). The API says what
  * shows: `renewal` (waiting, or declined while the last day is the one asked about) and
  * `canAskRenewal` (the period's last days or after it is over, nothing waiting). Asking asks nothing
- * first: it costs no SMS and can be taken back.
+ * first: it can be taken back, and costs at most one SMS a day (the member's «ثبت درخواست تمدید»,
+ * 15.7r, when its switch is on).
  */
 function RenewalPart({
   trainer,

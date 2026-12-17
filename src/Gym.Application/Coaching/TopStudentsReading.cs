@@ -33,8 +33,11 @@ internal static class TopStudentsReading
             return [];
         }
 
+        // A member the desk deactivated is left out, so the next ones move up: they would get no card
+        // and no SMS, and their place would be told to nobody (decided by the developer, 1405/09/26).
         var students = (await StudentsAt(db, last)
             .Where(link => link.TrainerId == trainerId)
+            .Where(link => db.Members.Any(member => member.Id == link.MemberId && member.IsActive))
             .Select(link => link.MemberId)
             .ToListAsync(cancellationToken))
             .ToHashSet();

@@ -119,7 +119,11 @@ function ScheduleCard({ mine }: { mine: MySessions }) {
           <p className="text-sm text-muted-foreground">
             {mine.selfPick === null
               ? "مربی‌تان هنوز برنامهٔ سانسی برایتان نچیده است."
-              : "هنوز برنامهٔ ثابتی ندارید؛ آن را در کارت پایین خودتان بچینید."}
+              : mine.selfPick.periodOver
+                ? "هنوز برنامهٔ ثابتی ندارید."
+                : mine.selfPick.waiting !== null
+                  ? "هنوز برنامهٔ ثابتی ندارید؛ برنامه‌ای که چیدید در انتظار تأیید مربی است."
+                  : "هنوز برنامهٔ ثابتی ندارید؛ آن را در کارت پایین خودتان بچینید."}
           </p>
         ) : (
           <>

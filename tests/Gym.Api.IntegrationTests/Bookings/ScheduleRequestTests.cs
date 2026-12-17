@@ -14,6 +14,7 @@ using Gym.Domain.Coaching;
 using Gym.Domain.Members;
 using Gym.Domain.Notifications;
 using Gym.Domain.Trainers;
+using Gym.Infrastructure.Identity;
 using Gym.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -344,6 +345,121 @@ public sealed class ScheduleRequestTests(DatabaseFixture fixture) : DatabaseTest
     }
 
     [Fact]
+    public async Task Accept_InThePeriodsLastDaysADayNoLongerComes_SavesTheOthers()
+    {
+        // Confirmed late, in the period's last week: a picked day with no date left before the end is
+        // left out, not refused as a session the trainer does not have (1405/09/26).
+        var gym = await GymAsync();
+        using var allowed = await AllowAsync(gym, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Monday, 13));
+        var requestId = (await RequestsAsync()).Single().Id;
+        var lastDay = Today();
+        while (lastDay.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Monday))
+        {
+            lastDay = lastDay.AddDays(1);
+        }
+
+        await EndPeriodOnAsync(lastDay);
+        await StartPatternTodayAsync();
+
+        using var accepted = await PostAsync(gym, $"{PicksPath}/{requestId}/accept", gym.TrainerToken);
+
+        accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await accepted.ReadJsonAsync()).GetProperty("full").EnumerateArray().ShouldBeEmpty();
+        (await RequestsAsync()).ShouldHaveSingleItem().Status.ShouldBe(ScheduleRequestStatus.Accepted);
+        var schedule = (await SchedulesAsync()).ShouldHaveSingleItem();
+        schedule.EndsOn.ShouldBe(lastDay);
+        schedule.Slots.ShouldHaveSingleItem().Day.ShouldBe(lastDay.DayOfWeek);
+    }
+
+    [Fact]
+    public async Task Accept_NoPickedDayComesBeforeTheEnd_Returns422PeriodOverAndStillWaits()
+    {
+        var gym = await GymAsync();
+        using var allowed = await AllowAsync(gym, 2);
+        var notToday = Today().DayOfWeek == DayOfWeek.Saturday ? DayOfWeek.Monday : DayOfWeek.Saturday;
+        using var sent = await PickAsync(gym, Slot(notToday, 13));
+        var requestId = (await RequestsAsync()).Single().Id;
+        await EndPeriodOnAsync(Today());
+
+        using var accepted = await PostAsync(gym, $"{PicksPath}/{requestId}/accept", gym.TrainerToken);
+
+        accepted.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await accepted.ReadErrorCodeAsync()).ShouldBe(BookingErrors.PeriodOver.Code);
+        (await RequestsAsync()).ShouldHaveSingleItem().Status.ShouldBe(ScheduleRequestStatus.Waiting);
+    }
+
+    [Fact]
+    public async Task Send_NoSlotsList_Returns400()
+    {
+        // A missing list is a bad request, not an unexpected failure.
+        var gym = await GymAsync();
+        using var allowed = await AllowAsync(gym, 2);
+
+        using var sent = await SendJsonAsync(gym, HttpMethod.Post, SendPath, new { slots = (object?)null }, gym.MemberToken);
+
+        sent.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Accept_AnotherTrainersPick_Returns404AndItStillWaits()
+    {
+        var gym = await GymAsync();
+        using var allowed = await AllowAsync(gym, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Saturday, 13));
+        var requestId = (await RequestsAsync()).Single().Id;
+        var otherTrainerToken = await OtherTrainerTokenAsync(gym);
+
+        using var accepted = await PostAsync(gym, $"{PicksPath}/{requestId}/accept", otherTrainerToken);
+        using var declined = await PostAsync(gym, $"{PicksPath}/{requestId}/decline", otherTrainerToken);
+
+        accepted.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        declined.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await RequestsAsync()).ShouldHaveSingleItem().Status.ShouldBe(ScheduleRequestStatus.Waiting);
+    }
+
+    [Fact]
+    public async Task Allow_AnotherTrainersStudent_Returns422NotAStudent()
+    {
+        var gym = await GymAsync();
+        var otherTrainerToken = await OtherTrainerTokenAsync(gym);
+
+        using var allowed = await SendJsonAsync(gym, HttpMethod.Put, SelfPickPath(gym), new { perWeek = 2 }, otherTrainerToken);
+
+        allowed.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await allowed.ReadErrorCodeAsync()).ShouldBe(BookingErrors.NotAStudent.Code);
+    }
+
+    [Fact]
+    public async Task EndMyTrainer_PickWaiting_ClosesItAsTheLinkEnded()
+    {
+        var gym = await GymAsync();
+        using var allowed = await AllowAsync(gym, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Saturday, 13));
+
+        using var ended = await PostAsync(gym, "/api/site/coaching/my-trainer/end", gym.MemberToken);
+
+        ended.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await RequestsAsync()).ShouldHaveSingleItem().Status.ShouldBe(ScheduleRequestStatus.LinkEnded);
+    }
+
+    [Fact]
+    public async Task StopTrainer_PickWaiting_ClosesItAsTheLinkEnded()
+    {
+        var gym = await GymAsync();
+        using var allowed = await AllowAsync(gym, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Saturday, 13));
+        await TestUsers.CreateWithOwnPasswordAsync(Fixture, userName: "owner", role: Roles.Owner);
+        var ownerToken = await gym.Client.LoginForAccessTokenAsync("owner", TestUsers.Password);
+
+        using var stopped = await gym.Client.SendAsync(
+            Send(HttpMethod.Post, $"/api/trainers/{gym.TrainerId}/stop", ownerToken), TestContext.Current.CancellationToken);
+
+        stopped.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await RequestsAsync()).ShouldHaveSingleItem().Status.ShouldBe(ScheduleRequestStatus.LinkEnded);
+    }
+
+    [Fact]
     public async Task Accept_StudentTheDeskDeactivated_IsLeftOutAndReturns404()
     {
         var gym = await GymAsync();
@@ -633,6 +749,38 @@ public sealed class ScheduleRequestTests(DatabaseFixture fixture) : DatabaseTest
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         return member;
+    }
+
+    /// <summary>A second trainer, signed in, with no student.</summary>
+    private async Task<string> OtherTrainerTokenAsync(Gym gym)
+    {
+        const string otherTrainerPhone = "+989359998877";
+        await using (var scope = Fixture.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Trainers.Add(Trainer.Create("مریم رضایی", otherTrainerPhone, new DateOnly(2026, 10, 1)).Value);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        return await SignInAsync(gym.Client, otherTrainerPhone);
+    }
+
+    /// <summary>The coaching period ends on <paramref name="lastDay"/>, as if it had been typed so.</summary>
+    private async Task EndPeriodOnAsync(DateOnly lastDay)
+    {
+        await using var scope = Fixture.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
+            $"UPDATE coaching_periods SET ends_on = {lastDay}",
+            TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>The weekly pattern, which the API starts tomorrow at the earliest, in force from today.</summary>
+    private async Task StartPatternTodayAsync()
+    {
+        await using var scope = Fixture.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
+            $"UPDATE week_patterns SET starts_on = {Today()}",
+            TestContext.Current.CancellationToken);
     }
 
     private async Task<Trainer> AddTrainerAsync()

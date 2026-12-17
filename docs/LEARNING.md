@@ -2737,3 +2737,12 @@ The question that started this was whether a gym that is entirely internal — I
 - **A date column as a "per month" key.** The notifications table already has `report_date`; storing the Jalali month's first Gregorian day there lets one filtered unique index (`kind = 'TopStudent'`) hold "one per student, trainer and month" with no new column.
 - **Regenerate a migration that never left the machine.** `AddTopStudents` was still pending everywhere, so it was removed and added again with the SMS changes: one migration per task. A migration already applied on the server is never edited; a new one is added.
 - **My notes:**
+
+## Review of the batch 15.7r, 15.6d, 15.7s, 15.7t (1405/09/26)
+
+- **A lock order is a rule for every handler, not just the new one.** `SetStudentSchedule` took only the trainer's lock, while «تأیید» took the coaching lock first and then the trainer's. Two saves at once could then fail with a 500. Every handler that needs both now takes the coaching lock first, so no two of them can wait on each other.
+- **A validator's rules run on, even after one fails.** FluentValidation checks every rule of a property by default, so `.NotNull().Must(list => list.All(...))` still ran `Must` on a null list and threw (a 500 instead of a 400). `.Cascade(CascadeMode.Stop)` stops at the first failure.
+- **A test that reads the real clock fails at some hours only.** The API in the tests runs on the real time, so an SMS asked for after 22:00 is due at 10:00 the next morning. A test that expected "now" passed all day and failed at night. It now checks only what does not depend on the hour. Where the hour matters, the handler is called with a `FakeTimeProvider`.
+- **An interim rule with a name and a way out.** Making a pick hold its places is the real fix (15.6g), but it is a bigger change. Until then, `BookingRules.WithDatesLeft` drops a picked day that never comes again before the period's end. It is one small pure function with its own tests, and the comment says it goes when 15.6g lands.
+- **A rollback is only as safe as the oldest reader.** A notification's kind is stored as text and read back into an enum. An older version that meets a new kind such as `TopStudent` cannot read that row. "Additive migration" is therefore not the whole story: rolling back is safe only while the new switches have written nothing.
+- **My notes:**

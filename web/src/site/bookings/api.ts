@@ -86,6 +86,12 @@ function useBookingChange<TVariables, TData>(
       void queryClient.invalidateQueries({ queryKey: bookingsQueryKey });
       void queryClient.invalidateQueries({ queryKey: timetableQueryKey });
       void queryClient.invalidateQueries({ queryKey: siteMeQueryKey });
+      // A key outside the bookings' (a «رد» answers with «شاگردان من») is as stale as they are:
+      // the pick may have been closed meanwhile, and the 409's «صفحه تازه شد» must hold.
+      void queryClient.invalidateQueries({ queryKey: key });
+      if (alsoChanged !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: alsoChanged });
+      }
     },
   });
 }
@@ -123,18 +129,25 @@ export function useCheckStudentSchedule(memberId: string) {
   });
 }
 
-/** «ذخیره برنامه»: saved whole, or not at all when one of its dates has no room. */
+/**
+ * «ذخیره برنامه»: saved whole, or not at all when one of its dates has no room. It closes a pick the
+ * student sent (15.6d), so «درخواست‌ها» in «شاگردان من» is read again.
+ */
 export function useSetStudentSchedule(memberId: string) {
-  return useBookingChange(async (schedule: ScheduleInput) => {
-    const { data, error } = await siteApi.PUT("/api/site/coaching/students/{memberId}/schedule", {
-      params: { path: { memberId } },
-      body: scheduleBody(schedule),
-    });
-    if (error !== undefined) {
-      throw error;
-    }
-    return data;
-  }, studentScheduleKey(memberId));
+  return useBookingChange(
+    async (schedule: ScheduleInput) => {
+      const { data, error } = await siteApi.PUT("/api/site/coaching/students/{memberId}/schedule", {
+        params: { path: { memberId } },
+        body: scheduleBody(schedule),
+      });
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+    studentScheduleKey(memberId),
+    studentsQueryKey,
+  );
 }
 
 /**

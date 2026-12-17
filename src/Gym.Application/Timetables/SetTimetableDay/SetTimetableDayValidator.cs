@@ -10,6 +10,7 @@ public sealed class SetTimetableDayValidator : AbstractValidator<SetTimetableDay
     public SetTimetableDayValidator()
     {
         RuleFor(command => command.Sessions)
+            .Cascade(CascadeMode.Stop)
             .NotNull()
             .Must(sessions => sessions.Count <= TimetableRules.MaxSessionsPerDay)
             .WithErrorCode(TimetableErrors.TooManySessions.Code).WithMessage(TimetableErrors.TooManySessions.Description);

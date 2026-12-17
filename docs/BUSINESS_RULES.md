@@ -2871,6 +2871,11 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     the server refuses the list and the request (`Coaching.TrainerCannotPick`). No trainer is
     another trainer's student (the developer: "we have no such thing"). A trainer the Owner stops
     is a member like any other, and may pick.
+    - **Left as it is** (*decided by the developer*, 1405/09/26, "a strange thing that rarely
+      happens, so we do nothing"): a stopped trainer who becomes another trainer's student and is
+      then made a trainer again, or a trainer made on the phone of a member whose request waits,
+      stays both. Their «مربی من» is hidden, yet the period-end SMS may still tell them to press
+      «درخواست تمدید».
   - **A member the desk deactivates** cannot ask (their area is shut, *Signing up and signing
     in*). Their link stays, and their trainer sees them marked «غیرفعال»; a request they made
     before is left out of the trainer's list and cannot be accepted until the desk activates them
@@ -3365,6 +3370,10 @@ accepted with the plan.
   - The student picks no dates: «ارسال برای مربی» sends the weekly sessions.
 - **A pick holds no place while it waits** (*proposed*): the room is counted when it is sent and
   again when the trainer confirms it.
+  - **To change** (*decided by the developer*, 1405/09/26, to build after the release, task
+    15.6g): a pick sent holds its places while it waits, so no other student or trainer fills
+    them; «رد» (or any other close) frees them, and «تأیید» only makes them the fixed program. A
+    late «تأیید» then never finds a date full.
 - **The trainer confirms or declines** with «تأیید» and «رد», neither asking first. The buttons
   are in «درخواست‌ها» on the home, counted in its title, and on the student's «برنامهٔ ثابت».
   - **«تأیید» saves it exactly as the trainer's own «ذخیره برنامه»**. It applies from now:
@@ -3372,6 +3381,13 @@ accepted with the plan.
     timetable's 12 weeks. It is saved whole or not at all.
   - **If a date has filled since the pick was sent**, nothing is saved and the pick keeps waiting.
     The trainer sees the full dates, to raise the capacity or decline.
+  - **A picked day with no date left before the period's last day is left out** (*decided by the
+    developer*, 1405/09/26, until a pick holds its places, below): a pick confirmed in the period's
+    last week is saved with the days still to come. If none of its days comes again, nothing is
+    saved and the pick keeps waiting, as for a period that is over.
+  - **Accepted as it was sent** (*decided by the developer*, 1405/09/26): if the trainer lowers
+    «حداکثر سانس در هفته» or makes a picked session VIP after the pick was sent, «تأیید» still
+    saves it as sent, since it was within the limits when the student made it.
   - A period that is over takes no «تأیید» until «تمدید».
 - **What the student sees:**
   - While the pick waits: «در انتظار تأیید مربی», with «تغییر انتخاب» and «لغو درخواست».
@@ -3519,6 +3535,8 @@ developer the same day («اره شروع کن»), unless marked otherwise.
   third), so more than three may be shown.
 - **Who**: the trainer's students at the month's end (active, inactive or «قبلی»); one whose coaching
   ended before the month's end is not ranked with that trainer.
+  - **A member the desk has deactivated is not ranked** (*decided by the developer*, 1405/09/26):
+    they would see no card and get no SMS, so the next students move up.
 - **The month is the Jalali month.** The trainer sees the month now («تا امروز؛ تا پایان ماه ممکن است
   عوض شود.») and any month before it, with «ماه قبل» / «ماه بعد».
 - **The students are told only of a month that is over**, on the next month's first night, by a

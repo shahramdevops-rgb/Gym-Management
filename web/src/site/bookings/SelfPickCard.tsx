@@ -105,8 +105,9 @@ export function SelfPickCard({ mine, selfPick }: { mine: MySessions; selfPick: S
                 </Alert>
               )}
               {selfPick.choices.length === 0 ? (
+                // No session at all, only VIP ones, or none left before the period ends.
                 <p className="text-sm text-muted-foreground">
-                  مربی‌تان هنوز سانسی در برنامهٔ هفتگی‌اش ندارد.
+                  فعلاً سانسی از مربی‌تان برای انتخاب نیست.
                 </p>
               ) : (
                 <PickGrid
@@ -114,6 +115,7 @@ export function SelfPickCard({ mine, selfPick }: { mine: MySessions; selfPick: S
                   key={waiting?.id ?? "none"}
                   selfPick={selfPick}
                   start={startingPicks(selfPick, mine)}
+                  nothingNew={nothingNewIn(selfPick, mine)}
                   onSent={() => setChanging(false)}
                   onCancel={waiting !== null ? () => setChanging(false) : undefined}
                 />
@@ -148,14 +150,32 @@ function startingPicks(selfPick: SelfPick, mine: MySessions): WeeklySlot[] {
   return picks;
 }
 
+/**
+ * The sessions that sending again would ask nothing new for: the pick that waits, or a program that
+ * already runs to the period's end. A program that ends sooner (a «تمدید» never lengthens it, and the
+ * trainer may save a shorter one) can be sent as it is, so it runs to the new end; `null` then.
+ */
+function nothingNewIn(selfPick: SelfPick, mine: MySessions): WeeklySlot[] | null {
+  if (selfPick.waiting !== null) {
+    return selfPick.waiting.slots;
+  }
+  const program = mine.schedule;
+  return program !== null && selfPick.endsOn !== null && program.endsOn >= selfPick.endsOn
+    ? program.slots
+    : null;
+}
+
 function PickGrid({
   selfPick,
   start,
+  nothingNew,
   onSent,
   onCancel,
 }: {
   selfPick: SelfPick;
   start: WeeklySlot[];
+  /** Picks the same as these are not sent (see {@link nothingNewIn}). */
+  nothingNew: WeeklySlot[] | null;
   onSent: () => void;
   /** «انصراف» while changing a pick that waits; none on a first pick. */
   onCancel?: () => void;
@@ -176,8 +196,9 @@ function PickGrid({
     selfPick.choices.find((choice) => choice.day === day && timesKey(choice) === times);
 
   const unchanged =
-    picks.length === start.length &&
-    picks.every((pick) => start.some((slot) => slotKey(slot) === slotKey(pick)));
+    nothingNew !== null &&
+    picks.length === nothingNew.length &&
+    picks.every((pick) => nothingNew.some((slot) => slotKey(slot) === slotKey(pick)));
 
   /** A tap picks, takes back, or moves that day's pick to this time; the cap stops a new day. */
   const toggle = (choice: SelfPickChoice) => {

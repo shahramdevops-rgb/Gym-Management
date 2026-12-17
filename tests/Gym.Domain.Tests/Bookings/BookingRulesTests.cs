@@ -440,6 +440,32 @@ public sealed class BookingRulesTests
     }
 
     [Fact]
+    public void WithDatesLeft_AWeekOrMoreLeft_KeepsEverySlot()
+    {
+        WeeklySlot[] picked = [Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Monday, 13), Slot(DayOfWeek.Wednesday, 17)];
+
+        BookingRules.WithDatesLeft(picked, Today, Today.AddDays(6)).ShouldBe(picked);
+    }
+
+    [Fact]
+    public void WithDatesLeft_ConfirmedInThePeriodsLastWeek_LeavesOutADayThatNoLongerComes()
+    {
+        // Today is a Saturday: confirmed the next day, a Sunday, with the period ending on Wednesday.
+        var sunday = Today.AddDays(1);
+        var wednesday = Today.AddDays(4);
+
+        BookingRules.WithDatesLeft([Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Monday, 13)], sunday, wednesday)
+            .ShouldBe([Slot(DayOfWeek.Monday, 13)]);
+    }
+
+    [Fact]
+    public void WithDatesLeft_TodayIsTheLastDay_KeepsOnlyTodaysDay()
+    {
+        BookingRules.WithDatesLeft([Slot(DayOfWeek.Saturday, 17), Slot(DayOfWeek.Sunday, 13)], Today, Today)
+            .ShouldBe([Slot(DayOfWeek.Saturday, 17)]);
+    }
+
+    [Fact]
     public void SelfPickChoices_EverySessionWithADate_IsOfferedFreeByDayThenTime()
     {
         var choices = BookingRules.SelfPickChoices(
