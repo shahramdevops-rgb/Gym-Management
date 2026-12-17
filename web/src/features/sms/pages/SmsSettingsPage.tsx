@@ -91,22 +91,22 @@ interface KindText {
 const periodEndingNewUntil = "2026-11-28";
 
 /**
- * «جدید» on the two cards of the member's SMS after a coaching request (task 15.7r): a week from the
- * release. Set to the release night + 8 days when it goes out (BUSINESS_RULES.md, the badge's week).
+ * «جدید» on the two cards of the member's SMS after a coaching request (task 15.7r): the night of the
+ * 2026-12-18 release, shown until 1405/10/04 and gone from 1405/10/05, a week (BUSINESS_RULES.md, the
+ * badge's week).
  */
-const coachingWelcomeNewUntil = "2026-12-25";
+const coachingWelcomeNewUntil = "2026-12-26";
 
 /**
- * «جدید» on the trainer's SMS when a student sends the sessions they picked (task 15.6d): a week
- * from the release, set to the release night + 8 days when it goes out, as above.
+ * «جدید» on the trainer's SMS when a student sends the sessions they picked (task 15.6d): the same
+ * week as above.
  */
-const scheduleRequestNewUntil = "2026-12-25";
+const scheduleRequestNewUntil = "2026-12-26";
 
 /**
- * «جدید» on the SMS of a month's first student (task 15.7t): a week from the release, set to the
- * release night + 8 days when it goes out, as above.
+ * «جدید» on the SMS of a month's first student (task 15.7t): the same week as above.
  */
-const topStudentNewUntil = "2026-12-25";
+const topStudentNewUntil = "2026-12-26";
 
 /** Each kind's words on the page (BUSINESS_RULES.md §10 *The four kinds*; the texts in docs/sms-texts.md). */
 const kindText: Record<SmsKind, KindText> = {
