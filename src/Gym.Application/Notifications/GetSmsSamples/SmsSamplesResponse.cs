@@ -11,7 +11,9 @@ public sealed record SmsSample(string Text, int Parts);
 /// The welcome back has its six texts, in the order a member gets them (task 10.20). The trainer's
 /// SMS (task 15.4c) names a sample trainer and member; the cancelled session's (task 15.6c) has its
 /// two texts, one session and several. The coaching period's (task 15.7n) has 7 days left, the
-/// number the settings start at.
+/// number the settings start at. The member's two after a coaching request (task 15.7r) name the
+/// sample member and a sample trainer; the trainer's about a student's pick (task 15.6d) as the
+/// trainer's SMS. The month's first student's (task 15.7t) is for the month before today's.
 /// </summary>
 public sealed record SmsSamplesResponse(
     SmsSample SubscriptionExpiring,
@@ -26,4 +28,8 @@ public sealed record SmsSamplesResponse(
     SmsSample Absence,
     SmsSample TrainerRequest,
     IReadOnlyList<SmsSample> SessionCancelled,
-    SmsSample CoachingPeriodEnding);
+    SmsSample CoachingPeriodEnding,
+    SmsSample CoachingWelcome,
+    SmsSample RenewalWelcome,
+    SmsSample ScheduleRequest,
+    SmsSample TopStudent);

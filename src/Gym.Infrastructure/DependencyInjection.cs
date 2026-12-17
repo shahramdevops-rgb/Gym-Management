@@ -185,6 +185,16 @@ public static class DependencyInjection
         services.AddSingleton<ISessionCancelledSmsScheduler, HangfireSessionCancelledSmsScheduler>();
         services.AddScoped<SessionCancelledSmsJob>();
 
+        // The member's SMS after a coaching request, one job per request on the site (task 15.7r).
+        services.AddSingleton<ICoachingWelcomeSmsScheduler, HangfireCoachingWelcomeSmsScheduler>();
+        services.AddScoped<CoachingWelcomeSmsJob>();
+
+        // The trainer's SMS about a student's picked program, one job per pick on the site (task 15.6d).
+        services.AddSingleton<IScheduleRequestSmsScheduler, HangfireScheduleRequestSmsScheduler>();
+        services.AddScoped<ScheduleRequestSmsJob>();
+        services.AddSingleton<ITopStudentSmsScheduler, HangfireTopStudentSmsScheduler>();
+        services.AddScoped<TopStudentSmsJob>();
+
         // A broadcast is one job, enqueued after it is saved, which writes and sends its messages (task 10.13).
         services.AddSingleton<IBroadcastScheduler, HangfireBroadcastScheduler>();
         services.AddScoped<BroadcastJob>();

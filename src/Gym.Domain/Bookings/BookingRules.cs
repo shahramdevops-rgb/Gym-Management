@@ -53,6 +53,123 @@ public static class BookingRules
         return slots.Distinct().Count() == slots.Count ? Result.Success() : Result.Failure(BookingErrors.DuplicateSlot);
     }
 
+    /// <summary>
+    /// The weekly sessions a student picked themselves (15.6d): a fixed schedule's, at most
+    /// <paramref name="perWeek"/> of them, and one a day at most (proposed by Claude, accepted,
+    /// 1405/09/25).
+    /// </summary>
+    /// <param name="perWeek">The trainer's number for this student (<c>TrainerLink.SelfPickPerWeek</c>).</param>
+    public static Result CheckSelfPick(IReadOnlyCollection<WeeklySlot> slots, int perWeek)
+    {
+        var asSchedule = CheckSlots(slots);
+        if (asSchedule.IsFailure)
+        {
+            return asSchedule;
+        }
+
+        if (slots.Count > perWeek)
+        {
+            return Result.Failure(BookingErrors.SelfPickTooMany);
+        }
+
+        return slots.DistinctBy(slot => slot.Day).Count() == slots.Count ? Result.Success() : Result.Failure(BookingErrors.SelfPickOnePerDay);
+    }
+
+    /// <summary>Whether a coaching that ends on <paramref name="periodEndsOn"/> still runs today; one with no period does not.</summary>
+    public static bool PeriodRuns(DateOnly? periodEndsOn, DateOnly today) => periodEndsOn >= today;
+
+    /// <summary>
+    /// The last date of the program a student picks (15.6d): the coaching period's last day, never
+    /// past the timetable's 12 weeks. It starts the moment the trainer confirms it.
+    /// </summary>
+    public static DateOnly SelfPickEndsOn(DateOnly periodEndsOn, DateOnly today)
+    {
+        var lastDay = TimetableRules.LastDay(today);
+
+        return periodEndsOn < lastDay ? periodEndsOn : lastDay;
+    }
+
+    /// <summary>
+    /// The picked weekly sessions that still have a date from <paramref name="today"/> to
+    /// <paramref name="endsOn"/>, the program «تأیید» saves. A pick confirmed days after it was sent,
+    /// in the period's last week, may hold a day that no longer comes before the end (picked on a
+    /// Saturday, confirmed on the Sunday of a period ending that Wednesday): it has nothing left to
+    /// save, so it is left out rather than refusing the rest as a session the trainer does not have
+    /// (decided by the developer, 1405/09/26, until a pick holds its places while it waits).
+    /// </summary>
+    public static IReadOnlyList<WeeklySlot> WithDatesLeft(IEnumerable<WeeklySlot> slots, DateOnly today, DateOnly endsOn)
+    {
+        ArgumentNullException.ThrowIfNull(slots);
+
+        var days = new HashSet<DayOfWeek>();
+        for (var date = today; date <= endsOn && days.Count < 7; date = date.AddDays(1))
+        {
+            days.Add(date.DayOfWeek);
+        }
+
+        return slots.Where(slot => days.Contains(slot.Day)).ToList();
+    }
+
+    /// <summary>
+    /// The weekly sessions a student may pick from <paramref name="offered"/> (15.6d), each with
+    /// whether it is full: a session with no room for <paramref name="memberId"/> on one of its dates
+    /// from <paramref name="today"/> to <paramref name="to"/> would keep the program from being saved
+    /// whole, so it shows «پر». The student's own places do not count, since the program replaces
+    /// theirs. A date without that session, and today's session that has started, are passed over, as
+    /// a fixed schedule's are; a session with no date left to come to is not offered at all.
+    /// </summary>
+    /// <param name="offered">The weekly pattern's sessions that are not VIP.</param>
+    /// <param name="places">Every place of the trainer's over those dates.</param>
+    /// <param name="sessionsOn">The trainer's sessions of a date, from the timetable.</param>
+    public static IReadOnlyList<SelfPickChoice> SelfPickChoices(
+        IEnumerable<WeeklySlot> offered,
+        Guid memberId,
+        IEnumerable<BookedPlace> places,
+        Func<DateOnly, IReadOnlyList<PlannedSession>> sessionsOn,
+        DateOnly today,
+        DateOnly to,
+        TimeOnly timeOfDay)
+    {
+        ArgumentNullException.ThrowIfNull(offered);
+        ArgumentNullException.ThrowIfNull(places);
+        ArgumentNullException.ThrowIfNull(sessionsOn);
+
+        var taken = places
+            .Where(place => place.MemberId != memberId)
+            .CountBy(place => (place.Date, place.Start, place.End))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+        var choices = new List<SelfPickChoice>();
+
+        foreach (var slot in offered.Distinct().OrderBy(slot => slot.Day).ThenBy(slot => slot.Start).ThenBy(slot => slot.End))
+        {
+            var dates = 0;
+            var full = false;
+            for (var date = today; date <= to; date = date.AddDays(1))
+            {
+                if (date.DayOfWeek != slot.Day || HasStarted(date, slot.Start, today, timeOfDay))
+                {
+                    continue;
+                }
+
+                var session = sessionsOn(date).FirstOrDefault(row => row.Start == slot.Start && row.End == slot.End);
+                if (session is null)
+                {
+                    continue;
+                }
+
+                dates++;
+                full |= taken.GetValueOrDefault((date, slot.Start, slot.End)) >= session.Capacity;
+            }
+
+            if (dates > 0)
+            {
+                choices.Add(new SelfPickChoice(slot, full));
+            }
+        }
+
+        return choices;
+    }
+
     /// <summary>Whether the session of <paramref name="date"/> starting at <paramref name="start"/> has started, or the date has passed.</summary>
     public static bool HasStarted(DateOnly date, TimeOnly start, DateOnly today, TimeOnly timeOfDay) =>
         date < today || (date == today && start <= timeOfDay);
@@ -326,6 +443,9 @@ public sealed record BookedPlace(Guid TrainerId, Guid MemberId, DateOnly Date, T
     /// <summary>A date the student moved to, not one of their fixed schedule's nor one kept as it changed.</summary>
     public bool IsMoved => BookingId is not null && By == BookedBy.Member;
 }
+
+/// <summary>A weekly session a student may pick (15.6d), and whether one of its dates has no room for them.</summary>
+public sealed record SelfPickChoice(WeeklySlot Slot, bool Full);
 
 /// <param name="Held">The dates the schedule puts its student in a session.</param>
 /// <param name="Full">Those of them with no room: the schedule is not saved while there is one.</param>

@@ -10,6 +10,7 @@ public sealed class SetWeekPatternValidator : AbstractValidator<SetWeekPatternCo
     public SetWeekPatternValidator()
     {
         RuleFor(command => command.Sessions)
+            .Cascade(CascadeMode.Stop)
             .NotNull()
             .Must(sessions => sessions.Count <= 7 * TimetableRules.MaxSessionsPerDay)
             .WithErrorCode(TimetableErrors.TooManySessions.Code).WithMessage(TimetableErrors.TooManySessions.Description);

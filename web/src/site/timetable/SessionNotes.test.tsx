@@ -264,6 +264,7 @@ describe("the student sees the notes (15.7e)", () => {
     },
     sessions,
     openings: [],
+    selfPick: null,
   });
 
   it("MySessions_NotesUnderTheirDate_OnLeaveToo", async () => {

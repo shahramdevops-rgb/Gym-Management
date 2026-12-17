@@ -49,21 +49,37 @@ export function isActiveStudent(endsOn: string | null | undefined, today: string
   return periodState(endsOn, today).kind !== "over";
 }
 
-/** Which students a list shows (BUSINESS_RULES.md §15 *«شاگردان من» in two parts*, 15.7p). */
-export type StudentPart = "active" | "inactive";
+/**
+ * Which students a list shows (BUSINESS_RULES.md §15 *«شاگردان من» in two parts*, 15.7p): the
+ * active ones, the inactive ones, and since 15.7s «شاگردان قبلی», the inactive ones the trainer moved
+ * there because they feel they will not renew (§15 *Past students*).
+ */
+export type StudentPart = "active" | "inactive" | "past";
+
+/**
+ * The part a student is in on `today`. A «تمدید» clears the server's mark, so a student whose
+ * coaching runs is active whatever it says.
+ */
+export function studentPartOf(
+  student: { periodEndsOn?: string | null; movedToPastOn?: string | null },
+  today: string,
+): StudentPart {
+  if (isActiveStudent(student.periodEndsOn, today)) {
+    return "active";
+  }
+  return student.movedToPastOn === null || student.movedToPastOn === undefined
+    ? "inactive"
+    : "past";
+}
 
 /**
  * The students of one part on `today`. Here rather than beside the list pages, so the home's cards
  * (`TrainerArea`) do not pull the lazy pages into the first download (15.7c).
  */
-export function studentsOf<T extends { periodEndsOn?: string | null }>(
-  students: readonly T[],
-  part: StudentPart,
-  today: string,
-): T[] {
-  return students.filter(
-    (student) => isActiveStudent(student.periodEndsOn, today) === (part === "active"),
-  );
+export function studentsOf<
+  T extends { periodEndsOn?: string | null; movedToPastOn?: string | null },
+>(students: readonly T[], part: StudentPart, today: string): T[] {
+  return students.filter((student) => studentPartOf(student, today) === part);
 }
 
 /** «دوره تا ۱۹ آذر ۱۴۰۵، ۱۲ روز مانده», or that it is over, or not given yet. */

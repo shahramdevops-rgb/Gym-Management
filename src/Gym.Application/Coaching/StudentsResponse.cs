@@ -1,4 +1,6 @@
+using Gym.Application.Bookings;
 using Gym.Application.Common;
+using Gym.Domain.Bookings;
 using Gym.Domain.Coaching;
 
 using Microsoft.EntityFrameworkCore;
@@ -24,11 +26,16 @@ namespace Gym.Application.Coaching;
 /// The students' «درخواست تمدید» waiting for the trainer (15.7o), shown in «درخواست‌ها» beside the
 /// requests to be a trainer; a deactivated member's is left out, as theirs are.
 /// </param>
+/// <param name="ScheduleRequests">
+/// The programs students picked themselves, waiting for the trainer (15.6d), in «درخواست‌ها» too; a
+/// deactivated member's is left out, as theirs are.
+/// </param>
 public sealed record StudentsResponse(
     IReadOnlyList<StudentRequestResponse> Requests,
     IReadOnlyList<RenewalRequestResponse> RenewalRequests,
     IReadOnlyList<StudentResponse> Students,
-    int PeriodSoonDays)
+    int PeriodSoonDays,
+    IReadOnlyList<ScheduleRequestItemResponse> ScheduleRequests)
 {
     public static async Task<StudentsResponse> ForAsync(IAppDbContext db, Guid trainerId, CancellationToken cancellationToken)
     {
@@ -71,14 +78,30 @@ public sealed record StudentsResponse(
                 pair.Member.PhoneNumber,
                 pair.Link.StartedOn,
                 pair.Member.IsActive,
-                db.CoachingPeriods.Where(period => period.LinkId == pair.Link.Id).Max(period => (DateOnly?)period.EndsOn)))
+                db.CoachingPeriods.Where(period => period.LinkId == pair.Link.Id).Max(period => (DateOnly?)period.EndsOn),
+                pair.Link.MovedToPastOn))
             .ToListAsync(cancellationToken);
 
         var periodSoonDays = await CoachingPeriods.SoonDaysAsync(db, cancellationToken);
 
-        return new StudentsResponse(requests, renewals, students, periodSoonDays);
+        var picks = await db.ScheduleRequests.AsNoTracking()
+            .Include(request => request.Slots)
+            .Where(request => request.TrainerId == trainerId && request.Status == ScheduleRequestStatus.Waiting)
+            .Join(db.Members.Where(member => member.IsActive), request => request.MemberId, member => member.Id,
+                (request, member) => new { Request = request, member.FullName, member.PhoneNumber })
+            .OrderBy(pair => pair.Request.CreatedAt)
+            .ToListAsync(cancellationToken);
+        var scheduleRequests = picks
+            .Select(pair => new ScheduleRequestItemResponse(
+                pair.Request.MemberId, pair.FullName, pair.PhoneNumber, ScheduleRequestResponse.From(pair.Request)))
+            .ToList();
+
+        return new StudentsResponse(requests, renewals, students, periodSoonDays, scheduleRequests);
     }
 }
+
+/// <summary>A student's pick in «درخواست‌ها» (15.6d), with who sent it.</summary>
+public sealed record ScheduleRequestItemResponse(Guid MemberId, string FullName, string PhoneNumber, ScheduleRequestResponse Request);
 
 public sealed record StudentRequestResponse(Guid RequestId, Guid MemberId, string FullName, string PhoneNumber, DateOnly RequestedOn);
 
@@ -89,4 +112,9 @@ public sealed record RenewalRequestResponse(
 /// <param name="Since">The day the trainer accepted.</param>
 /// <param name="IsActive">False once the desk has deactivated the member.</param>
 /// <param name="PeriodEndsOn">The coaching period's last day (15.7h); <c>null</c> for a link made before it whose days left are not typed yet.</param>
-public sealed record StudentResponse(Guid MemberId, string FullName, string PhoneNumber, DateOnly Since, bool IsActive, DateOnly? PeriodEndsOn);
+/// <param name="MovedToPastOn">
+/// The day the trainer moved this inactive student to «شاگردان قبلی» (15.7s); <c>null</c> while they
+/// are not there. A «تمدید» clears it.
+/// </param>
+public sealed record StudentResponse(
+    Guid MemberId, string FullName, string PhoneNumber, DateOnly Since, bool IsActive, DateOnly? PeriodEndsOn, DateOnly? MovedToPastOn);

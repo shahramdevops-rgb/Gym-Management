@@ -105,7 +105,7 @@ internal sealed class GymApiFactory : WebApplicationFactory<Program>
 
         builder.UseEnvironment(TestingEnvironment);
 
-        // No real SMS run, receipt, welcome, welcome back, trainer's SMS, cancelled session's SMS or broadcast is ever scheduled from a test: see RecordingSmsRunSchedule
+        // No real SMS run, receipt, welcome, welcome back, trainer's SMS (a request or a student's pick), cancelled session's SMS, member's SMS after a coaching request or broadcast is ever scheduled from a test: see RecordingSmsRunSchedule
         // and RecordingSmsJobSchedulers.
         builder.ConfigureTestServices(services =>
         {
@@ -115,6 +115,9 @@ internal sealed class GymApiFactory : WebApplicationFactory<Program>
             services.Replace(ServiceDescriptor.Singleton<IWelcomeBackScheduler, RecordingWelcomeBackScheduler>());
             services.Replace(ServiceDescriptor.Singleton<ITrainerRequestSmsScheduler, RecordingTrainerRequestSmsScheduler>());
             services.Replace(ServiceDescriptor.Singleton<ISessionCancelledSmsScheduler, RecordingSessionCancelledSmsScheduler>());
+            services.Replace(ServiceDescriptor.Singleton<ICoachingWelcomeSmsScheduler, RecordingCoachingWelcomeSmsScheduler>());
+            services.Replace(ServiceDescriptor.Singleton<IScheduleRequestSmsScheduler, RecordingScheduleRequestSmsScheduler>());
+            services.Replace(ServiceDescriptor.Singleton<ITopStudentSmsScheduler, RecordingTopStudentSmsScheduler>());
             services.Replace(ServiceDescriptor.Singleton<IBroadcastScheduler, RecordingBroadcastScheduler>());
 
             // It reads the database at start, and this host starts before the test database is

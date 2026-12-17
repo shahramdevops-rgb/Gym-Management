@@ -112,6 +112,10 @@ public interface IAppDbContext
 
     DbSet<RenewalRequest> RenewalRequests { get; }
 
+    DbSet<MonthlyTopStudent> MonthlyTopStudents { get; }
+
+    DbSet<TopStudentsRun> TopStudentsRuns { get; }
+
     DbSet<WeekPattern> WeekPatterns { get; }
 
     DbSet<TimetableDay> TimetableDays { get; }
@@ -125,6 +129,8 @@ public interface IAppDbContext
     DbSet<SessionBooking> SessionBookings { get; }
 
     DbSet<LeaveRequest> LeaveRequests { get; }
+
+    DbSet<ScheduleRequest> ScheduleRequests { get; }
 
     DbSet<SessionCancellation> SessionCancellations { get; }
 

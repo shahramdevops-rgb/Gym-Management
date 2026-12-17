@@ -18,6 +18,10 @@ export type SessionDate = components["schemas"]["SessionDateResponse"];
 export type MyCancellations = components["schemas"]["MyCancellationsResponse"];
 export type LeaveRequests = components["schemas"]["LeaveRequestsResponse"];
 export type LeaveRequestItem = components["schemas"]["LeaveRequestItem"];
+export type SelfPick = components["schemas"]["SelfPickResponse"];
+export type SelfPickChoice = components["schemas"]["SelfPickChoiceResponse"];
+export type ScheduleRequest = components["schemas"]["ScheduleRequestResponse"];
+export type WeeklySlot = components["schemas"]["WeeklySlotResponse"];
 
 const studentScheduleKey = (memberId: string) => [...bookingsQueryKey, "student", memberId];
 const sessionStudentsKey = (date: string) => [...bookingsQueryKey, "day", date];
@@ -82,6 +86,12 @@ function useBookingChange<TVariables, TData>(
       void queryClient.invalidateQueries({ queryKey: bookingsQueryKey });
       void queryClient.invalidateQueries({ queryKey: timetableQueryKey });
       void queryClient.invalidateQueries({ queryKey: siteMeQueryKey });
+      // A key outside the bookings' (a «رد» answers with «شاگردان من») is as stale as they are:
+      // the pick may have been closed meanwhile, and the 409's «صفحه تازه شد» must hold.
+      void queryClient.invalidateQueries({ queryKey: key });
+      if (alsoChanged !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: alsoChanged });
+      }
     },
   });
 }
@@ -119,18 +129,25 @@ export function useCheckStudentSchedule(memberId: string) {
   });
 }
 
-/** «ذخیره برنامه»: saved whole, or not at all when one of its dates has no room. */
+/**
+ * «ذخیره برنامه»: saved whole, or not at all when one of its dates has no room. It closes a pick the
+ * student sent (15.6d), so «درخواست‌ها» in «شاگردان من» is read again.
+ */
 export function useSetStudentSchedule(memberId: string) {
-  return useBookingChange(async (schedule: ScheduleInput) => {
-    const { data, error } = await siteApi.PUT("/api/site/coaching/students/{memberId}/schedule", {
-      params: { path: { memberId } },
-      body: scheduleBody(schedule),
-    });
-    if (error !== undefined) {
-      throw error;
-    }
-    return data;
-  }, studentScheduleKey(memberId));
+  return useBookingChange(
+    async (schedule: ScheduleInput) => {
+      const { data, error } = await siteApi.PUT("/api/site/coaching/students/{memberId}/schedule", {
+        params: { path: { memberId } },
+        body: scheduleBody(schedule),
+      });
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+    studentScheduleKey(memberId),
+    studentsQueryKey,
+  );
 }
 
 /**
@@ -189,6 +206,98 @@ export function useEndStudentSchedule(memberId: string) {
     }
     return data;
   }, studentScheduleKey(memberId));
+}
+
+// ---- The student picks their sessions, the trainer confirms (roadmap 15.6d) ----
+
+/**
+ * «برنامه‌چینی شاگرد»: the student may pick up to `perWeek` sessions a week themselves; `null`
+ * takes it back, and closes a pick still waiting. «درخواست‌ها» lists the picks, so it is read again.
+ */
+export function useSetSelfPick(memberId: string) {
+  return useBookingChange(
+    async (perWeek: number | null) => {
+      const { data, error } = await siteApi.PUT(
+        "/api/site/coaching/students/{memberId}/schedule/self-pick",
+        { params: { path: { memberId } }, body: { perWeek } },
+      );
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+    studentScheduleKey(memberId),
+    studentsQueryKey,
+  );
+}
+
+/**
+ * «تأیید» of a student's pick: saved as the trainer's own «ذخیره برنامه», or, when a date has filled
+ * since it was sent, nothing is kept and the answer's `full` names those dates. Either way the
+ * student's program, «درخواست‌ها» and the timetable's counts are read again.
+ */
+export function useAcceptScheduleRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { data, error } = await siteApi.POST(
+        "/api/site/coaching/schedule-requests/{id}/accept",
+        {
+          params: { path: { id: requestId } },
+        },
+      );
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: bookingsQueryKey });
+      void queryClient.invalidateQueries({ queryKey: timetableQueryKey });
+      void queryClient.invalidateQueries({ queryKey: studentsQueryKey });
+    },
+  });
+}
+
+/** «رد» of a student's pick: asks nothing, since the student may pick again. */
+export function useDeclineScheduleRequest() {
+  return useBookingChange(async (requestId: string) => {
+    const { data, error } = await siteApi.POST(
+      "/api/site/coaching/schedule-requests/{id}/decline",
+      {
+        params: { path: { id: requestId } },
+      },
+    );
+    if (error !== undefined) {
+      throw error;
+    }
+    return data;
+  }, studentsQueryKey);
+}
+
+/** «ارسال برای مربی»: the weekly sessions the student picked, times as the API gave them. */
+export function useRequestMySchedule() {
+  return useBookingChange(async (slots: WeeklySlot[]) => {
+    const { data, error } = await siteApi.POST("/api/site/me/sessions/schedule-request", {
+      body: { slots },
+    });
+    if (error !== undefined) {
+      throw error;
+    }
+    return data;
+  }, mySessionsQueryKey);
+}
+
+/** «لغو درخواست»: the pick waiting for the trainer is taken back. */
+export function useCancelMyScheduleRequest() {
+  return useBookingChange(async () => {
+    const { data, error } = await siteApi.POST("/api/site/me/sessions/schedule-request/cancel");
+    if (error !== undefined) {
+      throw error;
+    }
+    return data;
+  }, mySessionsQueryKey);
 }
 
 // ---- The trainer: «شاگردان سانس» of one date ----

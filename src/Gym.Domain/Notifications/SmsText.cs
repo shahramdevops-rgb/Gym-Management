@@ -323,6 +323,15 @@ public static class SmsText
         WithOptOut($"{FirstName(trainerFullName)} عزیز، {Fit(memberFullName, MaxMemberNameWords)} شما را به‌عنوان مربی خود در باشگاه پاسارگاد انتخاب کرده است.");
 
     /// <summary>
+    /// To the trainer whose student picked their own sessions on the site (task 15.6d, BUSINESS_RULES.md
+    /// §15 <i>The student picks their sessions</i>): as <see cref="ForTrainerRequest"/>, the trainer by
+    /// first name and the student by full name; written by Claude from the developer's «فلانی
+    /// برنامه‌اش را چید», accepted with the plan (1405/09/25).
+    /// </summary>
+    public static string ForScheduleRequest(string trainerFullName, string memberFullName) =>
+        WithOptOut($"{FirstName(trainerFullName)} عزیز، {Fit(memberFullName, MaxMemberNameWords)} برنامهٔ سانس‌هایش را در اپ باشگاه چید و منتظر تأیید شماست.");
+
+    /// <summary>
     /// To the student whose trainer cancelled a session they were in (task 15.6c, BUSINESS_RULES.md §15
     /// <i>Timetable and attendance</i>): the nearest date cancelled, its day of the week and time, and
     /// how many more the same save cancelled, which the app lists.
@@ -356,7 +365,50 @@ public static class SmsText
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(daysLeft);
 
         return WithOptOut(
-            $"{FirstName(memberFullName)} عزیز، {Number(daysLeft)} روز تا پایان دورهٔ مربی‌گری‌ات با مربی {Fit(trainerFullName, MaxTrainerNameWords)} مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده.\n{GymSignature}");
+            $"{FirstName(memberFullName)} عزیز، {Number(daysLeft)} روز تا پایان دورهٔ مربی‌گری‌ات با مربی {Fit(trainerFullName, MaxTrainerNameWords)} مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده:\n{SiteAppAddress}\n{GymSignature}");
+    }
+
+    /// <summary>
+    /// The site app's address, on a line of its own in the coaching period's SMS (the developer,
+    /// 1405/09/25, task 15.7r), so the student opens «مربی من» and its «درخواست تمدید» with one tap.
+    /// With its scheme, so every phone's messaging app makes it a link.
+    /// </summary>
+    public const string SiteAppAddress = "https://app.pasargadgymplus.ir";
+
+    /// <summary>The second sentence of both welcomes (the developer's words, 1405/09/25, task 15.7r).</summary>
+    private const string FinalConfirmation = "بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.";
+
+    /// <summary>
+    /// To the member who picked a trainer on the site (task 15.7r, BUSINESS_RULES.md §15 <i>A member
+    /// and their trainer</i>): the welcome, and that the trainer confirms once the fee is paid and the
+    /// receipt sent to them (written by Claude from the developer's words, 1405/09/25).
+    /// </summary>
+    public static string ForCoachingWelcome(string memberFullName, string trainerFullName) =>
+        WithOptOut(
+            $"{FirstName(memberFullName)} عزیز، خوش اومدی! درخواستت برای مربی‌گری {Fit(trainerFullName, MaxTrainerNameWords)} ثبت شد. {FinalConfirmation}\n{GymSignature}");
+
+    /// <summary>
+    /// To the member who asked their trainer for a renewal (task 15.7r, BUSINESS_RULES.md §15 <i>The
+    /// coaching period</i>): the same, for staying on.
+    /// </summary>
+    public static string ForRenewalWelcome(string memberFullName, string trainerFullName) =>
+        WithOptOut(
+            $"{FirstName(memberFullName)} عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی {Fit(trainerFullName, MaxTrainerNameWords)} ثبت شد. {FinalConfirmation}\n{GymSignature}");
+
+    /// <summary>
+    /// To the member who came first among their trainer's students of the Jalali month just over (task
+    /// 15.7t, BUSINESS_RULES.md §15 <i>The month's top students</i>): the month, the trainer and the
+    /// share of sessions on time (written by Claude, accepted by the developer 1405/09/25; two parts).
+    /// </summary>
+    /// <param name="month">The Jalali month, 1 to 12.</param>
+    /// <param name="percent">The share on time, in whole percents rounded down.</param>
+    public static string ForTopStudent(string memberFullName, string trainerFullName, int month, int percent)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(percent);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(percent, 100);
+
+        return WithOptOut(
+            $"{FirstName(memberFullName)} عزیز، تبریک! در {JalaliCalendar.MonthName(month)} نفر اول شاگردان مربی {Fit(trainerFullName, MaxTrainerNameWords)} شدی؛ {Number(percent)}٪ سانس‌ها رو به‌موقع اومدی.\n{GymSignature}");
     }
 
     /// <summary><c>2026-11-07</c> → <c>شنبه</c>.</summary>

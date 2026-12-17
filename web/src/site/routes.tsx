@@ -64,6 +64,10 @@ export const siteRoutes: RouteObject[] = [
         ),
       },
       {
+        path: sitePaths.pastStudents,
+        ...lazyPage(async () => (await import("./coaching/PastStudentsPage")).PastStudentsPage),
+      },
+      {
         path: sitePaths.studentProfilePattern,
         ...lazyPage(async () => (await import("./coaching/StudentProfilePage")).StudentProfilePage),
       },
@@ -76,6 +80,10 @@ export const siteRoutes: RouteObject[] = [
       {
         path: sitePaths.mySessions,
         ...lazyPage(async () => (await import("./bookings/MySessionsPage")).MySessionsPage),
+      },
+      {
+        path: sitePaths.membership,
+        ...lazyPage(async () => (await import("./home/MembershipPage")).MembershipPage),
       },
       {
         path: sitePaths.myAttendance,

@@ -272,7 +272,8 @@ Written by Claude and accepted by the developer on 1405/08/24 (2026-11-15), buil
 (BUSINESS_RULES.md §15 *The period's last days*), once per link and last day.
 
 ```
-{first name} عزیز، {days} روز تا پایان دورهٔ مربی‌گری‌ات با مربی {trainer} مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده.
+{first name} عزیز، {days} روز تا پایان دورهٔ مربی‌گری‌ات با مربی {trainer} مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده:
+https://app.pasargadgymplus.ir
 باشگاه پاسارگاد
 ```
 
@@ -282,6 +283,74 @@ Written by Claude and accepted by the developer on 1405/08/24 (2026-11-15), buil
   speaks of a trainer, so it says who sends it.
 - The trainer keeps the first 3 words of their name (`SmsText.MaxTrainerNameWords`), as in the
   cancelled session's SMS. The settings page's sample trainer is «علی شریفی‌پور».
-- **Three parts**: 137 characters with the page's sample names, and two parts hold 134. Pointed out
-  to the developer with 15.7n; the wording stays as accepted unless they shorten it.
-- It points to «درخواست تمدید» in «مربی من», which comes with 15.7o.
+- **Three parts**: 137 characters with the page's sample names before the address, and two parts
+  hold 134. Pointed out to the developer with 15.7n; the wording stays as accepted unless they
+  shorten it.
+- It points to «درخواست تمدید» in «مربی من», which comes with 15.7o. **The app's address on its
+  own line** (`SmsText.SiteAppAddress`), after «بده:», was asked by the developer on 1405/09/25
+  (2026-12-16, 15.7r), so the student opens the app from the SMS. Still three parts (a Persian
+  text's three parts hold 201 characters).
+
+### A trainer picked (`CoachingWelcome`, to the member)
+
+Written by Claude with 15.7r on 1405/09/25 (2026-12-16), from the developer's ask: welcome the
+member, and say the final confirmation comes after the fee is paid and the deposit receipt is
+sent to the trainer. Sent when a member picks a trainer in the site app (BUSINESS_RULES.md §15
+*A member and their trainer*), only while the request still waits.
+
+```
+{first name} عزیز، خوش اومدی! درخواستت برای مربی‌گری {trainer} ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.
+باشگاه پاسارگاد
+```
+
+- The trainer keeps the first 3 words of their name (`SmsText.MaxTrainerNameWords`); the settings
+  page's sample trainer is «مهدی نوری».
+- «باشگاه پاسارگاد» on its own line, as in the period's SMS, since the text speaks of a trainer.
+- **Three parts** with the page's sample names (`SmsTextTests`).
+
+### A renewal asked (`RenewalWelcome`, to the member)
+
+Written by Claude with 15.7r on 1405/09/25 (2026-12-16), as the one above. Sent when a member
+presses «درخواست تمدید» in «مربی من» (BUSINESS_RULES.md §15 *The coaching period*), only while the
+request still waits.
+
+```
+{first name} عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی {trainer} ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.
+باشگاه پاسارگاد
+```
+
+- The same rules as the one above; the settings page's sample trainer is «علی شریفی‌پور», as in
+  the period's SMS. **Three parts.**
+
+### A student's pick sent (`ScheduleRequest`, to the trainer)
+
+Written by Claude with 15.6d's plan, approved by the developer on 1405/09/25 (2026-12-16). Sent
+when a student the trainer let pick their sessions presses «ارسال برای مربی» in «سانس‌های من»
+(BUSINESS_RULES.md §15 *The student picks their sessions*), only while the pick still waits.
+
+```
+{trainer's first name} عزیز، {student's full name} برنامهٔ سانس‌هایش را در اپ باشگاه چید و منتظر تأیید شماست.
+```
+
+- As «انتخاب مربی» above: the trainer by first name, the student in full, cut to 4 words
+  (`SmsText.MaxMemberNameWords`). **Two parts** with «لغو11», whatever the names.
+- One a day per student and trainer: a second pick the same day reaches the trainer in the app
+  only.
+
+### The month's first student (`TopStudent`, to the member)
+
+Written by Claude with 15.7t, approved by the developer on 1405/09/25 (2026-12-16, «بریم»). Sent
+the morning after a Jalali month ends, at 10:00, to each student who came first among their
+trainer's students (BUSINESS_RULES.md §15 *The month's top students*).
+
+```
+{first name} عزیز، تبریک! در {month} نفر اول شاگردان مربی {trainer} شدی؛ {percent}٪ سانس‌ها رو به‌موقع اومدی.
+باشگاه پاسارگاد
+```
+
+- The month by its name only («آذر»), the trainer cut to 3 words (`SmsText.MaxTrainerNameWords`),
+  the share in whole percents, rounded down. The settings page's sample is the month before today's,
+  «علی شریفی‌پور» and ۹۲٪.
+- **Two parts** with «لغو11», even with the longest names and ۱۰۰٪ (`SmsTextTests`). «همین‌طور
+  ادامه بده!» was left out: it made three.
+- One per student, trainer and month; the second and third places get none.

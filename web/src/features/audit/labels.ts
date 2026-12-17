@@ -38,6 +38,7 @@ type FieldFormat =
   | "trainerRequestStatus"
   | "leaveRequestStatus"
   | "renewalRequestStatus"
+  | "scheduleRequestStatus"
   | "trainerLinkEndReason"
   | "dayOfWeek"
   | "bookedBy";
@@ -120,6 +121,17 @@ const enumLabels: Record<string, Record<string, string>> = {
     Renewed: "مربی تمدید کرد",
     Declined: "مربی رد کرد",
     Cancelled: "شاگرد پس گرفت",
+    LinkEnded: "مربی‌گری تمام شد",
+  },
+  // The sessions a student picked, for the trainer to confirm (15.6d).
+  scheduleRequestStatus: {
+    Waiting: "در انتظار تأیید مربی",
+    Accepted: "مربی تأیید کرد",
+    Declined: "مربی رد کرد",
+    Cancelled: "شاگرد پس گرفت",
+    Replaced: "شاگرد دوباره چید",
+    Superseded: "مربی خودش برنامه را چید",
+    PermissionStopped: "مربی اجازه را برداشت",
     LinkEnded: "مربی‌گری تمام شد",
   },
   trainerLinkEndReason: {

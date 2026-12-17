@@ -16,7 +16,8 @@ import { useMyTrainer, useRequestTrainer, useTrainerChoices } from "./api";
  * The trainers a member can pick (BUSINESS_RULES.md §15 *A member and their trainer*, roadmap
  * 15.4b), by name only until 14.1's photos. «انتخاب این مربی» asks nothing: a waiting request can
  * be taken back with «لغو». The trainer now and the one already asked are marked and cannot be
- * pressed, since pressing the same trainer again makes no second request.
+ * pressed, since pressing the same trainer again makes no second request. A trainer who is also a
+ * member is sent home: a trainer picks no trainer (15.7r).
  */
 export function TrainersPage() {
   const me = useSiteMe();
@@ -25,8 +26,9 @@ export function TrainersPage() {
   const request = useRequestTrainer();
   const navigate = useNavigate();
 
-  // Only an active member picks a trainer; anyone else reached this address by typing it.
-  if (me.data !== undefined && me.data.member?.isActive !== true) {
+  // Only an active member picks a trainer, and never a trainer (15.7r); anyone else reached this
+  // address by typing it.
+  if (me.data !== undefined && (me.data.member?.isActive !== true || me.data.trainer !== null)) {
     return <Navigate to={sitePaths.home} replace />;
   }
 

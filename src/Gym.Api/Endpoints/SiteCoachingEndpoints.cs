@@ -7,6 +7,7 @@ using Gym.Application.Bookings;
 using Gym.Application.Coaching;
 using Gym.Application.Coaching.AcceptRenewalRequest;
 using Gym.Application.Coaching.AcceptTrainerRequest;
+using Gym.Application.Coaching.BringStudentBack;
 using Gym.Application.Coaching.CancelRenewalRequest;
 using Gym.Application.Coaching.CancelTrainerRequest;
 using Gym.Application.Coaching.DeclineRenewalRequest;
@@ -14,15 +15,19 @@ using Gym.Application.Coaching.DeclineTrainerRequest;
 using Gym.Application.Coaching.EndMyTrainer;
 using Gym.Application.Coaching.EndStudent;
 using Gym.Application.Coaching.GetMyCoachingNews;
+using Gym.Application.Coaching.GetMyTopPlaces;
 using Gym.Application.Coaching.GetMyTrainer;
 using Gym.Application.Coaching.GetStudentNews;
 using Gym.Application.Coaching.GetStudents;
+using Gym.Application.Coaching.GetTopStudents;
 using Gym.Application.Coaching.ListTrainerChoices;
+using Gym.Application.Coaching.MoveStudentToPast;
 using Gym.Application.Coaching.RenewCoachingPeriod;
 using Gym.Application.Coaching.RequestRenewal;
 using Gym.Application.Coaching.RequestTrainer;
 using Gym.Application.Coaching.SetCoachingDaysLeft;
 using Gym.Application.Coaching.SeeMyCoachingNews;
+using Gym.Application.Coaching.SeeMyTopPlaces;
 using Gym.Application.Coaching.SeeStudentNews;
 
 namespace Gym.Api.Endpoints;
@@ -111,6 +116,19 @@ public static class SiteCoachingEndpoints
             .Produces<CoachingNewsResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // «شاگرد برتر ماه» (15.7t): the months the member was among a trainer's top three, until «دیدم».
+        member.MapGet("/my-top-places", async (ClaimsPrincipal user, GetMyTopPlacesHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), ct)).ToHttpResult())
+            .WithName("GetMyTopPlaces")
+            .Produces<MyTopPlacesResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        member.MapPost("/my-top-places/seen", async (ClaimsPrincipal user, SeeCoachingNewsCommand command, SeeMyTopPlacesHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), command, ct)).ToHttpResult())
+            .WithName("SeeMyTopPlaces")
+            .Produces<MyTopPlacesResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         var trainer = app.MapGroup(root)
             .WithTags("Site coaching")
             .RequireAuthorization(Policies.SiteTrainer)
@@ -181,6 +199,30 @@ public static class SiteCoachingEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // «شاگردان قبلی» (15.7s): an inactive student moved there («به قبلی‌ها»), or taken back («بازگرداندن»).
+        trainer.MapPost("/students/{memberId:guid}/past", async (Guid memberId, ClaimsPrincipal user, MoveStudentToPastHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), memberId, ct)).ToHttpResult())
+            .WithName("MoveStudentToPast")
+            .Produces<StudentsResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        trainer.MapDelete("/students/{memberId:guid}/past", async (Guid memberId, ClaimsPrincipal user, BringStudentBackHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), memberId, ct)).ToHttpResult())
+            .WithName("BringStudentBack")
+            .Produces<StudentsResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // «برترهای ماه» (15.7t): the trainer's top three of a Jalali month up to this one.
+        trainer.MapGet("/top-students", async (int year, int month, ClaimsPrincipal user, GetTopStudentsHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), year, month, ct)).ToHttpResult())
+            .WithName("GetTopStudents")
+            .Produces<TopStudentsResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         trainer.MapGet("/students/news", async (ClaimsPrincipal user, GetStudentNewsHandler handler, CancellationToken ct) =>
                 (await handler.Handle(SiteUser.AccountId(user), ct)).ToHttpResult())

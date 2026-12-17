@@ -47,18 +47,36 @@ public sealed class SmsSamplesTests(DatabaseFixture fixture) : DatabaseTestBase(
         samples.Absence.Text.ShouldBe("علی عزیز، جات توی باشگاه پاسارگاد خالیه! ۱۲ روزه که باشگاه نیومدی و منتظر حضور گرمت هستیم!\nلغو11");
         samples.Absence.Parts.ShouldBe(2);
 
-        // Task 15.7n: the developer's sample trainer, and the 7 days the settings start at.
+        // Task 15.7n: the developer's sample trainer, and the 7 days the settings start at; the app's
+        // link on its own line since task 15.7r.
         samples.CoachingPeriodEnding.Text.ShouldBe(
-            "علی عزیز، ۷ روز تا پایان دورهٔ مربی‌گری‌ات با مربی علی شریفی‌پور مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده.\nباشگاه پاسارگاد\nلغو11");
+            "علی عزیز، ۷ روز تا پایان دورهٔ مربی‌گری‌ات با مربی علی شریفی‌پور مونده. برای ادامه، از اپ باشگاه درخواست تمدید بده:\nhttps://app.pasargadgymplus.ir\nباشگاه پاسارگاد\nلغو11");
 
-        // 137 characters: three parts, as docs/sms-texts.md says.
+        // Three parts, as docs/sms-texts.md says: the link costs none more.
         samples.CoachingPeriodEnding.Parts.ShouldBe(3);
+
+        // Task 15.7r: the member's two after a coaching request, three parts each.
+        samples.CoachingWelcome.Text.ShouldBe(SmsText.ForCoachingWelcome("سید علی رضایی", "مهدی نوری"));
+        samples.RenewalWelcome.Text.ShouldBe(SmsText.ForRenewalWelcome("سید علی رضایی", "علی شریفی‌پور"));
+        samples.CoachingWelcome.Parts.ShouldBe(3);
+        samples.RenewalWelcome.Parts.ShouldBe(3);
+
+        // Task 15.6d: the trainer's when a student sends their pick, two parts.
+        samples.ScheduleRequest.Text.ShouldBe(
+            "مهدی عزیز، سید علی رضایی برنامهٔ سانس‌هایش را در اپ باشگاه چید و منتظر تأیید شماست.\nلغو11");
+        samples.ScheduleRequest.Parts.ShouldBe(2);
+
+        // Task 15.7t: the month's first student's, for the month before today's (شهریور), two parts.
+        samples.TopStudent.Text.ShouldBe(SmsText.ForTopStudent("سید علی رضایی", "علی شریفی‌پور", 6, 92));
+        samples.TopStudent.Text.ShouldContain("در شهریور نفر اول");
+        samples.TopStudent.Parts.ShouldBe(2);
 
         foreach (var sample in new[]
                  {
                      samples.SubscriptionExpiring, samples.LowSessions, samples.Birthday, samples.PayableDue,
                      samples.DailyReport, samples.SubscriptionReceipt, samples.Welcome, samples.DebtReminder,
-                     samples.Absence, samples.CoachingPeriodEnding,
+                     samples.Absence, samples.CoachingPeriodEnding, samples.CoachingWelcome, samples.RenewalWelcome,
+                     samples.ScheduleRequest, samples.TopStudent,
                  }.Concat(samples.WelcomeBack))
         {
             sample.Text.ShouldEndWith($"\n{SmsText.OptOut}");

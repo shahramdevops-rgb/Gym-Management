@@ -50,4 +50,30 @@ public enum NotificationKind
     /// period</i>), by a daily run, once per trainer link and last day.
     /// </summary>
     CoachingPeriodEnding,
+
+    /// <summary>
+    /// To the member: they picked a trainer on the site (task 15.7r): the welcome and how the trainer's
+    /// confirmation comes, sent at once, at most one a day per member and trainer.
+    /// </summary>
+    CoachingWelcome,
+
+    /// <summary>
+    /// To the member: they asked their trainer for a renewal (task 15.7r), the same as
+    /// <see cref="CoachingWelcome"/> for a «درخواست تمدید».
+    /// </summary>
+    RenewalWelcome,
+
+    /// <summary>
+    /// To a trainer: a student picked their own sessions on the site and waits for the trainer to
+    /// confirm them (task 15.6d), sent at once, at most one a day per member and trainer.
+    /// </summary>
+    ScheduleRequest,
+
+    /// <summary>
+    /// To a member: they came first among their trainer's students of the Jalali month just over
+    /// (task 15.7t, BUSINESS_RULES.md §15 <i>The month's top students</i>), sent the morning the month
+    /// is told, at most one per member, trainer and month. Only the first place; the second and third
+    /// are told in the app only.
+    /// </summary>
+    TopStudent,
 }

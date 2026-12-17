@@ -5,9 +5,10 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { errorMessage } from "@/lib/errors";
-import { formatDate, gymToday } from "@/lib/format";
+import { formatDate, formatPhone, gymToday } from "@/lib/format";
 
 import { ConfirmDialog, quietButtonClassName } from "../components/ConfirmDialog";
+import { CallButton } from "../components/Person";
 import { sitePaths } from "../paths";
 import {
   useCancelRenewalRequest,
@@ -33,6 +34,10 @@ import { periodLine, periodState } from "./period";
  * «درخواست تمدید» (15.7o) sits under the period's line: the button from the period's last days and
  * after it is over, the request waiting with «لغو درخواست», or the trainer's decline while the
  * coaching still ends on the day asked about (`RenewalPart`).
+ *
+ * Since 15.7r the trainer's number shows under their name, with a call icon, and so does the one
+ * asked while the request waits: the member sends them the fee's receipt. Both waiting boxes say
+ * so, as the member's SMS does (BUSINESS_RULES.md §15, the developer, 1405/09/25).
  */
 export function MyTrainerCard() {
   const myTrainer = useMyTrainer();
@@ -64,6 +69,10 @@ export function MyTrainerCard() {
             ) : (
               <div>
                 <p className="font-semibold">{myTrainer.data.trainer.fullName}</p>
+                <TrainerPhone
+                  fullName={myTrainer.data.trainer.fullName}
+                  phoneNumber={myTrainer.data.trainer.phoneNumber}
+                />
                 <p className="text-sm text-muted-foreground">
                   از {formatDate(myTrainer.data.trainer.since)}
                 </p>
@@ -91,20 +100,27 @@ export function MyTrainerCard() {
             )}
 
             {myTrainer.data.request !== null && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-3">
-                <p className="text-sm">
-                  درخواست شما برای{" "}
-                  <strong className="font-semibold">{myTrainer.data.request.fullName}</strong> در
-                  انتظار پاسخ است.
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={cancel.isPending}
-                  onClick={() => cancel.mutate(undefined)}
-                >
-                  لغو
-                </Button>
+              <div className="space-y-2 rounded-lg border border-dashed p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm">
+                    درخواست شما برای{" "}
+                    <strong className="font-semibold">{myTrainer.data.request.fullName}</strong> در
+                    انتظار پاسخ است.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={cancel.isPending}
+                    onClick={() => cancel.mutate(undefined)}
+                  >
+                    لغو
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">خوش آمدید! {finalConfirmation}</p>
+                <TrainerPhone
+                  fullName={myTrainer.data.request.fullName}
+                  phoneNumber={myTrainer.data.request.phoneNumber}
+                />
               </div>
             )}
 
@@ -139,7 +155,8 @@ export function MyTrainerCard() {
  * «درخواست تمدید» (BUSINESS_RULES.md §15 *The coaching period*, roadmap 15.7o). The API says what
  * shows: `renewal` (waiting, or declined while the last day is the one asked about) and
  * `canAskRenewal` (the period's last days or after it is over, nothing waiting). Asking asks nothing
- * first: it costs no SMS and can be taken back.
+ * first: it can be taken back, and costs at most one SMS a day (the member's «ثبت درخواست تمدید»,
+ * 15.7r, when its switch is on).
  */
 function RenewalPart({
   trainer,
@@ -154,11 +171,16 @@ function RenewalPart({
 }) {
   if (trainer.renewal === "Pending") {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-3">
-        <p className="text-sm">درخواست تمدید در انتظار پاسخ مربی</p>
-        <Button variant="outline" size="sm" disabled={pending} onClick={onCancel}>
-          لغو درخواست
-        </Button>
+      <div className="space-y-2 rounded-lg border border-dashed p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm">درخواست تمدید در انتظار پاسخ مربی</p>
+          <Button variant="outline" size="sm" disabled={pending} onClick={onCancel}>
+            لغو درخواست
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          خوشحالیم که دوباره با ما ادامه می‌دهید! {finalConfirmation}
+        </p>
       </div>
     );
   }
@@ -178,5 +200,26 @@ function RenewalPart({
         </Button>
       )}
     </div>
+  );
+}
+
+/** The second sentence of both waiting boxes, the member's SMS in the app's words (15.7r). */
+const finalConfirmation =
+  "پس از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شود.";
+
+/** The trainer's number, to call or send the receipt to, and a call icon (15.7r). */
+function TrainerPhone({ fullName, phoneNumber }: { fullName: string; phoneNumber: string }) {
+  return (
+    <p className="flex items-center gap-2 text-sm">
+      <span className="text-muted-foreground">شمارهٔ مربی:</span>
+      <a
+        href={`tel:${phoneNumber}`}
+        dir="ltr"
+        className="text-primary underline-offset-4 hover:underline"
+      >
+        {formatPhone(phoneNumber)}
+      </a>
+      <CallButton fullName={fullName} phoneNumber={phoneNumber} />
+    </p>
   );
 }

@@ -766,7 +766,8 @@ public sealed class BroadcastTests(DatabaseFixture fixture) : DatabaseTestBase(f
             debtReminder: SmsKindSettings.Off,
             debtReminderMinAmount: null,
             absence: SmsKindSettings.Off,
-            broadcastEnabled: broadcast, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart).IsSuccess.ShouldBeTrue();
+            broadcastEnabled: broadcast, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
+            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false, scheduleRequestEnabled: false, topStudentEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

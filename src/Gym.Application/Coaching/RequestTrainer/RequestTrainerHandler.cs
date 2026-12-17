@@ -1,7 +1,9 @@
 using Gym.Application.Common;
+using Gym.Application.Notifications.SendCoachingWelcome;
 using Gym.Application.Notifications.SendTrainerRequestSms;
 using Gym.Domain.Coaching;
 using Gym.Domain.Common;
+using Gym.Domain.Notifications;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +19,8 @@ namespace Gym.Application.Coaching.RequestTrainer;
 /// is stopping at that moment is either still a trainer for the whole of this, or already not. The
 /// trainer's SMS (task 15.4c) is asked for after the commit, and only for a new request.
 /// </remarks>
-public sealed class RequestTrainerHandler(IAppDbContext db, IGymCalendar calendar, TrainerRequestSms trainerRequestSms)
+public sealed class RequestTrainerHandler(
+    IAppDbContext db, IGymCalendar calendar, TrainerRequestSms trainerRequestSms, CoachingWelcomeSms coachingWelcomeSms)
 {
     public async Task<Result<MyTrainerResponse>> Handle(Guid siteAccountId, RequestTrainerCommand command, CancellationToken cancellationToken)
     {
@@ -26,7 +29,8 @@ public sealed class RequestTrainerHandler(IAppDbContext db, IGymCalendar calenda
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         await db.LockCoachingAsync(cancellationToken);
 
-        var access = await CoachingAccess.MemberAsync(db, siteAccountId, cancellationToken);
+        // A trainer now picks no trainer, themselves included (task 15.7r).
+        var access = await CoachingAccess.PickingMemberAsync(db, siteAccountId, cancellationToken);
         if (access.IsFailure)
         {
             return Result.Failure<MyTrainerResponse>(access.Error);
@@ -39,12 +43,6 @@ public sealed class RequestTrainerHandler(IAppDbContext db, IGymCalendar calenda
         if (trainer is not { IsActive: true })
         {
             return Result.Failure<MyTrainerResponse>(CoachingErrors.TrainerNotFound);
-        }
-
-        // One person, member and trainer with one phone (§15 Trainers).
-        if (trainer.PhoneNumber == member.PhoneNumber)
-        {
-            return Result.Failure<MyTrainerResponse>(CoachingErrors.CannotPickYourself);
         }
 
         if (await db.TrainerLinks.AnyAsync(
@@ -87,6 +85,7 @@ public sealed class RequestTrainerHandler(IAppDbContext db, IGymCalendar calenda
         await transaction.CommitAsync(cancellationToken);
 
         await trainerRequestSms.QueueAsync(created.Value.Id, CancellationToken.None);
+        await coachingWelcomeSms.QueueAsync(NotificationKind.CoachingWelcome, created.Value.Id, CancellationToken.None);
 
         return await MyTrainerResponse.ForAsync(db, member.Id, calendar.Today(), cancellationToken);
     }

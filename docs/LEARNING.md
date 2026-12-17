@@ -2687,3 +2687,62 @@ The question that started this was whether a gym that is entirely internal — I
 - **Money is computed where it is exact.** The browser never adds money (§13: no amount is held as a JavaScript number), so the API returns every figure itself, and the page only formats it.
 - **Testing Library reads an element's own text.** `getByText("پرداخت بدهی قبلی")` matches the `<dt>` even with the «جدید» badge inside it, because the matcher reads only the element's own text nodes, not its children's. So the existing `getByText(label).nextSibling` checks kept working after `StatTile` got a `badge`.
 - **My notes:**
+
+## 15.7r — The trainer's app for coaching, and the member welcomed when they ask
+
+- **Refuse on the server what the screen hides.** Hiding «انتخاب مربی» from a trainer is only half the rule: a typed `/trainers` or a direct API call would still work. `CoachingAccess.PickingMemberAsync` refuses it in the two handlers (`Coaching.TrainerCannotPick`), so the page, the route and the API cannot disagree.
+- **Queue after the commit, decide again when sending.** The welcome SMS is queued only once the request is saved, so a failed save sends nothing; the Hangfire job then checks everything again (still waiting, trainer and member still active, switch still on, inside 08:00–22:00), because minutes or a night may pass between the two.
+- **Write the row before you send.** `SendCoachingWelcomeHandler` writes the notification as `Pending` first; the partial unique index (member, trainer, day, per kind) refuses a second row, so a double press or a retried job cannot pay for two SMS.
+- **Widening a check constraint is drop and re-add.** Postgres cannot alter a check constraint in place, so the migration drops `ck_notifications_kind` and its two neighbours and adds them back with the new kinds. Every existing row still passes, which is what "never refuse existing rows" asks.
+- **Name the recipient by the kind, not by a column.** `SmsRecipientNames` used "has a trainer id" to mean "goes to the trainer"; the new kinds have a trainer id but go to the member. Asking the kind instead (`TrainerRequest` with a trainer) fixed the history page, and a test caught it.
+- **One screen, two homes.** `MemberCards` holds the member's area once; the plain member's home and the trainer's «اشتراک و سوابق من» both draw it, with `isTrainer` hiding «مربی من». Moving the card list into one component kept the two from drifting.
+- **A date-bound badge is not a test's business.** The «جدید» badge shows until a date, so a test asserting it would start failing a week later. Its own tests fix the clock (`vi.setSystemTime`); the card's tests leave it out.
+- **My notes:**
+
+## 15.6d — The student picks their sessions, the trainer confirms (برنامه‌چینی شاگرد)
+
+- **A request that holds nothing.** The student's pick is its own record (`ScheduleRequest`) and holds no place while it waits. The room is counted twice: when it is sent (to refuse a full session at once) and when the trainer confirms (since others may have filled it meanwhile). Reserving at send time would block other students for a pick that may be declined.
+- **Reuse the path that already saves, do not copy it.** «تأیید» calls the same `FixedScheduleChange.ApplyAsync` as the trainer's own «ذخیره برنامه»: from now, whole or nothing, today's started sessions kept. A second copy of that logic would drift the first time one of them changed.
+- **Check by writing, then roll back.** `ApplyAsync` writes the new program and counts the fit inside the transaction. When a date is full the handler returns without committing, so nothing stays. The database's own count under the trainer's lock is the truth, not a guess made before writing.
+- **One waiting per link, in the database.** A partial unique index (`WHERE status = 'Waiting'`) makes "a new pick replaces the old one" a rule Postgres enforces too. The handler closes the old pick (Replaced) and saves before adding the new one, or its own insert would hit the index.
+- **Every way out has a name.** A pick can close eight ways (accepted, declined, cancelled, replaced, superseded, permission stopped, link ended). Each one is a status of its own, so the audit log and later screens can tell "the trainer said no" from "the trainer did it himself".
+- **Close what depends on a link where the link ends.** Every handler that ends a link already called `RenewalRequests.CloseForEndedLinksAsync`; the picks' twin sits right beside it. Putting new clean-ups next to existing ones keeps one place to look.
+- **A record type and a class with the same name collide.** A static class `SelfPick` next to a record property `SelfPick` made `SelfPick.ForMemberAsync` resolve to the property (CS0120). Renaming the class (`StudentPicks`) is clearer than qualifying every call.
+- **Test fixtures must follow the API's shape.** `undefined !== null` let the new card render with no data in old Vitest fixtures that lacked `selfPick`. The fix was adding the field to the fixtures (the API always sends it), not loosening the page's check.
+- **My notes:**
+
+## 15.7s — «شاگردان قبلی» (past students)
+
+- **A mark, not an end.** Moving a student to «شاگردان قبلی» is one nullable date on the link (`MovedToPastOn`), not a new status or a closed link. The link keeps everything it did (sessions, «تمدید», «پایان مربی‌گری»), so no other handler had to learn about the new group; only the lists read it.
+- **Let the rule that changes the state clear the mark.** `TrainerLink.Renew` sets `MovedToPastOn` back to null itself, so every way of renewing (from «برنامهٔ ثابت», from a «درخواست تمدید») brings the student back without each handler remembering to.
+- **Reuse the existing rule for "inactive".** `MoveToPast` asks `IsInactiveOn(today)`, the same rule 15.7q wrote for the day page, so "inactive" means one thing on the server and the screen (`studentPartOf`) cannot drift from it.
+- **Idempotent actions need no confirmation.** Moving a student back and forth changes nothing that cannot be undone with one tap, so neither button asks first; a second move keeps the first day, as a second deactivation changes nothing.
+- **REST verbs for a toggle.** `POST …/past` puts the student there and `DELETE …/past` takes them out: one resource, two verbs, instead of two action URLs.
+- **Mock only the API's own paths.** A Playwright route on `**/api/**` also caught Vite's module `src/site/api/siteAuthFetch.ts`, so the app never loaded; matching `url.pathname.startsWith("/api/")` mocks the server and nothing else.
+- **My notes:**
+
+## 15.7t — «برترهای ماه» (the month's top students)
+
+- **Work out what changes, keep what was told.** Attendance is never stored, because it must follow the desk (a cancelled check-in changes it at once). An award is different: once a student is told "you were first", that fact must not move when someone fixes a check-in later. So the order is worked out (`TopStudentsReading`) and the *announcement* is kept (`MonthlyTopStudent`); the trainer's page reads the kept rows for a month told and works out any other month.
+- **A run marker makes a job idempotent.** `TopStudentsRun` has one row per month under a unique index. The nightly job looks for it first and writes it in the same transaction as the awards, so a second run (or a retry, or two at once) tells nobody twice, and a month with no award is still "done" and never told late.
+- **A nightly job that catches up.** The job runs every night and does something only in a month's first 7 days. A night the server was down is made up the next night, without depending on Hangfire's missed-run behaviour, and a month whose first week passed before the release is never told.
+- **Compare fractions without dividing.** 20 of 30 is more than 66 of 100, though both read 66%. `Better` compares `a·d` with `c·b` in `long`, so rounding never decides a place; only the screen rounds, and down, so nobody reads 100% unearned.
+- **Standard competition ranking.** A student's place is one plus how many are strictly better. Two equal firsts both get 1 and the next gets 3, the way sports tables do it, with no special case for ties.
+- **A value object for a calendar month.** `JalaliMonth` is a `readonly record struct` with `IComparable` and the comparison operators: two numbers that know their first and last Gregorian day and their neighbours. The rules talk about "Azar" instead of passing two dates around, and storage still stays Gregorian plus two plain numbers.
+- **Share one reading, not two copies.** The ranking marks each session with the same `PresenceRules.Mark` / `MarkOnLeave` and the same "gone from the timetable is cancelled" rule as the student's «حضور», so the month the trainer sees and the top three can never disagree.
+- **Generated numbers may be strings.** The API's JSON reads numbers from strings too, so openapi-typescript types an `int` as `number | string`. The page takes each through `Number(...)` at the edge, as the rest of the site does.
+- **Only components in a component file.** ESLint's `react-refresh/only-export-components` refused a helper exported beside a component (Vite's fast refresh needs component-only modules), so the card's sentence moved to `topPlaces.ts`.
+- **Queue side effects after the commit.** The night's run commits the places first and only then asks Hangfire for the first place's SMS (`TopStudentSms.QueueAsync`). Queued inside the transaction, a job could start before the commit and find no place, or a rollback could leave a job for a place that never existed.
+- **The job checks everything again.** The SMS goes at 10:00, hours after the run, so `SendTopStudentSmsHandler` reads the switch, the hours and the member again; what was true at 00:30 may not be at 10:00.
+- **A date column as a "per month" key.** The notifications table already has `report_date`; storing the Jalali month's first Gregorian day there lets one filtered unique index (`kind = 'TopStudent'`) hold "one per student, trainer and month" with no new column.
+- **Regenerate a migration that never left the machine.** `AddTopStudents` was still pending everywhere, so it was removed and added again with the SMS changes: one migration per task. A migration already applied on the server is never edited; a new one is added.
+- **My notes:**
+
+## Review of the batch 15.7r, 15.6d, 15.7s, 15.7t (1405/09/26)
+
+- **A lock order is a rule for every handler, not just the new one.** `SetStudentSchedule` took only the trainer's lock, while «تأیید» took the coaching lock first and then the trainer's. Two saves at once could then fail with a 500. Every handler that needs both now takes the coaching lock first, so no two of them can wait on each other.
+- **A validator's rules run on, even after one fails.** FluentValidation checks every rule of a property by default, so `.NotNull().Must(list => list.All(...))` still ran `Must` on a null list and threw (a 500 instead of a 400). `.Cascade(CascadeMode.Stop)` stops at the first failure.
+- **A test that reads the real clock fails at some hours only.** The API in the tests runs on the real time, so an SMS asked for after 22:00 is due at 10:00 the next morning. A test that expected "now" passed all day and failed at night. It now checks only what does not depend on the hour. Where the hour matters, the handler is called with a `FakeTimeProvider`.
+- **An interim rule with a name and a way out.** Making a pick hold its places is the real fix (15.6g), but it is a bigger change. Until then, `BookingRules.WithDatesLeft` drops a picked day that never comes again before the period's end. It is one small pure function with its own tests, and the comment says it goes when 15.6g lands.
+- **A rollback is only as safe as the oldest reader.** A notification's kind is stored as text and read back into an enum. An older version that meets a new kind such as `TopStudent` cannot read that row. "Additive migration" is therefore not the whole story: rolling back is safe only while the new switches have written nothing.
+- **My notes:**

@@ -228,6 +228,22 @@ export const smsSettingsSchema = z
     }),
     /** The student's SMS when their coaching period has a few days left (task 15.7n): days and a time. */
     coachingPeriodEnding: kindSchema,
+    /** The member's SMS after picking a trainer on the site (task 15.7r): only a switch. */
+    coachingWelcome: z.object({
+      enabled: z.boolean(),
+    }),
+    /** The member's SMS after asking for a renewal on the site (task 15.7r): only a switch. */
+    renewalWelcome: z.object({
+      enabled: z.boolean(),
+    }),
+    /** The trainer's SMS when a student sends the sessions they picked (task 15.6d): only a switch. */
+    scheduleRequest: z.object({
+      enabled: z.boolean(),
+    }),
+    /** The member's SMS when they came first among their trainer's students in a month (task 15.7t): only a switch. */
+    topStudent: z.object({
+      enabled: z.boolean(),
+    }),
   })
   .superRefine((values, context) => {
     for (const kind of smsKinds) {
@@ -404,6 +420,10 @@ export function toFormValues(settings: SmsSettings): SmsSettingsValues {
     trainerRequest: { enabled: settings.trainerRequest.enabled },
     sessionCancelled: { enabled: settings.sessionCancelled.enabled },
     coachingPeriodEnding: kindValues(settings.coachingPeriodEnding),
+    coachingWelcome: { enabled: settings.coachingWelcome.enabled },
+    renewalWelcome: { enabled: settings.renewalWelcome.enabled },
+    scheduleRequest: { enabled: settings.scheduleRequest.enabled },
+    topStudent: { enabled: settings.topStudent.enabled },
   };
 }
 
@@ -467,6 +487,10 @@ export function toInput(
     trainerRequest: { enabled: values.trainerRequest.enabled },
     sessionCancelled: { enabled: values.sessionCancelled.enabled },
     coachingPeriodEnding: kindInput(values.coachingPeriodEnding),
+    coachingWelcome: { enabled: values.coachingWelcome.enabled },
+    renewalWelcome: { enabled: values.renewalWelcome.enabled },
+    scheduleRequest: { enabled: values.scheduleRequest.enabled },
+    topStudent: { enabled: values.topStudent.enabled },
     version,
   };
 }

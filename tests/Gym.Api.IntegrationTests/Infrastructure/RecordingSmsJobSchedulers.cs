@@ -1,10 +1,11 @@
 using Gym.Application.Common.Sms;
+using Gym.Domain.Notifications;
 
 namespace Gym.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// The test host's schedulers for the messages sent one at a time (the receipt, the welcome, the welcome back, the
-/// trainer's SMS, the cancelled session's): each
+/// trainer's SMS, the cancelled session's, the member's after a coaching request): each
 /// remembers what it was asked for and sends nothing.
 /// </summary>
 /// <remarks>
@@ -66,6 +67,12 @@ internal sealed class RecordingWelcomeBackScheduler : RecordingSmsJobScheduler, 
 /// <summary>The trainer's SMS asked for (task 15.4c): <c>SubscriptionId</c> is then the request.</summary>
 internal sealed class RecordingTrainerRequestSmsScheduler : RecordingSmsJobScheduler, ITrainerRequestSmsScheduler;
 
+/// <summary>The trainer's SMS about a student's picked program (task 15.6d): <c>SubscriptionId</c> is then the pick.</summary>
+internal sealed class RecordingScheduleRequestSmsScheduler : RecordingSmsJobScheduler, IScheduleRequestSmsScheduler;
+
+/// <summary>The SMS of a month's first student (task 15.7t): <c>SubscriptionId</c> is then the place.</summary>
+internal sealed class RecordingTopStudentSmsScheduler : RecordingSmsJobScheduler, ITopStudentSmsScheduler;
+
 /// <summary>
 /// The cancelled session's SMS asked for (task 15.6c), named by the trainer's save and the student, as
 /// the others are by one id.
@@ -100,6 +107,51 @@ internal sealed class RecordingSessionCancelledSmsScheduler : ISessionCancelledS
         lock (_lock)
         {
             _asked.Add((changeId, memberId, at));
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_lock)
+        {
+            _asked.Clear();
+        }
+    }
+}
+
+/// <summary>
+/// The member's SMS after a coaching request asked for (task 15.7r), named by its kind and the request.
+/// </summary>
+internal sealed class RecordingCoachingWelcomeSmsScheduler : ICoachingWelcomeSmsScheduler
+{
+    private readonly List<(NotificationKind Kind, Guid RequestId, DateTimeOffset? At)> _asked = [];
+    private readonly Lock _lock = new();
+
+    /// <summary>Each message asked for, oldest first: <c>At</c> is <c>null</c> for one sent at once.</summary>
+    public IReadOnlyList<(NotificationKind Kind, Guid RequestId, DateTimeOffset? At)> Asked
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _asked];
+            }
+        }
+    }
+
+    public void SendNow(NotificationKind kind, Guid requestId)
+    {
+        lock (_lock)
+        {
+            _asked.Add((kind, requestId, null));
+        }
+    }
+
+    public void SendAt(NotificationKind kind, Guid requestId, DateTimeOffset at)
+    {
+        lock (_lock)
+        {
+            _asked.Add((kind, requestId, at));
         }
     }
 

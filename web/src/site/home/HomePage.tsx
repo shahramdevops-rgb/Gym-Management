@@ -9,22 +9,17 @@ import { errorMessage } from "@/lib/errors";
 import { AbsentTodayCard } from "../attendance/AbsentTodayCard";
 import { TodayCountsCard } from "../attendance/TodayCountsCard";
 import { useSiteLogout, useSiteMe } from "../auth/api";
-import { CancelledSessionsCard } from "../bookings/CancelledSessionsCard";
-import { MySessionsCard } from "../bookings/MySessionsCard";
-import { MyCoachingNewsCard, StudentNewsCard } from "../coaching/CoachingNewsCard";
-import { MyTrainerCard } from "../coaching/MyTrainerCard";
+import { StudentNewsCard } from "../coaching/CoachingNewsCard";
 import { TrainerArea } from "../coaching/TrainerArea";
 import { LeaveRequestsCard } from "../bookings/LeaveRequestsCard";
 import { TrainerRequestsCard } from "../coaching/TrainerRequestsCard";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { LinkCard } from "../components/LinkCard";
 import { SiteFrame } from "../components/SiteFrame";
 import { InstallHint } from "../install/InstallHint";
-import { MyDebtCard } from "../records/MyDebtCard";
-import { MyDetailsCard } from "../records/MyDetailsCard";
-import { MyHistoryCard } from "../records/MyHistoryCard";
-import { gymSiteAddress } from "../paths";
-import { MyPlanCard } from "../records/MyPlanCard";
+import { gymSiteAddress, sitePaths } from "../paths";
 import { TimetableCard } from "../timetable/TimetableCard";
+import { MemberCards } from "./MemberCards";
 
 /** BUSINESS_RULES.md §15 *Trainers*: shown on the sign-in screen after the session is ended. */
 export const trainerEndedNotice = "مربی‌گری شما تمام شده است.";
@@ -34,6 +29,8 @@ export const trainerEndedNotice = "مربی‌گری شما تمام شده اس
  * with one phone (BUSINESS_RULES.md §15). The member's plan, debt, trainer, history and details
  * (15.4, 15.5) and next sessions (15.6b), the trainer's requests and students (15.4), the
  * trainer's timetable from 15.6.
+ * One who is both keeps the trainer's cards here, and their member's area on its own page, «اشتراک و
+ * سوابق من», from a card at the foot (15.7r: the trainer's app is for coaching).
  * This screen also answers the two cases the rules decided: a member deactivated at the desk sees
  * only a notice, and a trainer who was stopped and is not a member is told so and signed out.
  * «خروج» asks first, since signing in again costs an SMS (roadmap 15.5); «سایت باشگاه» above it
@@ -71,23 +68,9 @@ export function HomePage() {
       {/* For a screen reader only, for now (the developer, 1405/08/09): the cards come first. */}
       <h1 className="sr-only">سلام {name}</h1>
 
-      {member !== null &&
-        (member.isActive ? (
-          <>
-            <CancelledSessionsCard />
-            <MyCoachingNewsCard />
-            <MyPlanCard />
-            <MyDebtCard />
-            <MyTrainerCard />
-            <MySessionsCard />
-            <MyHistoryCard />
-            <MyDetailsCard />
-          </>
-        ) : (
-          <Alert variant="destructive">
-            عضویت شما در باشگاه غیرفعال است. برای فعال شدن آن به پذیرش باشگاه مراجعه کنید.
-          </Alert>
-        ))}
+      {member !== null && trainer === null && (
+        <MemberCards isActive={member.isActive} isTrainer={false} />
+      )}
 
       {trainer !== null && (
         <>
@@ -98,6 +81,13 @@ export function HomePage() {
           <AbsentTodayCard />
           <TimetableCard />
           <TrainerArea />
+          {member !== null && (
+            <LinkCard to={sitePaths.membership} title="اشتراک و سوابق من">
+              <p className="text-sm text-muted-foreground">
+                اشتراک، بدهی، سوابق و مشخصات شما در باشگاه
+              </p>
+            </LinkCard>
+          )}
         </>
       )}
 

@@ -541,7 +541,8 @@ public sealed class SessionCancellationTests(DatabaseFixture fixture) : Database
             absence: SmsKindSettings.Off,
             broadcastEnabled: false,
             trainerRequestEnabled: false,
-            sessionCancelledEnabled: sessionCancelled, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart).IsSuccess.ShouldBeTrue();
+            sessionCancelledEnabled: sessionCancelled, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
+            coachingWelcomeEnabled: false, renewalWelcomeEnabled: false, scheduleRequestEnabled: false, topStudentEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, gymToday, toPersianDigits } from "@/lib/format";
 
+import { ScheduleRequestAnswer } from "../bookings/ScheduleRequestAnswer";
 import { Person } from "../components/Person";
 import {
   useAcceptRenewalRequest,
@@ -37,6 +38,9 @@ import { PeriodQuestion } from "./PeriodQuestion";
  * Since 15.7o the students' «درخواست تمدید» come under them, counted in the title too (§15 *The
  * coaching period*): «تمدید» opens the same box from the day after the last day (from today once it
  * is over) and asks before saving, as on «برنامهٔ ثابت»; «رد کردن» asks nothing.
+ *
+ * Since 15.6d the programs students picked themselves come last, with «تأیید» / «رد» as on the
+ * student's «برنامهٔ ثابت» (§15 *The student picks their sessions*); each shows its own errors.
  */
 export function TrainerRequestsCard() {
   const students = useStudents();
@@ -49,7 +53,8 @@ export function TrainerRequestsCard() {
 
   const requests = students.data?.requests ?? [];
   const renewals = students.data?.renewalRequests ?? [];
-  const count = requests.length + renewals.length;
+  const picks = students.data?.scheduleRequests ?? [];
+  const count = requests.length + renewals.length + picks.length;
   const answering =
     accept.isPending || decline.isPending || acceptRenewal.isPending || declineRenewal.isPending;
   const answerFailure =
@@ -157,6 +162,16 @@ export function TrainerRequestsCard() {
                 declineRenewal.mutate(renewal.requestId);
               }}
             />
+          ))}
+          {picks.map((pick) => (
+            <li key={pick.request.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+              <Person
+                fullName={pick.fullName}
+                phoneNumber={pick.phoneNumber}
+                detail="برنامهٔ سانس‌هایش را چیده است"
+              />
+              <ScheduleRequestAnswer request={pick.request} />
+            </li>
           ))}
         </ul>
       </CardContent>

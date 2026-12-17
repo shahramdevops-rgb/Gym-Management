@@ -14,6 +14,8 @@ export const sitePaths = {
    * `studentPattern`'s `:memberId`.
    */
   inactiveStudents: "/students/inactive",
+  /** The trainer's «شاگردان قبلی» (15.7s), static as `inactiveStudents`. */
+  pastStudents: "/students/past",
   /** A student's profile, opened from their name (15.7p). */
   studentProfile: (memberId: string) => `/students/${memberId}/profile`,
   studentProfilePattern: "/students/:memberId/profile",
@@ -29,6 +31,8 @@ export const sitePaths = {
   studentAttendancePattern: "/students/:memberId/attendance",
   /** The member's «حضور من», by Jalali month (15.7j). */
   myAttendance: "/my-attendance",
+  /** «اشتراک و سوابق من»: the member's area of one who is also a trainer (15.7r). */
+  membership: "/membership",
 } as const;
 
 /**

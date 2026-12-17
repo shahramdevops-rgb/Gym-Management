@@ -22,10 +22,13 @@ public static class CoachingErrors
         "Coaching.TrainerNotFound",
         "No trainer now has that id.");
 
-    /// <summary>A trainer who is also a member cannot be their own trainer.</summary>
-    public static readonly Error CannotPickYourself = Error.BusinessRule(
-        "Coaching.CannotPickYourself",
-        "A trainer cannot pick themselves.");
+    /// <summary>
+    /// A trainer now who is also a member picks no trainer at all, themselves included (BUSINESS_RULES.md
+    /// §15 <i>A member and their trainer</i>, the developer, 1405/09/25, task 15.7r).
+    /// </summary>
+    public static readonly Error TrainerCannotPick = Error.BusinessRule(
+        "Coaching.TrainerCannotPick",
+        "A trainer cannot pick a trainer.");
 
     public static readonly Error AlreadyYourTrainer = Error.Conflict(
         "Coaching.AlreadyYourTrainer",
@@ -93,6 +96,35 @@ public static class CoachingErrors
     public static readonly Error RenewalNoLongerPending = Error.Conflict(
         "Coaching.RenewalNoLongerPending",
         "The renewal request is no longer waiting for an answer.");
+
+    /// <summary>«برنامه‌چینی شاگرد» (15.6d): one to seven sessions a week, one a day at most.</summary>
+    public static readonly Error SelfPickPerWeekOutOfRange = Error.Validation(
+        "Coaching.SelfPickPerWeekOutOfRange",
+        $"A student may be let pick {TrainerLink.MinSelfPickPerWeek} to {TrainerLink.MaxSelfPickPerWeek} sessions a week.");
+
+    /// <summary>
+    /// The program a student picks runs to the coaching period's last day (15.6d): a link from before
+    /// the periods gets its days left first.
+    /// </summary>
+    public static readonly Error SelfPickNeedsPeriod = Error.BusinessRule(
+        "Coaching.SelfPickNeedsPeriod",
+        "A student can be let pick their sessions only once their coaching period is given.");
+
+    /// <summary>
+    /// «شاگردان قبلی» (15.7s) takes only an inactive student: their coaching period is over and was
+    /// not renewed. One whose coaching runs, or who has no period yet, is still active.
+    /// </summary>
+    public static readonly Error StudentNotInactive = Error.BusinessRule(
+        "Coaching.StudentNotInactive",
+        "Only a student whose coaching period is over and was not renewed can be moved to the past students.");
+
+    /// <summary>
+    /// «برترهای ماه» (15.7t) reads a Jalali month up to this one: a month that does not exist, or one
+    /// still to come, has nothing to rank.
+    /// </summary>
+    public static readonly Error TopStudentsMonthInvalid = Error.Validation(
+        "Coaching.TopStudentsMonthInvalid",
+        "The month must be a Jalali month up to the current one.");
 
     /// <summary>
     /// A coaching period is <see cref="CoachingPeriod.MinDays"/> to <see cref="CoachingPeriod.MaxDays"/>

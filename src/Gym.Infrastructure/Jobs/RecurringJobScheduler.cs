@@ -1,4 +1,5 @@
 using Gym.Application.Attendances.AutoCheckout;
+using Gym.Application.Coaching.AnnounceTopStudents;
 using Gym.Application.Common;
 using Gym.Application.Notifications.CheckSmsDelivery;
 
@@ -20,6 +21,15 @@ public static class RecurringJobScheduler
     public const string SmsDeliveryCheckJobId = "notifications-delivery-check";
 
     public const string SmsCancelledResendJobId = "notifications-cancelled-resend";
+
+    public const string TopStudentsJobId = "coaching-top-students";
+
+    /// <summary>
+    /// When the nightly run tells the month's top students (BUSINESS_RULES.md §15 <i>The month's top
+    /// students</i>, task 15.7t), in <c>Gym:TimeZone</c>: after midnight, so the first night of a
+    /// month tells the month before; it does nothing on the other nights.
+    /// </summary>
+    public static readonly TimeOnly TopStudentsTime = new(0, 30);
 
     /// <summary>
     /// How often the provider is asked about today's messages, and what it cancelled is sent again
@@ -66,6 +76,13 @@ public static class RecurringJobScheduler
             SmsCancelledResendJobId,
             job => job.Run(CancellationToken.None),
             SmsCancelledResendCron,
+            new RecurringJobOptions { TimeZone = calendar.TimeZone });
+
+        // Every night: only the first nights of a month find a month to tell, and each month is told once.
+        recurringJobs.AddOrUpdate<AnnounceTopStudentsHandler>(
+            TopStudentsJobId,
+            handler => handler.Handle(CancellationToken.None),
+            $"{TopStudentsTime.Minute} {TopStudentsTime.Hour} * * *",
             new RecurringJobOptions { TimeZone = calendar.TimeZone });
     }
 }

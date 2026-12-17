@@ -90,6 +90,24 @@ interface KindText {
  */
 const periodEndingNewUntil = "2026-11-28";
 
+/**
+ * «جدید» on the two cards of the member's SMS after a coaching request (task 15.7r): a week from the
+ * release. Set to the release night + 8 days when it goes out (BUSINESS_RULES.md, the badge's week).
+ */
+const coachingWelcomeNewUntil = "2026-12-25";
+
+/**
+ * «جدید» on the trainer's SMS when a student sends the sessions they picked (task 15.6d): a week
+ * from the release, set to the release night + 8 days when it goes out, as above.
+ */
+const scheduleRequestNewUntil = "2026-12-25";
+
+/**
+ * «جدید» on the SMS of a month's first student (task 15.7t): a week from the release, set to the
+ * release night + 8 days when it goes out, as above.
+ */
+const topStudentNewUntil = "2026-12-25";
+
 /** Each kind's words on the page (BUSINESS_RULES.md §10 *The four kinds*; the texts in docs/sms-texts.md). */
 const kindText: Record<SmsKind, KindText> = {
   subscriptionExpiring: {
@@ -350,11 +368,26 @@ function SmsSettingsForm({ current, notice, onNotice, onStale, stale }: SmsSetti
           form={form}
           morningSendTime={current.trainerRequest.morningSendTime}
         />
+        <ScheduleRequestFieldset
+          form={form}
+          morningSendTime={current.scheduleRequest.morningSendTime}
+        />
         <SessionCancelledFieldset
           form={form}
           openingSendTime={current.sessionCancelled.openingSendTime}
           daysAhead={current.sessionCancelled.daysAhead}
         />
+        <CoachingWelcomeFieldset
+          form={form}
+          kind="coachingWelcome"
+          morningSendTime={current.coachingWelcome.morningSendTime}
+        />
+        <CoachingWelcomeFieldset
+          form={form}
+          kind="renewalWelcome"
+          morningSendTime={current.renewalWelcome.morningSendTime}
+        />
+        <TopStudentFieldset form={form} morningSendTime={current.topStudent.morningSendTime} />
       </KindSection>
 
       <div className="sticky bottom-0 z-10 border-t bg-background/95 py-3 backdrop-blur">
@@ -863,6 +896,71 @@ function TrainerRequestFieldset({ form, morningSendTime }: TrainerRequestFieldse
       description={`وقتی عضوی در اپ باشگاه مربی را انتخاب می‌کند، به خود مربی. همان لحظه فرستاده می‌شود؛ درخواستی که بعد از ساعت ۲۲ ثبت شود، صبح روز بعد ساعت ${morning}، اگر هنوز در انتظار پاسخ باشد. برای هر عضو و هر مربی روزی یک پیامک؛ درخواست‌های بعدی همان روز فقط در اپ دیده می‌شوند.`}
       preview={<SamplePreview kind="trainerRequest" />}
       toggle={<OnSwitch {...form.register("trainerRequest.enabled")} />}
+    />
+  );
+}
+
+/**
+ * The trainer's SMS when a student they let pick their sessions sends the pick (BUSINESS_RULES.md
+ * §15 *The student picks their sessions*, task 15.6d): only a switch. It goes to the trainer's own
+ * number, as «انتخاب مربی» does.
+ */
+function ScheduleRequestFieldset({ form, morningSendTime }: TrainerRequestFieldsetProps) {
+  const morning = toPersianDigits(morningSendTime.slice(0, 5));
+
+  return (
+    <KindCard
+      title="برنامه‌چینی شاگرد"
+      badge={<NewBadge until={scheduleRequestNewUntil} />}
+      description={`وقتی شاگردی که مربی اجازهٔ چیدن برنامه به او داده، سانس‌هایش را در اپ باشگاه می‌چیند و برای تأیید می‌فرستد، به خود مربی. همان لحظه فرستاده می‌شود؛ برنامه‌ای که بعد از ساعت ۲۲ فرستاده شود، صبح روز بعد ساعت ${morning}، اگر هنوز در انتظار تأیید باشد. برای هر شاگرد و هر مربی روزی یک پیامک.`}
+      preview={<SamplePreview kind="scheduleRequest" />}
+      toggle={<OnSwitch {...form.register("scheduleRequest.enabled")} />}
+    />
+  );
+}
+
+/**
+ * The SMS of a month's first student (BUSINESS_RULES.md §15 *The month's top students*, task 15.7t):
+ * only a switch. It goes to the student's own number, the morning the month is announced.
+ */
+function TopStudentFieldset({ form, morningSendTime }: TrainerRequestFieldsetProps) {
+  const morning = toPersianDigits(morningSendTime.slice(0, 5));
+
+  return (
+    <KindCard
+      title="شاگرد برتر ماه"
+      badge={<NewBadge until={topStudentNewUntil} />}
+      description={`به شاگردی که در ماه گذشته نفر اول شاگردان مربی‌اش شده: بیشترین درصد سانس‌های به‌موقع، با دست‌کم ۸ سانس. نتیجهٔ هر ماه شب اول ماه بعد اعلام می‌شود و پیامک صبح همان روز ساعت ${morning} می‌رود. اگر دو نفر با هم نفر اول باشند، هر دو پیامک می‌گیرند. برای هر شاگرد و هر مربی ماهی یک پیامک؛ نفر دوم و سوم فقط در اپ باخبر می‌شوند.`}
+      preview={<SamplePreview kind="topStudent" />}
+      toggle={<OnSwitch {...form.register("topStudent.enabled")} />}
+    />
+  );
+}
+
+interface CoachingWelcomeFieldsetProps {
+  form: UseFormReturn<SmsSettingsValues>;
+  kind: "coachingWelcome" | "renewalWelcome";
+  /** `HH:mm:ss` from the API: when the SMS for a request after 22:00 goes, fixed in the code. */
+  morningSendTime: string;
+}
+
+/**
+ * The member's own SMS after a coaching request on the site (BUSINESS_RULES.md §15, task 15.7r):
+ * after «انتخاب مربی» or after «درخواست تمدید», each only a switch. It goes to the member: the
+ * welcome, and that the trainer confirms once the fee is paid and its receipt sent to them.
+ */
+function CoachingWelcomeFieldset({ form, kind, morningSendTime }: CoachingWelcomeFieldsetProps) {
+  const morning = toPersianDigits(morningSendTime.slice(0, 5));
+  const renewal = kind === "renewalWelcome";
+  const what = renewal ? "از مربی‌اش درخواست تمدید دوره می‌دهد" : "مربی انتخاب می‌کند";
+
+  return (
+    <KindCard
+      title={renewal ? "ثبت درخواست تمدید" : "ثبت انتخاب مربی"}
+      badge={<NewBadge until={coachingWelcomeNewUntil} />}
+      description={`وقتی عضوی در اپ باشگاه ${what}، به خود عضو: خوش‌آمد، و اینکه پس از پرداخت شهریه و فرستادن فیش برای مربی، تأیید نهایی انجام می‌شود. همان لحظه فرستاده می‌شود؛ درخواستی که بعد از ساعت ۲۲ ثبت شود، صبح روز بعد ساعت ${morning}، اگر هنوز در انتظار پاسخ باشد. برای هر عضو و هر مربی روزی یک پیامک.`}
+      preview={<SamplePreview kind={kind} />}
+      toggle={<OnSwitch {...form.register(`${kind}.enabled`)} />}
     />
   );
 }

@@ -4993,11 +4993,83 @@ through magenta (about 335 at 60%). A cardio door turned greenish the same way.
         from 07:00 to 22:00 on the quarter hour (`Timetable.OutsideHours`, `MinuteStep` 15), the
         hour boxes 07 to 22 and the minutes 00/15/30/45. Migration `LimitSessionHours` changes the
         time checks of the six session tables (none on the server yet)
-  - [ ] **15.6d** *queued* (the developer, 1405/08/09; **wanted later**, 1405/08/19): the member
-        picks their own sessions from the trainer's times (e.g. three days a week for eight weeks),
-        and the trainer can still place them too: both can. Confirming by the trainer, as a
-        request like 15.4's, is to decide at its plan. With it, a short video for students: how
-        to find and pick sessions (asked 1405/08/19; a screen recording, opened from the app)
+  - [ ] **15.6d, the student picks their sessions, the trainer confirms** (the developer,
+        1405/08/09; **wanted later**, 1405/08/19; plan approved and built 1405/09/25, 2026-12-16,
+        on `task/15.6d-member-picks-sessions` from 15.7r's `8bc8c38`). BUSINESS_RULES.md §15
+        *The student picks their sessions*, §10 *SMS settings*, `docs/sms-texts.md`
+    - **The permission**: `TrainerLink.SelfPickPerWeek` (1–7, `AllowSelfPick` needs a period,
+      `StopSelfPick`); `PUT /api/site/coaching/students/{memberId}/schedule/self-pick`
+      (`SetSelfPickHandler`; `null` takes it back and closes the pick waiting). The card
+      «برنامه‌چینی شاگرد» on «برنامهٔ ثابت» (`StudentSelfPickCard`), 3 to start with
+    - **The pick**: `ScheduleRequest` + `ScheduleRequestSlot` (Domain, Bookings), eight statuses
+      (Waiting, Accepted, Declined, Cancelled, Replaced, Superseded, PermissionStopped,
+      LinkEnded). `BookingRules.CheckSelfPick` (count, one a day), `SelfPickChoices` (the
+      latest pattern's non-VIP sessions, «پر» when a date is full of others), `SelfPickEndsOn`,
+      `PeriodRuns`. `POST /api/site/me/sessions/schedule-request` (and `/cancel`);
+      `MySessionsResponse.SelfPick` feeds the grid (`SelfPickCard`, a real table, rows the times,
+      columns the days with a session) and the home's line
+    - **The answer**: `POST /api/site/coaching/schedule-requests/{id}/accept` saves through
+      `FixedScheduleChange` (from now to the period's last day; full dates → nothing saved,
+      `ScheduleCheckResponse.Full`), `/decline`. Listed in «درخواست‌ها»
+      (`StudentsResponse.ScheduleRequests`, counted) and on «برنامهٔ ثابت»
+      (`StudentScheduleResponse.ScheduleRequest`), both through `ScheduleRequestAnswer`. Closed by
+      the trainer's own save (Superseded), the permission taken back, and every link end
+      (`ScheduleRequests.CloseForEndedLinksAsync` beside the renewals')
+    - **The SMS** `ScheduleRequest` to the trainer: «برنامه‌چینی شاگرد» under «اپ باشگاه», off at
+      first, «جدید» until `scheduleRequestNewUntil` (set to the release night plus 8 days when
+      releasing); `ScheduleRequestSms` after the commit, `ScheduleRequestSmsJob` /
+      `SendScheduleRequestSmsHandler` at once or 10:00 after 22:00, only while the pick waits; one
+      per member, trainer and day (partial unique index)
+    - **Errors**: `Bookings.SelfPickNotAllowed`, `SelfPickTooMany`, `SelfPickOnePerDay`,
+      `SelfPickNotOffered`, `PeriodOver`, `NoScheduleRequest`, `ScheduleRequestNotFound`,
+      `ScheduleRequestNotWaiting`; `Coaching.SelfPickPerWeekOutOfRange`, `SelfPickNeedsPeriod`
+    - **Migration** `AddScheduleRequests`: `trainer_links.self_pick_per_week` (null, 1–7 check),
+      `sms_settings.schedule_request_enabled` (false), the tables `schedule_requests` (one waiting
+      per link, partial unique) and `schedule_request_slots`, the notifications' kind, event and
+      trainer checks widened. Additive: every server row passes as it is
+    - **Tests**: domain (`ScheduleRequestTests`, the rules, `TrainerLink.AllowSelfPick`, the text,
+      `Notification.ForScheduleRequest`); integration (`ScheduleRequestTests` 30,
+      `ScheduleRequestSmsTests` 8, the settings and samples); Vitest (`SelfPick.test.tsx` 15, the
+      SMS card). Filtered runs green: domain 1586, integration 981 (Coaching, Bookings,
+      Notifications, Timetables, Architecture, Persistence, Admin, Audit, the error catalog),
+      Vitest 472 (site, SMS, audit); lint, format and `tsc -b` clean. A new e2e,
+      `siteSelfPick.spec.ts` (two phones at 390 px: allow, pick, confirm, the program on both
+      sides), green alone on the production stack; its screenshots walked, which moved the home's
+      «چیدن برنامه» to a primary button and gave «برنامهٔ ثابت» its own empty text. The full run,
+      review and the whole `npm run e2e` with the batch after 15.7t
+    - **No students' video for now**: only if the grid confuses them
+    - **Answered by the developer on 1405/09/25 (2026-12-16)**, before the plan:
+      - **Only the students the trainer allows** (one by one) define their own sessions; **never
+        VIP** (15.6e), not at all
+      - **One fixed weekly program for the whole coaching period**, picked once, not week by week.
+        If a trainer later wants otherwise, a "varying, for the whole month" choice is added then
+      - **The trainer sets the cap** (how many sessions a week)
+      - **The trainer confirms** the student's program; once the student has built it, the trainer
+        is told **in the app and by SMS** («فلانی برنامه‌اش را چید»)
+      - **Simple**: a table (grid) of the trainer's sessions, picked with easy taps, so the student
+        is not lost. The students' video only if it turns out to be needed
+    - **Review and the full run** (1405/09/26, 2026-12-17, with the batch): fixed before the
+      release:
+      - the student's current program, when it ends before the period, could not be sent as it is
+        (`nothingNewIn`)
+      - two trainers saving at once could give a 500: `SetStudentSchedule` now takes the coaching
+        lock before the trainer's, as every handler taking both does
+      - a missing `slots` list gave a 500 in four validators: `Cascade(CascadeMode.Stop)`, now 400
+      - a failed save left the lists stale (the error now refreshes them too); a trainer's own save
+        refreshes «درخواست‌ها»
+      - the home's and the card's texts for a period over or a pick waiting
+      - **«تأیید» in the period's last week** (decided by the developer): `BookingRules.WithDatesLeft`
+        leaves out a picked day with no date left; none left → `Bookings.PeriodOver`, the pick
+        waits. The real fix is 15.6g
+      - **Lowering the number or a later VIP**: accepted as sent (decided by the developer)
+      - Tests added: domain `WithDatesLeft` 3; integration `ScheduleRequestTests` +7 (the last
+        week, no day left, no list, another trainer's pick and student, the link ended by either
+        side); Vitest `SelfPick.test.tsx` +2
+  - [ ] **15.6g, a pick holds its places while it waits** (decided by the developer, 1405/09/26,
+        to build after the release; BUSINESS_RULES.md §15 *The student picks their sessions*): the
+        places of a pick sent are held so nobody else fills them; «رد», «لغو درخواست» and every
+        other close free them; «تأیید» only makes them the fixed program, so a late «تأیید» never
+        finds a date full and `WithDatesLeft` may go. Plan first
 
 #### 15.7 Attendance for the trainer (پیگیری حضور)
 Decided 1405/08/13 (§15 *Attendance for the trainer*): on time up to 15 minutes after the start,
@@ -5503,6 +5575,141 @@ its own. The developer answered three questions and changed the third answer (be
     there, 719 plans (0 free), 473 members
   - A rollback to `20261120-1351-072ea6d` is harmless: `is_free` has a default and `free_reason`
     may be empty, so the old version reads and writes the same rows
+
+- [ ] **15.7r, the trainer's app for coaching, and the member welcomed when they ask** (asked by
+      the developer 1405/09/25, 2026-12-16; built the same day on `task/15.7r-coaching-requests`,
+      from `main` `cd2645a`). BUSINESS_RULES.md §15 (*A trainer picks no trainer*, the trainer's
+      phone, *The member is welcomed*, the renewal's welcome, the period's SMS with the app's
+      address, *A trainer's app is for coaching*), §10 *SMS settings*, `docs/sms-texts.md`
+  - **A trainer picks no trainer**: `CoachingAccess.PickingMemberAsync` refuses a person who is a
+    trainer now (`Coaching.TrainerCannotPick`, in place of `CannotPickYourself`), for the list and
+    the request; the site hides «انتخاب مربی» on the home and in «سانس‌های من», and `/trainers`
+    goes home. A stopped trainer picks like any member
+  - **The period's SMS** (`CoachingPeriodEnding`) ends «...درخواست تمدید بده:» with
+    `https://app.pasargadgymplus.ir` on its own line (`SmsText.SiteAppAddress`); still 3 parts
+  - **Two new SMS kinds to the member**, `CoachingWelcome` and `RenewalWelcome`, each its own
+    switch («ثبت انتخاب مربی», «ثبت درخواست تمدید») under «اپ باشگاه», off at first, with a «جدید»
+    badge until `coachingWelcomeNewUntil` (set to the release night plus 8 days when releasing):
+    queued after the request's commit (`CoachingWelcomeSms`), sent by a Hangfire job
+    (`CoachingWelcomeSmsJob`, `SendCoachingWelcomeHandler`) at once, or 10:00 after 22:00; only
+    while the request waits, the trainer active and the member active; one per kind, member,
+    trainer and day (two partial unique indexes); listed under the member's name in «پیامک‌ها»
+  - **In the app**: «مربی من» shows the trainer's phone with a call button (`MyTrainerResponse`
+    gains `PhoneNumber`), and the waiting request and renewal welcome the member and say what
+    comes next
+  - **A trainer's home is for coaching**: for a trainer who is also a member, only the trainer's
+    cards and a card «اشتراک و سوابق من» (`/membership`, `MembershipPage`, `MemberCards`) with the
+    member's area, without «مربی من»; a plain member's home unchanged. `LinkCard` shared by both
+  - **Migration** `AddCoachingWelcomeSms`: two boolean columns on `sms_settings` (false), the
+    notifications' kind, event and trainer check constraints widened to the two kinds, two
+    indexes. Additive: every server row passes as it is
+  - **Tests**: domain (texts and their parts, `Notification.ForCoachingWelcome`); integration
+    (`CoachingWelcomeSmsTests`, the trainer refused, the phones, the settings and samples);
+    Vitest (the trainer's home and «اشتراک و سوابق من», `/trainers` and «سانس‌های من» for a
+    trainer, the phone and the welcomes in «مربی من», the two SMS cards)
+  - **Full run** (1405/09/25): backend 4096 green, Vitest 1597, lint, format and `tsc -b` clean;
+    screens walked at 390 px on a scratch database with the Fake SMS. `npm run e2e` before the
+    release
+  - **Review** (1405/09/26, 2026-12-17, with the batch): `RequestTrainer_CoachingWelcomeOn_...`
+    failed at night (the API runs on the real clock, so after 22:00 the SMS is due at 10:00): it
+    now checks only the kind and the request. Tests added in `CoachingWelcomeSmsTests` (trainer
+    stopped, member deactivated, a row left pending by a stopped job, every try failing, the
+    renewal welcome's index). A trainer who is also a student stays as it is (decided by the
+    developer, rare). The period-end SMS now carries the app's address: test-send one through
+    Kavenegar after the release, in case a link is held back
+  - **A rollback** to an older version is harmless only while the four new SMS switches
+    («ثبت انتخاب مربی», «ثبت درخواست تمدید», «برنامه‌چینی شاگرد», «شاگرد برتر ماه») have sent
+    nothing: a notification's kind is stored as text, and the older version cannot read the new
+    kinds. The new tables and columns it simply ignores
+- [ ] **15.7s, «شاگردان قبلی»** (the developer, 1405/09/25; plan approved and built the same day,
+      2026-12-16, on `task/15.7s-past-students` from 15.6d's `195d5fc`). BUSINESS_RULES.md §15
+      *Past students*. In «شاگردان غیرفعال» (a student whose period is over: they decide whether to
+      renew), a button per student moves them to a new group «شاگردان قبلی», for those the trainer
+      feels will not renew
+  - **The plan's four questions, answered as Claude proposed** («تو شروع کن»): the link stays (only
+    the trainer's sorting; «پایان مربی‌گری» still ends it); «بازگرداندن» takes one back to «شاگردان
+    غیرفعال»; their «درخواست تمدید» reaches «درخواست‌ها» as before and any «تمدید» brings them
+    straight to «شاگردان من» (picking the same trainer again is refused as ever, another trainer
+    accepting ends the link); the member is told nothing
+  - **Domain**: `TrainerLink.MovedToPastOn` (the gym's day), `MoveToPast(today)` only while open and
+    inactive (`IsInactiveOn`, else `Coaching.StudentNotInactive`; a second move keeps the first
+    day), `BringBack()`, and `Renew` clears it
+  - **API**: `POST` / `DELETE /api/site/coaching/students/{memberId}/past` (`MoveStudentToPast`,
+    `BringStudentBack`, under the coaching lock), both answering `StudentsResponse`;
+    `StudentResponse.MovedToPastOn`. Audit label «انتقال به شاگردان قبلی»
+  - **Migration** `AddPastStudents`: the nullable column `trainer_links.moved_to_past_on` and the
+    check `ck_trainer_links_moved_to_past_on_not_before_started_on`. Additive: every server row
+    stays null and passes
+  - **Screens** (`web/src/site/coaching/`): `studentPartOf` gives each student active, inactive or
+    past (a running period is active whatever the mark says); the home's card «شاگردان قبلی (n)»
+    under «شاگردان غیرفعال», not shown while empty; `PastStudentsPage` (`/students/past`) on
+    `StudentListPage`; «به قبلی‌ها» / «بازگرداندن» under the name (not beside «حضور» and «برنامه»,
+    so the row keeps its room at 390 px), no question first, a refusal shown under the name; the
+    profile's «شاگرد قبلی» badge and its «بازگشت» to the student's own list
+  - **Tests**: domain `TrainerLinkTests` 10 new (25 in all); integration `PastStudentsTests` 13;
+    Vitest `PastStudents.test.tsx` 8. Filtered runs green: domain Coaching 158, integration 187
+    (Coaching, Audit, Persistence, Architecture with the error catalog), Vitest 87 (site
+    coaching) and 305 (the new file, audit, lib); lint, format and `tsc -b` clean. Screens walked at 390 px, light and
+    dark, over `dev:site` with a mocked API. The full run, review and the whole `npm run e2e` with
+    the batch after 15.7t
+  - **Review** (1405/09/26, 2026-12-17, with the batch): no bug. Tests added: integration
+    `PastStudentsTests` +2 (another trainer's student, a member) and «تمدید» checked on the list;
+    Vitest's «بازگرداندن» now follows the list as it changes
+- [ ] **15.7t, «برترهای ماه»** (the developer, 1405/09/25; plan approved and built the same day,
+      2026-12-16, on `task/15.7t-top-students` from 15.7s's `7d92188`). BUSINESS_RULES.md §15 *The
+      month's top students*. A filter shows the trainer their 3 best students of the month; each of
+      the three is told in the app they were 1st, 2nd or 3rd, with the percentage of sessions they
+      came to on time; the first also by SMS
+  - **The plan, taken as Claude proposed it** («اره شروع کن»): the share on time (early and on time
+    over early, on time, late, «خارج از سانس» and absent; leave, cancelled, «روز دیگر» and other
+    trainers' sessions in neither), at least 8 sessions, ties by sessions on time then fewer
+    absences, then a shared place; the trainer's students at the month's end; the students told only
+    of a month over, on its next month's first night; the trainer sees this month «تا امروز» and any
+    month before; the card on the member's home until «دیدم», 30 days at most, no SMS. *While
+    building:* no place with no session on time; a missed night made up within the first 7 days
+  - **The first place's SMS, asked after the build** («به نفر اول فقط پیام بدیم», then «بریم» to
+    Claude's proposal): kind `TopStudent`, «{نام کوچک} عزیز، تبریک! در {ماه} نفر اول شاگردان مربی
+    {مربی} شدی؛ ۹۶٪ سانس‌ها رو به‌موقع اومدی.» + «باشگاه پاسارگاد», two parts; ties both get it;
+    10:00 the morning of the announcement; its own switch «شاگرد برتر ماه» under «اپ باشگاه»,
+    starting off, with a «جدید» badge; one per student, trainer and month (unique index); only an
+    active member; «دیدم» does not stop it. `SmsText.ForTopStudent`, `Notification.ForTopStudent`
+    (the month's first day in `report_date`), `JalaliCalendar.MonthName`, `SmsSettings.TopStudentEnabled`;
+    `TopStudentSms` (queued by the run after its commit) and `SendTopStudentSmsHandler`, Hangfire's
+    `TopStudentSmsJob`; the panel's card in «تنظیمات پیامک» (`topStudentNewUntil`, set at release)
+  - **Domain**: `JalaliMonth` (Common: first and last day, previous, next, compare);
+    `TopStudents` (`Count`, `Rank`, `Percent`, `MonthToAnnounce`, `MinSessions` 8,
+    `AnnounceWithinDays` 7); entities `MonthlyTopStudent` (place, counts, `AnnouncedOn`, `SeenAt`)
+    and `TopStudentsRun` (one per month); `Coaching.TopStudentsMonthInvalid`
+  - **Application**: `TopStudentsReading` (the student's «حضور» marks for the trainer's sessions of
+    the month, shared by the run and the page); `GetTopStudents` (kept rows for a month told, worked
+    out otherwise); `AnnounceTopStudents`, a Hangfire job every night at 00:30 (`coaching-top-students`),
+    under the coaching lock; `GetMyTopPlaces` / `SeeMyTopPlaces`
+  - **API**: `GET /api/site/coaching/top-students?year&month` (trainer),
+    `GET /api/site/coaching/my-top-places` and `POST .../my-top-places/seen` (member)
+  - **Migration** `AddTopStudents`: the tables `monthly_top_students` (unique trainer, month and
+    student; checks on month, place 1–3 and the counts) and `top_students_runs` (unique month);
+    `sms_settings.top_student_enabled` (false); the notifications' kind checks widened to
+    `TopStudent` and the index `ix_notifications_one_top_student_per_member_trainer_month`.
+    Additive: no server row is touched
+  - **Screens** (`web/src/site/coaching/`): «برترهای ماه» beside the search box of «شاگردان من»
+    (`TopStudentsPanel`, the attendance's `MonthNavigator`); the member's `MyTopPlaceCard` under
+    «خبر مربی»; `topPlaces.ts` for the labels and the card's sentence. No «جدید» badge (site)
+  - **Tests**: domain `JalaliMonthTests` 12, `TopStudentsTests` 18, `MonthlyTopStudentTests` 6,
+    and for the SMS `SmsTextTests` +4, `NotificationTests` +2, `JalaliCalendarTests` +5; integration
+    `TopStudentsTests` 20, `TopStudentSmsTests` 12, `SmsSettingsEndpointTests` +3, `SmsSamplesTests`;
+    Vitest `TopStudents.test.tsx` 10, `SmsSettingsPage.test.tsx` +1. Filtered runs green: domain 1643,
+    integration 955 (Notifications, Coaching, Bookings, Audit, Persistence, Architecture) and 468
+    before the SMS (with SiteAuth, Security), Vitest 291 (sms, audit, site coaching and home) and 608
+    (site, audit, lib); lint, format and `tsc -b` clean. Screens walked at 390 px, light and dark, over `dev:site` with a mocked API.
+    The full run, review and the whole `npm run e2e` with the batch, next
+  - **Review** (1405/09/26, 2026-12-17, with the batch): a member the desk deactivated is no longer
+    ranked (decided by the developer; `TopStudentsReading`, integration +1). The rest the review
+    raised (the filter button, an SMS lost if its job is lost) left as it is by the developer: not
+    serious
+  - **The batch's full run after the review** (15.7r, 15.6d, 15.7s, 15.7t, 2026-12-17): backend
+    4307 and Vitest 1634 green, lint, format and build clean, no warning; `npm run e2e` 24 green;
+    README screenshots taken again. Committed, not merged: released on another night (the «جدید»
+    dates, now 2026-12-25, set again to that night plus 8 days)
 
 ### Release 3 — The monthly assessment (priority 2)
 

@@ -113,6 +113,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<RenewalRequest> RenewalRequests => Set<RenewalRequest>();
 
+    public DbSet<MonthlyTopStudent> MonthlyTopStudents => Set<MonthlyTopStudent>();
+
+    public DbSet<TopStudentsRun> TopStudentsRuns => Set<TopStudentsRun>();
+
     public DbSet<WeekPattern> WeekPatterns => Set<WeekPattern>();
 
     public DbSet<TimetableDay> TimetableDays => Set<TimetableDay>();
@@ -126,6 +130,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SessionBooking> SessionBookings => Set<SessionBooking>();
 
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+
+    public DbSet<ScheduleRequest> ScheduleRequests => Set<ScheduleRequest>();
 
     public DbSet<SessionCancellation> SessionCancellations => Set<SessionCancellation>();
 

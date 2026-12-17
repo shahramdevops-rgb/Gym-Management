@@ -36,14 +36,53 @@ describe("HomePage", () => {
     expect(screen.queryByRole("heading", { name: "اشتراک من" })).not.toBeInTheDocument();
   });
 
-  it("Home_TrainerWhoIsAlsoAMember_SeesBothAreas", async () => {
+  it("Home_TrainerWhoIsAlsoAMember_SeesTheTrainersAreaAndTheirMembershipBehindACard", async () => {
+    // 15.7r: the trainer's home is for coaching; their member's area has a page of its own.
     const both = { member: activeMember, trainer };
     mockApi({ ...emptyHome, "GET /api/site/me": () => json(200, both) });
 
     renderSite("/", { access: siteAccess(both) });
 
+    expect(await screen.findByRole("heading", { name: "شاگردان من" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "اشتراک و سوابق من" })).toHaveAttribute(
+      "href",
+      "/membership",
+    );
+    expect(screen.queryByRole("heading", { name: "اشتراک من" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "مربی من" })).not.toBeInTheDocument();
+  });
+
+  it("Membership_TrainerWhoIsAlsoAMember_SeesTheirMemberAreaWithoutPickingATrainer", async () => {
+    const both = { member: activeMember, trainer };
+    mockApi({ ...emptyHome, "GET /api/site/me": () => json(200, both) });
+
+    renderSite("/membership", { access: siteAccess(both) });
+
+    expect(await screen.findByRole("heading", { name: "اشتراک و سوابق من" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "اشتراک من" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "شاگردان من" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "مشخصات من" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "مربی من" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "شاگردان من" })).not.toBeInTheDocument();
+  });
+
+  it("Home_MemberWhoIsNotATrainer_HasNoMembershipCard", async () => {
+    mockApi({ ...emptyHome, "GET /api/site/me": () => json(200, siteAccess().me) });
+
+    renderSite("/", { access: siteAccess() });
+
+    expect(await screen.findByRole("heading", { name: "اشتراک من" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "مربی من" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "اشتراک و سوابق من" })).not.toBeInTheDocument();
+  });
+
+  it("Membership_TrainerOnly_GoesHome", async () => {
+    const trainerOnly = { member: null, trainer };
+    mockApi({ ...emptyHome, "GET /api/site/me": () => json(200, trainerOnly) });
+
+    renderSite("/membership", { access: siteAccess(trainerOnly) });
+
+    expect(await screen.findByRole("heading", { name: "شاگردان من" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "اشتراک و سوابق من" })).not.toBeInTheDocument();
   });
 
   it("Home_TrainerOnly_SeesTheTrainersAreaUnderTheirName", async () => {

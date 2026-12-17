@@ -27,6 +27,7 @@ public sealed record MyTrainerResponse(MyTrainerLinkResponse? Trainer, MyTrainer
                     LinkId = link.Id,
                     TrainerId = trainer.Id,
                     trainer.FullName,
+                    trainer.PhoneNumber,
                     link.StartedOn,
                     PeriodEndsOn = db.CoachingPeriods.Where(period => period.LinkId == link.Id).Max(period => (DateOnly?)period.EndsOn),
                 })
@@ -51,19 +52,25 @@ public sealed record MyTrainerResponse(MyTrainerLinkResponse? Trainer, MyTrainer
             var canAsk = renewal != RenewalRequestStatus.Pending
                 && RenewalRequest.CanAsk(link.PeriodEndsOn, today, await CoachingPeriods.SoonDaysAsync(db, cancellationToken));
 
-            trainer = new MyTrainerLinkResponse(link.TrainerId, link.FullName, link.StartedOn, link.PeriodEndsOn, renewal, canAsk);
+            trainer = new MyTrainerLinkResponse(
+                link.TrainerId, link.FullName, link.PhoneNumber, link.StartedOn, link.PeriodEndsOn, renewal, canAsk);
         }
 
         var request = await db.TrainerRequests.AsNoTracking()
             .Where(request => request.MemberId == memberId && request.Status == TrainerRequestStatus.Pending)
             .Join(db.Trainers, request => request.TrainerId, trainer => trainer.Id,
-                (request, trainer) => new MyTrainerRequestResponse(request.Id, trainer.Id, trainer.FullName, request.RequestedOn))
+                (request, trainer) => new MyTrainerRequestResponse(
+                    request.Id, trainer.Id, trainer.FullName, trainer.PhoneNumber, request.RequestedOn))
             .SingleOrDefaultAsync(cancellationToken);
 
         return new MyTrainerResponse(trainer, request);
     }
 }
 
+/// <param name="PhoneNumber">
+/// The trainer's number, E.164, so the member can call them or send the fee's receipt (the developer,
+/// 1405/09/25, task 15.7r: «باز هم شماره مربی رو نشون بده»).
+/// </param>
 /// <param name="Since">The day the trainer accepted.</param>
 /// <param name="PeriodEndsOn">The coaching period's last day (15.7h); <c>null</c> while the trainer has not given one to a link made before it.</param>
 /// <param name="Renewal">
@@ -78,9 +85,11 @@ public sealed record MyTrainerResponse(MyTrainerLinkResponse? Trainer, MyTrainer
 public sealed record MyTrainerLinkResponse(
     Guid TrainerId,
     string FullName,
+    string PhoneNumber,
     DateOnly Since,
     DateOnly? PeriodEndsOn,
     [property: JsonConverter(typeof(JsonStringEnumConverter<RenewalRequestStatus>))] RenewalRequestStatus? Renewal,
     bool CanAskRenewal);
 
-public sealed record MyTrainerRequestResponse(Guid RequestId, Guid TrainerId, string FullName, DateOnly RequestedOn);
+/// <param name="PhoneNumber">The trainer asked, E.164: the receipt goes to them before they accept (task 15.7r).</param>
+public sealed record MyTrainerRequestResponse(Guid RequestId, Guid TrainerId, string FullName, string PhoneNumber, DateOnly RequestedOn);

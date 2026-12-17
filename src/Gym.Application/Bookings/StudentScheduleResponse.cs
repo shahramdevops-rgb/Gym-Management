@@ -1,6 +1,7 @@
 using Gym.Application.Coaching;
 using Gym.Application.Common;
 using Gym.Application.Timetables;
+using Gym.Domain.Bookings;
 using Gym.Domain.Coaching;
 using Gym.Domain.Timetables;
 
@@ -17,6 +18,11 @@ namespace Gym.Application.Bookings;
 /// The coaching period's last day (15.7h): a schedule ends on it or before. <c>null</c> for a link
 /// made before 15.7h whose days left the trainer has not typed yet.
 /// </param>
+/// <param name="SelfPickPerWeek">
+/// «برنامه‌چینی شاگرد» (15.6d): how many sessions a week the student may pick themselves;
+/// <c>null</c> while the trainer has not allowed it.
+/// </param>
+/// <param name="ScheduleRequest">The student's pick waiting for the trainer to confirm or decline; <c>null</c> when none.</param>
 public sealed record StudentScheduleResponse(
     DateOnly Today,
     DateOnly LastDay,
@@ -24,7 +30,9 @@ public sealed record StudentScheduleResponse(
     string FullName,
     DateOnly? PeriodEndsOn,
     FixedScheduleResponse? Schedule,
-    IReadOnlyList<PlaceResponse> Sessions)
+    IReadOnlyList<PlaceResponse> Sessions,
+    int? SelfPickPerWeek,
+    ScheduleRequestResponse? ScheduleRequest)
 {
     internal static async Task<StudentScheduleResponse> ForAsync(
         IAppDbContext db, TrainerLink link, DateOnly today, TimeOnly timeOfDay, CancellationToken cancellationToken)
@@ -46,7 +54,21 @@ public sealed record StudentScheduleResponse(
             .Select(place => PlaceResponse.From(place, timetable, today, timeOfDay))
             .ToList();
 
+        // Read again rather than from the link given: a caller may hold one read before its change.
+        var selfPickPerWeek = await db.TrainerLinks.Where(row => row.Id == link.Id).Select(row => row.SelfPickPerWeek).SingleAsync(cancellationToken);
+        var waiting = await db.ScheduleRequests.AsNoTracking()
+            .Include(request => request.Slots)
+            .SingleOrDefaultAsync(request => request.LinkId == link.Id && request.Status == ScheduleRequestStatus.Waiting, cancellationToken);
+
         return new StudentScheduleResponse(
-            today, lastDay, link.MemberId, fullName, periodEndsOn, latest is null ? null : FixedScheduleResponse.From(latest), sessions);
+            today,
+            lastDay,
+            link.MemberId,
+            fullName,
+            periodEndsOn,
+            latest is null ? null : FixedScheduleResponse.From(latest),
+            sessions,
+            selfPickPerWeek,
+            waiting is null ? null : ScheduleRequestResponse.From(waiting));
     }
 }

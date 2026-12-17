@@ -626,6 +626,10 @@ public sealed class DemoSeeder
             TrainerRequest: new TrainerRequestSettings(true),
             SessionCancelled: new SessionCancelledSettings(true),
             CoachingPeriodEnding: new SmsKindSettings(true, SmsSettings.DefaultCoachingPeriodEndingDays, new TimeOnly(12, 0)),
+            CoachingWelcome: new CoachingWelcomeSettings(true),
+            RenewalWelcome: new CoachingWelcomeSettings(true),
+            ScheduleRequest: new TrainerRequestSettings(true),
+            TopStudent: new TrainerRequestSettings(true),
             Version: version);
 
         await MustAsync<UpdateSmsSettingsHandler, SmsSettingsResponse>(
@@ -640,7 +644,8 @@ public sealed class DemoSeeder
         foreach (var kind in Enum.GetValues<NotificationKind>()
             .Where(kind => kind is not (NotificationKind.DailyReport or NotificationKind.SubscriptionReceipt or NotificationKind.Welcome
                 or NotificationKind.WelcomeBack or NotificationKind.Broadcast or NotificationKind.TrainerRequest
-                or NotificationKind.SessionCancelled)))
+                or NotificationKind.SessionCancelled or NotificationKind.CoachingWelcome or NotificationKind.RenewalWelcome
+                or NotificationKind.ScheduleRequest or NotificationKind.TopStudent)))
         {
             await using var scope = _services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<SendDailySmsHandler>().Handle(kind, _cancellationToken);

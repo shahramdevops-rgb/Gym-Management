@@ -667,6 +667,147 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gym.Domain.Bookings.ScheduleRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("AnsweredOn")
+                        .HasColumnType("date")
+                        .HasColumnName("answered_on");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("LinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("link_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateOnly>("RequestedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("requested_on");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TrainerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trainer_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_schedule_requests");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_schedule_requests_member_id");
+
+                    b.HasIndex("LinkId", "CreatedAt")
+                        .HasDatabaseName("ix_schedule_requests_link_id_created_at");
+
+                    b.HasIndex("TrainerId", "Status")
+                        .HasDatabaseName("ix_schedule_requests_trainer_id_status");
+
+                    b.HasIndex(new[] { "LinkId" }, "OneWaitingSchedulePick")
+                        .IsUnique()
+                        .HasDatabaseName("ux_schedule_requests_one_waiting_per_link")
+                        .HasFilter("status = 'Waiting'");
+
+                    b.ToTable("schedule_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_schedule_requests_answered_on_not_before_requested_on", "answered_on IS NULL OR answered_on >= requested_on");
+
+                            t.HasCheckConstraint("ck_schedule_requests_answered_on_with_answer", "(answered_on IS NOT NULL) = (status IN ('Accepted', 'Declined'))");
+
+                            t.HasCheckConstraint("ck_schedule_requests_status", "status IN ('Waiting', 'Accepted', 'Declined', 'Cancelled', 'Replaced', 'Superseded', 'PermissionStopped', 'LinkEnded')");
+                        });
+                });
+
+            modelBuilder.Entity("Gym.Domain.Bookings.ScheduleRequestSlot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer")
+                        .HasColumnName("day");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_schedule_request_slots");
+
+                    b.HasIndex("RequestId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_schedule_request_slots_request_id_day");
+
+                    b.ToTable("schedule_request_slots", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_schedule_request_slots_day", "day BETWEEN 0 AND 6");
+
+                            t.HasCheckConstraint("ck_schedule_request_slots_end_after_start", "end_time > start_time");
+
+                            t.HasCheckConstraint("ck_schedule_request_slots_end_time_on_step", "extract(second FROM end_time) = 0 AND extract(minute FROM end_time)::int % 15 = 0");
+
+                            t.HasCheckConstraint("ck_schedule_request_slots_start_time_on_step", "extract(second FROM start_time) = 0 AND extract(minute FROM start_time)::int % 15 = 0");
+
+                            t.HasCheckConstraint("ck_schedule_request_slots_within_hours", "start_time >= TIME '07:00' AND end_time <= TIME '22:00'");
+                        });
+                });
+
             modelBuilder.Entity("Gym.Domain.Bookings.SessionBooking", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1238,6 +1379,90 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gym.Domain.Coaching.MonthlyTopStudent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Absent")
+                        .HasColumnType("integer")
+                        .HasColumnName("absent");
+
+                    b.Property<DateOnly>("AnnouncedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("announced_on");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer")
+                        .HasColumnName("month");
+
+                    b.Property<int>("OnTime")
+                        .HasColumnType("integer")
+                        .HasColumnName("on_time");
+
+                    b.Property<int>("Place")
+                        .HasColumnType("integer")
+                        .HasColumnName("place");
+
+                    b.Property<DateTimeOffset?>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<int>("Sessions")
+                        .HasColumnType("integer")
+                        .HasColumnName("sessions");
+
+                    b.Property<Guid>("TrainerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trainer_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_monthly_top_students");
+
+                    b.HasIndex("MemberId", "AnnouncedOn")
+                        .HasDatabaseName("ix_monthly_top_students_member_id_announced_on")
+                        .HasFilter("seen_at IS NULL");
+
+                    b.HasIndex("TrainerId", "Year", "Month", "MemberId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_monthly_top_students_trainer_id_year_month_member_id");
+
+                    b.ToTable("monthly_top_students", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_monthly_top_students_counts", "on_time >= 1 AND absent >= 0 AND on_time + absent <= sessions");
+
+                            t.HasCheckConstraint("ck_monthly_top_students_month", "month BETWEEN 1 AND 12");
+
+                            t.HasCheckConstraint("ck_monthly_top_students_place", "place BETWEEN 1 AND 3");
+                        });
+                });
+
             modelBuilder.Entity("Gym.Domain.Coaching.RenewalRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1310,6 +1535,50 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gym.Domain.Coaching.TopStudentsRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer")
+                        .HasColumnName("month");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_top_students_runs");
+
+                    b.HasIndex("Year", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("ix_top_students_runs_year_month");
+
+                    b.ToTable("top_students_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_top_students_runs_month", "month BETWEEN 1 AND 12");
+                        });
+                });
+
             modelBuilder.Entity("Gym.Domain.Coaching.TrainerLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1342,9 +1611,17 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("member_id");
 
+                    b.Property<DateOnly?>("MovedToPastOn")
+                        .HasColumnType("date")
+                        .HasColumnName("moved_to_past_on");
+
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid")
                         .HasColumnName("request_id");
+
+                    b.Property<int?>("SelfPickPerWeek")
+                        .HasColumnType("integer")
+                        .HasColumnName("self_pick_per_week");
 
                     b.Property<DateOnly>("StartedOn")
                         .HasColumnType("date")
@@ -1392,6 +1669,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_trainer_links_end_seen_at_with_ended_on", "end_seen_at IS NULL OR ended_on IS NOT NULL");
 
                             t.HasCheckConstraint("ck_trainer_links_ended_on_not_before_started_on", "ended_on IS NULL OR ended_on >= started_on");
+
+                            t.HasCheckConstraint("ck_trainer_links_moved_to_past_on_not_before_started_on", "moved_to_past_on IS NULL OR moved_to_past_on >= started_on");
+
+                            t.HasCheckConstraint("ck_trainer_links_self_pick_per_week", "self_pick_per_week IS NULL OR self_pick_per_week BETWEEN 1 AND 7");
                         });
                 });
 
@@ -2532,6 +2813,26 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_notifications_one_absence_per_member_and_absence")
                         .HasFilter("kind = 'Absence'");
 
+                    b.HasIndex(new[] { "MemberId", "TrainerId", "ReportDate" }, "ix_notifications_one_coaching_welcome_per_member_trainer_day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notifications_one_coaching_welcome_per_member_trainer_day")
+                        .HasFilter("kind = 'CoachingWelcome'");
+
+                    b.HasIndex(new[] { "MemberId", "TrainerId", "ReportDate" }, "ix_notifications_one_renewal_welcome_per_member_trainer_day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notifications_one_renewal_welcome_per_member_trainer_day")
+                        .HasFilter("kind = 'RenewalWelcome'");
+
+                    b.HasIndex(new[] { "MemberId", "TrainerId", "ReportDate" }, "ix_notifications_one_schedule_request_per_member_trainer_day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notifications_one_schedule_request_per_member_trainer_day")
+                        .HasFilter("kind = 'ScheduleRequest'");
+
+                    b.HasIndex(new[] { "MemberId", "TrainerId", "ReportDate" }, "ix_notifications_one_top_student_per_member_trainer_month")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notifications_one_top_student_per_member_trainer_month")
+                        .HasFilter("kind = 'TopStudent'");
+
                     b.HasIndex(new[] { "MemberId", "AbsentSince" }, "ix_notifications_one_welcome_back_per_member_and_absence")
                         .IsUnique()
                         .HasDatabaseName("ix_notifications_one_welcome_back_per_member_and_absence")
@@ -2551,9 +2852,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_notifications_delivery_only_when_sent", "delivery IS NULL OR status = 'Sent'");
 
-                            t.HasCheckConstraint("ck_notifications_event_matches_kind", "(kind IN ('SubscriptionExpiring', 'LowSessions', 'SubscriptionReceipt', 'Welcome') AND member_id IS NOT NULL AND subscription_id IS NOT NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Birthday' AND member_id IS NOT NULL AND jalali_year IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'PayableDue' AND payable_id IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DailyReport' AND report_date IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DebtReminder' AND member_id IS NOT NULL AND debt_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind IN ('Absence', 'WelcomeBack') AND member_id IS NOT NULL AND absent_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Broadcast' AND member_id IS NOT NULL AND broadcast_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL) OR (kind = 'TrainerRequest' AND member_id IS NOT NULL AND report_date IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'SessionCancelled' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'CoachingPeriodEnding' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL)");
+                            t.HasCheckConstraint("ck_notifications_event_matches_kind", "(kind IN ('SubscriptionExpiring', 'LowSessions', 'SubscriptionReceipt', 'Welcome') AND member_id IS NOT NULL AND subscription_id IS NOT NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Birthday' AND member_id IS NOT NULL AND jalali_year IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'PayableDue' AND payable_id IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DailyReport' AND report_date IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DebtReminder' AND member_id IS NOT NULL AND debt_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind IN ('Absence', 'WelcomeBack') AND member_id IS NOT NULL AND absent_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Broadcast' AND member_id IS NOT NULL AND broadcast_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL) OR (kind IN ('TrainerRequest', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent') AND member_id IS NOT NULL AND report_date IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'SessionCancelled' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'CoachingPeriodEnding' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL)");
 
-                            t.HasCheckConstraint("ck_notifications_kind", "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding')");
+                            t.HasCheckConstraint("ck_notifications_kind", "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent')");
 
                             t.HasCheckConstraint("ck_notifications_link_only_for_coaching_period_ending", "(kind = 'CoachingPeriodEnding') = (trainer_link_id IS NOT NULL) AND (kind = 'CoachingPeriodEnding') = (period_ends_on IS NOT NULL)");
 
@@ -2567,7 +2868,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_notifications_text_not_blank", "btrim(text) <> ''");
 
-                            t.HasCheckConstraint("ck_notifications_trainer_only_for_trainer_request", "(kind = 'TrainerRequest') = (trainer_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_notifications_trainer_only_for_coaching_requests", "(kind IN ('TrainerRequest', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent')) = (trainer_id IS NOT NULL)");
                         });
                 });
 
@@ -2699,6 +3000,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("coaching_period_ending_send_time");
 
+                    b.Property<bool>("CoachingWelcomeEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("coaching_welcome_enabled");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2786,6 +3091,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("payable_due_send_time");
 
+                    b.Property<bool>("RenewalWelcomeEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("renewal_welcome_enabled");
+
+                    b.Property<bool>("ScheduleRequestEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("schedule_request_enabled");
+
                     b.Property<bool>("SessionCancelledEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("session_cancelled_enabled");
@@ -2805,6 +3118,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.Property<bool>("SubscriptionReceiptEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("subscription_receipt_enabled");
+
+                    b.Property<bool>("TopStudentEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("top_student_enabled");
 
                     b.Property<bool>("TrainerRequestEnabled")
                         .HasColumnType("boolean")
@@ -2893,6 +3210,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             BroadcastEnabled = false,
                             CoachingPeriodEndingDays = 7,
                             CoachingPeriodEndingEnabled = false,
+                            CoachingWelcomeEnabled = false,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DailyReportEnabled = false,
                             DailyReportSendTime = new TimeOnly(22, 45, 0),
@@ -2902,9 +3220,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             LowSessionsMediumPlanMax = 15,
                             LowSessionsSmallPlanMax = 8,
                             PayableDueEnabled = false,
+                            RenewalWelcomeEnabled = false,
+                            ScheduleRequestEnabled = false,
                             SessionCancelledEnabled = false,
                             SubscriptionExpiringEnabled = false,
                             SubscriptionReceiptEnabled = false,
+                            TopStudentEnabled = false,
                             TrainerRequestEnabled = false,
                             WelcomeBackEnabled = false,
                             WelcomeEnabled = false
@@ -4851,6 +5172,40 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_leave_requests_trainers_trainer_id");
                 });
 
+            modelBuilder.Entity("Gym.Domain.Bookings.ScheduleRequest", b =>
+                {
+                    b.HasOne("Gym.Domain.Coaching.TrainerLink", null)
+                        .WithMany()
+                        .HasForeignKey("LinkId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_requests_trainer_links_link_id");
+
+                    b.HasOne("Gym.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_requests_members_member_id");
+
+                    b.HasOne("Gym.Domain.Trainers.Trainer", null)
+                        .WithMany()
+                        .HasForeignKey("TrainerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_requests_trainers_trainer_id");
+                });
+
+            modelBuilder.Entity("Gym.Domain.Bookings.ScheduleRequestSlot", b =>
+                {
+                    b.HasOne("Gym.Domain.Bookings.ScheduleRequest", null)
+                        .WithMany("Slots")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_request_slots_schedule_requests_request_id");
+                });
+
             modelBuilder.Entity("Gym.Domain.Bookings.SessionBooking", b =>
                 {
                     b.HasOne("Gym.Domain.Coaching.TrainerLink", null)
@@ -4965,6 +5320,23 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_coaching_periods_trainer_links_link_id");
+                });
+
+            modelBuilder.Entity("Gym.Domain.Coaching.MonthlyTopStudent", b =>
+                {
+                    b.HasOne("Gym.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_monthly_top_students_members_member_id");
+
+                    b.HasOne("Gym.Domain.Trainers.Trainer", null)
+                        .WithMany()
+                        .HasForeignKey("TrainerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_monthly_top_students_trainers_trainer_id");
                 });
 
             modelBuilder.Entity("Gym.Domain.Coaching.RenewalRequest", b =>
@@ -5361,6 +5733,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gym.Domain.Bookings.FixedSchedule", b =>
+                {
+                    b.Navigation("Slots");
+                });
+
+            modelBuilder.Entity("Gym.Domain.Bookings.ScheduleRequest", b =>
                 {
                     b.Navigation("Slots");
                 });

@@ -7,22 +7,21 @@ namespace Gym.Application.Coaching.ListTrainerChoices;
 
 /// <summary>
 /// The trainers a member can pick on the site (BUSINESS_RULES.md §15): trainers now, by name only
-/// until the gym's photos and details come (14.1). A trainer who is this member, with the same
-/// phone, is left out: nobody is their own trainer.
+/// until the gym's photos and details come (14.1). A member who is a trainer now is refused: a
+/// trainer picks no trainer (task 15.7r), themselves included.
 /// </summary>
 public sealed class ListTrainerChoicesHandler(IAppDbContext db)
 {
     public async Task<Result<IReadOnlyList<TrainerChoiceResponse>>> Handle(Guid siteAccountId, CancellationToken cancellationToken)
     {
-        var member = await CoachingAccess.MemberAsync(db, siteAccountId, cancellationToken);
+        var member = await CoachingAccess.PickingMemberAsync(db, siteAccountId, cancellationToken);
         if (member.IsFailure)
         {
             return Result.Failure<IReadOnlyList<TrainerChoiceResponse>>(member.Error);
         }
 
-        var phone = member.Value.PhoneNumber;
         var trainers = await db.Trainers.AsNoTracking()
-            .Where(trainer => trainer.Periods.Any(period => period.EndedOn == null) && trainer.PhoneNumber != phone)
+            .Where(trainer => trainer.Periods.Any(period => period.EndedOn == null))
             .OrderBy(trainer => trainer.FullName)
             .Select(trainer => new TrainerChoiceResponse(trainer.Id, trainer.FullName))
             .ToListAsync(cancellationToken);

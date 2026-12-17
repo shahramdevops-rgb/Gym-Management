@@ -114,9 +114,11 @@ export const emptyCoaching = {
       schedule: null,
       sessions: [],
       openings: [],
+      selfPick: null,
     }),
   "GET /api/site/me/sessions/cancelled": () => json(200, { sessions: [], latest: null }),
   "GET /api/site/coaching/my-trainer/news": () => json(200, { items: [] }),
+  "GET /api/site/coaching/my-top-places": () => json(200, { items: [] }),
   "GET /api/site/coaching/students/news": () => json(200, { items: [] }),
   "GET /api/site/coaching/leave-requests": () => json(200, { requests: [] }),
 };

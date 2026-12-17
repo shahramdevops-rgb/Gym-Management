@@ -35,6 +35,7 @@ import {
 import { SessionNotes } from "../timetable/SessionNotes";
 import { PlaceBadges } from "./PlaceBadges";
 import { PlacesByWeek } from "./PlacesByWeek";
+import { SelfPickCard } from "./SelfPickCard";
 
 /**
  * The member's «سانس‌های من» (BUSINESS_RULES.md §15 *Who puts a member in a session* and *Students
@@ -43,7 +44,8 @@ import { PlacesByWeek } from "./PlacesByWeek";
  * room, up to the schedule's last date. By the day before, they ask the trainer for leave from it
  * («درخواست مرخصی», asked first, 15.7i): it waits for the trainer («لغو درخواست» takes it back), and
  * a declined one says so. A date they have leave from stays listed, faded, «مرخصی», with «می‌آیم» to
- * take it back while it has room. They never pick the schedule itself. Only a member reaches it.
+ * take it back while it has room. The schedule itself is the trainer's, unless the trainer lets
+ * them pick it (15.6d, «برنامه‌تان را بچینید»), for the trainer to confirm. Only a member reaches it.
  */
 export function MySessionsPage() {
   const me = useSiteMe();
@@ -80,14 +82,20 @@ export function MySessionsPage() {
             <p className="text-sm text-muted-foreground">
               مربی ندارید؛ سانس‌ها را مربی‌تان برایتان می‌چیند.
             </p>
-            <Button asChild variant="secondary" className="w-full">
-              <Link to={sitePaths.trainers}>انتخاب مربی</Link>
-            </Button>
+            {/* A trainer who is also a member picks no trainer (15.7r). */}
+            {me.data?.trainer == null && (
+              <Button asChild variant="secondary" className="w-full">
+                <Link to={sitePaths.trainers}>انتخاب مربی</Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
         <>
           <ScheduleCard mine={mine.data} />
+          {mine.data.selfPick !== null && (
+            <SelfPickCard mine={mine.data} selfPick={mine.data.selfPick} />
+          )}
           <DatesCard mine={mine.data} />
         </>
       )}
@@ -109,7 +117,13 @@ function ScheduleCard({ mine }: { mine: MySessions }) {
         <p className="text-sm">مربی: {mine.trainerName}</p>
         {schedule === null ? (
           <p className="text-sm text-muted-foreground">
-            مربی‌تان هنوز برنامهٔ سانسی برایتان نچیده است.
+            {mine.selfPick === null
+              ? "مربی‌تان هنوز برنامهٔ سانسی برایتان نچیده است."
+              : mine.selfPick.periodOver
+                ? "هنوز برنامهٔ ثابتی ندارید."
+                : mine.selfPick.waiting !== null
+                  ? "هنوز برنامهٔ ثابتی ندارید؛ برنامه‌ای که چیدید در انتظار تأیید مربی است."
+                  : "هنوز برنامهٔ ثابتی ندارید؛ آن را در کارت پایین خودتان بچینید."}
           </p>
         ) : (
           <>

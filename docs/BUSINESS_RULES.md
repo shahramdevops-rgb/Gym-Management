@@ -1875,6 +1875,8 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   | Welcome back | on/off | half an hour after the check-in, 08:00 until midnight |
   | Broadcast | on/off | sent at once from its own page, 08:00–22:00 |
   | Coaching period's last days (§15, 15.7n) | on/off, days left, send time | 3–14 days; never empty, 7 to start with |
+  | A trainer picked, a renewal asked (§15, 15.7r; two kinds) | on/off each | sent at once; after 22:00 at 10:00, fixed |
+  | A student's pick sent (§15, 15.6d) | on/off | sent at once; after 22:00 at 10:00, fixed; starts off |
 
   Every send time is between **08:00 and 22:00** (Asia/Tehran), both included, on a quarter hour
   (:00, :15, :30, :45), chosen as an hour and a minute (decided with the developer, 1405/07/14,
@@ -1888,8 +1890,10 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   its settings, the text exactly as the code writes it, with a sample member («سید علی رضایی», named
   «علی») and sample figures, and how many SMS parts it takes. It is built by the same code as the real
   messages, so the page cannot show a wording the members do not get. The kinds are grouped by who
-  receives them: the members, the Owner, the broadcast, and the trainers («پیامک به مربیان», with
-  the one kind of §15, 15.4c). The coaching period's last days (§15 *The coaching period*) goes to
+  receives them: the members, the Owner, the broadcast, and what the site app sets off («اپ باشگاه»:
+  the trainer's «انتخاب مربی» of §15, 15.4c; the student's «لغو سانس», 15.6c; the member's
+  «ثبت انتخاب مربی» and «ثبت درخواست تمدید», 15.7r; the trainer's «برنامه‌چینی شاگرد», 15.6d; the
+  student's «شاگرد برتر ماه», 15.7t). The coaching period's last days (§15 *The coaching period*) goes to
   the student, so it is with the members' kinds, with its *N* (3 to 14 days); its sample trainer is
   «علی شریفی‌پور» (the developer, 1405/08/24). Its *N* is **the one number that is never empty**,
   so it is not "empty until the Owner decides" like the others: the trainer's mark in «شاگردان من»
@@ -2775,6 +2779,12 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     *Decided by the developer* (1405/08/05, 15.2).
   - **A stopped trainer loses the trainer's area within 15 minutes** (the access token's life); a
     trainer who is also a member keeps the member's area. *Proposed by Claude, 15.2.*
+  - **A trainer's app is for coaching** (*asked by the developer*, 1405/09/25, 15.7r, "the trainer's
+    page is too crowded"): the home of a trainer who is also a member shows only the trainer's
+    area, with a card «اشتراک و سوابق من» at its foot. It opens a page of its own with the member's
+    area (plan, debt, sessions, history, details, news), without «مربی من» (*A trainer picks no
+    trainer*, below). A member who is not a trainer sees their home as before. The card's name may
+    change after the developer sees it.
   - **A stopped trainer who is still signed in and is not a member** sees «مربی‌گری شما تمام شده
     است» and is signed out of the site. *Decided by the developer* (1405/08/05, 15.2); the screen
     comes with the site app (15.3), where «me» already answers with neither area.
@@ -2815,7 +2825,9 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     «شاگردان من» on the home, so a finger cannot hit it by mistake (*asked by the developer*,
     1405/08/19, 15.7g).
   - **The trainer sees each student's name and phone** in «شاگردان من», and the same in the
-    requests waiting for them.
+    requests waiting for them. **The member sees their trainer's phone** in «مربی من», with a call
+    button, and the same while their request waits (*asked by the developer*, 1405/09/25, 15.7r:
+    "the students have it, but show it anyway").
   - **The trainer hears of a new request in the app and by SMS** (15.4c): its own kind,
     «انتخاب مربی», in «تنظیمات پیامک» under «پیامک به مربیان», off at first like every kind (§10),
     sent at once, at 10:00 the next morning when the request comes after 22:00. The text, chosen by the developer:
@@ -2831,12 +2843,39 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     member was deactivated meanwhile. The switch counts as it is when the request is made, and
     again when the SMS goes, like the welcome (§10). In «پیامک‌ها» the message is listed under the
     trainer's name, with no link to the member.
+  - **The member is welcomed and told what comes next** (*asked by the developer*, 1405/09/25,
+    15.7r): the fee is paid and the deposit receipt sent to the trainer, then the trainer confirms.
+    - **In the app**, while the request waits, «مربی من» reads «خوش آمدید! پس از پرداخت شهریه و
+      فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شود.»
+    - **By SMS to the member** (the developer: "really send them as SMS too"): its own kind,
+      «ثبت انتخاب مربی», under «اپ باشگاه» in «تنظیمات پیامک», off at first like every kind (§10),
+      sent at once, at 10:00 the next morning when the request comes after 22:00. The text, written
+      by Claude: «{نام کوچک عضو} عزیز، خوش اومدی! درخواستت برای مربی‌گری {نام کامل مربی} ثبت شد. بعد
+      از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.» then «باشگاه
+      پاسارگاد» and «لغو11» on their own lines; the trainer's name keeps its first 3 words, as in
+      the period's SMS (three SMS parts, `docs/sms-texts.md`).
+    - *Proposed by Claude, built with it, as the trainer's SMS above*: at most one a day for one
+      member and one trainer (the database holds it); only for a request still waiting when it is
+      sent, with the trainer still a trainer and the member still active; the switch counts when
+      the request is made and again when the SMS goes. In «پیامک‌ها» it is listed under the
+      member's name.
   - **At most 5 requests a day per member** (the gym's day), whatever became of them, so changing
     back and forth cannot cost many SMS (`Coaching.TooManyRequestsToday`).
   - *Proposed by Claude, accepted with the plan* (1405/08/07): a request does not expire; after a
     decline the member may ask again, the same trainer too; no plan is needed to ask (picking a
-    trainer is not entering the gym, §7); a trainer who is also a member cannot pick themselves
-    (same phone); only trainers now are listed, by name only until 14.1's photos and details.
+    trainer is not entering the gym, §7); only trainers now are listed, by name only until 14.1's
+    photos and details.
+  - **A trainer picks no trainer** (*decided by the developer*, 1405/09/25, 15.7r, in place of "a
+    trainer who is also a member cannot pick themselves"): a person who is a trainer now and a
+    member with the same phone has no «انتخاب مربی», neither on the home nor in «سانس‌های من», and
+    the server refuses the list and the request (`Coaching.TrainerCannotPick`). No trainer is
+    another trainer's student (the developer: "we have no such thing"). A trainer the Owner stops
+    is a member like any other, and may pick.
+    - **Left as it is** (*decided by the developer*, 1405/09/26, "a strange thing that rarely
+      happens, so we do nothing"): a stopped trainer who becomes another trainer's student and is
+      then made a trainer again, or a trainer made on the phone of a member whose request waits,
+      stays both. Their «مربی من» is hidden, yet the period-end SMS may still tell them to press
+      «درخواست تمدید».
   - **A member the desk deactivates** cannot ask (their area is shut, *Signing up and signing
     in*). Their link stays, and their trainer sees them marked «غیرفعال»; a request they made
     before is left out of the trainer's list and cannot be accepted until the desk activates them
@@ -2920,12 +2959,23 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
       cannot be answered there until the desk activates them again, as a request to be a trainer
       (*A member and their trainer*); they cannot ask meanwhile, their area being shut. A «تمدید»
       on «برنامهٔ ثابت» still answers it.
-    - **Asking needs no confirmation and has no daily limit**: it costs no SMS, and it can be taken
-      back. «رد کردن» asks nothing either, since the member may ask again.
+    - **Asking needs no confirmation and has no daily limit**: it costs at most one SMS a day, the
+      member's own below (15.7r), and it can be taken back. «رد کردن» asks nothing either, since
+      the member may ask again.
     - **The member is not told of a renewal by a card**: the waiting line goes, and «مربی من» shows
       the new days left.
     - The request is kept, never deleted, with the last day it was asked about; everything here is
       in the audit log as «سیستم» (§11), as the site's other actions.
+  - **The member is welcomed back and told what comes next** (*asked by the developer*,
+    1405/09/25, 15.7r), as when they pick a trainer (*A member and their trainer*):
+    - **In the app**, while it waits: «خوشحالیم که دوباره با ما ادامه می‌دهید! پس از پرداخت شهریه و
+      فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شود.»
+    - **By SMS to the member**: its own kind, «ثبت درخواست تمدید», with its own switch beside
+      «ثبت انتخاب مربی», and the same rules (at once, or 10:00 after 22:00; only while the request
+      still waits; at most one a day for one member and one trainer). The text, written by Claude:
+      «{نام کوچک عضو} عزیز، خوشحالیم که ادامه میدی! درخواست تمدید دوره‌ات با مربی {نام کامل مربی}
+      ثبت شد. بعد از پرداخت شهریه و فرستادن فیش واریز برای مربی، تأیید نهایی انجام می‌شه.» then
+      «باشگاه پاسارگاد» and «لغو11» (three SMS parts). Still no SMS to the trainer.
 - **The period's last days (پیامک پایان دوره)** (*decided by the developer*, 1405/08/24, in place
   of "no SMS for it"; the details proposed by Claude and accepted):
   - **One SMS to the student** when the coaching has **at most *N* days left** (its last day counts
@@ -2940,7 +2990,9 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     (it would come in its first days). A missed run sends it the next day, with the real days left.
   - **What it says** (written by Claude, accepted by the developer 1405/08/24): «{name} عزیز، {days}
     روز تا پایان دورهٔ مربی‌گری‌ات با مربی {نام کامل مربی} مونده. برای ادامه، از اپ باشگاه
-    درخواست تمدید بده.» then «باشگاه پاسارگاد» and «لغو11» on their own lines. *{name}* is the
+    درخواست تمدید بده:» then the app's address `https://app.pasargadgymplus.ir`, «باشگاه پاسارگاد»
+    and «لغو11», each on its own line (the address *asked by the developer*, 1405/09/25, 15.7r, so
+    the student opens the app and presses «درخواست تمدید»; still three SMS parts). *{name}* is the
     member's first name (§10), *{days}* the real days left.
   - **No SMS to the trainer**: they see the mark in «شاگردان من» from the same day (below).
   - **Built with 15.7n** (1405/08/28; *proposed by Claude with the plan, accepted by the developer*):
@@ -2986,6 +3038,8 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
   - **Since 15.7p the inactive ones have a card and a page of their own**, «شاگردان غیرفعال (n)»
     (*The student's profile and every visit in the month* below), in place of the closed part; the
     page «شاگردان من» lists and searches the active ones only.
+  - **Since 15.7s the trainer may move an inactive one to «شاگردان قبلی»**, those they feel will
+    not renew (*Past students* below); the link stays.
 
 ### The member's own records (15.5)
 - **The member sees in the app everything the panel's profile holds about them, except the SMS
@@ -3073,12 +3127,9 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
   may leave or move one single date (to another session of the same trainer with room). The
   booking records who made it, and the fixed slot is its own record, so the next point can come
   later.
-  - *Queued, not built:* the student picking their own days and times within what the trainer
-    allows (e.g. "three days a week, eight weeks"), and the trainer confirming it, as a request
-    like 15.4's. **Wanted later** (*the developer*, 1405/08/19, in place of "only if it is
-    needed"): the student picks their own sessions from the trainer's times, and the trainer can
-    still place them too: both can. A short video showing a student how to find and pick sessions
-    waits for it (ROADMAP 15.6d).
+  - *Built in 15.6d* (1405/09/25): the trainer may let a student pick their own weekly sessions
+    from the trainer's times, for the trainer to confirm; the trainer still places them too, so
+    both can (*The student picks their sessions*, below).
 - **Students in sessions, decided with 15.6b's plan** (*Decided by the developer*, 1405/08/09: the
   first four asked one by one, the rest proposed by Claude and accepted as a whole):
   - **The capacity is a ceiling**, for the trainer too: a session with no room takes no one, and a
@@ -3297,6 +3348,78 @@ marked *proposed* were Claude's, accepted with the plan.
 - **The «نمی‌آیم»s saved before 15.7i stay leaves** («مرخصی»), as if accepted; nothing is refused
   or removed.
 
+### The student picks their sessions (برنامه‌چینی شاگرد, 15.6d)
+*Wanted by the developer*, 1405/08/19 (in place of "only if it is needed"); *built* 1405/09/25
+with Claude's plan, approved as a whole the same day. The points marked *proposed* were Claude's,
+accepted with the plan.
+- **The trainer allows it, one student at a time**, on that student's «برنامهٔ ثابت»: the card
+  «برنامه‌چینی شاگرد», «اجازه دادن» with **«حداکثر سانس در هفته»**, 1 to 7, 3 to start with
+  (*proposed*). «تغییر تعداد» changes the number. «برداشتن اجازه» takes it back, asking first when
+  a pick waits. **It needs a coaching period** (*The coaching period*), since the program ends on
+  the period's last day. For a student from before the periods, the card says «برای این کار اول
+  دورهٔ مربی‌گری را مشخص کنید.».
+- **The student picks from a grid** in «سانس‌های من» («برنامه‌تان را بچینید»), built from the
+  trainer's latest weekly pattern. Its rows are the session times; its columns are only the days
+  that have a session (*proposed*).
+  - **VIP sessions are not offered.**
+  - **At most one session a day**, and at most the trainer's number a week (*proposed*).
+  - A session with any date full shows «پر» and cannot be picked. A date counts as full when other
+    students fill it, between today and the program's last day.
+  - The grid starts from the pick waiting. With none, it starts from the student's program, as far
+    as the grid still offers it.
+  - The student picks no dates: «ارسال برای مربی» sends the weekly sessions.
+- **A pick holds no place while it waits** (*proposed*): the room is counted when it is sent and
+  again when the trainer confirms it.
+  - **To change** (*decided by the developer*, 1405/09/26, to build after the release, task
+    15.6g): a pick sent holds its places while it waits, so no other student or trainer fills
+    them; «رد» (or any other close) frees them, and «تأیید» only makes them the fixed program. A
+    late «تأیید» then never finds a date full.
+- **The trainer confirms or declines** with «تأیید» and «رد», neither asking first. The buttons
+  are in «درخواست‌ها» on the home, counted in its title, and on the student's «برنامهٔ ثابت».
+  - **«تأیید» saves it exactly as the trainer's own «ذخیره برنامه»**. It applies from now:
+    today's started sessions stay as they were. It runs to the period's last day, never past the
+    timetable's 12 weeks. It is saved whole or not at all.
+  - **If a date has filled since the pick was sent**, nothing is saved and the pick keeps waiting.
+    The trainer sees the full dates, to raise the capacity or decline.
+  - **A picked day with no date left before the period's last day is left out** (*decided by the
+    developer*, 1405/09/26, until a pick holds its places, below): a pick confirmed in the period's
+    last week is saved with the days still to come. If none of its days comes again, nothing is
+    saved and the pick keeps waiting, as for a period that is over.
+  - **Accepted as it was sent** (*decided by the developer*, 1405/09/26): if the trainer lowers
+    «حداکثر سانس در هفته» or makes a picked session VIP after the pick was sent, «تأیید» still
+    saves it as sent, since it was within the limits when the student made it.
+  - A period that is over takes no «تأیید» until «تمدید».
+- **What the student sees:**
+  - While the pick waits: «در انتظار تأیید مربی», with «تغییر انتخاب» and «لغو درخواست».
+  - Once accepted, the pick is their program («برنامهٔ ثابت» and the dates).
+  - Once declined: «مربی برنامه‌تان را تأیید نکرد؛ می‌توانید دوباره بچینید.». The note stays until
+    they pick again or the trainer saves a program.
+- **The student may pick again after a confirmation** (*proposed*), and each new pick goes to the
+  trainer again. Only one pick waits per student at a time, held by the database too; a new pick
+  replaces the one waiting.
+- **The trainer can still place the student** with their own «تغییر برنامه». A pick closes without
+  an answer when:
+  - the student takes it back («لغو درخواست»);
+  - the student sends another;
+  - the trainer saves a program for the student themselves;
+  - the trainer takes the permission back, which hides the grid too;
+  - the coaching ends, from either side or because the trainer is stopped, as a renewal request
+    does.
+  A student the desk deactivates leaves «درخواست‌ها», as with the other requests.
+- **When the period is over**, the student cannot send and the trainer cannot confirm until
+  «تمدید». The grid says so.
+- **The member's home** says it too: «مربی‌تان اجازه داده سانس‌هایتان را خودتان بچینید.» with
+  «چیدن برنامه», or «برنامه‌ای که چیدید در انتظار تأیید مربی است.» with «دیدن برنامه». The
+  member's texts are plural, as the rest of «سانس‌های من» (the plan wrote them singular).
+- **The trainer's SMS «برنامه‌چینی شاگرد»** (§10, under «اپ باشگاه») goes to the trainer when a
+  student sends a pick: «{نام کوچک مربی} عزیز، {نام کامل شاگرد} برنامهٔ سانس‌هایش را در اپ باشگاه
+  چید و منتظر تأیید شماست.» then «لغو11».
+  - It is sent at once. After 22:00 it goes at 10:00 the next morning, if the pick still waits.
+  - At most one a day goes per student and trainer, held by the database too.
+  - It **starts off**, with a «جدید» badge on its card.
+- **No how-to video for now**: one is made only if the grid confuses students.
+- Every change is in the audit log (§11): the permission on the link, each pick and its outcome.
+
 ### The member's own attendance (حضور من, 15.7j)
 *Asked with 15.7a and kept for later* (the developer, 1405/08/13); *built* 1405/08/19, Claude's
 three proposals accepted as offered.
@@ -3357,6 +3480,92 @@ three proposals accepted as offered.
   day's page after their period ends, and the days between a period's end and a late «تمدید» list
   nothing of theirs. A student with no period yet («دوره را مشخص کنید») is active and stays. Their
   own «حضور» page is unchanged.
+
+### Past students (شاگردان قبلی, 15.7s)
+*Asked by the developer* (1405/09/25): a third group beside «شاگردان من» and «شاگردان غیرفعال», for
+the inactive students the trainer feels will not renew. The details proposed by Claude and accepted
+by the developer the same day («تو شروع کن»), unless marked otherwise.
+- **Only the trainer's own sorting; the link stays.** A student in «شاگردان قبلی» is still the
+  trainer's student, as an inactive one is (*«شاگردان من» in two parts*): «حضور», «برنامهٔ ثابت»,
+  «تمدید» and «پایان مربی‌گری» work as before. To stop altogether the trainer still ends the
+  coaching.
+- **Only an inactive student goes there**: one whose period is over and was not renewed. One whose
+  coaching runs, or who has no period yet («دوره را مشخص کنید»), cannot (`Coaching.StudentNotInactive`).
+- **«به قبلی‌ها»** under each name in «شاگردان غیرفعال» moves the student; **«بازگرداندن»** under
+  each name in «شاگردان قبلی» takes them back to «شاگردان غیرفعال». Neither asks first, since each
+  undoes the other. The day they were moved is kept (and in the audit log, §11), shown nowhere.
+- **A «تمدید» brings them straight back to «شاگردان من»**, from «برنامهٔ ثابت» or on their «درخواست
+  تمدید», whichever comes first.
+- **The member is told nothing**: no SMS, no card; «مربی من» reads as before («دوره تمام شد», and
+  «درخواست تمدید», whose request reaches the trainer's «درخواست‌ها» as any other). They cannot pick
+  the same trainer again, who is still theirs; another trainer accepting them ends the link, and
+  they leave every list of the former trainer, as before.
+- **On the trainer's home**, «شاگردان قبلی (n)» is a card of its own right under «شاگردان غیرفعال»,
+  opening its own page with its own search, not shown while there is none; «شاگردان غیرفعال (n)» no
+  longer counts them. Their profile reads «شاگرد قبلی» beside the name, and its «بازگشت» goes back to
+  «شاگردان قبلی».
+
+### The month's top students (شاگردان برتر ماه, 15.7t)
+*Asked by the developer* (1405/09/25): a filter shows the trainer their three best students of the
+month, and each of the three is told in the app they were first, second or third, with the share of
+sessions they came to on time. The details proposed by Claude with the plan and accepted by the
+developer the same day («اره شروع کن»), unless marked otherwise.
+- **"Best" is the share of sessions on time**, counted from each student's attendance as their
+  «حضور» shows it, and only the sessions with this trainer:
+
+  | The session's state | Counts | On time |
+  |---|---|---|
+  | «زودتر از موعد» | yes | yes |
+  | «به‌موقع» | yes | yes |
+  | «با تأخیر» | yes | no |
+  | «خارج از سانس» | yes | no |
+  | «غایب» | yes | no |
+  | «مرخصی» (did not come) | no | no |
+  | «مرخصی داشت» (came anyway) | as it went | as it went |
+  | «لغو شد» | no | no |
+  | «روز دیگر», a session with another trainer, one not over yet | no | no |
+
+  A VIP session counts as any other. The order uses the exact share; the page and the card show it
+  in whole percents, rounded down (99.5% reads ۹۹٪).
+- **At least 8 sessions that count in the month** to be ranked (*decided by the developer*), so two
+  sessions both on time do not make someone first. *Proposed by Claude while building:* a student
+  with no session on time is not ranked either (nobody is told they were first with ۰٪).
+- **Equal students**: the higher share first, then more sessions on time, then fewer absences. Equal
+  in all three, they share a place, and the next comes as many places lower (two firsts, then a
+  third), so more than three may be shown.
+- **Who**: the trainer's students at the month's end (active, inactive or «قبلی»); one whose coaching
+  ended before the month's end is not ranked with that trainer.
+  - **A member the desk has deactivated is not ranked** (*decided by the developer*, 1405/09/26):
+    they would see no card and get no SMS, so the next students move up.
+- **The month is the Jalali month.** The trainer sees the month now («تا امروز؛ تا پایان ماه ممکن است
+  عوض شود.») and any month before it, with «ماه قبل» / «ماه بعد».
+- **The students are told only of a month that is over**, on the next month's first night, by a
+  nightly run (00:30); the month now changes every day. *Proposed by Claude while building:* a night
+  missed (the server down) is made up in the next month's first 7 days; a month whose first 7 days
+  passed before the release is never told. A month is told once, even when nobody had a place.
+- **What was told is kept** (`monthly_top_students`): attendance is never stored, so a check-in the
+  desk cancels later would change the order; the trainer's page shows a month told as it was told,
+  with «به شاگردان اعلام شد.», and any other month worked out as it is now.
+- **The trainer's filter**: «برترهای ماه» beside the search box of «شاگردان من»; pressed, the month's
+  top students take the list's place, each with «نفر اول / دوم / سوم», «۱۲ از ۱۳ سانس به‌موقع» and
+  the share; pressed again, the list comes back. A name opens the profile only for someone still the
+  trainer's student.
+- **The student's card «شاگرد برتر ماه»**, right under «خبر مربی» on the home: «تبریک! در آذر ۱۴۰۵
+  نفر اول شاگردان {مربی} بودید؛ ۹۲٪ سانس‌ها را به‌موقع آمدید.», until «دیدم», 30 days at most, as
+  «خبر مربی». Only an active member sees it, as the rest of their area.
+- **The first place also gets an SMS** «شاگرد برتر ماه» (§10, under «اپ باشگاه»; *asked by the
+  developer* after the build, 1405/09/25: «به نفر اول فقط پیام بدیم»; the details proposed by Claude
+  and accepted the same day, «بریم»): «{نام کوچک} عزیز، تبریک! در {ماه} نفر اول شاگردان مربی
+  {مربی} شدی؛ ۹۶٪ سانس‌ها رو به‌موقع اومدی.» then «باشگاه پاسارگاد» and «لغو11», two parts.
+  - Only the first: the second and third are told in the app only. Two who share the first place
+    both get it.
+  - It goes at **10:00 the morning of the announcement** (the run is at night); a run made up
+    within 08:00–22:00 sends at once, after 22:00 at 10:00 the next morning.
+  - **One per student, trainer and month**, held by the database too.
+  - Only to an active member. «دیدم» on the card does not stop it: the card and the SMS are two ways
+    of telling.
+  - It **starts off**, with a «جدید» badge on its card. On «پیامک‌ها» it is under the member's name.
+- The kept rows, the run and «دیدم» are in the audit log (§11), by «سیستم» for the run.
 
 ### Monthly assessment (ارزیابی ماهانه)
 - **The trainer uploads the body analysis as the device's PDF**, and records progress photos, for

@@ -105,4 +105,19 @@ public sealed class JalaliCalendarTests
 
         JalaliCalendar.IsBirthday(today, today).ShouldBeFalse();
     }
+
+    [Theory]
+    [InlineData(1, "فروردین")]
+    [InlineData(9, "آذر")]
+    [InlineData(12, "اسفند")]
+    public void MonthName_EachMonth_IsItsPersianName(int month, string expected)
+    {
+        JalaliCalendar.MonthName(month).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(13)]
+    public void MonthName_OutsideOneToTwelve_Throws(int month) =>
+        Should.Throw<ArgumentOutOfRangeException>(() => JalaliCalendar.MonthName(month));
 }

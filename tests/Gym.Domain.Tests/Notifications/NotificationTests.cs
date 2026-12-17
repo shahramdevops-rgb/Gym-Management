@@ -207,6 +207,75 @@ public sealed class NotificationTests
         Should.Throw<ArgumentException>(() => Notification.ForTrainerRequest(Guid.NewGuid(), Guid.Empty, new DateOnly(2026, 10, 29), Phone, Text));
 
     [Fact]
+    public void ForScheduleRequest_GoesToTheTrainerAboutTheStudentOnTheDayItWasSent()
+    {
+        var memberId = Guid.NewGuid();
+        var trainerId = Guid.NewGuid();
+        var day = new DateOnly(2026, 12, 16);
+
+        var notification = Notification.ForScheduleRequest(memberId, trainerId, day, Phone, Text);
+
+        notification.Kind.ShouldBe(NotificationKind.ScheduleRequest);
+        notification.MemberId.ShouldBe(memberId);
+        notification.TrainerId.ShouldBe(trainerId);
+        notification.ReportDate.ShouldBe(day);
+        notification.Recipient.ShouldBe(Phone);
+        notification.Status.ShouldBe(NotificationStatus.Pending);
+        notification.SubscriptionId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ForScheduleRequest_EmptyTrainerId_Throws() =>
+        Should.Throw<ArgumentException>(() => Notification.ForScheduleRequest(Guid.NewGuid(), Guid.Empty, new DateOnly(2026, 12, 16), Phone, Text));
+
+    [Fact]
+    public void ForTopStudent_GoesToTheMemberAboutTheTrainerForTheMonth()
+    {
+        var memberId = Guid.NewGuid();
+        var trainerId = Guid.NewGuid();
+        var monthStartsOn = new DateOnly(2026, 10, 23);
+
+        var notification = Notification.ForTopStudent(memberId, trainerId, monthStartsOn, Phone, Text);
+
+        notification.Kind.ShouldBe(NotificationKind.TopStudent);
+        notification.MemberId.ShouldBe(memberId);
+        notification.TrainerId.ShouldBe(trainerId);
+        notification.ReportDate.ShouldBe(monthStartsOn);
+        notification.Recipient.ShouldBe(Phone);
+        notification.Status.ShouldBe(NotificationStatus.Pending);
+        notification.SubscriptionId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ForTopStudent_EmptyMemberId_Throws() =>
+        Should.Throw<ArgumentException>(() => Notification.ForTopStudent(Guid.Empty, Guid.NewGuid(), new DateOnly(2026, 10, 23), Phone, Text));
+
+    [Theory]
+    [InlineData(NotificationKind.CoachingWelcome)]
+    [InlineData(NotificationKind.RenewalWelcome)]
+    public void ForCoachingWelcome_GoesToTheMemberAboutTheTrainerOnTheDayOfTheRequest(NotificationKind kind)
+    {
+        var memberId = Guid.NewGuid();
+        var trainerId = Guid.NewGuid();
+        var day = new DateOnly(2026, 12, 16);
+
+        var notification = Notification.ForCoachingWelcome(kind, memberId, trainerId, day, Phone, Text);
+
+        notification.Kind.ShouldBe(kind);
+        notification.MemberId.ShouldBe(memberId);
+        notification.TrainerId.ShouldBe(trainerId);
+        notification.ReportDate.ShouldBe(day);
+        notification.Recipient.ShouldBe(Phone);
+        notification.Status.ShouldBe(NotificationStatus.Pending);
+        notification.SubscriptionId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ForCoachingWelcome_AnotherKind_Throws() =>
+        Should.Throw<ArgumentOutOfRangeException>(() => Notification.ForCoachingWelcome(
+            NotificationKind.TrainerRequest, Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 12, 16), Phone, Text));
+
+    [Fact]
     public void ForSessionCancelled_GoesToTheMemberAboutTheTrainersSave()
     {
         var memberId = Guid.NewGuid();

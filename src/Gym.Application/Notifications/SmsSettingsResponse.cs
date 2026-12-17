@@ -22,6 +22,10 @@ public sealed record SmsSettingsResponse(
     TrainerRequestSettingsResponse TrainerRequest,
     SessionCancelledSettingsResponse SessionCancelled,
     SmsKindSettings CoachingPeriodEnding,
+    CoachingWelcomeSettingsResponse CoachingWelcome,
+    CoachingWelcomeSettingsResponse RenewalWelcome,
+    TrainerRequestSettingsResponse ScheduleRequest,
+    TrainerRequestSettingsResponse TopStudent,
     uint Version)
 {
     public static SmsSettingsResponse From(SmsSettings settings)
@@ -49,6 +53,10 @@ public sealed record SmsSettingsResponse(
             new TrainerRequestSettingsResponse(settings.TrainerRequestEnabled, SmsSettings.MorningSendTime),
             new SessionCancelledSettingsResponse(settings.SessionCancelledEnabled, SmsSettings.EarliestSendTime, SmsSettings.SessionCancelledDaysAhead),
             settings.For(NotificationKind.CoachingPeriodEnding),
+            new CoachingWelcomeSettingsResponse(settings.CoachingWelcomeEnabled, SmsSettings.MorningSendTime),
+            new CoachingWelcomeSettingsResponse(settings.RenewalWelcomeEnabled, SmsSettings.MorningSendTime),
+            new TrainerRequestSettingsResponse(settings.ScheduleRequestEnabled, SmsSettings.MorningSendTime),
+            new TrainerRequestSettingsResponse(settings.TopStudentEnabled, SmsSettings.MorningSendTime),
             settings.Version);
     }
 }
