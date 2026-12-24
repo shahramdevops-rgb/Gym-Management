@@ -10,6 +10,7 @@ using Gym.Application.Cafe;
 using Gym.Application.Subscriptions;
 using Gym.Domain.Coaching;
 using Gym.Domain.Members;
+using Gym.Domain.Payments;
 using Gym.Domain.Trainers;
 using Gym.Infrastructure.Identity;
 using Gym.Infrastructure.Persistence;
@@ -34,13 +35,15 @@ public sealed class SiteRecordsTests(DatabaseFixture fixture) : DatabaseTestBase
     private const string DetailsPath = "/api/site/me/details";
     private const string PlanPath = "/api/site/me/plan";
     private const string DebtPath = "/api/site/me/debt";
+    /// <summary>دی ۱۴۰۵, the month every test of the spending asks for.</summary>
+    private const string SpendingPath = "/api/site/me/spending?from=2026-12-22&to=2027-01-20";
     private const string VisitsPath = "/api/site/me/visits";
     private const string PlansPath = "/api/site/me/plans";
     private const string PaymentsPath = "/api/site/me/payments";
     private const string CafeOrdersPath = "/api/site/me/cafe-orders";
 
     public static TheoryData<string> AllPaths =>
-        [DetailsPath, PlanPath, DebtPath, VisitsPath, PlansPath, PaymentsPath, CafeOrdersPath];
+        [DetailsPath, PlanPath, DebtPath, SpendingPath, VisitsPath, PlansPath, PaymentsPath, CafeOrdersPath];
 
     // ---- Details ----
 
@@ -128,6 +131,139 @@ public sealed class SiteRecordsTests(DatabaseFixture fixture) : DatabaseTestBase
         line.GetProperty("productName").GetString().ShouldBe("آب معدنی");
         line.GetProperty("quantity").GetInt32().ShouldBe(2);
         line.TryGetProperty("productId", out _).ShouldBeFalse();
+    }
+
+    // ---- What the month cost ----
+
+    /// <summary>A day inside the month asked for.</summary>
+    private static readonly DateTimeOffset InDey = new(2026, 12, 24, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Spending_PaidForAPlanCardioAndTheCafe_ReturnsTheTotalAndEachPart()
+    {
+        var member = await AddMemberAsync(MemberPhone);
+        var (owner, ownerToken) = await OwnerClientAsync();
+        var plan = await SellAsync(owner, ownerToken, member.Id, 900_000m);
+        await PayAsync(owner, ownerToken, plan.Id, 300_000m);
+        await PayAsync(owner, ownerToken, plan.Id, 200_000m);
+        var visit = await TestLockers.CheckInOkAsync(owner, ownerToken, member.Id, lockerNumber: 5);
+        var cardio = await PostOkAsync(owner, ownerToken, $"/api/attendance/{visit.Id}/service-charges", new { kind = "Cardio", amount = 50_000m });
+        await PostOkAsync(owner, ownerToken, $"/api/service-charges/{cardio.GetProperty("id").GetGuid()}/payments", new { amount = 50_000m, method = "Card" });
+        var water = await AddProductAsync(owner, ownerToken, "آب معدنی", 15_000m);
+        var purchase = await BuyAsync(owner, ownerToken, member.Id, water, quantity: 2);
+        await PostOkAsync(owner, ownerToken, $"/api/cafe/orders/{purchase.Id}/payments", new { amount = 30_000m, method = "Cash" });
+        await MovePaymentsAsync(InDey);
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client, MemberPhone);
+
+        var body = await GetOkAsync(client, SpendingPath, token);
+
+        // 400,000 of the plan is still owed: it is the debt's, not here.
+        body.GetProperty("total").GetDecimal().ShouldBe(580_000m);
+        PartsOf(body).ShouldBe([("Membership", 500_000m), ("Cardio", 50_000m), ("Cafe", 30_000m)]);
+    }
+
+    [Fact]
+    public async Task Spending_PlanCancelledInTheSameMonth_LeavesNothing()
+    {
+        var member = await AddMemberAsync(MemberPhone);
+        var (owner, ownerToken) = await OwnerClientAsync();
+        var plan = await SellAsync(owner, ownerToken, member.Id, 900_000m);
+        await PayAsync(owner, ownerToken, plan.Id, 300_000m);
+        await PostOkAsync(owner, ownerToken, $"/api/subscriptions/{plan.Id}/cancel", new { reason = "انصراف" });
+        await MovePaymentsAsync(InDey);
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client, MemberPhone);
+
+        var body = await GetOkAsync(client, SpendingPath, token);
+
+        body.GetProperty("total").GetDecimal().ShouldBe(0m);
+        PartsOf(body).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Spending_PlanPaidTheMonthBeforeAndGivenBackInThisOne_IsNegative()
+    {
+        var member = await AddMemberAsync(MemberPhone);
+        var (owner, ownerToken) = await OwnerClientAsync();
+        var plan = await SellAsync(owner, ownerToken, member.Id, 900_000m);
+        await PayAsync(owner, ownerToken, plan.Id, 300_000m);
+        await MovePaymentsAsync(InDey.AddMonths(-1));
+        await PostOkAsync(owner, ownerToken, $"/api/subscriptions/{plan.Id}/cancel", new { reason = "انصراف" });
+        await MovePaymentsAsync(InDey, PaymentKind.Refund);
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client, MemberPhone);
+
+        var body = await GetOkAsync(client, SpendingPath, token);
+
+        body.GetProperty("total").GetDecimal().ShouldBe(-300_000m);
+        PartsOf(body).ShouldBe([("Membership", -300_000m)]);
+    }
+
+    [Theory]
+    // Tehran is three and a half hours ahead: دی starts at 20:30 UTC on 21 December.
+    [InlineData("2026-12-21T20:29:59Z", 0)]
+    [InlineData("2026-12-21T20:30:00Z", 300_000)]
+    [InlineData("2027-01-20T20:29:59Z", 300_000)]
+    [InlineData("2027-01-20T20:30:00Z", 0)]
+    public async Task Spending_PaidAtTheMonthsEdge_FollowsTheGymsMidnight(string paidAt, int expected)
+    {
+        var member = await AddMemberAsync(MemberPhone);
+        var (owner, ownerToken) = await OwnerClientAsync();
+        var plan = await SellAsync(owner, ownerToken, member.Id, 900_000m);
+        await PayAsync(owner, ownerToken, plan.Id, 300_000m);
+        await MovePaymentsAsync(DateTimeOffset.Parse(paidAt, CultureInfo.InvariantCulture));
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client, MemberPhone);
+
+        var body = await GetOkAsync(client, SpendingPath, token);
+
+        body.GetProperty("total").GetDecimal().ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task Spending_AnotherMembersPayment_IsNotCounted()
+    {
+        await AddMemberAsync(MemberPhone);
+        var other = await AddMemberAsync(OtherMemberPhone);
+        var (owner, ownerToken) = await OwnerClientAsync();
+        var plan = await SellAsync(owner, ownerToken, other.Id, 900_000m);
+        await PayAsync(owner, ownerToken, plan.Id, 300_000m);
+        await MovePaymentsAsync(InDey);
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client, MemberPhone);
+
+        var body = await GetOkAsync(client, SpendingPath, token);
+
+        body.GetProperty("total").GetDecimal().ShouldBe(0m);
+        PartsOf(body).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Spending_WithoutAMonth_Returns400()
+    {
+        await AddMemberAsync(MemberPhone);
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client, MemberPhone);
+
+        using var response = await client.SendAsync(Get("/api/site/me/spending", token), TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("Reports.DateRangeRequired");
+    }
+
+    private static List<(string Source, decimal Amount)> PartsOf(JsonElement spending) =>
+        spending.GetProperty("parts").EnumerateArray()
+            .Select(part => (part.GetProperty("source").GetString()!, part.GetProperty("amount").GetDecimal()))
+            .ToList();
+
+    /// <summary>The desk records money now; the tests need it in a month they know.</summary>
+    private async Task MovePaymentsAsync(DateTimeOffset paidAt, PaymentKind? only = null)
+    {
+        await using var scope = Fixture.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Payments
+            .Where(payment => only == null || payment.Kind == only)
+            .ExecuteUpdateAsync(row => row.SetProperty(payment => payment.PaidAt, paidAt), TestContext.Current.CancellationToken);
     }
 
     // ---- History ----

@@ -199,6 +199,7 @@ using Gym.Application.SiteUsers.FindSiteUserByPhone;
 using Gym.Application.SiteUsers.ListSiteUsers;
 using Gym.Application.SiteUsers.RegisterSiteUser;
 using Gym.Application.SiteRecords.GetMyPlan;
+using Gym.Application.SiteRecords.GetMySpending;
 using Gym.Application.SiteRecords.ListMyCafeOrders;
 using Gym.Application.SiteRecords.ListMyPayments;
 using Gym.Application.SiteRecords.ListMyPlans;
@@ -333,6 +334,7 @@ public static class DependencyInjection
         services.AddScoped<GetMyDetailsHandler>();
         services.AddScoped<GetMyPlanHandler>();
         services.AddScoped<GetMyDebtHandler>();
+        services.AddScoped<GetMySpendingHandler>();
         services.AddScoped<ListMyVisitsHandler>();
         services.AddScoped<ListMyPlansHandler>();
         services.AddScoped<ListMyPaymentsHandler>();

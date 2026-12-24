@@ -12,6 +12,7 @@ export type PlanStatus = Schemas["SubscriptionStatus"];
 export type PaymentStatus = Schemas["PaymentStatus"];
 export type PaymentMethod = Schemas["PaymentMethod"];
 type ServiceKind = Exclude<Schemas["ServiceChargeKind"], null>;
+type SpendingSource = Schemas["RevenueSource"];
 type BadgeTone = "success" | "secondary" | "warning" | "destructive";
 
 /** A plan's three numbers (BUSINESS_RULES.md §3); mirrors the panel's `planLabel`. */
@@ -71,6 +72,14 @@ export function serviceLabel(kind: ServiceKind | null, description: string | nul
 }
 
 export const cafeLabel = "بوفه";
+
+/** What a month's money was for (15.5c), in the words the other records use. */
+export const spendingLabels: Record<SpendingSource, string> = {
+  Membership: "اشتراک",
+  SingleSession: "تک‌جلسه‌ای",
+  ...serviceKindLabels,
+  Cafe: cafeLabel,
+};
 
 /** A purchase's lines in one: «قهوه ×۲، کیک». */
 export function cafeItemsLine(items: { productName: string; quantity: number | string }[]) {

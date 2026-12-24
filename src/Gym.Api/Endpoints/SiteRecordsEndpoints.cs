@@ -11,6 +11,7 @@ using Gym.Application.SiteRecords;
 using Gym.Application.SiteRecords.GetMyDebt;
 using Gym.Application.SiteRecords.GetMyDetails;
 using Gym.Application.SiteRecords.GetMyPlan;
+using Gym.Application.SiteRecords.GetMySpending;
 using Gym.Application.SiteRecords.ListMyCafeOrders;
 using Gym.Application.SiteRecords.ListMyPayments;
 using Gym.Application.SiteRecords.ListMyPlans;
@@ -53,6 +54,14 @@ public static class SiteRecordsEndpoints
                 (await handler.Handle(SiteUser.AccountId(user), ct)).ToHttpResult())
             .WithName("GetMyDebt")
             .Produces<MyDebtResponse>();
+
+        // «هزینه‌های من» (15.5c): what they paid in a month, with its parts.
+        group.MapGet("/spending", async (ClaimsPrincipal user, [AsParameters] GetMySpendingQuery query, GetMySpendingHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), query, ct)).ToHttpResult())
+            .AddEndpointFilter<ValidationFilter<GetMySpendingQuery>>()
+            .WithName("GetMySpending")
+            .Produces<MySpendingResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
 
         group.MapGet("/visits", async (ClaimsPrincipal user, [AsParameters] ListMemberAttendanceQuery query, ListMyVisitsHandler handler, CancellationToken ct) =>
                 (await handler.Handle(SiteUser.AccountId(user), query, ct)).ToHttpResult())

@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 using Gym.Application.Common;
 using Gym.Application.History.ListSales;
 using Gym.Domain.Payments;
@@ -179,7 +177,7 @@ public sealed class GetFinancialReportHandler(
                     payment.Kind == PaymentKind.Refund ? payment.Amount : 0m,
                     payment.Method,
                     payment.ReceivedByUserId,
-                    SourceOf(payment.IsSingleSession, payment.ServiceKind)))
+                    RevenueSources.Of(payment.IsSingleSession, payment.ServiceKind)))
                 .ToList(),
             expenses,
             sales,
@@ -308,23 +306,6 @@ public sealed class GetFinancialReportHandler(
 
         return new MoneyFlowResponse(received, refunded, received - refunded);
     }
-
-    /// <summary>
-    /// A payment points at exactly one of a subscription, a service charge or a cafe order (§5, a
-    /// check constraint): a single-session flag means the first, a kind the second, neither the third.
-    /// </summary>
-    private static RevenueSource SourceOf(bool? isSingleSession, ServiceChargeKind? serviceKind) =>
-        (isSingleSession, serviceKind) switch
-        {
-            (true, _) => RevenueSource.SingleSession,
-            (false, _) => RevenueSource.Membership,
-            (null, ServiceChargeKind.Cardio) => RevenueSource.Cardio,
-            (null, ServiceChargeKind.Miscellaneous) => RevenueSource.Miscellaneous,
-            (null, ServiceChargeKind.Analysis) => RevenueSource.Analysis,
-            (null, ServiceChargeKind.Other) => RevenueSource.Other,
-            (null, null) => RevenueSource.Cafe,
-            _ => throw new UnreachableException($"Service charge kind {serviceKind} has no revenue source."),
-        };
 
     private async Task<IReadOnlyDictionary<Guid, string>> CategoryNamesAsync(
         List<Guid> categoryIds, CancellationToken cancellationToken) =>
