@@ -4337,7 +4337,7 @@ its placeholder photo and «به‌زودی».
 - [x] The first trainer, علی شریفی پور: photo, specialty, 12 years, certificates, hours (2026-11-05,
       released); «انتخاب این مربی» opens the app's trainers since 15.4d
 - [x] The second, کیاوش رادور زنگنه, 1405/10/03 (2026-12-24), branch `task/14.1-trainer-cards`,
-      merged, **not released**: photo, «مربی کلیستنیکس», «کمک‌مربی بادی‌کراس», 8 years. Same day
+      merged, **not released**: photo, «مربی کلیستنیکس», «کمک‌مربی بادی‌کراس», 8 years (5 since later that day, corrected by the developer). Same day
       علی شریفی پور's card says «مربی بادی‌کراس» and what it is, and his hours are corrected
       - Both trainers' hours and «شاگرد فعال» (the active ones of «شاگردان من») were read from the
         server that day, read-only, and typed in: the page does not follow the app. Read them again
@@ -4353,6 +4353,10 @@ its placeholder photo and «به‌زودی».
         day). In the app: the photo and title in «انتخاب مربی» and «مربی من», and `/trainers/{id}`
         with everything. The hours come from the weekly pattern and «شاگرد فعال» from «شاگردان من»
       - Migration `AddTrainerCards` adds only empty columns to `trainers`
+      - A member with no trainer sees the gym's trainers on the home itself, in «مربی من»
+        (`GymTrainers`), asked by the developer the same day after seeing it in pictures; branch
+        `task/14.1-trainers-on-home`. Their years show under the name, not their number of students,
+        which side by side would send everyone to the busier one
       - On the day of the release: set `trainerCardNewUntil` (`features/trainers/trainerCard.ts`) to
         a week later. After it, the Owner enters the two trainers' details and photos once
 - [x] Found by the code review of the trainers' cards, and a real fault: **«ذخیره» and closing worked
@@ -4817,6 +4821,22 @@ desk's «یادداشت» and the staff's names and reasons on cancelled rows ar
       - The developer signed in on the app with their own phone: it worked
       - Still open: the first real code SMS ends with `@app.pasargadgymplus.ir #<code>`; the
         poster printed when the trial is over
+
+#### 15.5c What the member paid this month (هزینه‌های من)
+Asked by the developer on 1405/10/03 (2026-12-24): a member should see in the app what the month has
+cost them in all, the gym, the cafe and the rest together. Today «سوابق من» lists each payment and
+each cafe purchase one by one, ten a page, and nowhere is there a sum.
+- [ ] Asked first; Claude's proposals:
+  - The sum is of **what was paid** in the Jalali month, less what was given back, by the day the
+    money came in. What is still owed stays in «بدهی من», so nothing is counted twice
+  - One total, then its parts: the plans and single visits, هوازی, the cafe, آنالیز, فروشگاه and
+    متفرقه; a part with nothing in it is not shown
+  - This month first, and the earlier months one step at a time, as «حضور من» does
+  - The trainer's fee is not in it: the student pays the trainer directly and the gym does not
+    record it. The card says so, or the total would look like everything they spent
+- [ ] Read from the payments there already are: no new table, no migration; only the member's own
+- [ ] The card on the member's home, right at phone width; tests for a refund, a month with nothing
+      and a payment at the month's edge in the gym's time zone
 
 #### After Release 1: logos, a name, a colour (no hurry)
 Asked by the developer on 1405/08/08 (2026-10-30), after Release 1, for later ("much later is
