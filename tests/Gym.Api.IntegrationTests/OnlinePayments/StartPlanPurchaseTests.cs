@@ -30,7 +30,7 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
         var row = await RowAsync(body.GetProperty("id").GetGuid());
         row.MemberId.ShouldBe(member.Id);
         row.Status.ShouldBe(OnlinePaymentStatus.Open);
-        row.Authority.ShouldBe(body.GetProperty("authority").GetString());
+        body.GetProperty("payUrl").GetString().ShouldBe($"/api/site/fake-bank/{row.Authority}");
         row.SessionPrice.ShouldBe(SessionPrice);
         (await PlansAsync()).ShouldBeEmpty();
         (await PaymentsAsync()).ShouldBeEmpty();
@@ -67,6 +67,63 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
         using var response = await StartAsync(client, token);
 
         await ShouldFailAsync(response, HttpStatusCode.Forbidden, "Coaching.MemberInactive");
+    }
+
+    [Fact]
+    public async Task Start_ASiteUser_IsSentToTheDeskForTheirFirstPlan()
+    {
+        await TestPlans.SetPricesAsync(Fixture, sessionPrice: SessionPrice);
+        await AddSiteUserAsync();
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client);
+
+        using var response = await StartAsync(client, token);
+
+        await ShouldFailAsync(response, HttpStatusCode.UnprocessableEntity, "OnlinePayments.MembersOnly");
+    }
+
+    [Fact]
+    public async Task Start_ASiteUserTheDeskSoldAPlanTo_IsAMemberLikeAnyOther()
+    {
+        await TestPlans.SetPricesAsync(Fixture, sessionPrice: SessionPrice);
+        var member = await AddSiteUserAsync();
+        var (desk, deskToken, _) = await DeskAsync();
+        await SellAtTheDeskAsync(desk, deskToken, member.Id);
+        using var client = Fixture.CreateClient();
+
+        await StartOkAsync(client, await SignInAsync(client));
+    }
+
+    [Fact]
+    public async Task Start_WhileAnEarlierPaymentIsBeingVerified_IsRefused()
+    {
+        // Paid and accepted, and the bank's answer to the verification was not heard: buying again now
+        // could end in two plans (decided by the developer, 1405/10/03).
+        var (_, client, token) = await BuyerAsync();
+        var (id, authority) = await StartOkAsync(client, token);
+        await AcceptedAndUnheardAsync(id);
+        (await PurchaseAsync(client, token, id)).GetProperty("isBeingVerified").GetBoolean().ShouldBeTrue();
+
+        using (var refused = await StartAsync(client, token))
+        {
+            await ShouldFailAsync(refused, HttpStatusCode.UnprocessableEntity, "OnlinePayments.EarlierPaymentUnsettled");
+        }
+
+        // The bank says it never took the money: nothing stands in the way any more.
+        Bank.Tell(authority, GatewayPaymentState.Failed);
+        await ReturnAsync(client, authority);
+        await StartOkAsync(client, token);
+    }
+
+    [Fact]
+    public async Task Start_WhileAnEarlierOneIsOnlyOpen_IsAllowed()
+    {
+        // The bank's page closed and the purchase started again: the first may never be paid.
+        var (_, client, token) = await BuyerAsync();
+        var (id, _) = await StartOkAsync(client, token);
+        (await PurchaseAsync(client, token, id)).GetProperty("isBeingVerified").GetBoolean().ShouldBeFalse();
+
+        await StartOkAsync(client, token);
     }
 
     [Fact]

@@ -14,6 +14,19 @@ public static class OnlinePaymentErrors
         "OnlinePayments.PlanAlreadyWaiting",
         "The member already has a plan that has not started, so another cannot be bought online.");
 
+    /// <summary>§17 <i>What is sold, to whom</i>: a site user (§16) buys their first plan at the desk.</summary>
+    public static readonly Error MembersOnly = Error.BusinessRule(
+        "OnlinePayments.MembersOnly",
+        "Only a member of the gym can buy a plan online; the first one is sold at the desk.");
+
+    /// <summary>
+    /// §17 <i>The payment</i>: an earlier purchase was paid and accepted, and the bank's last word on it
+    /// has not been heard. Another one now could end in two plans.
+    /// </summary>
+    public static readonly Error EarlierPaymentUnsettled = Error.BusinessRule(
+        "OnlinePayments.EarlierPaymentUnsettled",
+        "An earlier online payment of this member is still being verified, so another cannot be started.");
+
     /// <summary>The gateway takes whole Rials between its own two limits.</summary>
     public static readonly Error AmountNotPayable = Error.BusinessRule(
         "OnlinePayments.AmountNotPayable",

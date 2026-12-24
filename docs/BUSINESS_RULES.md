@@ -3946,8 +3946,8 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
 ## 17. Buying a plan online (خرید آنلاین پلن)
 
 Decided with the developer on 1405/10/03 (2026-12-24), with ADR 0012, roadmap Phase 17. Each line
-says who decided it, as in §15 and §16. The prices on the main domain (17.1) and the payment core
-behind the app (17.2) are built; the app's own pages are not (17.3), and nothing is on the server yet.
+says who decided it, as in §15 and §16. The prices on the main domain (17.1) are on the server; the
+payment core (17.2) and the app's own pages (17.3) are built and not released, with buying closed.
 
 ### Where a plan is bought
 - **A member chooses and buys their plan themselves, in the site app**
@@ -3964,6 +3964,30 @@ behind the app (17.2) are built; the app's own pages are not (17.3), and nothing
   kept, so a price changed in the panel is the page's at once (asked by the developer, 1405/10/03).
   If they cannot be read, or `SessionPrice` is unset, the section keeps
   its explanation and its button, without numbers. *Proposed by Claude, accepted by the developer.*
+
+### In the app
+Proposed by Claude and accepted by the developer with 17.3's plan (1405/10/03).
+- **«اشتراک من» on the home leads to buying**: «خرید پلن», or «تمدید» for a member who has had a plan.
+  The button is there only when they can buy now: not while buying is closed or a plan is waiting. A
+  site user reads where the first plan is bought in its place, and a member whose money has come and
+  is still being verified reads that.
+- **The buying page shows the days, the first day and the price as the sessions are picked.** Someone
+  who cannot buy now reads why instead of a button.
+- **The result page says one of five things**: the plan is recorded, with its days and the bank's
+  reference; not known yet, asked again by itself; paid and being verified; not paid; or paid and not
+  accepted, the money going back. A browser nobody is signed in to says «نتیجه را در اپ ببینید» rather than a bare sign-in
+  screen, since the person has just paid.
+- Details. *Decided by Claude during task 17.3; pending review.*
+  - A member who never had a plan starts from 12 sessions; the number is theirs to change.
+  - A member who cancelled at the bank reads «پرداخت انجام نشد» at once, though Zarinpal may still
+    call the payment «in bank» (seen in its test environment). Only the words follow what the bank's
+    return says; the payment itself stays open until the gateway closes it, and one paid after all
+    becomes a plan.
+  - While the server is not answering, as during a release, or answers with an error of its own, the
+    return from the bank shows a page of the gym's own that says to look in the app and not to pay
+    again. The result page in the app keeps asking by itself.
+  - A price changed while the buying page is open is not paid at once: the page shows the new price
+    and the member presses «پرداخت» again.
 
 ### What is sold, to whom
 All proposed by Claude and accepted by the developer (1405/10/03).
@@ -4028,11 +4052,17 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   - Limits per address: 30 purchases started in 10 minutes, 60 returns from the bank in a minute.
   - Buying is closed until the setting `OnlinePayments:Enabled` opens it (17.5). Closing it stops
     new purchases only: one already at the bank is still settled.
-- *Open, asked of the developer 1405/10/03, before 17.5:* a member whose first payment was accepted but
-  whose verification was not heard sees «not known yet». If they buy again meanwhile, both are paid and
-  both plans are written, the second waiting after the first. Claude proposes: no second purchase
-  while an accepted one is still being verified. The price: if the first is never verified, that
-  member cannot buy online for up to 7 days, though still at the desk.
+- **No second purchase while an accepted one is still being verified**: the bank says the first is
+  paid, the gym said yes, and the bank's last word was not heard. Buying again then could end in two
+  plans. It is checked when a purchase starts and again before a payment is accepted, so one paid
+  while another is being verified is not verified, and its money goes back. The price:
+  if the first is never verified, that member cannot buy online for up to 7 days, though still at
+  the desk. *Proposed by Claude, accepted by the developer* (1405/10/03, with 17.3's plan).
+- *Open, for the developer before 17.5:* a member with no plan who pays, closes the browser before
+  coming back and buys again within the first minutes (before the gym has asked the bank about the
+  first) gets two plans for two payments, the second one after the first. Nothing is lost, and the
+  desk can cancel the second (§4), but it is a second purchase by mistake. Asking the bank about the
+  member's last open purchase before starting another would close it.
 - *Open, asked of Zarinpal's support before 17.5:* that money not verified really goes back to the
   card by itself, and after how long; and how many minutes after paying a verification is still
   accepted. Its guide says the first and not the second. If the first is not so for the gym's

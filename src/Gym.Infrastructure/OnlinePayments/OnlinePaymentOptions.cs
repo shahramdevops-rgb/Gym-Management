@@ -18,6 +18,12 @@ public sealed class OnlinePaymentOptions
     public string Provider { get; set; } = PaymentGatewayProviders.Fake;
 
     /// <summary>
+    /// The page on the gym's public domain that sends the member on to Zarinpal (ADR 0012); the
+    /// payment's authority is added to it. The fake gateway has a page of its own and does not use it.
+    /// </summary>
+    public string PayUrl { get; set; } = string.Empty;
+
+    /// <summary>
     /// Where the bank sends the member back to: an address on the domain the gateway is registered
     /// for, the gym's public one (ADR 0012).
     /// </summary>
@@ -84,6 +90,12 @@ public sealed class OnlinePaymentOptionsValidator(IHostEnvironment environment) 
         {
             return ValidateOptionsResult.Fail(
                 "OnlinePayments:ReturnUrl and OnlinePayments:ResultUrl, two full web addresses, are required to pay online.");
+        }
+
+        if (isZarinpal && !IsWebAddress(options.PayUrl))
+        {
+            return ValidateOptionsResult.Fail(
+                "OnlinePayments:PayUrl, the full web address of the pay page on the gym's public domain, is required when OnlinePayments:Provider is Zarinpal.");
         }
 
         return ValidateOptionsResult.Success;

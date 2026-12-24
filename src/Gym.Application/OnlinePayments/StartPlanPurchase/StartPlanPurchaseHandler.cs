@@ -32,7 +32,7 @@ public sealed class StartPlanPurchaseHandler(
             return Result.Failure<StartedPurchaseResponse>(member.Error);
         }
 
-        var allowed = await PlanPurchaseRules.CheckAsync(db, member.Value.Id, calendar.Today(), cancellationToken);
+        var allowed = await PlanPurchaseRules.CheckAsync(db, member.Value.Id, calendar.Today(), purchaseId: null, cancellationToken);
         if (allowed.IsFailure)
         {
             return Result.Failure<StartedPurchaseResponse>(allowed.Error);
@@ -57,7 +57,7 @@ public sealed class StartPlanPurchaseHandler(
 
         var opened = await gateway.StartAsync(
             new GatewayPaymentRequest(payment.Id, payment.Amount, Description(payment.SessionCount)), cancellationToken);
-        if (opened.Authority is not { } authority)
+        if (opened is not { Authority: { } authority, PayUrl: { } payUrl })
         {
             payment.MarkFailed(time.GetUtcNow());
             await db.SaveChangesAsync(cancellationToken);
@@ -68,7 +68,7 @@ public sealed class StartPlanPurchaseHandler(
         payment.SendToBank(authority);
         await db.SaveChangesAsync(cancellationToken);
 
-        return new StartedPurchaseResponse(payment.Id, authority, payment.Amount);
+        return new StartedPurchaseResponse(payment.Id, payUrl, payment.Amount);
     }
 
     /// <summary>What the member reads on the gateway's page. Nothing about who they are goes with it.</summary>

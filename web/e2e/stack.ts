@@ -46,9 +46,11 @@ const environment: NodeJS.ProcessEnv = {
   SITE_JWT_SIGNING_KEY: "end-to-end-tests-site-signing-key-0123456789",
   SEED_OWNER_USERNAME: owner.userName,
   SEED_OWNER_PASSWORD: owner.password,
-  // Its own image tag and network, so a local "gym-prod" smoke test keeps its own.
+  // Its own image tag and network, so a local "gym-prod" smoke test keeps its own. Outside
+  // 172.16.0.0/12 and 192.168.0.0/16, which Docker hands out by itself to any project that names no
+  // range: on 1405/10/03 another project's network had taken this one's and the stack did not start.
   TAG: "e2e",
-  GYM_SUBNET: "172.29.0.0/24",
+  GYM_SUBNET: "10.202.0.0/24",
 };
 
 const compose = [

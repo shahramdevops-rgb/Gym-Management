@@ -31,6 +31,8 @@ public sealed class ZarinpalGatewayTests
         var started = await Gateway(zarinpal).StartAsync(Request(), Ct);
 
         started.Authority.ShouldBe(Authority);
+        // The gym's own page on its public domain, never Zarinpal's directly (ADR 0012).
+        started.PayUrl.ShouldBe($"https://gym.test/pay/#{Authority}");
     }
 
     [Fact]
@@ -149,7 +151,7 @@ public sealed class ZarinpalGatewayTests
 
     private static ZarinpalGateway Gateway(Stub stub)
     {
-        var options = new OnlinePaymentOptions { ReturnUrl = "https://gym.test/pay/return" };
+        var options = new OnlinePaymentOptions { PayUrl = "https://gym.test/pay/", ReturnUrl = "https://gym.test/pay/return" };
         options.Zarinpal.MerchantId = MerchantId;
 
         return new ZarinpalGateway(

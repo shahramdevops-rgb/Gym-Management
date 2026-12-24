@@ -8,6 +8,7 @@ import { RequireSiteSession } from "./components/RequireSiteSession";
 import { SiteFrame } from "./components/SiteFrame";
 import { HomePage } from "./home/HomePage";
 import { sitePaths } from "./paths";
+import { PurchasePage, SignedOutPurchase } from "./purchases/PurchasePage";
 
 /**
  * A page downloaded only when it is first opened (roadmap 15.3, 15.7c). The first download, which
@@ -86,6 +87,10 @@ export const siteRoutes: RouteObject[] = [
         ...lazyPage(async () => (await import("./bookings/MySessionsPage")).MySessionsPage),
       },
       {
+        path: sitePaths.buy,
+        ...lazyPage(async () => (await import("./purchases/BuyPage")).BuyPage),
+      },
+      {
         path: sitePaths.membership,
         ...lazyPage(async () => (await import("./home/MembershipPage")).MembershipPage),
       },
@@ -103,6 +108,13 @@ export const siteRoutes: RouteObject[] = [
           async () => (await import("./attendance/StudentAttendancePage")).StudentAttendancePage,
         ),
       },
+    ],
+  },
+  {
+    element: <RequireSiteSession signedOut={<SignedOutPurchase />} />,
+    children: [
+      { path: sitePaths.purchases, element: <PurchasePage /> },
+      { path: sitePaths.purchasePattern, element: <PurchasePage /> },
     ],
   },
   { path: "*", element: <Navigate to={sitePaths.home} replace /> },

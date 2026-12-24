@@ -68,7 +68,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
 - **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
   eNamad applied for beside it; 17.0 (ADR 0012, §17) and 17.1 (the prices on the site) merged on
   1405/10/03 and released that evening with 14.1 (`20261224-1947-ca917168`); 17.2, the payment core,
-  built the same day on `task/17.2-payment-core`, not merged; then 17.3, buying in the app
+  built the same day on `task/17.2-payment-core`, and 17.3, buying in the app, on
+  `task/17.3-buy-in-app` on top of it, neither merged; then 17.4, online plans in the panel
 
 ---
 
@@ -6276,8 +6277,8 @@ it yet.
 - [x] Reviewed (`code-reviewer`, 1405/10/03): no way to two plans for one payment; three narrow ways to
       money without a plan closed, by saving the gym's yes before the verify (`accepted_at`)
 - [x] «درگاه» where a payment's method is read, and the messages of the five new errors in Persian
-- [ ] The developer decides: a second purchase while an accepted one is still being verified (§17 *The
-      payment*, open)
+- [x] The developer decided: no second purchase while an accepted one is still being verified (§17 *The
+      payment*, 1405/10/03; built in 17.3)
 - [ ] The developer asks Zarinpal's support (before 17.5): does money that was not verified go back
       to the card by itself, and when; how many minutes after paying is a verify still accepted.
       The job looks every 2 minutes, so any window of 5 minutes or more is enough
@@ -6286,14 +6287,33 @@ it yet.
 - [ ] The shop's 16.6 uses this core
 
 ### 17.3 Buying in the app (خرید در اپ)
-- [ ] The buying page (sessions 5 to 30, days and price as they are picked, «تمدید»), the pay page
+Built 1405/10/03 on `task/17.3-buy-in-app`, which starts from `task/17.2-payment-core`: the two merge
+and release together. No migration of its own (17.2 has one). Buying stays closed on the server.
+- [x] The buying page (sessions 5 to 30, days and price as they are picked, «تمدید»), the pay page
       on the main domain, the result page; the texts for a site user, a plan already waiting, a
       cancelled or failed payment
-- [ ] Coming back to the buying page after signing in (`returnTo.ts`)
-- [ ] Walked at 390 px, and on a real phone with the installed app and with Samsung Internet: out to
-      the gateway and back into the app
-- [ ] e2e with the fake gateway: buy, cancel, return twice
-- What 17.2 left for this task:
+- [x] A gap of 17.2 closed: the server did not refuse a site user (§17 *What is sold, to whom*)
+- [x] Coming back to the buying page after signing in (`returnTo.ts`); `/app/buy` on the main domain
+      leads there, with no link to it before 17.5
+- [x] The two paths in the `Caddyfile`, and a page of the gym's own when the API does not answer the
+      return; the settings in `docker-compose.prod.yml` and `deploy/env.example`, closed when left out
+- [x] A pretend bank's page for the developer's machine and the e2e stack, mapped nowhere in
+      Production. The e2e stack therefore runs as `EndToEnd`, not Production: the lock against selling
+      for no money is untouched
+- [x] Zarinpal's sandbox asked by hand (1405/10/03): `PAID`, verify (100) and `VERIFIED` as its guide says;
+      **a cancelled payment stays `IN_BANK`**, so the result page takes «not paid» from the return's `Status`,
+      for its words only
+- [x] Walked at 390 px, light and dark
+- [x] After the review: a result page that asks again when the first answer does not come, the home's word
+      for money being verified, the gym's own page for an error of the API's on the return, and no
+      paying of a price the button did not show
+- [ ] On a real phone with the installed app and with Samsung Internet: out to the bank and back into
+      the app (the developer)
+- [x] e2e with the pretend bank: buy, cancel, return twice; and the real pay page up to Zarinpal's
+      door, with the referrer it wants
+- Checked 1405/10/03 on the final code: 4545 backend tests (1682 domain, 2863 integration), 1691 frontend
+  tests, 32 end-to-end tests (2 of the hidden shop skipped)
+- What 17.2 left for this task, all done:
   - The app calls `POST /api/site/me/purchases` and gets an `authority`. The pay page on the main
     domain sends the member to `https://payment.zarinpal.com/pg/StartPay/{authority}`, or to
     `sandbox.zarinpal.com` when the authority starts with `S`
@@ -6301,7 +6321,7 @@ it yet.
     `GET /api/site/payments/return`; that settles the payment and redirects to
     `OnlinePayments:ResultUrl`/{purchase id} in the app, which reads
     `GET /api/site/me/purchases/{id}` and asks again while it is `Open`
-  - Not done: those two paths in the `Caddyfile` (and `PublicHostShopTests`), the `OnlinePayments`
+  - Not done in 17.2: those two paths in the `Caddyfile` (and `PublicHostShopTests`), the `OnlinePayments`
     settings in the production compose file and `deploy/env.example`
   - The e2e stack runs as Production, where the fake gateway may not sell: it needs a way of its
     own, decided in this task's plan
@@ -6320,6 +6340,11 @@ it yet.
       for `pasargadgymplus.ir`, in the manager's name
 - [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
       and its refund, then buying is opened
+- [ ] Asked of the developer first: whether starting a purchase asks the bank about the member's last
+      open one, so paying twice in the first minutes does not give two plans (§17, *Open*)
+- [ ] «خرید پلن» on the public page and `/plans/`, to `/app/buy`; the line «خرید آنلاین به‌زودی» goes
+- [ ] The privacy page says what buying online keeps (the bank's reference, the card's number with its
+      middle hidden) and that the payment is Zarinpal's; the Owner approves the text
 - [ ] Once the gateway is there, the eNamad's proof file `web/public-site/44048360.txt` may go (the
       developer, 1405/10/03)
 

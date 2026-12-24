@@ -152,6 +152,7 @@ using Gym.Application.Notifications.SendDailySms;
 using Gym.Application.Notifications.UpdateSmsSettings;
 using Gym.Application.OnlinePayments;
 using Gym.Application.OnlinePayments.GetMyPurchase;
+using Gym.Application.OnlinePayments.GetPlanOffer;
 using Gym.Application.OnlinePayments.ReturnFromGateway;
 using Gym.Application.OnlinePayments.SettleOnlinePayments;
 using Gym.Application.OnlinePayments.StartPlanPurchase;
@@ -347,6 +348,7 @@ public static class DependencyInjection
 
         // Buying a plan online (BUSINESS_RULES.md §17, ADR 0012, task 17.2).
         services.AddScoped<OnlinePaymentSettler>();
+        services.AddScoped<GetPlanOfferHandler>();
         services.AddScoped<StartPlanPurchaseHandler>();
         services.AddScoped<GetMyPurchaseHandler>();
         services.AddScoped<ReturnFromGatewayHandler>();

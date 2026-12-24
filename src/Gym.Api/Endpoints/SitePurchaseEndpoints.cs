@@ -5,6 +5,7 @@ using Gym.Api.Common;
 using Gym.Api.Configuration;
 using Gym.Api.Filters;
 using Gym.Application.OnlinePayments.GetMyPurchase;
+using Gym.Application.OnlinePayments.GetPlanOffer;
 using Gym.Application.OnlinePayments.ReturnFromGateway;
 using Gym.Application.OnlinePayments.StartPlanPurchase;
 using Gym.Infrastructure.OnlinePayments;
@@ -23,6 +24,12 @@ public static class SitePurchaseEndpoints
     /// <summary>Where the bank sends the member's browser, through the gym's public domain.</summary>
     public const string ReturnPath = $"{SitePaths.Root}/payments/return";
 
+    /// <summary>What the bank adds to the return address when the member did not pay.</summary>
+    private const string NotPaidStatus = "NOK";
+
+    /// <summary>Added to the purchase's page for such a return: it changes that page's words, nothing else.</summary>
+    public const string CancelledQuery = "?cancelled=1";
+
     public static IEndpointRouteBuilder MapSitePurchaseEndpoints(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -33,6 +40,11 @@ public static class SitePurchaseEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        purchases.MapGet("/offer", async (ClaimsPrincipal user, GetPlanOfferHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), ct)).ToHttpResult())
+            .WithName("GetPlanOffer")
+            .Produces<PlanOfferResponse>();
 
         purchases.MapPost("/", async (ClaimsPrincipal user, StartPlanPurchaseCommand command, StartPlanPurchaseHandler handler, CancellationToken ct) =>
                 (await handler.Handle(SiteUser.AccountId(user), command, ct)).ToHttpResult())
@@ -50,9 +62,11 @@ public static class SitePurchaseEndpoints
             .Produces<MyPurchaseResponse>();
 
         // Zarinpal adds «Authority» and «Status» to the address. Status is what the browser claims,
-        // so it is not read: the gateway is asked. The answer is always the same redirect into the
-        // app, where the member, signed in, sees what became of the purchase.
-        app.MapGet(ReturnPath, async (string? authority, ReturnFromGatewayHandler handler, IOptions<OnlinePaymentOptions> options) =>
+        // so it decides nothing: the gateway is asked. The answer is always a redirect into the app,
+        // where the member, signed in, sees what became of the purchase. «NOK» goes with it as a word
+        // for that page, since a cancelled payment may stay «in bank» at Zarinpal (seen in its sandbox,
+        // 1405/10/03), and the page would otherwise say «not known yet» to someone who knows.
+        app.MapGet(ReturnPath, async (string? authority, string? status, ReturnFromGatewayHandler handler, IOptions<OnlinePaymentOptions> options) =>
             {
                 // Not the request's token: a member who closes the page now has already paid.
                 var purchaseId = await handler.Handle(authority, CancellationToken.None);
@@ -64,7 +78,14 @@ public static class SitePurchaseEndpoints
 
                 var resultUrl = options.Value.ResultUrl.TrimEnd('/');
 
-                return Results.Redirect(purchaseId is { } id ? $"{resultUrl}/{id}" : resultUrl);
+                if (purchaseId is not { } id)
+                {
+                    return Results.Redirect(resultUrl);
+                }
+
+                var cancelled = string.Equals(status, NotPaidStatus, StringComparison.OrdinalIgnoreCase);
+
+                return Results.Redirect($"{resultUrl}/{id}{(cancelled ? CancelledQuery : string.Empty)}");
             })
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitingConfiguration.SitePaymentReturnPolicy)

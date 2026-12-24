@@ -105,7 +105,7 @@ public sealed class ReturnFromGatewayTests(DatabaseFixture fixture) : OnlinePaym
 
         var again = await ReturnAsync(client, authority, status: "NOK");
 
-        again.ToString().ShouldEndWith(id.ToString());
+        again.ToString().ShouldBe($"{GymApiFactory.PurchaseResultUrl}/{id}?cancelled=1");
         (await PlansAsync()).ShouldHaveSingleItem();
         (await PaymentsAsync()).ShouldHaveSingleItem();
         (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
@@ -164,11 +164,39 @@ public sealed class ReturnFromGatewayTests(DatabaseFixture fixture) : OnlinePaym
         var (id, authority) = await StartOkAsync(client, token);
         Bank.Tell(authority, GatewayPaymentState.Failed);
 
-        await ReturnAsync(client, authority, status: "NOK");
+        var location = await ReturnAsync(client, authority, status: "NOK");
 
+        location.Query.ShouldBe("?cancelled=1");
         (await PurchaseAsync(client, token, id)).GetProperty("status").GetString().ShouldBe("Failed");
         (await PlansAsync()).ShouldBeEmpty();
         (await PaymentsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Return_CancelledWhileTheGatewayStillSaysInBank_StaysOpenAndTellsThePage()
+    {
+        // What Zarinpal's sandbox does: «NOK» in the address, IN_BANK for an answer. The address only
+        // chooses the page's words; the payment stays open, since only the gateway can close it.
+        var (_, client, token) = await BuyerAsync();
+        var (id, authority) = await StartOkAsync(client, token);
+
+        var location = await ReturnAsync(client, authority, status: "NOK");
+
+        location.ToString().ShouldBe($"{GymApiFactory.PurchaseResultUrl}/{id}?cancelled=1");
+        (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Open);
+    }
+
+    [Fact]
+    public async Task Return_PaidWhateverTheAddressSays_IsWritten()
+    {
+        var (_, client, token) = await BuyerAsync();
+        var (id, authority) = await StartOkAsync(client, token);
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+
+        await ReturnAsync(client, authority, status: "NOK");
+
+        (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        (await PlansAsync()).ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -210,7 +238,7 @@ public sealed class ReturnFromGatewayTests(DatabaseFixture fixture) : OnlinePaym
         await BuyerAsync();
         var broken = new ScriptedPaymentGateway
         {
-            OnStart = _ => new GatewayStart("A000000000000000000000000000000000002"),
+            OnStart = _ => new GatewayStart("A000000000000000000000000000000000002", "https://gym.test/pay/#A2"),
             OnAsk = _ => throw new InvalidOperationException("broken"),
         };
         using var client = Fixture.CreateClient(
@@ -285,6 +313,46 @@ public sealed class ReturnFromGatewayTests(DatabaseFixture fixture) : OnlinePaym
         (await RowAsync(first.Id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
         await ShouldBeLeftUnverifiedAsync(second.Id, second.Authority);
         (await PaymentsAsync()).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task Return_TwoPurchasesPaidWithNoPlanBefore_TheSecondIsTheNextPlan()
+    {
+        // The first starts today, so no plan is waiting when the second is asked about (§17).
+        var (_, client, token) = await BuyerAsync();
+        var first = await StartOkAsync(client, token);
+        var second = await StartOkAsync(client, token);
+        Bank.Tell(first.Authority, GatewayPaymentState.Paid);
+        Bank.Tell(second.Authority, GatewayPaymentState.Paid);
+
+        await ReturnAsync(client, first.Authority);
+        await ReturnAsync(client, second.Authority);
+
+        (await RowAsync(first.Id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        (await RowAsync(second.Id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        var plans = (await PlansAsync()).OrderBy(plan => plan.StartDate).ToList();
+        plans.Count.ShouldBe(2);
+        plans[1].StartDate.ShouldBeGreaterThan(plans[0].EndDate);
+        (await PaymentsAsync()).Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Return_PaidWhileAnEarlierOneIsBeingVerified_IsNotVerified()
+    {
+        // Both started before either was paid, so the start could not refuse the second one.
+        var (_, client, token) = await BuyerAsync();
+        var first = await StartOkAsync(client, token);
+        var second = await StartOkAsync(client, token);
+        await AcceptedAndUnheardAsync(first.Id);
+        Bank.Tell(first.Authority, GatewayPaymentState.Verified);
+        Bank.Tell(second.Authority, GatewayPaymentState.Paid);
+
+        await ReturnAsync(client, second.Authority);
+        await ReturnAsync(client, first.Authority);
+
+        await ShouldBeLeftUnverifiedAsync(second.Id, second.Authority);
+        (await RowAsync(first.Id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        (await PlansAsync()).ShouldHaveSingleItem();
     }
 
     private async Task ShouldBeLeftUnverifiedAsync(Guid id, string authority)

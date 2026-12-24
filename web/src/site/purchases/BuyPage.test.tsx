@@ -1,0 +1,267 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+
+import { json, mockApi, problem, type Handler } from "@/test/mockApi";
+
+import { returnToStore } from "../auth/returnTo";
+import { emptyHome, planOffer, renderSite, siteAccess, trainer } from "../test/renderSite";
+import { leaveForPayment } from "./leave";
+
+vi.mock("./leave", () => ({ leaveForPayment: vi.fn() }));
+
+const purchaseId = "0199a000-0000-7000-8000-000000000901";
+const payUrl = "https://gym.test/pay/#A1";
+
+function renderBuy(handlers: Record<string, Handler> = {}) {
+  const api = mockApi({
+    ...emptyHome,
+    "GET /api/site/me": () => json(200, siteAccess().me),
+    "GET /api/site/me/purchases/offer": () => json(200, planOffer()),
+    // As the server does: the amount is worked out from the sessions asked for.
+    "POST /api/site/me/purchases": async (request) => {
+      const { sessionCount } = (await request.json()) as { sessionCount: number };
+      return json(200, { id: purchaseId, payUrl, amount: sessionCount * 90_000 });
+    },
+    [`GET /api/site/me/purchases/${purchaseId}`]: () =>
+      json(200, {
+        id: purchaseId,
+        status: "Open",
+        isBeingVerified: false,
+        sessionCount: 12,
+        durationDays: 45,
+        amount: 1_080_000,
+        startedAt: "2026-10-31T08:00:00Z",
+        referenceNumber: null,
+        startDate: null,
+        endDate: null,
+      }),
+    ...handlers,
+  });
+  const view = renderSite("/buy", { access: siteAccess() });
+  return { ...api, ...view };
+}
+
+const sessions = () => screen.getByRole("status", { name: "تعداد جلسه" });
+const boxOf = (term: string) => screen.getByText(term).parentElement!;
+
+describe("BuyPage", () => {
+  beforeEach(() => vi.mocked(leaveForPayment).mockReset());
+
+  it("Buy_Opened_StartsFromTheSuggestedPlanWithItsDaysAndPrice", async () => {
+    renderBuy();
+
+    expect(await screen.findByRole("heading", { name: "خرید پلن" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "پرداخت ۱٬۰۸۰٬۰۰۰ تومان" })).toBeEnabled();
+    expect(sessions()).toHaveTextContent("۱۲ جلسه");
+    expect(boxOf("مهلت")).toHaveTextContent("۴۵ روز");
+    expect(boxOf("شروع")).toHaveTextContent("۱۴۰۵/۰۸/۰۹");
+    expect(boxOf("هر جلسه")).toHaveTextContent("۹۰٬۰۰۰ تومان");
+    expect(screen.getByRole("button", { name: "۱۲ جلسه" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("Buy_AnotherNumber_ChangesTheDaysAndThePriceAtOnce", async () => {
+    renderBuy();
+
+    fireEvent.click(await screen.findByRole("button", { name: "۱۰ جلسه" }));
+    expect(boxOf("مهلت")).toHaveTextContent("۳۰ روز");
+    expect(screen.getByRole("button", { name: "پرداخت ۹۰۰٬۰۰۰ تومان" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "یک جلسه بیشتر" }));
+    expect(sessions()).toHaveTextContent("۱۱ جلسه");
+    expect(boxOf("مهلت")).toHaveTextContent("۴۵ روز");
+    expect(screen.getByRole("button", { name: "پرداخت ۹۹۰٬۰۰۰ تومان" })).toBeInTheDocument();
+  });
+
+  it("Buy_AtTheLeastAndTheMost_GoesNoFurther", async () => {
+    renderBuy({
+      "GET /api/site/me/purchases/offer": () => json(200, planOffer({ suggestedSessions: 6 })),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "یک جلسه کمتر" }));
+    expect(sessions()).toHaveTextContent("۵ جلسه");
+    expect(screen.getByRole("button", { name: "یک جلسه کمتر" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "۳۰ جلسه" }));
+    expect(screen.getByRole("button", { name: "یک جلسه بیشتر" })).toBeDisabled();
+    expect(boxOf("مهلت")).toHaveTextContent("۷۰ روز");
+  });
+
+  it("Buy_Pay_StartsOnePurchaseAndLeavesForItsAddress", async () => {
+    const { requestsTo } = renderBuy();
+
+    fireEvent.click(await screen.findByRole("button", { name: "۱۶ جلسه" }));
+    fireEvent.click(screen.getByRole("button", { name: /^پرداخت/ }));
+
+    await waitFor(() => expect(leaveForPayment).toHaveBeenCalledExactlyOnceWith(payUrl));
+    const started = requestsTo("POST", "/api/site/me/purchases");
+    expect(started).toHaveLength(1);
+    expect(await started[0]!.json()).toEqual({ sessionCount: 16 });
+    // On its way out: a second press must not open a second payment.
+    expect(screen.getByRole("button", { name: "در حال رفتن به درگاه…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "۸ جلسه" })).toBeDisabled();
+  });
+
+  it("Buy_SeenAgainAfterLeavingForTheBank_AsksWhatBecameOfThePurchase", async () => {
+    const { router } = renderBuy();
+    fireEvent.click(await screen.findByRole("button", { name: /^پرداخت/ }));
+    await waitFor(() => expect(leaveForPayment).toHaveBeenCalled());
+
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+
+    expect(await screen.findByText("نتیجهٔ پرداخت هنوز معلوم نیست")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/purchases/${purchaseId}`);
+  });
+
+  it("Buy_TheGatewayDoesNotAnswer_SaysSoAndCanBeTriedAgain", async () => {
+    renderBuy({
+      "POST /api/site/me/purchases": () => problem(422, "OnlinePayments.GatewayUnavailable"),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^پرداخت/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("پولی کم نشد");
+    expect(screen.getByRole("button", { name: /^پرداخت/ })).toBeEnabled();
+    expect(leaveForPayment).not.toHaveBeenCalled();
+  });
+
+  it("Buy_ThePriceWasChangedMeanwhile_ShowsTheNewOneInsteadOfLeavingToPayIt", async () => {
+    let sessionPrice = 90_000;
+    renderBuy({
+      "GET /api/site/me/purchases/offer": () => json(200, planOffer({ sessionPrice })),
+      "POST /api/site/me/purchases": () =>
+        json(200, { id: purchaseId, payUrl, amount: 12 * sessionPrice }),
+    });
+    const oldPrice = await screen.findByRole("button", { name: "پرداخت ۱٬۰۸۰٬۰۰۰ تومان" });
+
+    sessionPrice = 100_000;
+    fireEvent.click(oldPrice);
+
+    const newPrice = await screen.findByRole("button", { name: "پرداخت ۱٬۲۰۰٬۰۰۰ تومان" });
+    expect(screen.getByRole("alert")).toHaveTextContent("قیمت همین حالا عوض شد");
+    expect(leaveForPayment).not.toHaveBeenCalled();
+
+    fireEvent.click(newPrice);
+    await waitFor(() => expect(leaveForPayment).toHaveBeenCalledExactlyOnceWith(payUrl));
+  });
+
+  it("Buy_RefusedAsItStarts_SaysWhyInPlaceOfTheButton", async () => {
+    let refusal: string | null = null;
+    renderBuy({
+      "GET /api/site/me/purchases/offer": () => json(200, planOffer({ refusal })),
+      "POST /api/site/me/purchases": () => problem(409, "OnlinePayments.PlanAlreadyWaiting"),
+    });
+    const pay = await screen.findByRole("button", { name: /^پرداخت/ });
+
+    // The desk sold them a plan while this page was open.
+    refusal = "OnlinePayments.PlanAlreadyWaiting";
+    fireEvent.click(pay);
+
+    expect(await screen.findByRole("link", { name: "صفحهٔ اول" })).toBeInTheDocument();
+    expect(screen.getByText(/یک پلن دیگر منتظر شروع است/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^پرداخت/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["OnlinePayments.Closed", "خرید آنلاین هنوز باز نشده است"],
+    ["OnlinePayments.PlanAlreadyWaiting", "یک پلن دیگر منتظر شروع است"],
+    ["OnlinePayments.EarlierPaymentUnsettled", "در حال تأیید بانک است"],
+    ["OnlinePayments.MembersOnly", "برای اولین خرید به پذیرش باشگاه بیایید"],
+  ])("Buy_WhenRefused_SaysWhyWithoutAPayButton: %s", async (refusal, message) => {
+    renderBuy({ "GET /api/site/me/purchases/offer": () => json(200, planOffer({ refusal })) });
+
+    expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^پرداخت/ })).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("link", { name: "آدرس و تلفن باشگاه" })).toHaveLength(
+      refusal === "OnlinePayments.MembersOnly" ? 1 : 0,
+    );
+  });
+
+  it("Buy_ATrainerWhoIsNoMember_GoesHome", async () => {
+    const me = { member: null, trainer };
+    mockApi({ ...emptyHome, "GET /api/site/me": () => json(200, me) });
+    const { router } = renderSite("/buy", { access: siteAccess(me) });
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
+  it("Buy_SignedOut_IsRememberedForAfterSigningIn", () => {
+    mockApi({});
+    renderSite("/buy");
+
+    expect(screen.getByRole("heading", { name: "ورود یا ثبت‌نام" })).toBeInTheDocument();
+    expect(returnToStore.target()).toBe("/buy");
+    returnToStore.clear();
+  });
+});
+
+describe("the way to the buying page, on «اشتراک من»", () => {
+  const plan = {
+    id: "0199a000-0000-7000-8000-000000000401",
+    price: 1_080_000,
+    durationDays: 45,
+    totalSessions: 12,
+    usedSessions: 4,
+    remainingSessions: 8,
+    startDate: "2026-10-10",
+    endDate: "2026-11-23",
+    status: "Active",
+    frozenSince: null,
+    totalFrozenDays: 0,
+    cancelledAt: null,
+    isSingleSession: false,
+    isFree: false,
+    netPaid: 1_080_000,
+    paymentStatus: "Paid",
+  };
+
+  async function planCard(refusal: string | null, current: unknown) {
+    const { requestsTo } = mockApi({
+      ...emptyHome,
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/me/plan": () => json(200, { current, next: null }),
+      "GET /api/site/me/purchases/offer": () => json(200, planOffer({ refusal })),
+    });
+    renderSite("/", { access: siteAccess() });
+    const heading = await screen.findByRole("heading", { name: "اشتراک من" });
+    await waitFor(() =>
+      expect(requestsTo("GET", "/api/site/me/purchases/offer").length).toBeGreaterThan(0),
+    );
+    return within(heading.closest<HTMLElement>("[data-slot='card']")!);
+  }
+
+  it("MyPlan_WithAPlan_OffersToRenew", async () => {
+    const card = await planCard(null, plan);
+
+    expect(await card.findByRole("link", { name: "تمدید" })).toHaveAttribute("href", "/buy");
+  });
+
+  it.each([null, { ...plan, isSingleSession: true }])(
+    "MyPlan_WithoutAPlanOfTheirOwn_OffersToBuy",
+    async (current) => {
+      const card = await planCard(null, current);
+
+      expect(await card.findByRole("link", { name: "خرید پلن" })).toHaveAttribute("href", "/buy");
+    },
+  );
+
+  it("MyPlan_ASiteUser_ReadsWhereTheFirstPlanIsBought", async () => {
+    const card = await planCard("OnlinePayments.MembersOnly", null);
+
+    expect(await card.findByText(/برای اولین خرید به پذیرش/)).toBeInTheDocument();
+    expect(card.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("MyPlan_WhileAPaymentIsBeingVerified_SaysItHasCome", async () => {
+    const card = await planCard("OnlinePayments.EarlierPaymentUnsettled", null);
+
+    expect(await card.findByText(/پرداخت قبلی شما به باشگاه رسیده/)).toBeInTheDocument();
+    expect(card.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("MyPlan_WhileBuyingIsClosed_SaysNothingOfIt", async () => {
+    const card = await planCard("OnlinePayments.Closed", plan);
+
+    expect(await card.findByText("فعال")).toBeInTheDocument();
+    expect(card.queryByRole("link")).not.toBeInTheDocument();
+    expect(card.queryByText(/خرید آنلاین/)).not.toBeInTheDocument();
+  });
+});

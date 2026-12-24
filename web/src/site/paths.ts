@@ -36,6 +36,13 @@ export const sitePaths = {
   myAttendance: "/my-attendance",
   /** «اشتراک و سوابق من»: the member's area of one who is also a trainer (15.7r). */
   membership: "/membership",
+  /** «خرید پلن» (17.3); the public page's `/app/buy` leads here. */
+  buy: "/buy",
+  /** What became of one purchase (17.3): where the member lands when they are back from the bank. */
+  purchase: (purchaseId: string) => `/purchases/${purchaseId}`,
+  purchasePattern: "/purchases/:purchaseId",
+  /** The same for a return that names no payment of the gym (`OnlinePayments:ResultUrl`). */
+  purchases: "/purchases",
 } as const;
 
 /**

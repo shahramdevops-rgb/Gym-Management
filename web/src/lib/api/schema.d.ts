@@ -772,6 +772,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site/me/purchases/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPlanOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/site/me/purchases": {
         parameters: {
             query?: never;
@@ -4313,6 +4329,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             status: components["schemas"]["OnlinePaymentStatus"];
+            isBeingVerified: boolean;
             /** Format: int32 */
             sessionCount: number | string;
             /** Format: int32 */
@@ -4843,6 +4860,26 @@ export interface components {
             leave?: null | components["schemas"]["LeaveRequestStatus"];
             note?: null | string;
             dateNote?: null | string;
+        };
+        PlanDurationResponse: {
+            /** Format: int32 */
+            maxSessions: number | string;
+            /** Format: int32 */
+            days: number | string;
+        };
+        PlanOfferResponse: {
+            refusal: null | string;
+            /** Format: double */
+            sessionPrice: null | number | string;
+            /** Format: int32 */
+            minSessions: number | string;
+            /** Format: int32 */
+            maxSessions: number | string;
+            /** Format: int32 */
+            suggestedSessions: number | string;
+            /** Format: date */
+            startDate: string;
+            durations: components["schemas"]["PlanDurationResponse"][];
         };
         PlanSummary: {
             /** Format: int32 */
@@ -5691,7 +5728,7 @@ export interface components {
         StartedPurchaseResponse: {
             /** Format: uuid */
             id: string;
-            authority: string;
+            payUrl: string;
             /** Format: double */
             amount: number | string;
         };
@@ -8708,6 +8745,53 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPlanOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOfferResponse"];
                 };
             };
             /** @description Unauthorized */

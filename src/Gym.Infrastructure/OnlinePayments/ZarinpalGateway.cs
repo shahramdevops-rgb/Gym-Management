@@ -83,7 +83,7 @@ public sealed partial class ZarinpalGateway(
             return GatewayStart.NotStarted;
         }
 
-        return new GatewayStart(authority);
+        return new GatewayStart(authority, PayUrl(authority));
     }
 
     public async Task<GatewayPaymentState> AskAsync(string authority, CancellationToken cancellationToken)
@@ -118,6 +118,13 @@ public sealed partial class ZarinpalGateway(
         "REVERSED" => GatewayPaymentState.Reversed,
         _ => GatewayPaymentState.Unknown,
     };
+
+    /// <summary>
+    /// The gym's own pay page, not Zarinpal's (ADR 0012): Zarinpal wants the member to arrive from the
+    /// domain the gateway is registered for. After the <c>#</c>, which no browser sends to a server,
+    /// so the authority stays out of every log on the way.
+    /// </summary>
+    private string PayUrl(string authority) => $"{options.Value.PayUrl}#{authority}";
 
     /// <summary>Whole Rials: <see cref="OnlinePayment.StartPlan"/> takes no other amount.</summary>
     private static long ToRials(decimal toman) => decimal.ToInt64(toman * RialsPerToman);

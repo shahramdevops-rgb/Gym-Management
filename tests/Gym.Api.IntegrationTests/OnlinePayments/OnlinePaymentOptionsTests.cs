@@ -69,6 +69,18 @@ public sealed class OnlinePaymentOptionsTests
         Validate("Development", options).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(PaymentGatewayProviders.Zarinpal, "", false)]
+    [InlineData(PaymentGatewayProviders.Zarinpal, "/pay/", false)]
+    [InlineData(PaymentGatewayProviders.Fake, "", true)]
+    public void Open_WithoutThePayPage_IsRefusedForZarinpalOnly(string provider, string payUrl, bool accepted)
+    {
+        var options = Open(provider, sandbox: false);
+        options.PayUrl = payUrl;
+
+        Validate("Development", options).ShouldBe(accepted);
+    }
+
     [Fact]
     public void UnknownProvider_IsRefused() =>
         Validate("Development", new OnlinePaymentOptions { Provider = "Mellat" }).ShouldBeFalse();
@@ -85,6 +97,7 @@ public sealed class OnlinePaymentOptionsTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["OnlinePayments:Provider"] = provider,
+                ["OnlinePayments:PayUrl"] = "https://gym.test/pay/",
                 ["OnlinePayments:ReturnUrl"] = "https://gym.test/pay/return",
                 ["OnlinePayments:ResultUrl"] = "https://app.test/purchases",
                 ["OnlinePayments:Zarinpal:MerchantId"] = MerchantId,
@@ -102,6 +115,7 @@ public sealed class OnlinePaymentOptionsTests
         {
             Enabled = true,
             Provider = provider,
+            PayUrl = "https://gym.test/pay/",
             ReturnUrl = "https://gym.test/pay/return",
             ResultUrl = "https://app.test/purchases",
         };

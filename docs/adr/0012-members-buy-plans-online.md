@@ -111,3 +111,18 @@ Confirmed by the developer with the task's plan; the rules are in BUSINESS_RULES
 - **An older release cannot read an online payment.** `Online` is stored as text and read back into
   an enum. Rolling back past 17.2 is safe only while no online payment has been written, which holds
   until buying opens (17.5).
+
+## Settled while building (task 17.3, 1405/10/03)
+
+- **The server says where the member goes to pay** (`payUrl`), not the app. The app does not know
+  which gateway is used, and the pretend one can lead to a page of its own without a trace of it in
+  the public site or the Caddyfile.
+- **The authority travels after the `#`** of the pay page's address, which no browser sends to a
+  server, so it is in no log. The page builds the bank's address from two hosts written in its own
+  script and the authority's shape; whatever a link to it carries, it leads only to Zarinpal.
+- **A cancelled payment may stay `IN_BANK`** (seen in the sandbox: `Status=NOK` in the return, `IN_BANK`
+  from the inquiry). The return's `Status` is therefore passed on to the result page as a word, and
+  still decides nothing: the attempt stays open until the gateway closes it or a day has passed.
+- **The end-to-end stack is not Production.** Buying on the fake gateway is refused in Production, and
+  a setting that lifts the refusal would be one wrong line away from selling plans for nothing on the
+  real server. Another environment name for the throwaway stack keeps the refusal whole.

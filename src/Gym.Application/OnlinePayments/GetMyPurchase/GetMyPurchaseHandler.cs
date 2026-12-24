@@ -40,6 +40,7 @@ public sealed class GetMyPurchaseHandler(IAppDbContext db)
         return new MyPurchaseResponse(
             purchase.Id,
             purchase.Status,
+            purchase is { Status: OnlinePaymentStatus.Open, AcceptedAt: not null },
             purchase.SessionCount,
             Subscription.DurationDaysFor(purchase.SessionCount).Value,
             purchase.Amount,

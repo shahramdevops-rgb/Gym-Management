@@ -2804,3 +2804,18 @@ The question that started this was whether a gym that is entirely internal — I
 - **A nullable column needs a rule about when.** `ReceivedByUserId` may now be empty, and a check constraint says exactly when: `(received_by_user_id IS NULL) = (kind = 'Payment' AND method = 'Online')`. One equality covers both directions, and the compiler's nullable warnings then showed every place that had assumed a name.
 - **Port and adapter.** `IPaymentGateway` speaks the gym's language (start, ask, verify; Toman), and only `ZarinpalGateway` knows about Rials, codes 100 and 101 and the odd JSON where `data` is sometimes an empty array. The shop will use the same port.
 - **My notes:**
+
+## 17.3 Buying in the app (خرید در اپ)
+
+- **The referrer is part of the contract.** Zarinpal checks which domain the browser arrives from. An HTTP redirect keeps the *first* page's address as the referrer, so the app cannot simply redirect through the main domain; a real page there has to load and navigate by itself. The end-to-end test reads the header that reaches the bank's door.
+- **Open redirect, seen from the page's side.** A page that sends people on to an address found in its own URL can be used by anyone to send people anywhere under the gym's name. `pay.js` takes only a code of a fixed shape and joins it to one of two hosts written in the file.
+- **What is after `#` stays in the browser.** The query (`?a=1`) goes to the server and into its logs; the fragment (`#a=1`) does not. It is a good place for something only the page's own script needs.
+- **Tell the page, do not decide by it.** The bank's return says `NOK`, and anyone could type that. It is good enough to choose a sentence and never good enough to close a payment: the row stays `Open`, and money that came after all still becomes a plan.
+- **Try the real thing early.** The guide does not say what a cancelled payment looks like; ten minutes in the sandbox did: still `IN_BANK`. Without it, everyone who pressed «انصراف» would have read «not known yet» for a day.
+- **Ask "can I?" before offering the button.** The offer endpoint runs the same rule as the purchase itself (`PlanPurchaseRules`) and returns its error *code*, so the page can say why, and the two can never disagree. It is still asked again on the purchase: an answer is only true when it was given.
+- **A dangerous test helper is guarded by not existing.** The pretend bank sells plans for nothing. A setting like `AllowFake=true` can be switched on by mistake; an endpoint that is never mapped in Production cannot. The test stack changed its environment name instead of the lock.
+- **The back/forward cache.** A phone keeps the page you left alive, exactly as it was. «Back» from the bank would show «در حال رفتن به درگاه…» for ever, so the page listens for `pageshow` and `visibilitychange` and moves on to the result.
+- **`handle_errors` in Caddy.** When the API is down for a release, the proxy's own answer is an empty 502. The one person who must not see that is the one who has just paid, so that error has a page. Its status is still 502: a script that reads it knows it got no answer. An API that *answers* with a 500 is not an error to Caddy, which passes it on; `handle_response` in the proxy turns that answer into one.
+- **"No answer" is a state of its own.** The result page polled only while the answer said `Open`, so a first request that failed was the last one: no data, no polling, for the person who had just paid. Polling now stops on what is known to be final, and goes on for everything else.
+- **A new rule can break an old test honestly.** One test of 17.2 started four purchases after an accepted one, which is now refused. Its *setup* changed (accept last), not what it proves.
+- **My notes:**

@@ -38,9 +38,10 @@ public interface IPaymentGateway
 public sealed record GatewayPaymentRequest(Guid OrderId, decimal Amount, string Description);
 
 /// <param name="Authority">The gateway's name for the payment; <c>null</c> when it was not started.</param>
-public sealed record GatewayStart(string? Authority)
+/// <param name="PayUrl">Where the member's browser goes to pay it; set with <paramref name="Authority"/>.</param>
+public sealed record GatewayStart(string? Authority, string? PayUrl)
 {
-    public static readonly GatewayStart NotStarted = new((string?)null);
+    public static readonly GatewayStart NotStarted = new(null, null);
 }
 
 public enum GatewayPaymentState

@@ -1,19 +1,25 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 
 import { LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatMoney, toPersianDigits } from "@/lib/format";
 
+import { sitePaths } from "../paths";
+import { usePlanOffer } from "../purchases/api";
+import { earlierPaymentUnsettled, membersOnly } from "../purchases/offer";
 import { useMyPlan, type SitePlan } from "./api";
 import { paymentStatus, planLabel, planStatus } from "./labels";
 
 /**
  * «اشتراک من» (BUSINESS_RULES.md §15 *The member's own records*, roadmap 15.5b): the plan now as
  * three small boxes, what a member looks for first (sessions left, the last day, what is paid),
- * and under it the plan bought for later, if any. Read-only: the desk sells and renews.
+ * and under it the plan bought for later, if any. «خرید پلن», or «تمدید» for one who has had a plan,
+ * opens the buying page (§17, roadmap 17.3).
  */
 export function MyPlanCard() {
   const plan = useMyPlan();
@@ -44,8 +50,40 @@ export function MyPlanCard() {
             {formatDate(plan.data.next.startDate)}
           </p>
         )}
+
+        {plan.data !== undefined && (
+          <BuyLink hasPlan={plan.data.current !== null && !plan.data.current.isSingleSession} />
+        )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * The way to the buying page, only while there is something behind it: nothing while buying is
+ * closed, a plan is already waiting or the answer has not come. Two read why instead: a site user
+ * (§16), whose first plan is bought at the desk, and a member whose money has come and whose plan is
+ * not here yet, who would otherwise find nothing of it.
+ */
+function BuyLink({ hasPlan }: { hasPlan: boolean }) {
+  const offer = usePlanOffer();
+
+  if (offer.data === undefined) {
+    return null;
+  }
+
+  if (offer.data.refusal === membersOnly || offer.data.refusal === earlierPaymentUnsettled) {
+    return (
+      <p className="text-sm text-muted-foreground">{errorMessage({ code: offer.data.refusal })}</p>
+    );
+  }
+
+  return (
+    offer.data.refusal === null && (
+      <Button asChild className="w-full">
+        <Link to={sitePaths.buy}>{hasPlan ? "تمدید" : "خرید پلن"}</Link>
+      </Button>
+    )
   );
 }
 

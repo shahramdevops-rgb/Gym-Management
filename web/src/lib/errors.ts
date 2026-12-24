@@ -345,6 +345,10 @@ export const errorMessages: Record<string, string> = {
 
   // Buying a plan on the site (17.2)
   "OnlinePayments.Closed": "خرید آنلاین هنوز باز نشده است. برای خرید پلن به باشگاه مراجعه کنید.",
+  "OnlinePayments.MembersOnly":
+    "برای اولین خرید به پذیرش باشگاه بیایید. بعد از آن پلن‌های بعدی را همین‌جا می‌خرید.",
+  "OnlinePayments.EarlierPaymentUnsettled":
+    "پرداخت قبلی شما به باشگاه رسیده و در حال تأیید بانک است. تا روشن شدن آن دوباره نخرید.",
   "OnlinePayments.PlanAlreadyWaiting":
     "یک پلن دیگر منتظر شروع است. تا شروع نشود، پلن تازه‌ای نمی‌توانید بخرید.",
   "OnlinePayments.AmountNotPayable":
@@ -352,6 +356,9 @@ export const errorMessages: Record<string, string> = {
   "OnlinePayments.GatewayUnavailable":
     "درگاه پرداخت پاسخ نداد و پولی کم نشد. چند دقیقهٔ دیگر دوباره تلاش کنید.",
   "OnlinePayments.NotFound": "این خرید پیدا نشد.",
+  // Raised by the buying page itself (web/src/site/purchases/api.ts), not by the API.
+  "OnlinePayments.PriceChanged":
+    "قیمت همین حالا عوض شد و هنوز چیزی پرداخت نکرده‌اید. مبلغ تازه را ببینید و دوباره پرداخت را بزنید.",
 
   // Payments
   "Payments.AmountNotPositive": "مبلغ باید بزرگ‌تر از صفر باشد.",

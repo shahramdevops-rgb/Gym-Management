@@ -9,11 +9,18 @@ namespace Gym.Infrastructure.OnlinePayments;
 /// the bank» until <see cref="Tell"/> says what became of it. It keeps them in memory, so a restart
 /// forgets them, and it never runs in Production with buying open (<see cref="OnlinePaymentOptionsValidator"/>).
 /// </summary>
-/// <remarks>Its authorities start with «F», as Zarinpal's start with «A» and its sandbox's with «S».</remarks>
+/// <remarks>
+/// Its authorities start with «F», as Zarinpal's start with «A» and its sandbox's with «S». The member's
+/// browser is sent to a page of the API's own, with «پرداخت» and «انصراف»
+/// (<c>FakeBankEndpoints</c>), which exists only where this gateway may sell.
+/// </remarks>
 public sealed class FakePaymentGateway : IPaymentGateway
 {
     /// <summary>The card every payment here is made with.</summary>
     public const string CardNumber = "603799******0000";
+
+    /// <summary>The pretend bank's page, on the members' app's own host; the authority is added to it.</summary>
+    public const string BankPath = "/api/site/fake-bank";
 
     private readonly ConcurrentDictionary<string, FakePayment> _payments = new(StringComparer.Ordinal);
 
@@ -26,7 +33,7 @@ public sealed class FakePaymentGateway : IPaymentGateway
         var authority = $"F{Guid.NewGuid():N}";
         _payments[authority] = new FakePayment(request.Amount, GatewayPaymentState.InBank, Reference: null);
 
-        return Task.FromResult(new GatewayStart(authority));
+        return Task.FromResult(new GatewayStart(authority, $"{BankPath}/{authority}"));
     }
 
     public Task<GatewayPaymentState> AskAsync(string authority, CancellationToken cancellationToken) =>
@@ -57,6 +64,9 @@ public sealed class FakePaymentGateway : IPaymentGateway
 
         return Task.FromResult(GatewayVerification.NotVerified);
     }
+
+    /// <summary>Whether this payment was started here, and since the app last started.</summary>
+    public bool Knows(string authority) => _payments.ContainsKey(authority);
 
     /// <summary>What the bank would have said: the member paid, cancelled, or nobody can tell.</summary>
     public void Tell(string authority, GatewayPaymentState state) =>

@@ -5,8 +5,9 @@
 #
 #   {$DOMAIN}           panel.example.ir   the staff's application, and nothing else
 #   {$SITE_DOMAIN}      app.example.ir     the members' and trainers' app (roadmap 15.3, ADR 0010)
-#   {$PUBLIC_DOMAIN}    example.ir         the gym's public page (static files), with the one API
-#                                          path it reads, the price of a session
+#   {$PUBLIC_DOMAIN}    example.ir         the gym's public page (static files), with the two API
+#                                          paths it needs: the price of a session, and the return
+#                                          from the bank
 #   www.{$PUBLIC_DOMAIN}                   redirects to the public page
 #   {$REDIRECT_DOMAIN}  example.com        redirects to the public page
 #   www.{$REDIRECT_DOMAIN}                 redirects to the public page
@@ -159,7 +160,10 @@
 # the font and the photos), served without touching the API, so a release or a database outage
 # never takes the gym's website down with it.
 # This is the domain the eNamad and the payment gateway are registered for. Its «قیمت‌ها» reads one
-# path of the API, /api/site/prices (17.1), and nothing else of the API is reachable from this host.
+# path of the API, /api/site/prices (17.1). A member paying online (17.3, ADR 0012) passes through it
+# both ways, since the gateway belongs to this domain: /pay/ is a static page that sends them on to
+# the bank, and /pay/return hands their return to the API. Nothing else of the API is reachable from
+# this host.
 # The shop's showcase (16.4) lives here too when there is a shop; it is hidden since 1405/10/03.
 # Unset (local smoke tests) it falls back to a single-label name, which keeps Caddy on its
 # internal CA instead of asking Let's Encrypt for an unobtainable certificate.
@@ -189,10 +193,12 @@
 	# Temporary redirects (302), on purpose: a permanent one is remembered by phones, and the
 	# destination could then never change for them.
 	# /app/trainers is a trainer card's «انتخاب این مربی» (15.4d): the app's «انتخاب مربی», reached
-	# after signing in or up when the visitor is signed out.
+	# after signing in or up when the visitor is signed out. /app/buy is the app's buying page (17.3),
+	# reached the same way; no page links to it before buying opens (17.5).
 	redir /qr / 302
 	redir /app https://{$SITE_DOMAIN:no-site-app}/ 302
 	redir /app/trainers https://{$SITE_DOMAIN:no-site-app}/trainers 302
+	redir /app/buy https://{$SITE_DOMAIN:no-site-app}/buy 302
 	# The shop is hidden until it has goods (the developer, 1405/10/03, BUSINESS_RULES.md §17 "What
 	# the eNamad sees"): its addresses lead to the page, and its path of the API is closed below with
 	# the rest. How it comes back: docs/ROADMAP.md 16.10.
@@ -211,6 +217,22 @@
 		}
 	}
 
+	# Back from the bank (roadmap 17.3, BUSINESS_RULES.md §17): the one address the gateway returns
+	# to. The API asks the gateway what became of the payment and sends the browser on to the app;
+	# what the address itself claims decides nothing. The query (Authority, Status) goes with it.
+	# An error of the API's own (its database is restarting, too many returns at once) is a page of
+	# JSON for programs, so it becomes the page below, as if the API had not answered.
+	handle /pay/return {
+		rewrite * /api/site/payments/return
+		reverse_proxy api:8080 {
+			header_up Host {$SITE_DOMAIN:no-site-app}
+			@failed status 429 5xx
+			handle_response @failed {
+				error 503
+			}
+		}
+	}
+
 	# Nothing else of the API: not the staff's, not the app's sign-in.
 	handle /api/* {
 		respond 404
@@ -224,6 +246,17 @@
 	handle {
 		root * /srv-public
 		header Cache-Control "no-cache"
+		file_server
+	}
+
+	# The API is not answering (a release, a restart). Someone who has just paid must not meet an
+	# empty error page: the pay page says to look in the app, where the plan appears once the API is
+	# back and has asked the bank itself. The status stays the error's, so the prices' script still
+	# sees that it got no answer.
+	handle_errors 502 503 504 {
+		root * /srv-public
+		rewrite * /pay/index.html
+		header Cache-Control "no-store"
 		file_server
 	}
 }

@@ -248,11 +248,13 @@ public sealed class SettleOnlinePaymentsTests(DatabaseFixture fixture) : OnlineP
     {
         var (_, client, token) = await BuyerAsync();
         var accepted = await StartOkAsync(client, token);
-        await RunAsync(TimeSpan.FromMinutes(3), new ScriptedPaymentGateway { OnAsk = _ => GatewayPaymentState.Paid });
         for (var i = 0; i < 4; i++)
         {
             await StartOkAsync(client, token);
         }
+
+        // Last, because no purchase starts beside one being verified (§17).
+        await AcceptedAndUnheardAsync(accepted.Id);
 
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow.AddHours(20));
         var slow = new ScriptedPaymentGateway

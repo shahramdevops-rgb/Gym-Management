@@ -45,6 +45,15 @@ public abstract class OnlinePaymentTestBase(DatabaseFixture fixture) : DatabaseT
         return member;
     }
 
+    /// <summary>Someone who signed up on the site and has never been to the gym (BUSINESS_RULES.md §16).</summary>
+    protected async Task<Member> AddSiteUserAsync(string phone = MemberPhone)
+    {
+        var member = await AddMemberAsync(phone);
+        await ExecuteAsync($"UPDATE members SET registered_at_desk = false WHERE id = '{member.Id}'");
+
+        return member;
+    }
+
     protected async Task<string> SignInAsync(HttpClient client, string phone = MemberPhone)
     {
         using var signIn = await client.SignInWithCodeAsync(Fixture, phone);
@@ -68,13 +77,14 @@ public abstract class OnlinePaymentTestBase(DatabaseFixture fixture) : DatabaseT
             new HttpRequestMessage(HttpMethod.Post, PurchasesPath) { Content = JsonContent.Create(new { sessionCount = sessions }) }.WithBearer(token),
             Ct);
 
-    protected static async Task<(Guid Id, string Authority)> StartOkAsync(HttpClient client, string token, int sessions = 12)
+    /// <summary>A purchase started, with the gateway's name for it, which only the database holds.</summary>
+    protected async Task<(Guid Id, string Authority)> StartOkAsync(HttpClient client, string token, int sessions = 12)
     {
         using var response = await StartAsync(client, token, sessions);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
-        var body = await response.ReadJsonAsync();
+        var id = (await response.ReadJsonAsync()).GetProperty("id").GetGuid();
 
-        return (body.GetProperty("id").GetGuid(), body.GetProperty("authority").GetString()!);
+        return (id, (await RowAsync(id)).Authority.ShouldNotBeNull());
     }
 
     /// <summary>The browser back from the bank: always a redirect into the app.</summary>
@@ -132,6 +142,10 @@ public abstract class OnlinePaymentTestBase(DatabaseFixture fixture) : DatabaseT
 
         return client.SendAsync(request, Ct);
     }
+
+    /// <summary>Paid, and the gym said yes; the verification was sent and its answer never came (§17).</summary>
+    protected Task AcceptedAndUnheardAsync(Guid onlinePaymentId) =>
+        ExecuteAsync($"UPDATE online_payments SET accepted_at = started_at WHERE id = '{onlinePaymentId}'");
 
     protected Task DeactivateAsync(Guid memberId) =>
         ExecuteAsync($"UPDATE members SET is_active = false WHERE id = '{memberId}'");
