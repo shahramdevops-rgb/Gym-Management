@@ -4329,10 +4329,17 @@ the open work is 14.1 onwards.
     between two shots of the old page)
 
 ### 14.1 Trainers (مربیان)
-The stage is built (14.0, section ۰۵) with placeholder photos and «به‌زودی» everywhere.
-- [ ] Waiting for the gym: two or three trainers' names, photos (portrait 4:5, one plain dark wall
-      for all) and details (specialty, experience, certificates, honours, hours at the gym)
-- [ ] Put them in; «انتخاب این مربی» stays «به‌زودی» (choosing a trainer needs 14.6)
+The stage is built (14.0, section ۰۵). Two of its three cards are the gym's own; card 03 still has
+its placeholder photo and «به‌زودی».
+- [x] The first trainer, علی شریفی پور: photo, specialty, 12 years, certificates, hours (2026-11-05,
+      released); «انتخاب این مربی» opens the app's trainers since 15.4d
+- [x] The second, کیاوش رادور زنگنه, 1405/10/03 (2026-12-24), branch `task/14.1-trainer-cards`,
+      merged, **not released**: photo, «مربی کلیستنیکس», «کمک‌مربی بادی‌کراس», 8 years. Same day
+      علی شریفی پور's card says «مربی بادی‌کراس» and what it is, and his hours are corrected
+      - Both trainers' hours and «شاگرد فعال» (the active ones of «شاگردان من») were read from the
+        server that day, read-only, and typed in: the page does not follow the app. Read them again
+        before a release
+- [ ] Waiting for the gym: کیاوش رادور زنگنه's certificates; the third trainer, if there is one
 - [ ] Asked by the developer (1405/08/07, at 15.4's start), for when the photos come: the app's
       trainers' list shows each trainer's photo too, and pressing one opens that trainer's own page
       with everything about them (specialty, experience, certificates); the details then live with
