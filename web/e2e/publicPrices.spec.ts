@@ -47,6 +47,19 @@ test("Prices_TheApiDoesNotAnswer_ThePageReadsWholeWithoutNumbers", async ({ page
   await expect(page.getByText("تومان")).toHaveCount(0);
 });
 
+test("Prices_ChangedWhileThePageIsOpen_AreTheNewOnesWhenItsReaderComesBack", async ({ page }) => {
+  let sessionPrice = 90_000;
+  await page.route("**/api/site/prices", (route) => route.fulfill({ json: { sessionPrice } }));
+  await page.goto(`${publicURL}/plans/`);
+  const row = page.getByRole("row", { name: /۱۲ جلسه/ });
+  await expect(row).toContainText("۱٬۰۸۰٬۰۰۰ تومان");
+
+  sessionPrice = 100_000;
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+
+  await expect(row).toContainText("۱٬۲۰۰٬۰۰۰ تومان");
+});
+
 test("PublicHost_OfTheApi_ReachesThePriceAndNothingOfTheStaffs", async ({ page }) => {
   await page.goto(`${publicURL}/plans/`);
 

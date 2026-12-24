@@ -9,9 +9,9 @@ namespace Gym.Api.Endpoints;
 /// anyone, without signing in.
 /// </summary>
 /// <remarks>
-/// The gym's public address hands exactly this path to the API (deploy/Caddyfile), as it does the
-/// shop's. Anonymous and read-only, so it carries a per-address limit: without one anyone could
-/// send requests as fast as the network allows, and each one reaches the database.
+/// The gym's public address hands exactly this path to the API (deploy/Caddyfile). Anonymous and
+/// read-only, so it carries a per-address limit: without one anyone could send requests as fast as
+/// the network allows, and each one reaches the database.
 /// </remarks>
 public static class SitePricesEndpoints
 {

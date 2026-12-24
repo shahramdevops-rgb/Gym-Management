@@ -538,9 +538,9 @@ function slots() {
 
 // ---------- The prices ----------
 // The price of a session comes from the panel's settings through the API (roadmap 17.1), so a
-// change there is on the page at its next opening. Every [data-price-of] holds a number of
-// sessions and gets what they cost; the lines that show money stay hidden until then, and for good
-// when there is no answer or no price is set.
+// change there is on the page at once: at every opening and at every return to it. Every
+// [data-price-of] holds a number of sessions and gets what they cost; the lines that show money
+// stay hidden until then, and for good when there is no answer or no price is set.
 
 const toman = (amount) => `${Number(amount).toLocaleString("fa-IR")} تومان`;
 
@@ -548,22 +548,35 @@ function prices() {
   const part = document.querySelector("[data-prices]");
   if (!part || !window.fetch) return;
 
+  const missingLine = part.querySelector("[data-price-missing]");
+  let shown = false;
+
+  // A price already on the page stays when a later question gets no answer.
   const missing = () => {
-    const line = part.querySelector("[data-price-missing]");
-    if (line) line.hidden = false;
+    if (missingLine && !shown) missingLine.hidden = false;
   };
 
-  fetch("/api/site/prices", { headers: { Accept: "application/json" } })
-    .then((response) => (response.ok ? response.json() : null))
-    .then((answer) => {
-      const session = Number(answer?.sessionPrice);
-      if (!(session > 0)) return missing();
-      for (const place of part.querySelectorAll("[data-price-of]")) {
-        place.textContent = toman(session * Number(place.dataset.priceOf));
-      }
-      for (const line of part.querySelectorAll("[data-price-line]")) line.hidden = false;
-    })
-    .catch(missing);
+  // Never from the browser's own copy: the panel's price is the page's at once.
+  const ask = () =>
+    fetch("/api/site/prices", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((answer) => {
+        const session = Number(answer?.sessionPrice);
+        if (!(session > 0)) return missing();
+        shown = true;
+        for (const place of part.querySelectorAll("[data-price-of]")) {
+          place.textContent = toman(session * Number(place.dataset.priceOf));
+        }
+        for (const line of part.querySelectorAll("[data-price-line]")) line.hidden = false;
+        if (missingLine) missingLine.hidden = true;
+      })
+      .catch(missing);
+
+  ask();
+  // A page left open in a tab asks again when its reader comes back to it.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") ask();
+  });
 }
 
 // ---------- The shop's newest products ----------
