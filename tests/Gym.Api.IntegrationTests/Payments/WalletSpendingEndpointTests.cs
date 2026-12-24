@@ -324,11 +324,11 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
     // ---- At one moment ----
 
     /// <summary>
-    /// Five ways of taking the whole balance at once: the first to get the member's lock takes it and
+    /// Six ways of taking the whole balance at once: the first to get the member's lock takes it and
     /// the rest find nothing. Without the lock each would see the full balance.
     /// </summary>
     [Fact]
-    public async Task Spend_FiveWaysAtOnce_OnlyOneTakesTheBalance()
+    public async Task Spend_SixWaysAtOnce_OnlyOneTakesTheBalance()
     {
         var (client, token) = await SignInAsync(Roles.Owner);
         var member = await AddMemberWithBalanceAsync(client, token, PlanPrice);
@@ -337,9 +337,12 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
         var cardio = await RecordAsync(client, token, visit.Id, "Cardio", PlanPrice);
         var onAccount = await ReadAsync<CafeOrderResponse>(await OrderAsync(client, token, member.Id, PlanPrice));
         var product = await AddProductAsync(client, token, PlanPrice);
+        var settled = await SellPlanAsync(client, token, member.Id);
+        var toSettle = (await DebtAsync(client, token, member.Id)).Items.Where(item => item.Id == settled.Id).ToList();
 
         var responses = await Task.WhenAll(
             PayPlanAsync(client, token, plan.Id, PlanPrice),
+            SettleAsync(client, token, member.Id, PlanPrice, toSettle),
             SendAsync(client, token, HttpMethod.Post, $"/api/service-charges/{cardio.Id}/payments", FromWallet(PlanPrice)),
             SendAsync(client, token, HttpMethod.Post, $"/api/cafe/orders/{onAccount.Id}/payments", FromWallet(PlanPrice)),
             OrderAsync(client, token, member.Id, product, attendanceId: null, FromWallet(PlanPrice)),
@@ -348,8 +351,8 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
 
         try
         {
-            responses.Count(response => response.StatusCode == HttpStatusCode.Created).ShouldBe(1);
-            foreach (var refused in responses.Where(response => response.StatusCode != HttpStatusCode.Created))
+            responses.Count(response => response.IsSuccessStatusCode).ShouldBe(1);
+            foreach (var refused in responses.Where(response => !response.IsSuccessStatusCode))
             {
                 refused.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
                 (await refused.ReadErrorCodeAsync()).ShouldBe("Wallet.NotEnoughBalance");
@@ -385,7 +388,96 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
         (await TestWallets.BalanceAsync(client, token, member.Id)).ShouldBe(30_000m);
     }
 
+    /// <summary>
+    /// The هوازی is voided while its payment waits for the member's lock. Trusting what was read
+    /// before the lock would take the money for a charge nobody can void again, so it could never
+    /// come back (§18 <i>Money back</i>).
+    /// </summary>
+    [Fact]
+    public async Task Pay_CardioVoidedWhileThePaymentWaits_IsRefusedAndTakesNothing()
+    {
+        var (client, token) = await SignInAsync(Roles.Owner);
+        var member = await AddMemberWithBalanceAsync(client, token, 100_000m);
+        var cardio = await RecordAsync(client, token, (await CheckInAsync(client, token, member.Id)).Id, "Cardio", 40_000m);
+
+        using var response = await PayWhileTheMemberIsLockedAsync(client, token, member.Id, cardio.Id, 40_000m, db =>
+            db.Database.ExecuteSqlAsync(
+                $"""
+                UPDATE service_charges
+                SET voided_at = now(), void_reason = 'اشتباه در ثبت', voided_by_user_id = recorded_by_user_id
+                WHERE id = {cardio.Id}
+                """,
+                TestContext.Current.CancellationToken));
+
+        (await response.ReadErrorCodeAsync()).ShouldBe("ServiceCharges.AlreadyVoided");
+        (await TestWallets.BalanceAsync(client, token, member.Id)).ShouldBe(100_000m);
+    }
+
+    /// <summary>The same, for an amount corrected from 40,000 to 4,000: the old one would be an overpayment.</summary>
+    [Fact]
+    public async Task Pay_CardioAmountCorrectedWhileThePaymentWaits_IsRefusedAndTakesNothing()
+    {
+        var (client, token) = await SignInAsync(Roles.Owner);
+        var member = await AddMemberWithBalanceAsync(client, token, 100_000m);
+        var cardio = await RecordAsync(client, token, (await CheckInAsync(client, token, member.Id)).Id, "Cardio", 40_000m);
+
+        using var response = await PayWhileTheMemberIsLockedAsync(client, token, member.Id, cardio.Id, 40_000m, db =>
+            db.Database.ExecuteSqlAsync(
+                $"UPDATE service_charges SET amount = 4000 WHERE id = {cardio.Id}", TestContext.Current.CancellationToken));
+
+        (await response.ReadErrorCodeAsync()).ShouldBe("Payments.Overpayment");
+        (await TestWallets.BalanceAsync(client, token, member.Id)).ShouldBe(100_000m);
+    }
+
     // ---- Helpers ----
+
+    /// <summary>
+    /// Holds the member's lock as another request would, sends the payment, and once it is seen
+    /// waiting for that lock makes <paramref name="change"/> and lets go. Nothing is left to luck: the
+    /// payment has read the charge as it was, and goes on after the change.
+    /// </summary>
+    private async Task<HttpResponseMessage> PayWhileTheMemberIsLockedAsync(
+        HttpClient client, string token, Guid memberId, Guid chargeId, decimal amount, Func<AppDbContext, Task> change)
+    {
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await db.LockMemberAsync(memberId, TestContext.Current.CancellationToken);
+
+        var payment = SendAsync(client, token, HttpMethod.Post, $"/api/service-charges/{chargeId}/payments", FromWallet(amount));
+        await WaitUntilARequestWaitsForTheMemberAsync();
+
+        await change(db);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+        return await payment;
+    }
+
+    /// <summary>On a connection of its own: inside a transaction Postgres keeps showing the activity it first saw.</summary>
+    private async Task WaitUntilARequestWaitsForTheMemberAsync()
+    {
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        for (var tries = 0; tries < 200; tries++)
+        {
+            var waiting = await db.Database
+                .SqlQuery<int>(
+                    $"""
+                    SELECT count(*)::int AS "Value" FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FROM members%FOR UPDATE%'
+                    """)
+                .SingleAsync(TestContext.Current.CancellationToken);
+            if (waiting > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException("The payment never came to wait for the member's lock.");
+    }
 
     private static object FromWallet(decimal amount) => new { amount, method = "Wallet" };
 

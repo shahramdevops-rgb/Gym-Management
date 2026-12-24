@@ -6325,6 +6325,10 @@ Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's.
       balance at once, tested, and seen to fail without the lock
 - [x] Cancelling a plan, an order and a هوازی, and cancel check-in, return the money to the wallet,
       each with a test; also to one that is full or switched off
+- [x] Found by the review, older than the wallet: a payment that waited for the lock could land on a
+      هوازی or a sale voided meanwhile, or whose amount was corrected, and wallet money on a voided
+      one could never come back. `RegisterServiceChargePaymentHandler` reads both again under the
+      lock. **`main` still has it, for cash and card: to be fixed there on its own**
 - [x] The Persian messages of the new errors and the audit log's names (`errors.ts`,
       `auditFields.json`), and the API types
 - [ ] The SMS for a charge at the desk, its switch off at first
