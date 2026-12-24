@@ -1,9 +1,8 @@
 import { ArrowRight, Users } from "lucide-react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate } from "react-router";
 
 import { EmptyState, LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 
@@ -11,20 +10,20 @@ import { useSiteMe } from "../auth/api";
 import { SiteFrame } from "../components/SiteFrame";
 import { sitePaths } from "../paths";
 import { useMyTrainer, useRequestTrainer, useTrainerChoices } from "./api";
+import { PickTrainer } from "./PickTrainer";
+import { TrainerPhoto } from "./TrainerPhoto";
 
 /**
  * The trainers a member can pick (BUSINESS_RULES.md §15 *A member and their trainer*, roadmap
- * 15.4b), by name only until 14.1's photos. «انتخاب این مربی» asks nothing: a waiting request can
- * be taken back with «لغو». The trainer now and the one already asked are marked and cannot be
- * pressed, since pressing the same trainer again makes no second request. A trainer who is also a
- * member is sent home: a trainer picks no trainer (15.7r).
+ * 15.4b), each with their photo and title (14.1); a tap on either opens the trainer's own page.
+ * Picking works from here too (`PickTrainer`). A trainer who is also a member is sent home: a
+ * trainer picks no trainer (15.7r).
  */
 export function TrainersPage() {
   const me = useSiteMe();
   const trainers = useTrainerChoices();
   const myTrainer = useMyTrainer();
   const request = useRequestTrainer();
-  const navigate = useNavigate();
 
   // Only an active member picks a trainer, and never a trainer (15.7r); anyone else reached this
   // address by typing it.
@@ -33,7 +32,6 @@ export function TrainersPage() {
   }
 
   const current = myTrainer.data?.trainer ?? null;
-  const asked = myTrainer.data?.request ?? null;
   const failure = trainers.error ?? myTrainer.error;
 
   return (
@@ -64,37 +62,40 @@ export function TrainersPage() {
       ) : trainers.data.length === 0 ? (
         <EmptyState icon={Users}>فعلاً مربی‌ای برای انتخاب نیست.</EmptyState>
       ) : (
-        <ul aria-label="مربیان" className="space-y-2">
-          {trainers.data.map((trainer) => {
-            const isCurrent = trainer.trainerId === current?.trainerId;
-            const isAsked = trainer.trainerId === asked?.trainerId;
-
-            return (
-              <li
-                key={trainer.trainerId}
-                className="flex items-center justify-between gap-2 rounded-xl border bg-card p-3 shadow-raised"
+        <ul aria-label="مربیان" className="space-y-3">
+          {trainers.data.map((trainer) => (
+            <li
+              key={trainer.trainerId}
+              className="flex gap-3 rounded-xl border bg-card p-3 shadow-raised"
+            >
+              <Link
+                to={sitePaths.trainer(trainer.trainerId)}
+                aria-hidden
+                tabIndex={-1}
+                className="shrink-0"
               >
-                <span className="font-semibold">{trainer.fullName}</span>
-                {isCurrent ? (
-                  <Badge variant="success">مربی شما</Badge>
-                ) : isAsked ? (
-                  <Badge variant="warning">در انتظار پاسخ</Badge>
-                ) : (
-                  <Button
-                    size="sm"
-                    disabled={request.isPending}
-                    onClick={() =>
-                      request.mutate(trainer.trainerId, {
-                        onSuccess: () => void navigate(sitePaths.home),
-                      })
-                    }
-                  >
-                    انتخاب این مربی
-                  </Button>
+                <TrainerPhoto photoId={trainer.photoId} />
+              </Link>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Link
+                  to={sitePaths.trainer(trainer.trainerId)}
+                  className="font-semibold underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
+                >
+                  {trainer.fullName}
+                </Link>
+                {trainer.title !== null && (
+                  <p className="text-sm text-muted-foreground">{trainer.title}</p>
                 )}
-              </li>
-            );
-          })}
+                <div className="mt-auto flex justify-end pt-1">
+                  <PickTrainer
+                    trainerId={trainer.trainerId}
+                    myTrainer={myTrainer.data}
+                    request={request}
+                  />
+                </div>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
     </SiteFrame>

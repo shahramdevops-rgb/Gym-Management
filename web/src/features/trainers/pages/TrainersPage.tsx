@@ -52,7 +52,7 @@ export function TrainersPage() {
     <div className="space-y-6">
       <PageHeader
         title="مربیان"
-        description="مربی‌ها با شماره موبایلی که این‌جا ثبت می‌شود وارد سایت می‌شوند."
+        description="مربی‌ها با شماره موبایلی که این‌جا ثبت می‌شود وارد سایت می‌شوند؛ عکس و توضیحاتشان را اعضا در اپ می‌بینند."
         actions={
           <Button variant="ghost" className={toneAction} onClick={() => setEditing("new")}>
             <Plus aria-hidden />

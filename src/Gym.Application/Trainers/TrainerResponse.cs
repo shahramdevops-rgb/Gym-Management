@@ -8,7 +8,8 @@ namespace Gym.Application.Trainers;
 /// <summary>A trainer as «مربیان» shows them (BUSINESS_RULES.md §15).</summary>
 /// <param name="Periods">Oldest first; the last is open while <see cref="IsActive"/>.</param>
 /// <param name="LastSignedInAt">The trainer's last sign-in on the site; <c>null</c> before the first.</param>
-/// <param name="Version">Sent back with an edit, so a stale form is refused.</param>
+/// <param name="Version">Sent back with an edit, so a stale form is refused; a new photo changes it too.</param>
+/// <param name="Title">The card the members see (task 14.1), with the three after it and the photo; each may be <c>null</c>.</param>
 public sealed record TrainerResponse(
     Guid Id,
     string FullName,
@@ -16,7 +17,12 @@ public sealed record TrainerResponse(
     bool IsActive,
     IReadOnlyList<TrainerPeriodResponse> Periods,
     DateTimeOffset? LastSignedInAt,
-    uint Version)
+    uint Version,
+    string? Title,
+    string? Specialty,
+    int? ExperienceYears,
+    string? Certificates,
+    TrainerPhotoResponse? Photo)
 {
     public static TrainerResponse From(Trainer trainer, DateTimeOffset? lastSignedInAt)
     {
@@ -29,7 +35,12 @@ public sealed record TrainerResponse(
             trainer.IsActive,
             [.. trainer.Periods.OrderBy(period => period.StartedOn).ThenBy(period => period.Id).Select(TrainerPeriodResponse.From)],
             lastSignedInAt,
-            trainer.Version);
+            trainer.Version,
+            trainer.Title,
+            trainer.Specialty,
+            trainer.ExperienceYears,
+            trainer.Certificates,
+            TrainerPhotoResponse.From(trainer.Photo));
     }
 
     /// <summary>The response for one trainer just saved, with their last sign-in read from their account.</summary>
@@ -45,6 +56,13 @@ public sealed record TrainerResponse(
 
         return From(trainer, lastSignedInAt);
     }
+}
+
+/// <summary>A trainer's photo: its id, which is its address, and its size to lay it out before it loads.</summary>
+public sealed record TrainerPhotoResponse(Guid Id, int Width, int Height)
+{
+    public static TrainerPhotoResponse? From(TrainerPhoto? photo) =>
+        photo is null ? null : new TrainerPhotoResponse(photo.Id, photo.Width, photo.Height);
 }
 
 /// <param name="EndedOn"><c>null</c> while the period is open.</param>

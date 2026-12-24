@@ -5,6 +5,9 @@ export const sitePaths = {
   signUp: "/sign-up",
   /** The member picks a trainer (15.4). */
   trainers: "/trainers",
+  /** One trainer's page: photo, details, hours (14.1). */
+  trainer: (trainerId: string) => `/trainers/${trainerId}`,
+  trainerPattern: "/trainers/:trainerId",
   /** The trainer's «تمام سانس‌های من» (15.6a). */
   timetable: "/timetable",
   /** The trainer's «شاگردان من», a page of its own since 1405/08/20; the active students since 15.7p. */

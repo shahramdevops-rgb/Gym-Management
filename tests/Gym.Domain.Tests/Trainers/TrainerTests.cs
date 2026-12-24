@@ -145,4 +145,87 @@ public sealed class TrainerTests
         trainer.Periods[0].EndedOn.ShouldBe(Today.AddDays(30));
         trainer.Periods[1].EndedOn.ShouldBe(Today.AddDays(90));
     }
+
+    // ---- The card the members see (task 14.1) ----
+
+    [Fact]
+    public void Describe_Texts_AreTrimmedAndBlankOnesAreNone()
+    {
+        var trainer = Trainer.Create("علی کریمی", Phone, Today).Value;
+
+        trainer.Describe(new TrainerProfile("  مربی کلیستنیکس ", "   ", 8, "")).IsSuccess.ShouldBeTrue();
+
+        trainer.Title.ShouldBe("مربی کلیستنیکس");
+        trainer.Specialty.ShouldBeNull();
+        trainer.ExperienceYears.ShouldBe(8);
+        trainer.Certificates.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Describe_Empty_ClearsTheCard()
+    {
+        var trainer = Trainer.Create("علی کریمی", Phone, Today).Value;
+        trainer.Describe(new TrainerProfile("مربی", "حجم", 12, "مربیگری درجه ۲"));
+
+        trainer.Describe(TrainerProfile.Empty).IsSuccess.ShouldBeTrue();
+
+        trainer.Title.ShouldBeNull();
+        trainer.Specialty.ShouldBeNull();
+        trainer.ExperienceYears.ShouldBeNull();
+        trainer.Certificates.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Describe_TextsTooLong_FailEachWithItsOwnError()
+    {
+        var trainer = Trainer.Create("علی کریمی", Phone, Today).Value;
+
+        trainer.Describe(TrainerProfile.Empty with { Title = new string('ع', TrainerProfile.TitleMaxLength + 1) })
+            .Error.ShouldBe(TrainerErrors.TitleTooLong);
+        trainer.Describe(TrainerProfile.Empty with { Specialty = new string('ع', TrainerProfile.SpecialtyMaxLength + 1) })
+            .Error.ShouldBe(TrainerErrors.SpecialtyTooLong);
+        trainer.Describe(TrainerProfile.Empty with { Certificates = new string('ع', TrainerProfile.CertificatesMaxLength + 1) })
+            .Error.ShouldBe(TrainerErrors.CertificatesTooLong);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    [InlineData(TrainerProfile.MaxExperienceYears + 1)]
+    public void Describe_YearsOutOfRange_FailsAndChangesNothing(int years)
+    {
+        var trainer = Trainer.Create("علی کریمی", Phone, Today).Value;
+        trainer.Describe(new TrainerProfile("مربی", null, 12, null));
+
+        trainer.Describe(new TrainerProfile("سرمربی", null, years, null)).Error.ShouldBe(TrainerErrors.ExperienceYearsOutOfRange);
+
+        trainer.Title.ShouldBe("مربی");
+        trainer.ExperienceYears.ShouldBe(12);
+    }
+
+    [Fact]
+    public void ChangePhoto_Again_GetsANewId()
+    {
+        // A browser keeps a photo for good, so an id must never have other bytes.
+        var trainer = Trainer.Create("علی کریمی", Phone, Today).Value;
+        var first = trainer.ChangePhoto(1086, 1448);
+
+        var second = trainer.ChangePhoto(800, 600);
+
+        second.Id.ShouldNotBe(first.Id);
+        trainer.Photo.ShouldBe(second);
+        second.SmallKey.ShouldBe($"trainers/{second.Id:N}-small.webp");
+    }
+
+    [Fact]
+    public void RemovePhoto_LeavesNone()
+    {
+        var trainer = Trainer.Create("علی کریمی", Phone, Today).Value;
+        trainer.ChangePhoto(1086, 1448);
+
+        trainer.RemovePhoto();
+
+        trainer.Photo.ShouldBeNull();
+        trainer.PhotoId.ShouldBeNull();
+    }
 }

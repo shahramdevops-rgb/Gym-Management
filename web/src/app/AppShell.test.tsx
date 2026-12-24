@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { sessionStore } from "@/features/auth/session";
-import { lastEntryNewUntil } from "@/features/settings/lastEntry";
+import { trainerCardNewUntil } from "@/features/trainers/trainerCard";
 import { mockApi, owner, session, signedInHandlers, staffUser } from "@/test/mockApi";
 import { pretendPhone } from "@/test/phone";
 import { renderApp } from "@/test/renderApp";
@@ -148,10 +148,10 @@ describe("AppShell", () => {
     expect(within(navigation).getByRole("link", { name: "کاربران سایت" })).toBeInTheDocument();
   });
 
-  it("AppShell_WeekOfTheLastEntryRelease_MarksOnlySettingsJadid", async () => {
+  it("AppShell_WeekOfTheTrainerCardRelease_MarksOnlyTrainersJadid", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    // The last day of the badge's week: the shop's badges are long gone by then.
-    vi.setSystemTime(new Date(Date.parse(`${lastEntryNewUntil}T08:00:00Z`) - 86_400_000));
+    // The last day of the badge's week: the older badges are long gone by then.
+    vi.setSystemTime(new Date(Date.parse(`${trainerCardNewUntil}T08:00:00Z`) - 86_400_000));
     mockApi(signedInHandlers(owner));
 
     renderApp("/", { session: session() });
@@ -161,13 +161,13 @@ describe("AppShell", () => {
     const marked = within(navigation)
       .getAllByText("جدید")
       .map((badge) => badge.closest("a")?.textContent?.replace("جدید", ""));
-    expect(marked).toEqual(["تنظیمات"]);
+    expect(marked).toEqual(["مربیان"]);
   });
 
-  it("AppShell_AWeekAfterTheLastEntryRelease_MarksNothing", async () => {
+  it("AppShell_AWeekAfterTheTrainerCardRelease_MarksNothing", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    // The first day the newest badge (the settings', 6.5.40) is gone.
-    vi.setSystemTime(new Date(`${lastEntryNewUntil}T08:00:00Z`));
+    // The first day the newest badge (the trainers', 14.1) is gone.
+    vi.setSystemTime(new Date(`${trainerCardNewUntil}T08:00:00Z`));
     mockApi(signedInHandlers(owner));
 
     renderApp("/", { session: session() });
