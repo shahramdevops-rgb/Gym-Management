@@ -26,19 +26,11 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
             return Result.Failure<PagedResponse<PaymentHistoryResponse>>(MemberErrors.NotFound);
         }
 
-        // Filtered by "belongs to one of this member's items" rather than joined to them, because
-        // a payment has three possible parents and a join would have to become a union. The
-        // labels below are correlated subqueries for the same reason; at most one of them fires
-        // per row, since a payment belongs to exactly one thing (BUSINESS_RULES.md §5). A cafe
-        // order needs no label: its lines are on the order, and the kind says "cafe".
-        var payments = db.Payments.AsNoTracking()
-            .Where(payment =>
-                db.Subscriptions.Any(subscription =>
-                    subscription.Id == payment.SubscriptionId && subscription.MemberId == memberId) ||
-                db.ServiceCharges.Any(charge =>
-                    charge.Id == payment.ServiceChargeId && charge.MemberId == memberId) ||
-                db.CafeOrders.Any(order =>
-                    order.Id == payment.CafeOrderId && order.MemberId == memberId));
+        // The labels below are correlated subqueries rather than joins, as MemberPayments' filter
+        // is; at most one of them fires per row, since a payment belongs to exactly one thing
+        // (BUSINESS_RULES.md §5). A cafe order needs no label: its lines are on the order, and the
+        // kind says "cafe".
+        var payments = db.PaymentsOfMember(memberId);
 
         var totalCount = await payments.CountAsync(cancellationToken);
 

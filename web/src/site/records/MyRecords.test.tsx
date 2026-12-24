@@ -164,6 +164,99 @@ describe("MyDebtCard", () => {
   });
 });
 
+describe("MySpendingCard", () => {
+  // The app's "now" is a Dey day, so the month it opens on and the dates it asks for are known.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T10:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const asked = (request: Request) => {
+    const query = new URL(request.url).searchParams;
+    return [query.get("From"), query.get("To")];
+  };
+
+  it("MySpending_ThisMonth_ShowsTheTotalThenWhatItWasFor", async () => {
+    const ranges: (string | null)[][] = [];
+    renderHome({
+      "GET /api/site/me/spending": (request) => {
+        ranges.push(asked(request));
+        return json(200, {
+          total: 1_230_000,
+          parts: [
+            { source: "Membership", amount: 1_080_000 },
+            { source: "Cardio", amount: 50_000 },
+            { source: "Cafe", amount: 100_000 },
+          ],
+        });
+      },
+    });
+
+    const card = await cardOf("هزینه‌های من");
+    const rows = within(await card.findByRole("list", { name: "هزینه‌های من" }));
+    expect(card.getByText("دی ۱۴۰۵")).toBeInTheDocument();
+    expect(card.getByText("جمع پرداختی").parentElement).toHaveTextContent("۱٬۲۳۰٬۰۰۰ تومان");
+    expect(rows.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "اشتراک۱٬۰۸۰٬۰۰۰ تومان",
+      "هوازی۵۰٬۰۰۰ تومان",
+      "بوفه۱۰۰٬۰۰۰ تومان",
+    ]);
+    expect(card.getByText(/شهریه‌ی مربی/)).toBeInTheDocument();
+    expect(card.getByRole("button", { name: "ماه بعد" })).toBeDisabled();
+    expect(ranges).toEqual([["2026-12-22", "2027-01-20"]]);
+  });
+
+  it("MySpending_MonthBefore_AsksForItAndSaysWhenItIsEmpty", async () => {
+    const ranges: (string | null)[][] = [];
+    renderHome({
+      "GET /api/site/me/spending": (request) => {
+        ranges.push(asked(request));
+        return json(200, { total: 0, parts: [] });
+      },
+    });
+
+    const card = await cardOf("هزینه‌های من");
+    expect(await card.findByText("در این ماه هزینه‌ای نداشته‌اید.")).toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "ماه قبل" }));
+
+    expect(await card.findByText("آذر ۱۴۰۵")).toBeInTheDocument();
+    expect(await card.findByText("در این ماه هزینه‌ای نداشته‌اید.")).toBeInTheDocument();
+    expect(card.queryByText("جمع پرداختی")).not.toBeInTheDocument();
+    expect(ranges.at(-1)).toEqual(["2026-11-22", "2026-12-21"]);
+  });
+
+  it("MySpending_MoreGivenBackThanPaid_SaysSoInWords", async () => {
+    renderHome({
+      "GET /api/site/me/spending": () =>
+        json(200, {
+          total: -400_000,
+          parts: [
+            { source: "Membership", amount: -500_000 },
+            { source: "Miscellaneous", amount: 100_000 },
+          ],
+        }),
+    });
+
+    const card = await cardOf("هزینه‌های من");
+    const rows = within(await card.findByRole("list", { name: "هزینه‌های من" }));
+    expect(card.getByText("۴۰۰٬۰۰۰ تومان برگشت")).toBeInTheDocument();
+    expect(rows.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "اشتراک۵۰۰٬۰۰۰ تومان برگشت",
+      "فروشگاه۱۰۰٬۰۰۰ تومان",
+    ]);
+  });
+
+  it("MySpending_CannotBeRead_ShowsTheErrorInItsOwnCard", async () => {
+    renderHome({ "GET /api/site/me/spending": () => json(500, {}) });
+
+    const card = await cardOf("هزینه‌های من");
+    expect(await card.findByRole("alert", undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText("بدهی ندارید.")).toBeInTheDocument();
+  });
+});
+
 describe("MyHistoryCard", () => {
   const visit = {
     id: "0199a000-0000-7000-8000-000000000601",

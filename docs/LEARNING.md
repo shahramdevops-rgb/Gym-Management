@@ -2771,3 +2771,12 @@ The question that started this was whether a gym that is entirely internal — I
 - **"Always the current price" has three places to go stale**: the server (no cache here), the browser's own copy (`fetch` with `cache: "no-store"`), and a tab left open (`visibilitychange` asks again on return). What a price on a page can never be is a promise: the amount of a purchase is computed by the server when it starts.
 - **Open Graph tags are read by other programs, not by the page.** Telegram and WhatsApp fetch the page once, read `og:title`, `og:description` and `og:image`, and keep the card for days. So the picture's address must be absolute, and a wrong tag shows nowhere on the site; `LinkPreviewTests` compares each tag with the title, description and address the page already has.
 - **My notes:**
+
+## 15.5c What the month cost the member (هزینه‌های من)
+
+- **Cash basis or sales basis.** "What did this month cost me" can count what was sold or what was paid. The card counts what was paid, on the day it was paid, because the debt already has its own card; counting sales would show the same plan twice, once owed and once spent.
+- **Add the total up from the parts.** The handler sums each part and then sums the parts. Two queries, one for the total and one for the parts, could disagree when a payment lands between them.
+- **Extract a rule the second time it is needed.** "Whose payment is it" lived inside the history's handler and "what was it for" inside the Owner's report. Both now have one home (`PaymentsOfMember`, `RevenueSources.Of`), since a copy would one day miss a new kind of charge and the member's sum would stop matching their history.
+- **Half-open ranges.** `paid_at >= start AND paid_at < midnight after the last day` has no gap and no overlap between two months. "Until 23:59:59" loses the last second, and a month that ends where the next begins needs no special case.
+- **Test the edge, not the middle.** Four payments, one second either side of each midnight in Tehran, prove the time zone; a payment in the middle of the month passes even with the wrong zone.
+- **My notes:**

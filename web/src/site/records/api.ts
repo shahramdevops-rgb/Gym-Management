@@ -9,6 +9,7 @@ export type MyPlan = components["schemas"]["MyPlanResponse"];
 export type SitePlan = components["schemas"]["SitePlanResponse"];
 export type MyDebt = components["schemas"]["MyDebtResponse"];
 export type MyDebtItem = components["schemas"]["MyDebtItemResponse"];
+export type MySpending = components["schemas"]["MySpendingResponse"];
 export type MyVisit = components["schemas"]["MyVisitResponse"];
 export type MyPayment = components["schemas"]["MyPaymentResponse"];
 export type MyCafeOrder = components["schemas"]["MyCafeOrderResponse"];
@@ -22,8 +23,8 @@ export const historyPageSize = 10;
 /*
  * The member's own records (BUSINESS_RULES.md §15 *The member's own records*, roadmap 15.5),
  * read-only: no path names a member, each answers with the signed-in member's own. The cards
- * that change when the desk does something (the plan, the debt) are read again when the app
- * comes back to the front, as «مربی من» is.
+ * that change when the desk does something (the plan, the debt, the month's spending) are
+ * read again when the app comes back to the front, as «مربی من» is.
  */
 
 export function useMyDetails() {
@@ -60,6 +61,23 @@ export function useMyDebt() {
     refetchOnWindowFocus: true,
     queryFn: async () => {
       const { data, error } = await siteApi.GET("/api/site/me/debt");
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  });
+}
+
+/** What the member paid from one day to another, both included: a Jalali month's first and last. */
+export function useMySpending({ from, to }: { from: string; to: string }) {
+  return useQuery({
+    queryKey: [...myRecordsQueryKey, "spending", from, to],
+    refetchOnWindowFocus: true,
+    queryFn: async () => {
+      const { data, error } = await siteApi.GET("/api/site/me/spending", {
+        params: { query: { From: from, To: to } },
+      });
       if (error !== undefined) {
         throw error;
       }

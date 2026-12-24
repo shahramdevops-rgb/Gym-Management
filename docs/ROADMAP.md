@@ -4826,7 +4826,7 @@ desk's «یادداشت» and the staff's names and reasons on cancelled rows ar
 Asked by the developer on 1405/10/03 (2026-12-24): a member should see in the app what the month has
 cost them in all, the gym, the cafe and the rest together. Today «سوابق من» lists each payment and
 each cafe purchase one by one, ten a page, and nowhere is there a sum.
-- [ ] Asked first; Claude's proposals:
+- [x] Asked first; Claude's proposals, accepted by the developer the same day:
   - The sum is of **what was paid** in the Jalali month, less what was given back, by the day the
     money came in. What is still owed stays in «بدهی من», so nothing is counted twice
   - One total, then its parts: the plans and single visits, هوازی, the cafe, آنالیز, فروشگاه and
@@ -4834,9 +4834,10 @@ each cafe purchase one by one, ten a page, and nowhere is there a sum.
   - This month first, and the earlier months one step at a time, as «حضور من» does
   - The trainer's fee is not in it: the student pays the trainer directly and the gym does not
     record it. The card says so, or the total would look like everything they spent
-- [ ] Read from the payments there already are: no new table, no migration; only the member's own
-- [ ] The card on the member's home, right at phone width; tests for a refund, a month with nothing
-      and a payment at the month's edge in the gym's time zone
+- [x] Read from the payments there already are: no new table, no migration; only the member's own
+      (`GET /api/site/me/spending`; branch `task/15.5c-my-spending`)
+- [x] The card on the member's home, under «بدهی من», right at phone width (walked at 390 and 320);
+      tests for a refund, a month with nothing and a payment at the month's edge in the gym's time zone
 
 #### After Release 1: logos, a name, a colour (no hurry)
 Asked by the developer on 1405/08/08 (2026-10-30), after Release 1, for later ("much later is

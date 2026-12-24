@@ -3089,6 +3089,18 @@ with the trainer in «مربیان», and the members see them in the app.
 - **A member deactivated at the desk sees only the notice** (*Signing up and signing in*), not
   these records.
 
+#### What the month cost (هزینه‌های من, 15.5c)
+*Asked by the developer; the details proposed by Claude and accepted by the developer* (1405/10/03).
+- **The sum of what the member paid the gym in a Jalali month, less what was given back**, each by
+  the day the money moved, in the gym's time zone. A plan paid in Azar and cancelled in Dey is a
+  cost of Azar and a refund of Dey, so a month can come out below zero: it reads «… برگشت».
+- **What is still owed is not in it**: it stays in «بدهی من» and is counted here the day it is paid.
+- **One total, then its parts** by what they were for: اشتراک، تک‌جلسه‌ای، هوازی، فروشگاه، آنالیز،
+  متفرقه، بوفه. A part that comes to nothing is not shown.
+- **This month first, then back month by month**, as «حضور من» does.
+- **The trainer's fee is not in it**, and the card says so: the member pays the trainer directly and
+  the gym does not record it (*A member and their trainer*).
+
 ### Timetable and attendance
 - **Every visit is a check-in at the desk and uses a session of the member's plan** (§7, unchanged).
   The site never checks anyone in and never uses a session. *Decided by the developer.*
