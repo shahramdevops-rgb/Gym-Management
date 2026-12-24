@@ -6105,6 +6105,12 @@ Brought forward from the end (the developer, 1405/08/20), so the eNamad is appli
 
 ### 16.10 The shop opens (باز شدن فروشگاه)
 - [ ] The eNamad arrived; the real merchant account (16.6's last line) plugged in
+- [ ] **The shop comes back to the site**, hidden since 17.1 (1405/10/03): `git revert` of the commit
+      `feat(site): hide the shop until there is one (17.1)` brings back the section, the links,
+      `/shop/`, its API path, its tests and the goods' part of the terms, returns, about and privacy
+      pages. Expect conflicts where later work touched the same lines (the Caddyfile, those four
+      pages): keep both the plans and the shop. This file is not in that commit, so the ticks stay.
+      Supplements are settled first (§17 *What the eNamad sees*)
 - [ ] **The shop opens**: a test purchase on the server, then buying is opened and the public page
       links the shop
 
@@ -6131,8 +6137,9 @@ How it is built:
 - [x] The developer confirmed them; ADR 0012 accepted (1405/10/03)
 
 ### 17.1 The prices on the main domain (قیمت‌ها روی سایت)
-- [ ] The shop hidden from the main domain, section, links and pages, easy to bring back (the
-      developer, 1405/10/03, §17 *What the eNamad sees*)
+- [x] The shop hidden from the main domain, section, links and pages, easy to bring back (the
+      developer, 1405/10/03, §17 *What the eNamad sees*): a commit of its own, `feat(site): hide the
+      shop until there is one (17.1)`. The shop admin's panel is as it was
 - [x] A read-only, anonymous, rate-limited price endpoint (`GET /api/site/prices`, the session price
       alone), and its one path on the public host (Caddyfile, `PublicHostShopTests`)
 - [x] «قیمت‌ها» on the public page and `/plans/`: the price of a session, §3's table (a test holds
@@ -6143,11 +6150,22 @@ How it is built:
       with 17.5, when there is a buying page to lead to
 - [x] The terms, returns and about pages get the plans' part; `/plans/` in every menu and foot and in
       `sitemap.xml`; «بازگشت کالا» renamed «لغو و برگشت پول»
-- [ ] The Owner approves the texts, and says within how many days a cancelled plan's money goes back
-      (the returns page gives no number for a plan yet)
+- [x] A price changed in the panel is the page's at once: never the browser's copy, and asked again
+      when the reader comes back to an open page (the developer, 1405/10/03)
+- [x] The Owner approves the texts (1405/10/03, on a local preview)
+
+What is left of 17.1, for a session of its own (the developer, 1405/10/03). The code is finished,
+reviewed and tested (4322 backend, 1634 frontend, 26 end-to-end); nothing is merged, pushed or
+released:
+- [ ] The Owner says within how many days a cancelled plan's money goes back (the returns page gives
+      no number yet; Claude proposed 7 working days)
+- [ ] `docs/17-online-plans` and `task/17.1-prices-page` merged into `main`, which has gone on since
+      with the second trainer's card (14.1, unreleased): both touch `public-site/index.html`, so the
+      page is looked at again after the merge, at phone and computer width
 - [ ] The way the eNamad proves the domain (a file or a meta tag), if the application asks for it
       in time; otherwise a small release of its own
-- [ ] **Released on its own**, then the gym's manager applies for the eNamad
+- [ ] **Released on its own** (late at night, `./backup.sh run` first, the unreleased 14.1 named and
+      asked about, `npm run screenshots`), then the gym's manager applies for the eNamad
 
 ### 17.2 The payment core (هستهٔ درگاه)
 - [ ] Asked first: a verified payment whose plan can no longer be sold (§17)
