@@ -67,8 +67,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   while it is reviewed
 - **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
   eNamad applied for beside it; 17.0 (ADR 0012, §17) and 17.1 (the prices on the site) merged on
-  1405/10/03 and waiting for their release with 14.1; 17.2, the payment core, built 1405/10/03 on
-  `task/17.2-payment-core`, not merged; then 17.3, buying in the app
+  1405/10/03 and released that evening with 14.1 (`20261224-1947-ca917168`); 17.2, the payment core,
+  built the same day on `task/17.2-payment-core`, not merged; then 17.3, buying in the app
 
 ---
 
@@ -2219,8 +2219,8 @@ Release needs no migration.
 
 ### 6.5.42 A payment that waited for a void (پرداخت هم‌زمان با ابطال)
 Found by the review of the wallet's 18.3 (1405/10/03, 2026-12-24), older than it; the developer asked
-for it to be fixed on `main` too («کاری نباید بذاریم که بمونه»). On `fix/pay-voided-charge` from `main`,
-not released. No migration, nothing on a screen.
+for it to be fixed on `main` too («کاری نباید بذاریم که بمونه»). On `fix/pay-voided-charge` from `main`;
+released 1405/10/03 as `20261224-1947-ca917168` (17.1). No migration, nothing on a screen.
 - [x] `RegisterServiceChargePaymentHandler` read the هوازی or desk sale, waited for the member's (or
       the guest's visit's) lock, and trusted what it had read: a void that finished meanwhile was not
       seen, so the money stayed on a voided charge, and a corrected amount was still compared with the
@@ -4349,7 +4349,7 @@ its placeholder photo and «به‌زودی».
 - [x] The first trainer, علی شریفی پور: photo, specialty, 12 years, certificates, hours (2026-11-05,
       released); «انتخاب این مربی» opens the app's trainers since 15.4d
 - [x] The second, کیاوش رادور زنگنه, 1405/10/03 (2026-12-24), branch `task/14.1-trainer-cards`,
-      merged, **not released**: photo, «مربی کلیستنیکس», «کمک‌مربی بادی‌کراس», 8 years (5 since later that day, corrected by the developer). Same day
+      merged, released the same evening (17.1): photo, «مربی کلیستنیکس», «کمک‌مربی بادی‌کراس», 8 years (5 since later that day, corrected by the developer). Same day
       علی شریفی پور's card says «مربی بادی‌کراس» and what it is, and his hours are corrected
       - Both trainers' hours and «شاگرد فعال» (the active ones of «شاگردان من») were read from the
         server that day, read-only, and typed in: the page does not follow the app. Read them again
@@ -4359,8 +4359,8 @@ its placeholder photo and «به‌زودی».
       trainers' list shows each trainer's photo too, and pressing one opens that trainer's own page
       with everything about them (specialty, experience, certificates); the details then live with
       the trainer (the Owner enters them in «مربیان»), not only on the public page
-      - Built 1405/10/03 (2026-12-24), branch `task/14.1b-trainer-profiles`, **not released**
-        (BUSINESS_RULES.md §15 *A trainer's card*). The form in «مربیان» takes a photo, title,
+      - Built 1405/10/03 (2026-12-24), branch `task/14.1b-trainer-profiles`, released the same evening
+        (17.1) (BUSINESS_RULES.md §15 *A trainer's card*). The form in «مربیان» takes a photo, title,
         specialty, years and certificates; the photo shows on the panel's own boxes too (asked that
         day). In the app: the photo and title in «انتخاب مربی» and «مربی من», and `/trainers/{id}`
         with everything. The hours come from the weekly pattern and «شاگرد فعال» from «شاگردان من»
@@ -4850,6 +4850,7 @@ each cafe purchase one by one, ten a page, and nowhere is there a sum.
       (`GET /api/site/me/spending`; branch `task/15.5c-my-spending`)
 - [x] The card on the member's home, under «بدهی من», right at phone width (walked at 390 and 320);
       tests for a refund, a month with nothing and a payment at the month's edge in the gym's time zone
+- [x] Released 1405/10/03 as `20261224-1947-ca917168` (17.1)
 
 #### After Release 1: logos, a name, a colour (no hurry)
 Asked by the developer on 1405/08/08 (2026-10-30), after Release 1, for later ("much later is
@@ -6236,14 +6237,27 @@ in the next session, not pushed, not released:
         LEARNING.md kept, `schema.d.ts` generated again from the merged API. The page looked at again
         at 390 and 1440 px: prices first (۰۱), trainers ۰۵, nothing wider than the screen.
         On the merged code: 4353 backend, 1648 frontend and the end-to-end suite, all green
-- [ ] The way the eNamad proves the domain (a file or a meta tag), if the application asks for it
-      in time; otherwise a small release of its own
-- [ ] **Released with 14.1**, the trainers' cards and profiles (the developer, 1405/10/03), late at
-      night, `./backup.sh run` first; then the gym's manager applies for the eNamad. **The wallet
-      (Phase 18) is not in it**, nor in any release until the developer says so: all of its work
-      stays on `task/18-wallet`
-      - That day: the trainers' hours and «شاگرد فعال» read again from the server (14.1), and
-        `trainerCardNewUntil` set to a week later
+- [x] The way the eNamad proves the domain: an empty file, `web/public-site/44048360.txt`, at the root
+      of the site. The developer made it by hand on the server on 1405/10/03, after the release, so it
+      is kept here for the next one. It stays until the gateway is there (the developer, 17.5)
+- [x] **Released 1405/10/03 (2026-12-24), 19:49, as `20261224-1947-ca917168`** (previous
+      `20261218-0012-3d4df8e`), in the evening at the developer's choice, so the eNamad could be
+      applied for: 17.1, 14.1 (cards, profiles, the trainers on the home), 15.5c and 6.5.42. **The
+      wallet (Phase 18) is not in it**, nor in any release until the developer says so: all of its
+      work stays on `task/18-wallet`. 17.2 is not in it either: it goes with the buying page
+      - The trainers' hours and «شاگرد فعال» read again from the server that evening (14.1): the same
+        as on the page
+      - Before: backend 4374 on `12789cb5`; on `ca917168` (the «جدید» date of «مربیان», shown until
+        2027-01-01) Vitest 1659 and the format green; `npm run e2e` 26 green, 2 skipped (the hidden
+        shop's showcase)
+      - Migration `AddTrainerCards`, empty columns only: a rollback is harmless
+      - Server: `./backup.sh run` → `gym-20261224-194522.dump` (7,460,435 bytes), copied to
+        `D:\gymbackups`, sha256 the same; every service healthy, no error in the API's log
+      - Seen on the live site: `/plans/` with the panel's price, `/shop/` sent to the page, no word of
+        the shop's goods left, nothing else of the API reachable from the main domain
+- [x] The gym's manager applies for the eNamad: registered 1405/10/03 with the gym's licence («تأسیس و
+      فعالیت باشگاه ورزشی», valid until 1406/06/17)
+- [ ] The eNamad's answer, waited for since 1405/10/03
 
 ### 17.2 The payment core (هستهٔ درگاه)
 Built 1405/10/03 on `task/17.2-payment-core`. Buying is closed by its setting, and no page leads to
@@ -6306,6 +6320,8 @@ it yet.
       for `pasargadgymplus.ir`, in the manager's name
 - [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
       and its refund, then buying is opened
+- [ ] Once the gateway is there, the eNamad's proof file `web/public-site/44048360.txt` may go (the
+      developer, 1405/10/03)
 
 Later, not in this phase: paying a debt online; the shop's own payment (16.6).
 
