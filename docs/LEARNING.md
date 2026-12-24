@@ -2757,6 +2757,7 @@ The question that started this was whether a gym that is entirely internal — I
 - **An `<img>` sends no token.** The API's sign-in is a header, which only `fetch` can add. So the photo is open to whoever knows its unguessable id, and the site's address answers only for a trainer now. Personal photos (15.10) will need more than this.
 - **Concurrency tokens move with every write.** Saving a photo changes the row's `xmin`, so the open form's version would be refused as "changed by someone else". The photo's answer carries the new version, and the form keeps the trainer *as last saved*.
 - **Do not repeat a question whose answer cannot change.** React Query retries a failed read once. For a 404 that only delays «پیدا نشد» by a second, so the card's query has `retry: false`.
+- **A mutation's state can be read outside the component that runs it.** The photo field uploads, but the buttons that must wait are its parent's. A `mutationKey` names the upload and `useIsMutating` counts those under way anywhere, so the form knows without a callback passed up for "started" and "finished".
 - **Normalise for searching, not for showing.** `normalizePersianText` turns a half-space into a space so names can be found. Used on the title it turned «کمک‌مربی» into «کمک مربی», seen only by walking the screen.
 - **My notes:**
 
