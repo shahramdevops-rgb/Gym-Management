@@ -22,14 +22,14 @@ COPY --from=build /src/web/dist /srv
 # Caddy serves on the public host under /shop/.
 COPY --from=build /src/web/dist-site /srv-site
 # The gym's public page. Static files only, never built, so it keeps serving while the
-# application is down (deploy/Caddyfile, {$PUBLIC_DOMAIN}); only its «فروشگاه» section asks the API
-# for the shop's newest products, and shows its own shelves when there is no answer.
+# application is down (deploy/Caddyfile, {$PUBLIC_DOMAIN}); only its «قیمت‌ها» and «فروشگاه»
+# sections ask the API, and both read whole when there is no answer.
 COPY web/public-site /srv-public
 # Each file the page names gets its content's fingerprint in its address
 # (./img/slide-1.webp → ./img/slide-1.webp?v=b45d33dca8). A changed file has a new address, so a
 # browser fetches it even when it holds an old copy; an unchanged one keeps its address and its
 # cached copy. The source page names the plain files, so it still opens straight from the folder.
-# The pages of their own (roadmap 16.9: about/, contact/, terms/, returns/, privacy/) name the
+# The pages of their own (roadmap 16.9 and 17.1: about/, contact/, plans/, terms/, returns/, privacy/) name the
 # same files one folder up.
 RUN cd /srv-public \
     && for f in site.css site.js img/*; do \

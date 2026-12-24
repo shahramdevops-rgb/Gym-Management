@@ -2746,3 +2746,10 @@ The question that started this was whether a gym that is entirely internal — I
 - **An interim rule with a name and a way out.** Making a pick hold its places is the real fix (15.6g), but it is a bigger change. Until then, `BookingRules.WithDatesLeft` drops a picked day that never comes again before the period's end. It is one small pure function with its own tests, and the comment says it goes when 15.6g lands.
 - **A rollback is only as safe as the oldest reader.** A notification's kind is stored as text and read back into an enum. An older version that meets a new kind such as `TopStudent` cannot read that row. "Additive migration" is therefore not the whole story: rolling back is safe only while the new switches have written nothing.
 - **My notes:**
+
+## 17.1 The prices on the public site
+
+- **A public response is its own type, even when it looks like a subset.** `GET /api/site/prices` returns `SitePricesResponse` with one number instead of reusing the panel's `PricesResponse`. The trade-off is one more small record; what it buys is that a field added for the panel never reaches strangers by itself.
+- **Static text that repeats a rule needs a test that ties the two.** The sessions and days are written in HTML by hand, the rule lives in `Subscription.DurationTable`; `SitePricesPageTests` reads the pages and fails when they differ. The price is not repeated at all: it is read from the API, since it changes without a release.
+- **Progressive enhancement**: the page is complete HTML, and the script only adds what it can fetch. The lines that show money start `hidden`, so an API that is down leaves a page with fewer facts, not a broken one.
+- **An allow-list is written path by path.** Caddy opens `/api/site/prices` as one address, not `/api/site/prices*`; the test compares the whole list of proxied paths, so opening another one is always a visible decision.

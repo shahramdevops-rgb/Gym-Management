@@ -160,7 +160,8 @@
 # never takes the gym's website down with it.
 # Since roadmap 16.4 the shop's showcase lives here too, under /shop/ (BUSINESS_RULES.md §16 "The
 # showcase"): this is the domain the eNamad and the payment gateway are registered for. It reads
-# one path of the API, /api/site/shop, and nothing else of the API is reachable from this host.
+# the shop's path of the API, /api/site/shop, and since 17.1 the price of a session for the page's
+# «قیمت‌ها», /api/site/prices; nothing else of the API is reachable from this host.
 # Unset (local smoke tests) it falls back to a single-label name, which keeps Caddy on its
 # internal CA instead of asking Let's Encrypt for an unobtainable certificate.
 {$PUBLIC_DOMAIN:no-public-site} {
@@ -196,12 +197,20 @@
 	# The shop's pages are under /shop/, where its router's base is.
 	redir /shop /shop/ 302
 
-	# The shop's showcase and its photos: the one path of the API this host reaches. Anonymous and
-	# read-only, with its own rate limit (SiteShopEndpoints). The API answers to the panel's and
+	# The shop's showcase and its photos, one of the two paths of the API this host reaches.
+	# Anonymous and read-only, with its own rate limit (SiteShopEndpoints). The API answers to the panel's and
 	# the app's hosts only (AllowedHosts, docker-compose.prod.yml), so the request goes on under
 	# the app's name, where every /api/site path already lives; the visitor's address still
 	# reaches the API for the rate limit (X-Forwarded-For, which Caddy sets itself).
 	handle /api/site/shop/* {
+		reverse_proxy api:8080 {
+			header_up Host {$SITE_DOMAIN:no-site-app}
+		}
+	}
+
+	# The price of a session (roadmap 17.1, BUSINESS_RULES.md §17): one address, not a folder, so
+	# nothing beside it becomes reachable with it.
+	handle /api/site/prices {
 		reverse_proxy api:8080 {
 			header_up Host {$SITE_DOMAIN:no-site-app}
 		}

@@ -161,6 +161,7 @@ using Gym.Application.Payments.ListMemberPayments;
 using Gym.Application.Payments.RegisterPayment;
 using Gym.Application.Payments.SettleMemberDebt;
 using Gym.Application.Pricing.GetPrices;
+using Gym.Application.Pricing.GetSitePrices;
 using Gym.Application.Pricing.UpdatePrices;
 using Gym.Application.ServiceCharges.ChangeServiceChargeAmount;
 using Gym.Application.ServiceCharges.RecordShopSale;
@@ -404,6 +405,7 @@ public static class DependencyInjection
         services.AddScoped<RegisterSiteUserHandler>();
 
         services.AddScoped<GetPricesHandler>();
+        services.AddScoped<GetSitePricesHandler>();
         services.AddScoped<UpdatePricesHandler>();
 
         services.AddScoped<GetLastEntryHandler>();

@@ -6,7 +6,7 @@ namespace Gym.Api.IntegrationTests.Deployment;
 
 /// <summary>
 /// The shop's showcase on the gym's public address (roadmap 16.4): the public host hands the API
-/// exactly one path, the shop's own, and serves the shop's page under <c>/shop/</c>.
+/// the shop's own path and the price of a session (17.1), nothing else, and serves the shop's page under <c>/shop/</c>.
 /// </summary>
 /// <remarks>
 /// Only production reads deploy/Caddyfile, so a slip shows nowhere before the server: a wider
@@ -23,14 +23,14 @@ public sealed partial class PublicHostShopTests
     private const string SiteMapPath = "web/public-site/sitemap.xml";
 
     [Fact]
-    public void PublicHost_OfTheApi_ProxiesTheShopsShowcaseOnly()
+    public void PublicHost_OfTheApi_ProxiesTheShowcaseAndThePriceOnly()
     {
         var block = SiteBlock(PublicBlockOpening);
 
         var proxied = ProxiedPath().Matches(block).Select(match => match.Groups["path"].Value).ToList();
 
-        proxied.ShouldBe(["/api/site/shop/*"]);
-        ReverseProxy().Count(block).ShouldBe(1, "one proxy rule on the public host: the shop's showcase.");
+        proxied.ShouldBe(["/api/site/shop/*", "/api/site/prices"]);
+        ReverseProxy().Count(block).ShouldBe(proxied.Count, "every proxy rule on the public host names its path.");
     }
 
     [Fact]
@@ -46,11 +46,13 @@ public sealed partial class PublicHostShopTests
     }
 
     [Fact]
-    public void PublicHost_TheShopsRequests_GoOnUnderTheAppsHostName()
+    public void PublicHost_ItsApiRequests_GoOnUnderTheAppsHostName()
     {
         // The API answers to the panel's and the app's hosts only (AllowedHosts): under the public
-        // host's own name every request of the showcase would be refused with 400.
-        SiteBlock(PublicBlockOpening).ShouldContain("header_up Host {$SITE_DOMAIN:no-site-app}");
+        // host's own name every one of these requests would be refused with 400.
+        var block = SiteBlock(PublicBlockOpening);
+        Regex.Count(block, Regex.Escape("header_up Host {$SITE_DOMAIN:no-site-app}"))
+            .ShouldBe(ReverseProxy().Count(block));
         RepositoryFiles.ReadAllText("docker-compose.prod.yml")
             .ShouldContain("AllowedHosts: ${DOMAIN:?set DOMAIN in .env};${SITE_DOMAIN:?set SITE_DOMAIN in .env}\n");
     }

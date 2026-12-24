@@ -21,6 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
   manifesto();
   features();
   slots();
+  prices();
   shop();
   tour();
   coaches();
@@ -535,13 +536,41 @@ function slots() {
   numbers.forEach((number) => observer.observe(number));
 }
 
+// ---------- The prices ----------
+// The price of a session comes from the panel's settings through the API (roadmap 17.1), so a
+// change there is on the page at its next opening. Every [data-price-of] holds a number of
+// sessions and gets what they cost; the lines that show money stay hidden until then, and for good
+// when there is no answer or no price is set.
+
+const toman = (amount) => `${Number(amount).toLocaleString("fa-IR")} تومان`;
+
+function prices() {
+  const part = document.querySelector("[data-prices]");
+  if (!part || !window.fetch) return;
+
+  const missing = () => {
+    const line = part.querySelector("[data-price-missing]");
+    if (line) line.hidden = false;
+  };
+
+  fetch("/api/site/prices", { headers: { Accept: "application/json" } })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((answer) => {
+      const session = Number(answer?.sessionPrice);
+      if (!(session > 0)) return missing();
+      for (const place of part.querySelectorAll("[data-price-of]")) {
+        place.textContent = toman(session * Number(place.dataset.priceOf));
+      }
+      for (const line of part.querySelectorAll("[data-price-line]")) line.hidden = false;
+    })
+    .catch(missing);
+}
+
 // ---------- The shop's newest products ----------
-// The one thing on this page that comes from the API (roadmap 16.4): the online shop's newest six
+// From the API too (roadmap 16.4): the online shop's newest six
 // products take the place of the six shelves, each a link to its page under /shop/. The page does
 // not wait for them and does not need them: with the API down, or the shop empty, the shelves stay.
 // Names are written as text, never as HTML: they are typed by the shop admin.
-
-const toman = (amount) => `${Number(amount).toLocaleString("fa-IR")} تومان`;
 
 function shop() {
   const section = document.querySelector("[data-shop]");

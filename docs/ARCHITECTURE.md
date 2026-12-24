@@ -240,6 +240,9 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   as «My Gym» (`site/public/manifest.webmanifest`) and has a hand-written service worker: `site/sw.js` is a
   template that `vite.site.config.ts` fills with the build's hashed file names (the list is the version), registered
   in builds only (`src/site/serviceWorker.ts`); it never handles `/api`. The panel still has none (13.4).
+- **The prices on the public page come from the API, the days do not (roadmap 17.1, ADR 0012).** `site.js` fills every
+  `[data-price-of]` from `GET /api/site/prices` (`SitePricesEndpoints`), the second and last API path the public host
+  proxies. The sessions and days are static HTML; `SitePricesPageTests` holds them to `Subscription.DurationTable`.
 - **The shop's showcase is a second page of the site build (roadmap 16.4, ADR 0011).** `site/shop/index.html` +
   `src/site/shop/` are a second input of `vite.site.config.ts` (a multi-page build: `dist-site/index.html` and
   `dist-site/shop/index.html` share `dist-site/assets/`). It is served on the gym's **public** host under `/shop/`,

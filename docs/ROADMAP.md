@@ -6133,13 +6133,18 @@ How it is built:
 ### 17.1 The prices on the main domain (قیمت‌ها روی سایت)
 - [ ] The shop hidden from the main domain, section, links and pages, easy to bring back (the
       developer, 1405/10/03, §17 *What the eNamad sees*)
-- [ ] A read-only, anonymous, rate-limited price endpoint, and its one path on the public host
-      (Caddyfile, `PublicHostShopTests`)
-- [ ] «قیمت‌ها» on the public page and `/plans/`: the price of a session, §3's table, examples,
-      how buying works; right at phone width; without numbers when the API does not answer
-- [ ] «خرید پلن» says buying online opens soon, until 17.5
-- [ ] The terms and returns pages get the plans' part, approved by the Owner; `/plans/` in every
-      foot and in `sitemap.xml`
+- [x] A read-only, anonymous, rate-limited price endpoint (`GET /api/site/prices`, the session price
+      alone), and its one path on the public host (Caddyfile, `PublicHostShopTests`)
+- [x] «قیمت‌ها» on the public page and `/plans/`: the price of a session, §3's table (a test holds
+      the two pages to `Subscription.DurationTable`), examples, how buying works; right at phone
+      width; without numbers when the API does not answer. Built 1405/10/03 on
+      `task/17.1-prices-page`
+- [x] The page says buying online opens soon and is at the desk until then; «خرید پلن» itself comes
+      with 17.5, when there is a buying page to lead to
+- [x] The terms, returns and about pages get the plans' part; `/plans/` in every menu and foot and in
+      `sitemap.xml`; «بازگشت کالا» renamed «لغو و برگشت پول»
+- [ ] The Owner approves the texts, and says within how many days a cancelled plan's money goes back
+      (the returns page gives no number for a plan yet)
 - [ ] The way the eNamad proves the domain (a file or a meta tag), if the application asks for it
       in time; otherwise a small release of its own
 - [ ] **Released on its own**, then the gym's manager applies for the eNamad

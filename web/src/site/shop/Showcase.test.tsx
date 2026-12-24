@@ -173,14 +173,15 @@ describe("the shop's showcase", () => {
     );
     expect(pages.map((link) => link.textContent)).toEqual([
       "فروشگاه",
+      "قیمت‌ها",
       "دربارهٔ ما",
       "تماس با ما",
       "قوانین",
-      "بازگشت کالا",
+      "لغو و برگشت پول",
       "حریم خصوصی",
     ]);
-    expect(pages[2]).toHaveAttribute("href", "/public-site/contact/");
-    expect(pages[4]).toHaveAttribute("href", "/public-site/returns/");
+    expect(pages[3]).toHaveAttribute("href", "/public-site/contact/");
+    expect(pages[5]).toHaveAttribute("href", "/public-site/returns/");
     expect(foot.getByText(/کدپستی ۶۷۱۵۷۶۵۸۶۱/)).toBeInTheDocument();
     expect(foot.getByRole("link", { name: "۰۸۳ ۳۴۲۴ ۵۰۳۱" })).toHaveAttribute(
       "href",

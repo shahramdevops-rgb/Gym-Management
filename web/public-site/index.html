@@ -18,8 +18,9 @@
 
     <!--
       The gym's public face (roadmap 13.3). Static files only: this page, site.css, site.js, the
-      font and the photos. Nothing here calls the API, so the page keeps serving while the
-      application, the database or a release is down. Caddy serves the folder from /srv-public.
+      font and the photos. Only the prices and the shop's products ask the API, and the page reads
+      whole without their answer, so it keeps serving while the application, the database or a
+      release is down. Caddy serves the folder from /srv-public.
 
       Design direction "Stone and steel": dark stone, bronze light and bronze smoke. The hero is a
       slider of athletes between two layers of smoke; the background lights up where the pointer
@@ -137,6 +138,7 @@
 
         <!-- A row on a computer; on a phone a drawer from the side that the three-line button opens -->
         <nav class="topnav" id="topnav" aria-label="بخش‌های سایت">
+          <a href="#prices">قیمت‌ها</a>
           <a href="#shop">فروشگاه</a>
           <a href="#facilities">امکانات</a>
           <a href="#coaches">مربیان</a>
@@ -253,6 +255,63 @@
       </div>
 
       <!--
+        The prices (roadmap 17.1, BUSINESS_RULES.md §17). The sessions and days are §3's table, and
+        SitePricesPageTests fails if they ever differ from the code's. The price itself is never
+        written here: site.js asks the API for the one on the panel's settings screen
+        (/api/site/prices) and fills every [data-price-of], which holds a number of sessions. Until
+        it answers, and whenever it does not, the money lines stay hidden and the rest reads whole.
+      -->
+      <section class="prices" id="prices" aria-labelledby="prices-title" data-prices>
+        <div class="section-head wrap" data-reveal>
+          <p class="eyebrow"><span class="eyebrow__num">۰۱</span> قیمت‌ها</p>
+          <h2 id="prices-title">هر چند جلسه که بخواهی.</h2>
+          <p class="prices__lead">
+            تعداد جلسه را خودت انتخاب می‌کنی، از ۵ تا ۳۰. قیمت هر جلسه در همهٔ پلن‌ها یکی است.
+          </p>
+        </div>
+
+        <div class="wrap">
+          <p class="rate" data-price-line hidden>
+            <span>قیمت هر جلسه</span>
+            <strong data-price-of="1"></strong>
+          </p>
+
+          <ul class="tiers" data-reveal>
+            <li class="tier">
+              <h3 class="tier__sessions">۵ تا ۱۰ جلسه</h3>
+              <p class="tier__days">۳۰ روز مهلت</p>
+              <p class="tier__price" data-price-line hidden>
+                <span>۱۰ جلسه</span> <strong data-price-of="10"></strong>
+              </p>
+            </li>
+            <li class="tier">
+              <h3 class="tier__sessions">۱۱ تا ۲۰ جلسه</h3>
+              <p class="tier__days">۴۵ روز مهلت</p>
+              <p class="tier__price" data-price-line hidden>
+                <span>۱۶ جلسه</span> <strong data-price-of="16"></strong>
+              </p>
+            </li>
+            <li class="tier">
+              <h3 class="tier__sessions">۲۱ تا ۳۰ جلسه</h3>
+              <p class="tier__days">۷۰ روز مهلت</p>
+              <p class="tier__price" data-price-line hidden>
+                <span>۲۴ جلسه</span> <strong data-price-of="24"></strong>
+              </p>
+            </li>
+          </ul>
+
+          <p class="prices__note">
+            خرید آنلاین پلن به‌زودی در اپ باشگاه باز می‌شود؛ تا آن موقع پلن را در پذیرش باشگاه بخر.
+          </p>
+
+          <div class="prices__actions">
+            <a class="btn btn--bronze" href="./plans/">همهٔ قیمت‌ها و شرایط</a>
+            <a class="btn btn--ghost" href="/app">ورود به اپ</a>
+          </div>
+        </div>
+      </section>
+
+      <!--
         The shop (roadmap 16.4, BUSINESS_RULES.md §16 "The showcase"): the online shop's newest
         products, with their prices, each leading to its page under /shop/. Right after the opening
         since 2026-11-18, above «پاسارگاد» (the developer). site.js asks the API for them (/api/site/shop/showcase,
@@ -265,7 +324,7 @@
       -->
       <section class="shop" id="shop" aria-labelledby="shop-title" data-shop>
         <div class="section-head wrap" data-reveal>
-          <p class="eyebrow"><span class="eyebrow__num">۰۱</span> فروشگاه</p>
+          <p class="eyebrow"><span class="eyebrow__num">۰۲</span> فروشگاه</p>
           <h2 id="shop-title">هرچه برای تمرین لازم داری، همین‌جا.</h2>
           <p class="shop__lead">در سالن اصلی، کنار درب ورودی.</p>
         </div>
@@ -342,7 +401,7 @@
       <!-- One line, and the numbers cast on barbell plates that roll in and settle -->
       <section class="intro wrap" aria-labelledby="intro-title">
         <p class="eyebrow" id="intro-title" data-reveal>
-          <span class="eyebrow__num">۰۲</span> پاسارگاد
+          <span class="eyebrow__num">۰۳</span> پاسارگاد
         </p>
 
         <p class="manifesto" data-manifesto>
@@ -428,7 +487,7 @@
       -->
       <section class="plan" id="facilities" aria-labelledby="plan-title" data-plan>
         <div class="section-head wrap" data-reveal>
-          <p class="eyebrow"><span class="eyebrow__num">۰۳</span> امکانات و فضای باشگاه</p>
+          <p class="eyebrow"><span class="eyebrow__num">۰۴</span> امکانات و فضای باشگاه</p>
           <h2 id="plan-title">یک سوله، یک مستطیل.</h2>
         </div>
 
@@ -708,7 +767,7 @@
       <!-- The gallery -->
       <section class="space" aria-labelledby="space-title">
         <div class="section-head wrap" data-reveal>
-          <p class="eyebrow"><span class="eyebrow__num">۰۴</span> گالری</p>
+          <p class="eyebrow"><span class="eyebrow__num">۰۵</span> گالری</p>
           <h2 id="space-title">یه جای خاص و دوست داشتنی</h2>
         </div>
 
@@ -792,7 +851,7 @@
       -->
       <section class="coaches" id="coaches" aria-labelledby="coaches-title" data-coaches>
         <div class="section-head wrap" data-reveal>
-          <p class="eyebrow"><span class="eyebrow__num">۰۵</span> مربیان</p>
+          <p class="eyebrow"><span class="eyebrow__num">۰۶</span> مربیان</p>
           <h2 id="coaches-title">کنار هر وزنه، کسی که مسیر را می‌شناسد.</h2>
         </div>
 
@@ -945,7 +1004,7 @@
            at the start, the map beside them (on a phone the map first) -->
       <section class="contact wrap" id="contact" aria-labelledby="contact-title">
         <div class="section-head" data-reveal>
-          <p class="eyebrow"><span class="eyebrow__num">۰۶</span> ساعت کاری و نشانی</p>
+          <p class="eyebrow"><span class="eyebrow__num">۰۷</span> ساعت کاری و نشانی</p>
           <h2 id="contact-title">منتظر حضور گرمتون هستیم</h2>
         </div>
 
@@ -1102,11 +1161,12 @@
            host (contact/, privacy/ and the shop's pages). -->
       <div class="footer__info wrap">
         <nav class="footer__links" aria-label="صفحه‌های سایت">
+          <a href="./plans/">قیمت‌ها</a>
           <a href="/shop/">فروشگاه</a>
           <a href="./about/">دربارهٔ ما</a>
           <a href="./contact/">تماس با ما</a>
           <a href="./terms/">قوانین</a>
-          <a href="./returns/">بازگشت کالا</a>
+          <a href="./returns/">لغو و برگشت پول</a>
           <a href="./privacy/">حریم خصوصی</a>
         </nav>
         <address class="footer__address">
