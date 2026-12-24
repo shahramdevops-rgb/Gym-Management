@@ -1,0 +1,86 @@
+# 0012. Sell plans online in the members' app, through one payment core shared with the shop
+
+- Status: Accepted
+- Date: 2026-12-24
+
+## Context
+
+On 2026-12-24 (1405/10/03) the developer, who is also the gym's Owner, decided that a member can
+choose and buy their own plan online (roadmap Phase 17, BUSINESS_RULES.md §17). Until now every
+plan is sold at the desk by a signed-in staff user.
+
+What makes this a decision rather than a feature:
+
+- **The money is the gym's own.** ADR 0011 keeps the shop's money out of every sum of the panel. A
+  plan sold online is the same income as a plan sold at the desk, so it has to be in the member's
+  history, the dashboard and the reports, and still be told apart from money the desk took.
+- **No staff user is there.** `Payment.ReceivedByUserId` is required today and always names a staff
+  user; the buyer is a site account, which is not an Identity user (ADR 0010).
+- **Money moves through an outside party.** The gateway can take a payment the system never hears
+  about (the member closes the browser), or report the same one twice.
+- **The gateway belongs to a domain, and the members' app is on another host.** Zarinpal, by
+  Shaparak's rule, wants both the page that starts a payment and the page it returns to on the
+  domain the gateway is registered for, and refuses or suspends otherwise (errors -14 and -18). The
+  eNamad and the gateway are for `pasargadgymplus.ir`; members sign in on
+  `app.pasargadgymplus.ir`.
+- ADR 0011 already chose Zarinpal behind an `IPaymentGateway` for the shop, not built yet (16.6).
+
+## Decision
+
+**Members buy in the app; the payment passes through a page on the main domain; one payment core
+serves plans now and the shop later; the plan and its payment are written only once the server has
+verified the payment.**
+
+- **One place to buy: the members' app.** The main domain shows the prices and explains them, and
+  its button leads into the app, which already knows who the member is. The main domain gets no
+  sign-in for this.
+- **A pay page on the main domain** (`pasargadgymplus.ir/pay/…`) sends the member on to Zarinpal,
+  and Zarinpal returns to the same domain, which sends them back to the app. It must be a real page
+  that navigates by itself or by a press: an HTTP redirect would keep the app's address as the
+  referrer, which is exactly what Zarinpal refuses.
+- **Each attempt is a row of its own** (`online_payments`): who, what is being bought, the amount
+  fixed at the start, its status, Zarinpal's authority and its reference, both unique in the
+  database. The row knows what it pays for, so the shop's orders can use the same table and core.
+- **The browser's return is never believed.** It only tells the server to ask Zarinpal. The
+  subscription and its `Payment` are then written in one transaction with the attempt's new status,
+  so verifying twice records once. Verification is asked for as manual on each request, so that a
+  payment the system could not record goes back to the member instead of being kept.
+- **A background job settles what never came back**, by asking Zarinpal about attempts still open.
+- **A fourth payment method, `Online` («درگاه»)**, which only the payment core writes.
+  `ReceivedByUserId` becomes nullable, with a check constraint that it is empty exactly when a
+  payment is `Online`. Existing rows all have a user and are not touched.
+- **Zarinpal is called with `HttpClient`**, no new package. Its sandbox is used until the real
+  merchant account exists, and buying stays closed on the server by a setting until then.
+
+## Alternatives considered
+
+- **Buying on the main domain.** No hop between hosts, and the gateway's rule is met by itself. Not
+  chosen: the member would sign in a second time on a second host, that host would have to reach the
+  sign-in and the member's records, and whoever installed the app would be sent out of it to buy.
+- **Starting the payment straight from the app's host.** Simplest. Not chosen: Zarinpal names a
+  sub-domain among its remedies but nowhere says plainly that one counts as the registered domain,
+  and the price of being wrong is a suspended gateway.
+- **Writing the plan first, unpaid, and paying it after.** It would reuse the desk's flow as it is.
+  Rejected: every abandoned payment would leave the member a plan they did not buy and a debt they
+  do not owe, on dates that block the next sale.
+- **A system user as the receiver of online payments.** No column changes. Rejected: a staff account
+  nobody signs in to would show up in the staff list and in every "by whom", and would say
+  something untrue.
+- **A separate payment core for each of plans and the shop.** Each could move alone. Rejected: the
+  hard part (verify once, settle the lost ones) would be written and tested twice.
+
+## Consequences
+
+- The main domain reaches more than the shop's path (ADR 0011): read-only prices, and the pay
+  page's start and return. Each is named one by one in the Caddyfile, never as a wider rule, and
+  `PublicHostShopTests` grows with them. Nothing of the staff's becomes reachable there.
+- Endpoints open to the internet change money's state, so they carry no trust: the return endpoint
+  takes only Zarinpal's authority, and answers the same whoever calls it.
+- Every place that lists payment methods (reports, dashboard, history, the site's labels) learns the
+  fourth, and every place that reads the receiver has to expect none.
+- A payment can be verified while its plan can no longer be sold (the member was deactivated in
+  between). That case needs a rule and a place where the Owner sees it (§17, open).
+- Until 17.5 the sandbox proves the code, not the bank: the first real purchase is a test of its
+  own.
+- The fee of each online sale is the gym's, so an online plan brings in slightly less than the same
+  plan at the desk; the panel records the price, not what Zarinpal settles.

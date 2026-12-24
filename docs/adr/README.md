@@ -17,6 +17,7 @@ that supersedes the old one, so the history of *why* stays readable.
 | [0009](0009-demo-data-through-the-real-handlers.md) | Make the demo data through the real handlers on a moving clock | Accepted |
 | [0010](0010-site-accounts-for-members-and-trainers.md) | Let members and trainers sign in on the site, apart from the staff | Accepted |
 | [0011](0011-online-shop-with-a-shop-admin.md) | Run the online shop inside the system, with a shop admin role in the panel | Accepted |
+| [0012](0012-members-buy-plans-online.md) | Sell plans online in the members' app, through one payment core shared with the shop | Accepted |
 
 0005 to 0008 were written on 2026-10-11 (roadmap Phase 12) for decisions made earlier; each gives
 the date the decision was made and the date it was recorded. Their reasons come from

@@ -65,6 +65,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   16.3. The
   eNamad first (1405/08/20): 16.2 to 16.4 and 16.9 make a showcase to apply with, the rest is built
   while it is reviewed
+- **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
+  eNamad applied for beside it; 17.0 (ADR 0012, §17) written, next 17.1, the prices on the site
 
 ---
 
@@ -5774,7 +5776,8 @@ its own. The developer answered three questions and changed the third answer (be
 - [ ] The member's short daily check-in and the trainer's weekly summary; reminders, if any, by SMS
 - [ ] **Release 5**
 
-Later, not in this phase: buying a plan on the site (online payment); push notifications (on
+Later, not in this phase: buying a plan on the site (online payment; **Phase 17** since
+1405/10/03); push notifications (on
 Android they pass through Google's servers, unreliable from Iran); help from an AI model to draft
 programs (trainer-feature discussion, 1405/07/17).
 
@@ -6074,6 +6077,7 @@ Brought forward from the end (the developer, 1405/08/20), so the eNamad is appli
 
 ### 16.6 Online payment (پرداخت آنلاین)
 - [ ] Asked first: when stock is taken, two payments for the last item
+- The core below is built in 17.2 for the plans (ADR 0012); this task puts the shop's orders on it
 - [ ] `IPaymentGateway` in Application, **Zarinpal** (decided 1405/08/19) in Infrastructure against
       its test environment;
       the server verifies every payment; each attempt its own row, the gateway's reference unique;
@@ -6103,6 +6107,78 @@ Brought forward from the end (the developer, 1405/08/20), so the eNamad is appli
 - [ ] The eNamad arrived; the real merchant account (16.6's last line) plugged in
 - [ ] **The shop opens**: a test purchase on the server, then buying is opened and the public page
       links the shop
+
+---
+
+## Phase 17 — Buying a plan online (خرید آنلاین پلن)
+Asked by the developer on 1405/10/03 (2026-12-24): a member chooses their own plan and buys it
+online, from the site and above all from the app. The decision is ADR 0012 (accepted) and the rules
+are BUSINESS_RULES.md §17, where each line says whether it is decided, proposed or open.
+
+How it is built:
+- On its own branch per task from `main`, plan first, one task per session. Every task ends with
+  green tests, a `code-reviewer` pass and a short LEARNING.md entry.
+- The production server holds real data: every migration only adds, and no existing plan or payment
+  changes. Releases late at night with `./backup.sh run` first.
+- **The eNamad runs beside the work** (the developer, 1405/10/03), so what its review looks at comes
+  first: 17.1 is released on its own and the application goes in with it. 17.2 to 17.4 are built
+  against Zarinpal's test environment meanwhile, with buying closed on the server.
+- 15.6g waits behind this phase.
+
+### 17.0 The decision (docs only)
+- [x] ADR 0012, BUSINESS_RULES.md §17 and this phase written, branch `docs/17-online-plans`
+      (1405/10/03)
+- [x] The developer confirmed them; ADR 0012 accepted (1405/10/03)
+
+### 17.1 The prices on the main domain (قیمت‌ها روی سایت)
+- [ ] The shop hidden from the main domain, section, links and pages, easy to bring back (the
+      developer, 1405/10/03, §17 *What the eNamad sees*)
+- [ ] A read-only, anonymous, rate-limited price endpoint, and its one path on the public host
+      (Caddyfile, `PublicHostShopTests`)
+- [ ] «قیمت‌ها» on the public page and `/plans/`: the price of a session, §3's table, examples,
+      how buying works; right at phone width; without numbers when the API does not answer
+- [ ] «خرید پلن» says buying online opens soon, until 17.5
+- [ ] The terms and returns pages get the plans' part, approved by the Owner; `/plans/` in every
+      foot and in `sitemap.xml`
+- [ ] The way the eNamad proves the domain (a file or a meta tag), if the application asks for it
+      in time; otherwise a small release of its own
+- [ ] **Released on its own**, then the gym's manager applies for the eNamad
+
+### 17.2 The payment core (هستهٔ درگاه)
+- [ ] Asked first: a verified payment whose plan can no longer be sold (§17)
+- [ ] `IPaymentGateway` in Application, Zarinpal in Infrastructure with `HttpClient`, sandbox and
+      real chosen by settings; a fake one for tests and e2e, as the SMS sender has
+- [ ] `online_payments`: one row per attempt, authority and reference unique, the amount fixed at
+      the start; `PaymentMethod.Online`, `ReceivedByUserId` nullable with its check constraint
+- [ ] Start, return and verify; the plan and its payment in one transaction; verifying twice, and
+      two returns at once, record once
+- [ ] The job that settles attempts that never came back; how long Zarinpal waits for a verify is
+      not in its guide, so it is asked of its support
+- [ ] The shop's 16.6 uses this core
+
+### 17.3 Buying in the app (خرید در اپ)
+- [ ] The buying page (sessions 5 to 30, days and price as they are picked, «تمدید»), the pay page
+      on the main domain, the result page; the texts for a site user, a plan already waiting, a
+      cancelled or failed payment
+- [ ] Coming back to the buying page after signing in (`returnTo.ts`)
+- [ ] Walked at 390 px, and on a real phone with the installed app and with Samsung Internet: out to
+      the gateway and back into the app
+- [ ] e2e with the fake gateway: buy, cancel, return twice
+
+### 17.4 Online plans in the panel (خرید آنلاین در پنل)
+- [ ] Asked first: when the refund's tracking number is written, and by whom (§17)
+- [ ] «درگاه» in the history, the reports, the dashboard and the daily report; on no list the desk
+      chooses from; «ثبت توسط» «خرید آنلاین»
+- [ ] Cancelling an online plan and recording the money sent back
+- [ ] The «جدید» badge on what is new
+
+### 17.5 Buying opens (باز شدن خرید)
+- [ ] Outside the code: the eNamad arrived and its mark is on the site's foot; the Zarinpal gateway
+      for `pasargadgymplus.ir`, in the manager's name
+- [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
+      and its refund, then buying is opened
+
+Later, not in this phase: paying a debt online; the shop's own payment (16.6).
 
 ---
 
@@ -6186,7 +6262,7 @@ every SMS since 1405/07/16 (see the birthday entry above).
 
 ## Future — Member accounts on the public site (حساب اعضا)
 Phase 14's task 14.6 (1405/07/26). **Decided on 1405/08/03 and moved to Phase 15**; kept here for
-the history of the idea, except buying a plan online, which is still for later.
+the history of the idea; buying a plan online became Phase 17 on 1405/10/03.
 Asked by the developer on 2026-10-15, for later, to be reviewed in detail first. Members sign up
 and sign in on the public site; they never enter the admin panel. This changes a founding rule of
 the project ("no self-registration, no member logins"), so it needs an ADR and the Owner's decision
@@ -6201,6 +6277,7 @@ before any code, and its rules written in docs/BUSINESS_RULES.md.
 - [ ] What a signed-in member sees (subscription, sessions left, trainer?); a sign-in with nothing
       behind it is not worth building
 - [ ] Perhaps selling plans online: payment gateway, refunds, and how it meets the desk's sales
+      (**Phase 17** since 1405/10/03)
 - [ ] Picking a trainer (see 14.1, trainers)
 - [ ] The public site is static and calls no API today; these pages would, so the API gets public
       endpoints with their own authentication, separate from the staff's

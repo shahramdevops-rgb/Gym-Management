@@ -20,7 +20,8 @@ Decided values:
 - Currency = Toman. There is no `Gym:Currency` setting and no currency column anywhere: the gym
   has one currency, amounts are `decimal`/`numeric(18,2)` everywhere, and the frontend appends
   "تومان" when it formats money (`web/src/lib/format.ts`).
-- Payment methods = Cash, Card, BankTransfer (decided with the developer in task 4.4).
+- Payment methods = Cash, Card, BankTransfer (decided with the developer in task 4.4). A fourth,
+  Online, comes with buying a plan online and is never chosen at the desk (§17, not built yet).
 - `Gym:CancelCheckInWindowMinutes` = 30
 - `Gym:PhoneDefaultRegion` = `IR` (Iran: a local `09…` number becomes `+989…`)
 - `Gym:TimeZone` = `Asia/Tehran`. Defines "today" for every business date (decided in task 4.1).
@@ -3895,3 +3896,94 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
   open buying.
 - **The about, terms and returns texts are Claude's drafts from the rules above and the public
   page's facts; approved by the Owner 1405/08/28**, as the privacy page was.
+
+---
+
+## 17. Buying a plan online (خرید آنلاین پلن)
+
+Decided with the developer on 1405/10/03 (2026-12-24), with ADR 0012, roadmap Phase 17. Each line
+says who decided it, as in §15 and §16. Nothing of this is built or on the server yet.
+
+### Where a plan is bought
+- **A member chooses and buys their plan themselves, in the site app**
+  (`app.pasargadgymplus.ir`), the installed app included. *Decided by the developer.*
+- **The main domain shows the prices and explains them; buying is only in the app.** The public page
+  gets a «قیمت‌ها» section, with the price of a session, the sessions and days of §3's table, a few
+  examples and how buying works, and a page of its own at `pasargadgymplus.ir/plans/` says it in
+  full. *Decided by the developer* (the page of its own as long as the eNamad does not object).
+- **«خرید پلن» on the main domain leads to the app's buying page.** Someone not signed in gives
+  their phone and code first and comes back to the buying page by themselves. *Proposed by Claude,
+  accepted by the developer.*
+- **The prices shown are the ones on the settings screen** (§3 *Prices*), read when the page opens,
+  never typed into the page. If they cannot be read, or `SessionPrice` is unset, the section keeps
+  its explanation and its button, without numbers. *Proposed by Claude, accepted by the developer.*
+
+### What is sold, to whom
+All proposed by Claude and accepted by the developer (1405/10/03).
+- **The member picks the number of sessions, 5 to 30**; the days and the price follow §3 exactly as
+  at the desk, at the desk's price. «تمدید» offers the sessions of their latest plan. A single visit
+  is not sold online.
+- **Only a member of the gym buys online.** A site user (§16) reads «برای اولین خرید به پذیرش
+  بیایید» instead. A deactivated member cannot buy, as at the desk (`Members.Inactive`).
+- **The plan starts as one sold at the desk does** (§4): today, or after the plan the member has.
+- **One plan waiting at most**: a member who already has an upcoming plan cannot buy another online.
+  It stops a second purchase by mistake; the desk may still sell one.
+- **A debt does not stop the purchase** and is not touched by it (§5 *Member debt*). Paying a debt
+  online is a later task of its own.
+- **The full price is paid at once**; no part payment online.
+
+### The payment
+- **Zarinpal, in the name of the gym's manager**, as the shop's (§16). *Decided by the developer.*
+- **The gateway's fee is the gym's**: the member pays the desk's price. *Proposed by Claude,
+  accepted by the developer.*
+- **Paying passes through a page on the main domain, both ways**, since the gateway belongs to that
+  domain (ADR 0012). *Proposed by Claude, accepted by the developer.*
+- **The plan exists only once the server has verified the payment with Zarinpal.** A payment
+  cancelled, failed or never finished leaves no plan and no debt. *Proposed by Claude, accepted by
+  the developer.*
+- **The amount is fixed when the payment starts**: a price changed while the member is at the bank
+  does not reach that payment. *Proposed by Claude* (1405/10/03), confirmed with 17.2's plan.
+- *Open (17.2):* what happens when a payment is verified but its plan can no longer be sold, for
+  example the desk deactivated the member or sold them a plan in the meantime. Claude proposes: the
+  plan is queued after the other one where §4 allows it; otherwise the payment is not verified, so
+  the bank returns the money by itself, and the member is told so.
+
+### In the panel
+All proposed by Claude and accepted by the developer (1405/10/03).
+- **A fourth payment method, «درگاه» (`Online`)**, beside those of §5. The desk never chooses it: it
+  is on no list, and the API refuses it on a payment a staff user registers.
+- **It is income like any other**: in the member's history, the dashboard, the financial report and
+  the daily report SMS. (The shop's sales are not, §16.)
+- **«ثبت توسط» reads «خرید آنلاین»**: no staff user sold it or received it.
+- **The receipt SMS** (§10 *The subscription receipt*) goes out for it with the same switch, text and
+  hours.
+
+### Cancelling and giving the money back
+- **The member does not cancel in the app; the desk does**, under §4 *Cancel*: a plan nobody has
+  used, with a reason. *Proposed by Claude, accepted by the developer.*
+- **The refund is an entry with the method «درگاه»**, and the money goes back by a bank transfer to
+  the member's card, recorded with its tracking number; or by Zarinpal's own refund, if the account
+  allows it. *Proposed by Claude, accepted by the developer.*
+- *Open (17.4):* whether the tracking number is asked for in the cancel itself or added once the
+  money has been sent, and who sends it.
+
+### What the eNamad sees
+- **The eNamad is applied for with the plans** as well as the shop, or before it: an application
+  wants at least one real product or service with its price, its description and how it is
+  delivered, and the prices page gives it one without waiting for the shop's goods. *Proposed by
+  Claude* (1405/10/03; the condition as found on Siteama's and Jibit's guides, not on the eNamad's
+  own site, whose rules page could not be read).
+- **The shop is hidden from the site until there is a shop**: its section, its links and its pages
+  on the main domain, in a way that brings it back easily. *Decided by the developer* (1405/10/03):
+  the section showed six stock photos with names and no price, and `/shop/` was empty. The shop
+  admin's panel (§16) is not touched. It replaces, for as long as it is hidden, §16 *The showcase*'s
+  "the section stays on the page".
+- *Open, asked of the developer 1405/10/03 and waiting while the shop is hidden:* **supplements.** An
+  official of the Food and Drug
+  Administration (Mehr and ISNA, 1402/09/22) said sports supplements may be sold only in
+  pharmacies and not in gyms, and online only with that body's licence. Whether it still holds, and
+  whether the gym has such a licence, has to be asked before a supplement is put on the site; an
+  eNamad does not stand in for the licence. This reopens §16 *Products*' "they can be sold".
+- **The terms and returns pages speak only of goods today.** They get the plans' part (how one is
+  bought, when it starts, cancelling before the first visit) in 17.1, and the Owner approves the
+  text. *Proposed by Claude.*
