@@ -6236,8 +6236,9 @@ in the next session, not pushed, not released:
         LEARNING.md kept, `schema.d.ts` generated again from the merged API. The page looked at again
         at 390 and 1440 px: prices first (۰۱), trainers ۰۵, nothing wider than the screen.
         On the merged code: 4353 backend, 1648 frontend and the end-to-end suite, all green
-- [ ] The way the eNamad proves the domain (a file or a meta tag), if the application asks for it
-      in time; otherwise a small release of its own
+- [x] The way the eNamad proves the domain: an empty file, `web/public-site/44048360.txt`, at the root
+      of the site. The developer made it by hand on the server on 1405/10/03, after the release, so it
+      is kept here for the next one. It stays until the gateway is there (the developer, 17.5)
 - [x] **Released 1405/10/03 (2026-12-24), 19:49, as `20261224-1947-ca917168`** (previous
       `20261218-0012-3d4df8e`), in the evening at the developer's choice, so the eNamad could be
       applied for: 17.1, 14.1 (cards, profiles, the trainers on the home), 15.5c and 6.5.42. **The
@@ -6253,7 +6254,9 @@ in the next session, not pushed, not released:
         `D:\gymbackups`, sha256 the same; every service healthy, no error in the API's log
       - Seen on the live site: `/plans/` with the panel's price, `/shop/` sent to the page, no word of
         the shop's goods left, nothing else of the API reachable from the main domain
-- [ ] The gym's manager applies for the eNamad
+- [x] The gym's manager applies for the eNamad: registered 1405/10/03 with the gym's licence («تأسیس و
+      فعالیت باشگاه ورزشی», valid until 1406/06/17)
+- [ ] The eNamad's answer, waited for since 1405/10/03
 
 ### 17.2 The payment core (هستهٔ درگاه)
 - [ ] Asked first: a verified payment whose plan can no longer be sold (§17)
@@ -6288,6 +6291,8 @@ in the next session, not pushed, not released:
       for `pasargadgymplus.ir`, in the manager's name
 - [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
       and its refund, then buying is opened
+- [ ] Once the gateway is there, the eNamad's proof file `web/public-site/44048360.txt` may go (the
+      developer, 1405/10/03)
 
 Later, not in this phase: paying a debt online; the shop's own payment (16.6).
 
