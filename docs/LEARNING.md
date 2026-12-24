@@ -2759,3 +2759,13 @@ The question that started this was whether a gym that is entirely internal — I
 - **Do not repeat a question whose answer cannot change.** React Query retries a failed read once. For a 404 that only delays «پیدا نشد» by a second, so the card's query has `retry: false`.
 - **Normalise for searching, not for showing.** `normalizePersianText` turns a half-space into a space so names can be found. Used on the title it turned «کمک‌مربی» into «کمک مربی», seen only by walking the screen.
 - **My notes:**
+
+## 17.1 The prices on the public site
+
+- **A public response is its own type, even when it looks like a subset.** `GET /api/site/prices` returns `SitePricesResponse` with one number instead of reusing the panel's `PricesResponse`. The trade-off is one more small record; what it buys is that a field added for the panel never reaches strangers by itself.
+- **Static text that repeats a rule needs a test that ties the two.** The sessions and days are written in HTML by hand, the rule lives in `Subscription.DurationTable`; `SitePricesPageTests` reads the pages and fails when they differ. The price is not repeated at all: it is read from the API, since it changes without a release.
+- **Progressive enhancement**: the page is complete HTML, and the script only adds what it can fetch. The lines that show money start `hidden`, so an API that is down leaves a page with fewer facts, not a broken one.
+- **An allow-list is written path by path.** Caddy opens `/api/site/prices` as one address, not `/api/site/prices*`; the test compares the whole list of proxied paths, so opening another one is always a visible decision.
+- **"Always the current price" has three places to go stale**: the server (no cache here), the browser's own copy (`fetch` with `cache: "no-store"`), and a tab left open (`visibilitychange` asks again on return). What a price on a page can never be is a promise: the amount of a purchase is computed by the server when it starts.
+- **Open Graph tags are read by other programs, not by the page.** Telegram and WhatsApp fetch the page once, read `og:title`, `og:description` and `og:image`, and keep the card for days. So the picture's address must be absolute, and a wrong tag shows nowhere on the site; `LinkPreviewTests` compares each tag with the title, description and address the page already has.
+- **My notes:**

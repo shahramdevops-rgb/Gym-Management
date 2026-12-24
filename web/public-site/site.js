@@ -21,6 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
   manifesto();
   features();
   slots();
+  prices();
   shop();
   tour();
   coaches();
@@ -535,13 +536,54 @@ function slots() {
   numbers.forEach((number) => observer.observe(number));
 }
 
+// ---------- The prices ----------
+// The price of a session comes from the panel's settings through the API (roadmap 17.1), so a
+// change there is on the page at once: at every opening and at every return to it. Every
+// [data-price-of] holds a number of sessions and gets what they cost; the lines that show money
+// stay hidden until then, and for good when there is no answer or no price is set.
+
+const toman = (amount) => `${Number(amount).toLocaleString("fa-IR")} تومان`;
+
+function prices() {
+  const part = document.querySelector("[data-prices]");
+  if (!part || !window.fetch) return;
+
+  const missingLine = part.querySelector("[data-price-missing]");
+  let shown = false;
+
+  // A price already on the page stays when a later question gets no answer.
+  const missing = () => {
+    if (missingLine && !shown) missingLine.hidden = false;
+  };
+
+  // Never from the browser's own copy: the panel's price is the page's at once.
+  const ask = () =>
+    fetch("/api/site/prices", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((answer) => {
+        const session = Number(answer?.sessionPrice);
+        if (!(session > 0)) return missing();
+        shown = true;
+        for (const place of part.querySelectorAll("[data-price-of]")) {
+          place.textContent = toman(session * Number(place.dataset.priceOf));
+        }
+        for (const line of part.querySelectorAll("[data-price-line]")) line.hidden = false;
+        if (missingLine) missingLine.hidden = true;
+      })
+      .catch(missing);
+
+  ask();
+  // A page left open in a tab asks again when its reader comes back to it.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") ask();
+  });
+}
+
 // ---------- The shop's newest products ----------
-// The one thing on this page that comes from the API (roadmap 16.4): the online shop's newest six
+// From the API too (roadmap 16.4): the online shop's newest six
 // products take the place of the six shelves, each a link to its page under /shop/. The page does
 // not wait for them and does not need them: with the API down, or the shop empty, the shelves stay.
 // Names are written as text, never as HTML: they are typed by the shop admin.
-
-const toman = (amount) => `${Number(amount).toLocaleString("fa-IR")} تومان`;
 
 function shop() {
   const section = document.querySelector("[data-shop]");

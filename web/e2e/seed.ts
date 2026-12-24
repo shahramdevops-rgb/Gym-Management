@@ -108,7 +108,7 @@ async function setPrices(api: APIRequestContext, token: string) {
   });
   const { version } = (await pricesResponse.json()) as { version: number };
   await send(api, token, "PUT", "/api/pricing", {
-    sessionPrice: 90_000,
+    sessionPrice: seededSessionPrice,
     singleVisitPrice: 150_000,
     version,
   });
@@ -138,6 +138,14 @@ async function ownerToken(api: APIRequestContext) {
     : await changeOwnerPassword(api);
   ownerSession = { token, at: Date.now() };
   return token;
+}
+
+/** The session price {@link setPrices} saves, for a spec that reads it on a screen. */
+export const seededSessionPrice = 90_000;
+
+/** Makes sure the gym has its prices, whichever spec ran before (17.1's page shows one). */
+export async function ensurePrices(api: APIRequestContext) {
+  await setPrices(api, await ownerToken(api));
 }
 
 /**

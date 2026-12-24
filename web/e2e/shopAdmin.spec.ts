@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { request as httpsRequest } from "node:https";
 
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
+import { rawStatus, statusOf } from "./hosts";
 import { ensureOwnerSignedInOnce, ownerPassword } from "./seed";
 import { owner, publicURL, siteURL } from "./stack";
 
@@ -11,8 +11,7 @@ import { owner, publicURL, siteURL } from "./stack";
  * stack: the Owner makes the account on «کارمندان», the shop admin changes the temporary password,
  * lands on the shop, fills its contact ways, cannot open a gym page, and adds a category, a product
  * and a photo (16.3); the Owner then reads the ways and cannot change them. Then the showcase
- * (16.4): the gym's public address shows the shop's products to anyone, on the page's «فروشگاه»
- * section and under /shop/, and reaches nothing else of the API.
+ * (16.4), hidden from the gym's public address since 1405/10/03.
  *
  * `SHOP_SCREENSHOTS` set to a folder also saves each screen there, to look at after a change.
  */
@@ -137,39 +136,6 @@ test("ShopAdmin_MadeByTheOwner_SeesOnlyTheShopAndTheOwnerReadsIt", async ({ page
   await shot(page, "6-owner-reads");
 });
 
-/** The status the page's own host gives a path, asked from inside the page (as siteApp.spec.ts). */
-function statusOf(page: Page, path: string): Promise<number> {
-  return page.evaluate(`fetch("${path}").then((response) => response.status)`) as Promise<number>;
-}
-
-/**
- * The status Caddy and the API give a path sent exactly as written, the way a hand-made request
- * would, past the URL cleaning every browser and Playwright's own request do. Sent to this
- * machine's port 443 with the host's name, since Node may not resolve *.localhost by itself.
- */
-function rawStatus(host: string, path: string): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const request = httpsRequest(
-      {
-        host: "127.0.0.1",
-        port: 443,
-        path,
-        method: "GET",
-        servername: host,
-        headers: { Host: host },
-        // Caddy signs these names with its own local authority.
-        rejectUnauthorized: false,
-      },
-      (response) => {
-        response.resume();
-        resolve(response.statusCode ?? 0);
-      },
-    );
-    request.on("error", reject);
-    request.end();
-  });
-}
-
 /**
  * More of a shop than one product, made through the API as the shop admin's screens would: a
  * product out of stock, one with two variants and two photos, one without a photo, and a hidden
@@ -246,8 +212,10 @@ async function fillTheShop(api: APIRequestContext) {
   );
 }
 
+// Skipped while the shop is hidden from the site (the developer, 1405/10/03, BUSINESS_RULES.md §17);
+// the commit that brings the shop back turns these two on again (docs/ROADMAP.md 16.10).
 // After the test above, in this order: the shop admin, the contact ways and «پروتئین وی» are its.
-test("Showcase_OnTheGymsPublicAddress_ShowsTheShopToAnyone", async ({ page, request }) => {
+test.skip("Showcase_OnTheGymsPublicAddress_ShowsTheShopToAnyone", async ({ page, request }) => {
   await fillTheShop(request);
 
   // The gym's page: its «فروشگاه» section holds the newest products in place of the shelves.
@@ -343,7 +311,7 @@ test("Showcase_OnTheGymsPublicAddress_ShowsTheShopToAnyone", async ({ page, requ
   await shotOf(section, "12-public-page-shop-390");
 });
 
-test("Showcase_TheApiDoesNotAnswer_ThePublicPageKeepsItsShelves", async ({ page }) => {
+test.skip("Showcase_TheApiDoesNotAnswer_ThePublicPageKeepsItsShelves", async ({ page }) => {
   // The page never depends on the API (§16 *The showcase*): with no answer, the six shelves stay.
   await page.route("**/api/site/shop/showcase", (route) => route.abort());
 
@@ -359,7 +327,7 @@ test("Showcase_TheApiDoesNotAnswer_ThePublicPageKeepsItsShelves", async ({ page 
 
 test("EnamadPages_OnThePublicAddress_OpenFromTheFootOfEveryPage", async ({ page }) => {
   // The eNamad's pages (16.9): static files on the public host, reached from
-  // the foot of the gym's page and of the shop's, which carry the applicant's details too.
+  // the foot of the gym's page, which carries the applicant's details too.
   await page.goto(publicURL);
   const foot = page.getByRole("contentinfo");
   await expect(foot).toContainText("کدپستی ۶۷۱۵۷۶۵۸۶۱");
@@ -379,9 +347,10 @@ test("EnamadPages_OnThePublicAddress_OpenFromTheFootOfEveryPage", async ({ page 
 
   // Every other page, each from the foot of the one before.
   for (const [link, folder, heading] of [
+    ["قیمت‌ها", "plans", "پلن‌های باشگاه"],
     ["دربارهٔ ما", "about", "باشگاه پاسارگاد پلاس"],
-    ["قوانین", "terms", "قوانین خرید از فروشگاه"],
-    ["بازگشت کالا", "returns", "پس دادن کالا و برگشت پول"],
+    ["قوانین", "terms", "قوانین خرید از باشگاه"],
+    ["لغو و برگشت پول", "returns", "لغو خرید و برگشت پول"],
     ["حریم خصوصی", "privacy", "اطلاعات شما نزد ما"],
   ] as const) {
     await page.getByRole("contentinfo").getByRole("link", { name: link }).click();
@@ -397,9 +366,11 @@ test("EnamadPages_OnThePublicAddress_OpenFromTheFootOfEveryPage", async ({ page 
   await page.goto(`${publicURL}/contact`);
   await expect(page).toHaveURL(`${publicURL}/contact/`);
 
-  // The shop's foot leads to the same pages on the same host.
-  await page.goto(`${publicURL}/shop/`);
-  await expect(page.getByRole("note")).toContainText("خرید آنلاین به‌زودی باز می‌شود");
-  await page.getByRole("contentinfo").getByRole("link", { name: "تماس با ما" }).click();
-  await expect(page).toHaveURL(`${publicURL}/contact/`);
+  // The shop is hidden: its address leads to the gym's page, and nothing there leads to it.
+  for (const address of [`${publicURL}/shop`, `${publicURL}/shop/`, `${siteURL}/shop/`]) {
+    await page.goto(address);
+    await expect(page).toHaveURL(`${publicURL}/`);
+  }
+  await expect(page.locator('a[href*="shop"]')).toHaveCount(0);
+  expect(await statusOf(page, "/api/site/shop/showcase")).toBe(404);
 });

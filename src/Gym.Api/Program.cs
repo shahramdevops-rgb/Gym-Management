@@ -158,6 +158,7 @@ try
     app.MapSiteUsersEndpoints();
     app.MapShopEndpoints();
     app.MapSiteShopEndpoints();
+    app.MapSitePricesEndpoints();
     app.MapPricingEndpoints();
     app.MapLastEntryEndpoints();
     app.MapSubscriptionsEndpoints();

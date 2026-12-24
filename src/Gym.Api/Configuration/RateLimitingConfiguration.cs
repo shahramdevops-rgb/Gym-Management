@@ -87,11 +87,25 @@ public sealed class SiteShopRateLimitOptions : PerAddressRateLimitOptions
 }
 
 /// <summary>
+/// The <c>RateLimiting:SitePrices</c> configuration section: the price of a session on the gym's
+/// public page (BUSINESS_RULES.md §17), 600 a minute per IP, as generous as the shop's and for the
+/// same reason: every opening of the page asks once, and a carrier puts many phones behind one
+/// address.
+/// </summary>
+public sealed class SitePricesRateLimitOptions : PerAddressRateLimitOptions
+{
+    public const string SectionName = "RateLimiting:SitePrices";
+
+    public override int PermitLimit { get; set; } = 600;
+}
+
+/// <summary>
 /// Per-IP rate limiting for the endpoints a stranger can reach (BUSINESS_RULES.md §1): 10 login
 /// attempts per minute, and 60 refreshes and logouts per minute; and the site's code requests, 20
 /// per 10 minutes, its sign-ins and sign-ups, 30 per 10 minutes, and its refreshes and logouts, 60 a
 /// minute (§15), each in a bucket of its own so the site's traffic never uses up the staff's; and
-/// the shop's showcase, 600 a minute (§16), in a bucket of its own too.
+/// the shop's showcase, 600 a minute (§16), and the public page's price, 600 a minute (§17), in
+/// buckets of their own too.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -123,6 +137,8 @@ public static class RateLimitingConfiguration
 
     public const string SiteShopPolicy = "site-shop";
 
+    public const string SitePricesPolicy = "site-prices";
+
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -140,6 +156,8 @@ public static class RateLimitingConfiguration
             .Bind(configuration.GetSection(SiteSessionRateLimitOptions.SectionName));
         services.AddOptions<SiteShopRateLimitOptions>()
             .Bind(configuration.GetSection(SiteShopRateLimitOptions.SectionName));
+        services.AddOptions<SitePricesRateLimitOptions>()
+            .Bind(configuration.GetSection(SitePricesRateLimitOptions.SectionName));
 
         services.AddRateLimiter(options =>
         {
@@ -149,6 +167,7 @@ public static class RateLimitingConfiguration
             options.AddPolicy(SiteSignInPolicy, PerAddress<SiteSignInRateLimitOptions>);
             options.AddPolicy(SiteSessionPolicy, PerAddress<SiteSessionRateLimitOptions>);
             options.AddPolicy(SiteShopPolicy, PerAddress<SiteShopRateLimitOptions>);
+            options.AddPolicy(SitePricesPolicy, PerAddress<SitePricesRateLimitOptions>);
 
             options.OnRejected = WriteTooManyRequestsAsync;
         });
