@@ -399,6 +399,48 @@ public sealed class ServiceChargeEndpointTests(DatabaseFixture fixture) : Databa
         (await response.ReadErrorCodeAsync()).ShouldBe("ServiceCharges.AlreadyVoided");
     }
 
+    /// <summary>
+    /// The charge is voided while its payment waits for the member's lock. Trusting what was read
+    /// before the lock would take money for a charge that owes nothing and cannot be voided again.
+    /// </summary>
+    [Fact]
+    public async Task Pay_ChargeVoidedWhileThePaymentWaits_IsRefusedAndNothingIsTaken()
+    {
+        var (client, token) = await StaffClientAsync();
+        var visit = await CheckedInMemberAsync(client, token);
+        var charge = await RecordOkAsync(client, token, visit.Id, 40_000m);
+
+        using var response = await PayWhileTheMemberIsLockedAsync(client, token, visit.MemberId!.Value, charge.Id, 40_000m, db =>
+            db.Database.ExecuteSqlAsync(
+                $"""
+                UPDATE service_charges
+                SET voided_at = now(), void_reason = 'اشتباه در ثبت', voided_by_user_id = recorded_by_user_id
+                WHERE id = {charge.Id}
+                """,
+                TestContext.Current.CancellationToken));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadErrorCodeAsync()).ShouldBe("ServiceCharges.AlreadyVoided");
+        (await StoredPaymentsAsync(charge.Id)).ShouldBeEmpty();
+    }
+
+    /// <summary>The same, for an amount corrected from 40,000 to 4,000: the old one would be an overpayment.</summary>
+    [Fact]
+    public async Task Pay_AmountCorrectedWhileThePaymentWaits_IsRefusedAndNothingIsTaken()
+    {
+        var (client, token) = await StaffClientAsync();
+        var visit = await CheckedInMemberAsync(client, token);
+        var charge = await RecordOkAsync(client, token, visit.Id, 40_000m);
+
+        using var response = await PayWhileTheMemberIsLockedAsync(client, token, visit.MemberId!.Value, charge.Id, 40_000m, db =>
+            db.Database.ExecuteSqlAsync(
+                $"UPDATE service_charges SET amount = 4000 WHERE id = {charge.Id}", TestContext.Current.CancellationToken));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadErrorCodeAsync()).ShouldBe("Payments.Overpayment");
+        (await StoredPaymentsAsync(charge.Id)).ShouldBeEmpty();
+    }
+
     /// <summary>A charge is paid like anything else (§7), so it joins the member's payment history.</summary>
     [Fact]
     public async Task Pay_ThenListMemberPayments_IncludesTheServiceCharge()
@@ -607,6 +649,54 @@ public sealed class ServiceChargeEndpointTests(DatabaseFixture fixture) : Databa
     {
         using var response = await VoidAsync(client, token, id, reason);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// Holds the member's lock as another request would, sends the payment, and once it is seen
+    /// waiting for that lock makes <paramref name="change"/> and lets go. Nothing is left to luck: the
+    /// payment has read the charge as it was, and goes on after the change.
+    /// </summary>
+    private async Task<HttpResponseMessage> PayWhileTheMemberIsLockedAsync(
+        HttpClient client, string token, Guid memberId, Guid chargeId, decimal amount, Func<AppDbContext, Task> change)
+    {
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await db.LockMemberAsync(memberId, TestContext.Current.CancellationToken);
+
+        var payment = PayChargeAsync(client, token, chargeId, amount);
+        await WaitUntilARequestWaitsForTheMemberAsync();
+
+        await change(db);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+        return await payment;
+    }
+
+    /// <summary>On a connection of its own: inside a transaction Postgres keeps showing the activity it first saw.</summary>
+    private async Task WaitUntilARequestWaitsForTheMemberAsync()
+    {
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        for (var tries = 0; tries < 200; tries++)
+        {
+            var waiting = await db.Database
+                .SqlQuery<int>(
+                    $"""
+                    SELECT count(*)::int AS "Value" FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FROM members%FOR UPDATE%'
+                    """)
+                .SingleAsync(TestContext.Current.CancellationToken);
+            if (waiting > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException("The payment never came to wait for the member's lock.");
     }
 
     private static Task<HttpResponseMessage> PayChargeAsync(

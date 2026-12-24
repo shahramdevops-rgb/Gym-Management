@@ -2688,6 +2688,12 @@ The question that started this was whether a gym that is entirely internal — I
 - **Testing Library reads an element's own text.** `getByText("پرداخت بدهی قبلی")` matches the `<dt>` even with the «جدید» badge inside it, because the matcher reads only the element's own text nodes, not its children's. So the existing `getByText(label).nextSibling` checks kept working after `StatTile` got a `badge`.
 - **My notes:**
 
+## 6.5.42 — A payment that waited for a void (پرداخت هم‌زمان با ابطال)
+
+- **What was read before a lock is a rumour.** The handler read the هوازی, waited for the lock, and then trusted what it had read. A void that finished during the wait was not seen. After a lock, read again whatever the decision stands on.
+- **Make the bad order happen, do not hope for it.** The test takes the lock itself, waits until Postgres says a request is waiting for it (`pg_stat_activity`, on a connection of its own), makes the change and lets go. The race then happens every time, so the test is red without the fix and never red by luck.
+- **My notes:**
+
 ## 15.7r — The trainer's app for coaching, and the member welcomed when they ask
 
 - **Refuse on the server what the screen hides.** Hiding «انتخاب مربی» from a trainer is only half the rule: a typed `/trainers` or a direct API call would still work. `CoachingAccess.PickingMemberAsync` refuses it in the two handlers (`Coaching.TrainerCannotPick`), so the page, the route and the API cannot disagree.
