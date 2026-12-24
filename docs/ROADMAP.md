@@ -6311,8 +6311,10 @@ and release together. No migration of its own (17.2 has one). Buying stays close
       the app (the developer)
 - [x] e2e with the pretend bank: buy, cancel, return twice; and the real pay page up to Zarinpal's
       door, with the referrer it wants
-- Checked 1405/10/03 on the final code: 4545 backend tests (1682 domain, 2863 integration), 1691 frontend
-  tests, 32 end-to-end tests (2 of the hidden shop skipped)
+- [x] Starting a purchase first asks the bank about the member's earlier open ones, so paying twice in
+      the first minutes does not give two plans (asked of the developer, yes on 1405/10/04)
+- Checked 1405/10/04 on the final code: 4554 backend tests (1682 domain, 2872 integration), 1693 frontend
+  tests, 33 end-to-end tests (2 of the hidden shop skipped)
 - What 17.2 left for this task, all done:
   - The app calls `POST /api/site/me/purchases` and gets an `authority`. The pay page on the main
     domain sends the member to `https://payment.zarinpal.com/pg/StartPay/{authority}`, or to
@@ -6340,8 +6342,6 @@ and release together. No migration of its own (17.2 has one). Buying stays close
       for `pasargadgymplus.ir`, in the manager's name
 - [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
       and its refund, then buying is opened
-- [ ] Asked of the developer first: whether starting a purchase asks the bank about the member's last
-      open one, so paying twice in the first minutes does not give two plans (§17, *Open*)
 - [ ] «خرید پلن» on the public page and `/plans/`, to `/app/buy`; the line «خرید آنلاین به‌زودی» goes
 - [ ] The privacy page says what buying online keeps (the bank's reference, the card's number with its
       middle hidden) and that the payment is Zarinpal's; the Owner approves the text

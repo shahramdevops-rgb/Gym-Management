@@ -356,9 +356,11 @@ export const errorMessages: Record<string, string> = {
   "OnlinePayments.GatewayUnavailable":
     "درگاه پرداخت پاسخ نداد و پولی کم نشد. چند دقیقهٔ دیگر دوباره تلاش کنید.",
   "OnlinePayments.NotFound": "این خرید پیدا نشد.",
+  "OnlinePayments.EarlierPaymentRecorded":
+    "پرداخت قبلی شما رسیده بود و پلن آن همین حالا ثبت شد. آن را در «اشتراک من» ببینید؛ لازم نیست دوباره بخرید.",
   // Raised by the buying page itself (web/src/site/purchases/api.ts), not by the API.
-  "OnlinePayments.PriceChanged":
-    "قیمت همین حالا عوض شد و هنوز چیزی پرداخت نکرده‌اید. مبلغ تازه را ببینید و دوباره پرداخت را بزنید.",
+  "OnlinePayments.OfferChanged":
+    "شرایط این خرید همین حالا عوض شد و برای این خرید چیزی پرداخت نکرده‌اید. مبلغ و روز شروع تازه را ببینید و اگر می‌خواهید، دوباره پرداخت را بزنید.",
 
   // Payments
   "Payments.AmountNotPositive": "مبلغ باید بزرگ‌تر از صفر باشد.",

@@ -55,4 +55,16 @@ internal static class PlanPurchaseRules
             ? Result.Failure(OnlinePaymentErrors.EarlierPaymentUnsettled)
             : Result.Success();
     }
+
+    /// <summary>The first day of a plan bought today, as at the desk (§4): today, or after the plan they have.</summary>
+    /// <remarks>Not tracked: working it out may close a used-up plan early, which only a sale does.</remarks>
+    public static async Task<DateOnly> StartDateAsync(
+        IAppDbContext db, Guid memberId, DateOnly today, CancellationToken cancellationToken)
+    {
+        var plans = await db.Subscriptions.AsNoTracking()
+            .Where(plan => plan.MemberId == memberId && plan.CancelledAt == null && !plan.IsSingleSession && plan.EndDate >= today)
+            .ToListAsync(cancellationToken);
+
+        return SubscriptionSchedule.NextStartDate(today, plans);
+    }
 }

@@ -1,15 +1,19 @@
+using System.Globalization;
 using System.Net;
 
 using Gym.Api.Configuration;
 using Gym.Api.IntegrationTests.Infrastructure;
 using Gym.Api.IntegrationTests.SiteAuth;
+using Gym.Application.Common;
 using Gym.Application.Common.Gateway;
+using Gym.Application.OnlinePayments.StartPlanPurchase;
 using Gym.Domain.Payments;
 using Gym.Infrastructure.OnlinePayments;
 
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Gym.Api.IntegrationTests.OnlinePayments;
 
@@ -32,6 +36,9 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
         row.Status.ShouldBe(OnlinePaymentStatus.Open);
         body.GetProperty("payUrl").GetString().ShouldBe($"/api/site/fake-bank/{row.Authority}");
         row.SessionPrice.ShouldBe(SessionPrice);
+        // The first day, which the page compares with what it showed.
+        var today = Fixture.Services.GetRequiredService<IGymCalendar>().Today();
+        body.GetProperty("startDate").GetString().ShouldBe(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         (await PlansAsync()).ShouldBeEmpty();
         (await PaymentsAsync()).ShouldBeEmpty();
     }
@@ -126,6 +133,158 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
         await StartOkAsync(client, token);
     }
 
+    // ---- The purchases before this one (accepted by the developer, 1405/10/04) ----
+
+    [Fact]
+    public async Task Start_AfterAnEarlierOneWasPaidAndNobodyCameBack_RecordsThatOneInstead()
+    {
+        // Paid, and the browser closed before the return: they see no plan and press «خرید پلن» again.
+        var (_, client, token) = await BuyerAsync();
+        var (id, authority) = await StartOkAsync(client, token, sessions: 16);
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+
+        using (var response = await StartAsync(client, token, sessions: 16))
+        {
+            await ShouldFailAsync(response, HttpStatusCode.UnprocessableEntity, "OnlinePayments.EarlierPaymentRecorded");
+        }
+
+        (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        (await PlansAsync()).ShouldHaveSingleItem().TotalSessions.ShouldBe(16);
+        (await PaymentsAsync()).ShouldHaveSingleItem();
+
+        // They know now, so buying the next plan on purpose is theirs to do.
+        await StartOkAsync(client, token);
+    }
+
+    [Fact]
+    public async Task Start_AfterSeveralOpenOnes_FindsThePaidOneAmongThem()
+    {
+        var (_, client, token) = await BuyerAsync();
+        var (paid, authority) = await StartOkAsync(client, token);
+        await StartOkAsync(client, token);
+        await StartOkAsync(client, token);
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+
+        using var response = await StartAsync(client, token);
+
+        await ShouldFailAsync(response, HttpStatusCode.UnprocessableEntity, "OnlinePayments.EarlierPaymentRecorded");
+        (await RowAsync(paid)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        (await PlansAsync()).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task Start_WhenAnotherMembersPaymentIsOpen_LeavesItAlone()
+    {
+        var (_, client, token) = await BuyerAsync();
+        var (id, authority) = await StartOkAsync(client, token);
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+        await AddMemberAsync("+989127654321");
+        using var other = Fixture.CreateClient();
+
+        await StartOkAsync(other, await SignInAsync(other, "+989127654321"));
+
+        (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Open);
+    }
+
+    [Fact]
+    public async Task Start_WhenTheEarlierOnesVerificationIsNotHeard_IsRefused()
+    {
+        var (_, client, token) = await BuyerAsync();
+        var (id, _) = await StartOkAsync(client, token);
+        using var asking = ClientWith(new ScriptedPaymentGateway { OnAsk = _ => GatewayPaymentState.Paid, OnStart = Opened });
+
+        using var response = await StartAsync(asking, token);
+
+        // The gym has said yes to that money, so this is the member's plan as soon as the bank answers.
+        await ShouldFailAsync(response, HttpStatusCode.UnprocessableEntity, "OnlinePayments.EarlierPaymentUnsettled");
+        (await RowAsync(id)).AcceptedAt.ShouldNotBeNull();
+    }
+
+    [Theory]
+    [InlineData(GatewayPaymentState.Unknown)]
+    [InlineData(GatewayPaymentState.Failed)]
+    public async Task Start_WhenTheEarlierOneIsNotKnownToBePaid_GoesOn(GatewayPaymentState state)
+    {
+        // One the gateway never answers about stays open for a week: it must not stop the member for as long.
+        var (_, client, token) = await BuyerAsync();
+        await StartOkAsync(client, token);
+        using var asking = ClientWith(new ScriptedPaymentGateway { OnAsk = _ => state, OnStart = Opened });
+
+        await StartOkAsync(asking, token);
+    }
+
+    [Fact]
+    public async Task Start_WhenAskingAboutTheEarlierOneFails_GoesOn()
+    {
+        var (_, client, token) = await BuyerAsync();
+        var (id, _) = await StartOkAsync(client, token);
+        using var asking = ClientWith(new ScriptedPaymentGateway
+        {
+            OnAsk = _ => throw new InvalidOperationException("Not an answer."),
+            OnStart = Opened,
+        });
+
+        await StartOkAsync(asking, token);
+
+        (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Open);
+    }
+
+    [Fact]
+    public async Task Start_AfterManyGivenUp_AsksAboutTheNewestFewOnly()
+    {
+        var (_, client, token) = await BuyerAsync();
+        var started = new List<string>();
+        for (var i = 0; i < StartPlanPurchaseHandler.EarlierAsked + 2; i++)
+        {
+            started.Add((await StartOkAsync(client, token)).Authority);
+        }
+
+        var gateway = new ScriptedPaymentGateway { OnAsk = _ => GatewayPaymentState.InBank, OnStart = Opened };
+        using var asking = ClientWith(gateway);
+
+        await StartOkAsync(asking, token);
+
+        gateway.Asked.ShouldBe(Enumerable.Reverse(started).Take(StartPlanPurchaseHandler.EarlierAsked));
+    }
+
+    [Fact]
+    public async Task Start_WhenTheGatewayHangs_StopsAskingAndGoesOn()
+    {
+        var (_, client, token) = await BuyerAsync();
+        await StartOkAsync(client, token);
+        await StartOkAsync(client, token);
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var gateway = new ScriptedPaymentGateway
+        {
+            OnAsk = _ =>
+            {
+                time.Advance(TimeSpan.FromSeconds(15));
+
+                return GatewayPaymentState.Unknown;
+            },
+            OnStart = Opened,
+        };
+        using var asking = ClientWith(gateway, time);
+
+        await StartOkAsync(asking, token);
+
+        // The member is waiting: one question that ran out of time is enough.
+        gateway.Asked.ShouldHaveSingleItem();
+    }
+
+    private static GatewayStart Opened(GatewayPaymentRequest request) => new($"F{request.OrderId:N}", "/bank");
+
+    private HttpClient ClientWith(ScriptedPaymentGateway gateway, TimeProvider? time = null) => Fixture.CreateClient(
+        new Dictionary<string, string?>(),
+        builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Scoped<IPaymentGateway>(_ => gateway));
+            if (time is not null)
+            {
+                services.Replace(ServiceDescriptor.Singleton(time));
+            }
+        }));
+
     [Fact]
     public async Task Start_WithAPlanWaitingToStart_IsRefused()
     {
@@ -172,9 +331,7 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
     {
         await BuyerAsync();
         var gateway = new ScriptedPaymentGateway { OnStart = _ => GatewayStart.NotStarted };
-        using var client = Fixture.CreateClient(
-            new Dictionary<string, string?>(),
-            builder => builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Scoped<IPaymentGateway>(_ => gateway))));
+        using var client = ClientWith(gateway);
         var token = await SignInAsync(client);
 
         using var response = await StartAsync(client, token, sessions: 12);

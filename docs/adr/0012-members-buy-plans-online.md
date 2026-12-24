@@ -114,6 +114,10 @@ Confirmed by the developer with the task's plan; the rules are in BUSINESS_RULES
 
 ## Settled while building (task 17.3, 1405/10/03)
 
+- **A new purchase begins with a question about the old ones** (1405/10/04). `POST …/purchases` settles
+  the member's open purchases before it opens another, so the answer to «did I pay?» no longer
+  depends on the browser coming back or on the job's next turn. The price is a request that may ask
+  the bank a few questions first; it is bounded in number and in time, and no answer lets it go on.
 - **The server says where the member goes to pay** (`payUrl`), not the app. The app does not know
   which gateway is used, and the pretend one can lead to a page of its own without a trace of it in
   the public site or the Caddyfile.

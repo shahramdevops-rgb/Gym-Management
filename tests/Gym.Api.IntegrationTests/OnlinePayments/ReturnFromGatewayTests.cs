@@ -318,6 +318,7 @@ public sealed class ReturnFromGatewayTests(DatabaseFixture fixture) : OnlinePaym
     [Fact]
     public async Task Return_TwoPurchasesPaidWithNoPlanBefore_TheSecondIsTheNextPlan()
     {
+        // Both at the bank before either was paid, so starting the second could not find the first paid.
         // The first starts today, so no plan is waiting when the second is asked about (§17).
         var (_, client, token) = await BuyerAsync();
         var first = await StartOkAsync(client, token);

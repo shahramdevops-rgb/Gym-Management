@@ -27,6 +27,14 @@ public static class OnlinePaymentErrors
         "OnlinePayments.EarlierPaymentUnsettled",
         "An earlier online payment of this member is still being verified, so another cannot be started.");
 
+    /// <summary>
+    /// §17 <i>The payment</i>: the bank, asked as this purchase started, said an earlier one of the
+    /// member's was paid. Its plan is written now, so this one would most likely be bought by mistake.
+    /// </summary>
+    public static readonly Error EarlierPaymentRecorded = Error.BusinessRule(
+        "OnlinePayments.EarlierPaymentRecorded",
+        "An earlier online payment of this member was found paid and its plan has just been recorded, so another was not started.");
+
     /// <summary>The gateway takes whole Rials between its own two limits.</summary>
     public static readonly Error AmountNotPayable = Error.BusinessRule(
         "OnlinePayments.AmountNotPayable",

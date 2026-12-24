@@ -35,19 +35,19 @@ public sealed class GetPlanOfferHandler(IAppDbContext db, IOnlinePaymentPolicy p
         var prices = await PriceLists.CurrentAsync(db, cancellationToken);
         var refusal = await RefusalAsync(member.Value.Id, prices, today, cancellationToken);
 
-        // Not tracked: working out the start date may close a used-up plan early, which only a sale does.
-        var plans = await db.Subscriptions.AsNoTracking()
+        var latestSessions = await db.Subscriptions.AsNoTracking()
             .Where(plan => plan.MemberId == member.Value.Id && plan.CancelledAt == null && !plan.IsSingleSession)
-            .ToListAsync(cancellationToken);
-        var latest = plans.MaxBy(plan => plan.StartDate);
+            .OrderByDescending(plan => plan.StartDate)
+            .Select(plan => (int?)plan.TotalSessions)
+            .FirstOrDefaultAsync(cancellationToken);
 
         return new PlanOfferResponse(
             refusal?.Code,
             prices.SessionPrice,
             Subscription.MinSessionCount,
             Subscription.MaxSessionCount,
-            Math.Clamp(latest?.TotalSessions ?? SuggestedWithoutAPlan, Subscription.MinSessionCount, Subscription.MaxSessionCount),
-            SubscriptionSchedule.NextStartDate(today, plans.Where(plan => plan.EndDate >= today)),
+            Math.Clamp(latestSessions ?? SuggestedWithoutAPlan, Subscription.MinSessionCount, Subscription.MaxSessionCount),
+            await PlanPurchaseRules.StartDateAsync(db, member.Value.Id, today, cancellationToken),
             Durations);
     }
 

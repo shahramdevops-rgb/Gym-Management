@@ -15,7 +15,7 @@ import { SiteFrame } from "../components/SiteFrame";
 import { gymSiteAddress, sitePaths } from "../paths";
 import { usePlanOffer, useStartPurchase, type PlanOffer } from "./api";
 import { leaveForPayment } from "./leave";
-import { commonSessions, daysFor, membersOnly, priceFor } from "./offer";
+import { commonSessions, daysFor, earlierPaymentRecorded, membersOnly, priceFor } from "./offer";
 
 /**
  * «خرید پلن» (BUSINESS_RULES.md §17, roadmap 17.3): the member picks the number of sessions, sees the
@@ -114,9 +114,15 @@ function PlanPicker({ offer }: { offer: PlanOffer }) {
 
   const pay = () =>
     start.mutate(
-      { sessionCount: sessions, amount: price },
+      { sessionCount: sessions, amount: price, startDate: offer.startDate },
       { onSuccess: (purchase) => leaveForPayment(purchase.payUrl) },
     );
+
+  // They have the plan they came for: no button here for a second one by mistake. Someone who does
+  // want the next plan too finds «تمدید» on the home.
+  if ((start.error as { code?: string } | null)?.code === earlierPaymentRecorded) {
+    return <CannotBuy refusal={earlierPaymentRecorded} />;
+  }
 
   return (
     <>

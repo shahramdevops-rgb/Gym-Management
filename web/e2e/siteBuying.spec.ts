@@ -24,10 +24,18 @@ const canceller = {
   birthDate: "1993-08-11",
 };
 
+const closer = {
+  fullName: "پیمان نوری",
+  phoneNumber: "09181112277",
+  stored: "+989181112277",
+  birthDate: "1990-04-17",
+};
+
 test.beforeAll(async ({ request }) => {
   await ensurePrices(request);
   await seedMember(request, buyer);
   await seedMember(request, canceller);
+  await seedMember(request, closer);
 });
 
 async function signIn(page: Page, member: typeof buyer) {
@@ -83,6 +91,28 @@ test("Buy_PaidAtTheBank_WritesThePlanOnceHoweverOftenTheyReturn", async ({ page 
   await expect(plan).toContainText("۱۶ جلسه");
   await expect(plan).toContainText("پرداخت‌شده");
   await expect(plan.getByRole("link", { name: "تمدید" })).toBeVisible();
+});
+
+test("Buy_PaidAndNeverCameBack_FindsThatPlanInsteadOfSellingAnother", async ({ page, request }) => {
+  await page.goto(siteURL);
+  await signIn(page, closer);
+  await page.getByRole("link", { name: "خرید پلن" }).click();
+  await page.getByRole("button", { name: /^پرداخت/ }).click();
+  await expect(page.getByRole("heading", { name: "بانک آزمایشی" })).toBeVisible();
+
+  // Paid, and the browser never reaches the gym's address again.
+  const pay = await page.getByRole("link", { name: "پرداخت" }).getAttribute("href");
+  const paid = await request.get(new URL(pay!, page.url()).href, { maxRedirects: 0 });
+  expect(paid.status()).toBe(302);
+  expect(written(closer.stored)).toBe("0|0|0");
+
+  await page.goto(`${siteURL}/buy`);
+  await page.getByRole("button", { name: /^پرداخت/ }).click();
+
+  await expect(page.getByText("پلن آن همین حالا ثبت شد")).toBeVisible();
+  expect(written(closer.stored)).toBe("1|1|1080000");
+  await page.getByRole("link", { name: "صفحهٔ اول" }).click();
+  await expect(page.getByText("۱۲ جلسه - ۴۵ روزه")).toBeVisible();
 });
 
 test("Buy_CancelledAtTheBank_LeavesNothingAndCanBeTriedAgain", async ({ page }) => {

@@ -5731,6 +5731,8 @@ export interface components {
             payUrl: string;
             /** Format: double */
             amount: number | string;
+            /** Format: date */
+            startDate: string;
         };
         StartPlanPurchaseCommand: {
             /** Format: int32 */

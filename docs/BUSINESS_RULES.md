@@ -3986,8 +3986,9 @@ Proposed by Claude and accepted by the developer with 17.3's plan (1405/10/03).
   - While the server is not answering, as during a release, or answers with an error of its own, the
     return from the bank shows a page of the gym's own that says to look in the app and not to pay
     again. The result page in the app keeps asking by itself.
-  - A price changed while the buying page is open is not paid at once: the page shows the new price
-    and the member presses «پرداخت» again.
+  - When the price or the first day is no longer what the open buying page shows (the Owner changed
+    the price, or another plan of theirs was recorded meanwhile), nobody is sent to pay: the page
+    shows the new ones and the member presses «پرداخت» again.
 
 ### What is sold, to whom
 All proposed by Claude and accepted by the developer (1405/10/03).
@@ -4037,7 +4038,8 @@ All proposed by Claude and accepted by the developer (1405/10/03).
     try in the same bank page, becomes `Paid`.
   - A member may have several purchases open at once, as after closing the bank's page and starting
     again. If two are paid, the first gives the plan; the second passes the check above or is not
-    accepted.
+    accepted. Two plans are still possible for a member with no plan who had two bank pages open
+    before paying either, and paid both.
   - The gym's yes to a payment is saved before the gateway is asked to verify it. From then on
     nothing but the bank's own «no» closes it: not a lost answer, nor a plan the desk sells or a
     member it deactivates in those seconds.
@@ -4058,11 +4060,15 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   while another is being verified is not verified, and its money goes back. The price:
   if the first is never verified, that member cannot buy online for up to 7 days, though still at
   the desk. *Proposed by Claude, accepted by the developer* (1405/10/03, with 17.3's plan).
-- *Open, for the developer before 17.5:* a member with no plan who pays, closes the browser before
-  coming back and buys again within the first minutes (before the gym has asked the bank about the
-  first) gets two plans for two payments, the second one after the first. Nothing is lost, and the
-  desk can cancel the second (§4), but it is a second purchase by mistake. Asking the bank about the
-  member's last open purchase before starting another would close it.
+- **The bank is asked about the member's earlier open purchases before another one starts.** Someone
+  who paid and closed the browser before coming back sees no plan until the gym has asked, and would
+  buy again. If an earlier one turns out to be paid, its plan is recorded there and then and the new
+  purchase does not start; the member reads that they have that plan, and may still buy the next one
+  afterwards on purpose. *Proposed by Claude, accepted by the developer* (1405/10/04).
+  - Details, *decided by Claude; pending review*: at most five are asked about, those the gym said
+    yes to and then the newest, and for ten seconds at most, since the member is waiting. When the
+    gateway gives no answer the purchase goes on: a gateway that is down cannot open the new payment
+    either, and a payment it never answers about would otherwise stop the member for a week.
 - *Open, asked of Zarinpal's support before 17.5:* that money not verified really goes back to the
   card by itself, and after how long; and how many minutes after paying a verification is still
   accepted. Its guide says the first and not the second. If the first is not so for the gym's

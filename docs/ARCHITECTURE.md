@@ -263,7 +263,9 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   (`src/site/purchases/PurchasePage`), which asks again while it is `Open`. `Status=NOK` becomes `?cancelled=1`: words
   for the page, never a decision. With the API down, Caddy's `handle_errors` answers with the pay page itself.
   `GET …/purchases/offer` tells the buying page the price, §3's table, the first day and the error code buying would
-  meet (`PlanPurchaseRules`, the same check).
+  meet (`PlanPurchaseRules`, the same check). `StartPlanPurchaseHandler` first settles the member's earlier open
+  purchases through the same settler (`EarlierPaymentRecorded` when one was paid), and answers with the amount and
+  the first day, which the page compares with what it showed.
 - **The pretend bank (`FakeBankEndpoints`, `/api/site/fake-bank/{authority}`)** is where the fake gateway's `payUrl` leads:
   «پرداخت» and «انصراف», back through `ReturnUrl` as Zarinpal does. Mapped only outside Production and only with the
   `Fake` provider. In Development buying is open with it (`appsettings.Development.json`); the e2e stack runs as

@@ -21,5 +21,8 @@ export function priceFor(offer: PlanOffer, sessions: number): number | undefined
 /** The refusal of a site user (§16), who buys their first plan at the desk. */
 export const membersOnly = "OnlinePayments.MembersOnly";
 
+/** The refusal of a member whose earlier payment the bank confirmed just now: its plan is there. */
+export const earlierPaymentRecorded = "OnlinePayments.EarlierPaymentRecorded";
+
 /** The refusal of a member whose last payment has come and is still being verified. */
 export const earlierPaymentUnsettled = "OnlinePayments.EarlierPaymentUnsettled";

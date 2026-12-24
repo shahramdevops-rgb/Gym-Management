@@ -19,7 +19,12 @@ function renderBuy(handlers: Record<string, Handler> = {}) {
     // As the server does: the amount is worked out from the sessions asked for.
     "POST /api/site/me/purchases": async (request) => {
       const { sessionCount } = (await request.json()) as { sessionCount: number };
-      return json(200, { id: purchaseId, payUrl, amount: sessionCount * 90_000 });
+      return json(200, {
+        id: purchaseId,
+        payUrl,
+        amount: sessionCount * 90_000,
+        startDate: planOffer().startDate,
+      });
     },
     [`GET /api/site/me/purchases/${purchaseId}`]: () =>
       json(200, {
@@ -128,7 +133,12 @@ describe("BuyPage", () => {
     renderBuy({
       "GET /api/site/me/purchases/offer": () => json(200, planOffer({ sessionPrice })),
       "POST /api/site/me/purchases": () =>
-        json(200, { id: purchaseId, payUrl, amount: 12 * sessionPrice }),
+        json(200, {
+          id: purchaseId,
+          payUrl,
+          amount: 12 * sessionPrice,
+          startDate: planOffer().startDate,
+        }),
     });
     const oldPrice = await screen.findByRole("button", { name: "پرداخت ۱٬۰۸۰٬۰۰۰ تومان" });
 
@@ -136,11 +146,42 @@ describe("BuyPage", () => {
     fireEvent.click(oldPrice);
 
     const newPrice = await screen.findByRole("button", { name: "پرداخت ۱٬۲۰۰٬۰۰۰ تومان" });
-    expect(screen.getByRole("alert")).toHaveTextContent("قیمت همین حالا عوض شد");
+    expect(screen.getByRole("alert")).toHaveTextContent("شرایط این خرید همین حالا عوض شد");
     expect(leaveForPayment).not.toHaveBeenCalled();
 
     fireEvent.click(newPrice);
     await waitFor(() => expect(leaveForPayment).toHaveBeenCalledExactlyOnceWith(payUrl));
+  });
+
+  it("Buy_AnotherPlanWasRecordedMeanwhile_ShowsTheNewFirstDayInsteadOfLeavingToPay", async () => {
+    let startDate = "2026-10-31";
+    renderBuy({
+      "GET /api/site/me/purchases/offer": () => json(200, planOffer({ startDate })),
+      "POST /api/site/me/purchases": () =>
+        json(200, { id: purchaseId, payUrl, amount: 1_080_000, startDate }),
+    });
+    const pay = await screen.findByRole("button", { name: /^پرداخت/ });
+
+    // The payment they made a minute ago became a plan while this page was open.
+    startDate = "2026-12-15";
+    fireEvent.click(pay);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("روز شروع تازه را ببینید");
+    expect(boxOf("شروع")).toHaveTextContent("۱۴۰۵/۰۹/۲۴");
+    expect(leaveForPayment).not.toHaveBeenCalled();
+  });
+
+  it("Buy_AnEarlierPaymentTurnsOutPaid_LeadsToThatPlanAndNotToAnotherPayment", async () => {
+    renderBuy({
+      "POST /api/site/me/purchases": () => problem(422, "OnlinePayments.EarlierPaymentRecorded"),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^پرداخت/ }));
+
+    expect(await screen.findByText(/پلن آن همین حالا ثبت شد/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "صفحهٔ اول" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: /^پرداخت/ })).not.toBeInTheDocument();
+    expect(leaveForPayment).not.toHaveBeenCalled();
   });
 
   it("Buy_RefusedAsItStarts_SaysWhyInPlaceOfTheButton", async () => {

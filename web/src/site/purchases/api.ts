@@ -25,31 +25,39 @@ export function usePlanOffer() {
   });
 }
 
-/** Not from the API: the price was changed while the buying page was open (web/src/lib/errors.ts). */
-export const priceChanged = "OnlinePayments.PriceChanged";
+/** Not from the API: what the buying page showed is no longer so (web/src/lib/errors.ts). */
+export const offerChanged = "OnlinePayments.OfferChanged";
+
+/** What the member read on the buying page when they pressed «پرداخت». */
+interface ShownPurchase {
+  sessionCount: number;
+  amount: number | undefined;
+  startDate: string;
+}
 
 /**
  * Opens a payment for a plan of so many sessions; the answer says where the browser goes to pay it.
- * The server fixes the amount, so one that is not what the member read on the button is not paid:
- * they see the new price first. The payment just opened is left unpaid, which costs nobody anything.
+ * The server fixes the amount and works out the first day, so when either is not what the member
+ * read, they see the new ones first: the Owner changed the price, or another plan of theirs was
+ * recorded meanwhile. The payment just opened is left unpaid, which costs nobody anything.
  */
 export function useStartPurchase() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ sessionCount, amount }: { sessionCount: number; amount?: number }) => {
+    mutationFn: async ({ sessionCount, amount, startDate }: ShownPurchase) => {
       const { data, error } = await siteApi.POST("/api/site/me/purchases", {
         body: { sessionCount },
       });
       if (error !== undefined) {
         throw error;
       }
-      if (Number(data.amount) !== amount) {
-        throw { code: priceChanged };
+      if (Number(data.amount) !== amount || data.startDate !== startDate) {
+        throw { code: offerChanged };
       }
       return data;
     },
-    // What the page offers is out of date: the price, or whether they can buy at all.
+    // What the page offers is out of date: its numbers, or whether they can buy at all.
     onError: () =>
       queryClient.invalidateQueries({ queryKey: [...purchasesQueryKey, "offer"], exact: true }),
   });
