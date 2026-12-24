@@ -4,6 +4,7 @@
     "Subscription": "اشتراک",
     "Attendance": "ورود",
     "Payment": "پرداخت",
+    "OnlinePayment": "خرید آنلاین",
     "ServiceCharge": "خدمت",
     "CafeOrder": "سفارش بوفه",
     "CafeOrderItem": "قلم سفارش بوفه",
@@ -276,6 +277,16 @@
   },
   "entityFields": {
     "Payment": { "Kind": { "label": "نوع", "format": "paymentKind" } },
+    "OnlinePayment": {
+      "SessionCount": { "label": "تعداد جلسه" },
+      "Status": { "label": "وضعیت", "format": "onlinePaymentStatus" },
+      "StartedAt": { "label": "زمان شروع خرید" },
+      "Authority": { "label": "شناسهٔ درگاه" },
+      "AcceptedAt": { "label": "زمان پذیرفتن پول" },
+      "CardNumber": { "label": "شمارهٔ کارت" },
+      "PaymentId": { "label": "پرداخت", "format": "reference" },
+      "SettledAt": { "label": "زمان روشن شدن نتیجه" }
+    },
     "Payable": { "Kind": { "label": "نوع", "format": "payableKind" } },
     "ServiceCharge": { "Kind": { "label": "نوع", "format": "serviceChargeKind" } },
     "Notification": { "Kind": { "label": "نوع", "format": "notificationKind" } },

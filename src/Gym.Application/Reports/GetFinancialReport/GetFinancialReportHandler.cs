@@ -47,7 +47,7 @@ public sealed class GetFinancialReportHandler(
         var previous = await LoadAsync(previousFrom, previousTo, cancellationToken);
 
         var staffNames = await users.FullNamesAsync(
-            current.Payments.Concat(previous.Payments).Select(payment => payment.ReceivedByUserId).Distinct().ToList(),
+            current.Payments.Concat(previous.Payments).Select(payment => payment.ReceivedByUserId).OfType<Guid>().Distinct().ToList(),
             cancellationToken);
         var categoryNames = await CategoryNamesAsync(
             current.Expenses.Concat(previous.Expenses).Select(expense => expense.CategoryId).Distinct().ToList(),
@@ -221,7 +221,7 @@ public sealed class GetFinancialReportHandler(
         var byStaff = data.Payments
             .GroupBy(payment => payment.ReceivedByUserId)
             .Select(group => new RevenueByStaffResponse(
-                group.Key, staffNames.GetValueOrDefault(group.Key) ?? string.Empty, Flow(group)))
+                group.Key, group.Key is { } userId ? staffNames.GetValueOrDefault(userId) ?? string.Empty : string.Empty, Flow(group)))
             .OrderByDescending(row => row.Money.Net)
             .ThenBy(row => row.FullName, StringComparer.Ordinal)
             .ToList();
@@ -320,7 +320,7 @@ public sealed class GetFinancialReportHandler(
         decimal Received,
         decimal Refunded,
         PaymentMethod Method,
-        Guid ReceivedByUserId,
+        Guid? ReceivedByUserId,
         RevenueSource Source);
 
     private sealed record ExpenseSum(DateOnly Date, Guid CategoryId, decimal Amount);

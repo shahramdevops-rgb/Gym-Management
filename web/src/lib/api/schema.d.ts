@@ -772,6 +772,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site/me/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartPlanPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/me/purchases/{purchaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMyPurchase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/site/timetable": {
         parameters: {
             query?: never;
@@ -4277,6 +4309,24 @@ export interface components {
             current: null | components["schemas"]["SitePlanResponse"];
             next: null | components["schemas"]["SitePlanResponse"];
         };
+        MyPurchaseResponse: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["OnlinePaymentStatus"];
+            /** Format: int32 */
+            sessionCount: number | string;
+            /** Format: int32 */
+            durationDays: number | string;
+            /** Format: double */
+            amount: number | string;
+            /** Format: date-time */
+            startedAt: string;
+            referenceNumber: null | string;
+            /** Format: date */
+            startDate: null | string;
+            /** Format: date */
+            endDate: null | string;
+        };
         MySessionsResponse: {
             /** Format: date */
             today: string;
@@ -4400,6 +4450,8 @@ export interface components {
             /** Format: date */
             oldestSaleOn: string;
         };
+        /** @enum {unknown} */
+        OnlinePaymentStatus: "Open" | "Paid" | "Failed" | "NotAccepted";
         OpeningResponse: {
             /** Format: date */
             date: string;
@@ -4731,7 +4783,7 @@ export interface components {
             /** Format: date-time */
             paidAt: string;
             /** Format: uuid */
-            receivedByUserId: string;
+            receivedByUserId: null | string;
             reason: null | string;
             /** Format: date-time */
             createdAt: string;
@@ -4740,7 +4792,7 @@ export interface components {
         /** @enum {unknown} */
         PaymentKind: "Payment" | "Refund";
         /** @enum {unknown} */
-        PaymentMethod: "Cash" | "Card" | "BankTransfer";
+        PaymentMethod: "Cash" | "Card" | "BankTransfer" | "Online";
         PaymentResponse: {
             /** Format: uuid */
             id: string;
@@ -4756,7 +4808,7 @@ export interface components {
             /** Format: date-time */
             paidAt: string;
             /** Format: uuid */
-            receivedByUserId: string;
+            receivedByUserId: null | string;
             reason: null | string;
             /** Format: double */
             targetNetPaid: number | string;
@@ -4987,7 +5039,7 @@ export interface components {
         };
         RevenueByStaffResponse: {
             /** Format: uuid */
-            userId: string;
+            userId: null | string;
             fullName: string;
             money: components["schemas"]["MoneyFlowResponse"];
         };
@@ -5636,6 +5688,17 @@ export interface components {
         };
         /** @enum {unknown} */
         StaffRole: "Staff" | "Shop";
+        StartedPurchaseResponse: {
+            /** Format: uuid */
+            id: string;
+            authority: string;
+            /** Format: double */
+            amount: number | string;
+        };
+        StartPlanPurchaseCommand: {
+            /** Format: int32 */
+            sessionCount: number | string;
+        };
         StudentAttendanceResponse: {
             /** Format: uuid */
             memberId: string;
@@ -8645,6 +8708,133 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartPlanPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartPlanPurchaseCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedPurchaseResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPurchaseResponse"];
                 };
             };
             /** @description Unauthorized */

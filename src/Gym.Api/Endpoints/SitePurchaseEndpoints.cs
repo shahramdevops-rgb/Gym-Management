@@ -1,0 +1,76 @@
+using System.Security.Claims;
+
+using Gym.Api.Authorization;
+using Gym.Api.Common;
+using Gym.Api.Configuration;
+using Gym.Api.Filters;
+using Gym.Application.OnlinePayments.GetMyPurchase;
+using Gym.Application.OnlinePayments.ReturnFromGateway;
+using Gym.Application.OnlinePayments.StartPlanPurchase;
+using Gym.Infrastructure.OnlinePayments;
+
+using Microsoft.Extensions.Options;
+
+namespace Gym.Api.Endpoints;
+
+/// <summary>
+/// A member buys their own plan online (BUSINESS_RULES.md §17, ADR 0012). Starting a purchase and
+/// asking about it are the signed-in member's; the return from the bank is anyone's, because the
+/// browser arrives there on another domain, with no token.
+/// </summary>
+public static class SitePurchaseEndpoints
+{
+    /// <summary>Where the bank sends the member's browser, through the gym's public domain.</summary>
+    public const string ReturnPath = $"{SitePaths.Root}/payments/return";
+
+    public static IEndpointRouteBuilder MapSitePurchaseEndpoints(this IEndpointRouteBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var purchases = app.MapGroup($"{SitePaths.Root}/me/purchases")
+            .WithTags("Site purchases")
+            .RequireAuthorization(Policies.SiteMember)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        purchases.MapPost("/", async (ClaimsPrincipal user, StartPlanPurchaseCommand command, StartPlanPurchaseHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), command, ct)).ToHttpResult())
+            .AddEndpointFilter<ValidationFilter<StartPlanPurchaseCommand>>()
+            .RequireRateLimiting(RateLimitingConfiguration.SitePurchasePolicy)
+            .WithName("StartPlanPurchase")
+            .Produces<StartedPurchaseResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        purchases.MapGet("/{purchaseId:guid}", async (Guid purchaseId, ClaimsPrincipal user, GetMyPurchaseHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), purchaseId, ct)).ToHttpResult())
+            .WithName("GetMyPurchase")
+            .Produces<MyPurchaseResponse>();
+
+        // Zarinpal adds «Authority» and «Status» to the address. Status is what the browser claims,
+        // so it is not read: the gateway is asked. The answer is always the same redirect into the
+        // app, where the member, signed in, sees what became of the purchase.
+        app.MapGet(ReturnPath, async (string? authority, ReturnFromGatewayHandler handler, IOptions<OnlinePaymentOptions> options) =>
+            {
+                // Not the request's token: a member who closes the page now has already paid.
+                var purchaseId = await handler.Handle(authority, CancellationToken.None);
+
+                if (string.IsNullOrEmpty(options.Value.ResultUrl))
+                {
+                    return Results.NotFound();
+                }
+
+                var resultUrl = options.Value.ResultUrl.TrimEnd('/');
+
+                return Results.Redirect(purchaseId is { } id ? $"{resultUrl}/{id}" : resultUrl);
+            })
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitingConfiguration.SitePaymentReturnPolicy)
+            .ExcludeFromDescription()
+            .WithName("ReturnFromPaymentGateway");
+
+        return app;
+    }
+}

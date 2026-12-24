@@ -343,6 +343,16 @@ export const errorMessages: Record<string, string> = {
   "Subscriptions.FreeReasonTooLong": "دلیل پلن رایگان بیش از حد طولانی است.",
   "Subscriptions.FreeOwnerOnly": "فقط مدیر باشگاه می‌تواند پلن رایگان بدهد.",
 
+  // Buying a plan on the site (17.2)
+  "OnlinePayments.Closed": "خرید آنلاین هنوز باز نشده است. برای خرید پلن به باشگاه مراجعه کنید.",
+  "OnlinePayments.PlanAlreadyWaiting":
+    "یک پلن دیگر منتظر شروع است. تا شروع نشود، پلن تازه‌ای نمی‌توانید بخرید.",
+  "OnlinePayments.AmountNotPayable":
+    "این مبلغ را نمی‌شود آنلاین پرداخت کرد. با باشگاه تماس بگیرید.",
+  "OnlinePayments.GatewayUnavailable":
+    "درگاه پرداخت پاسخ نداد و پولی کم نشد. چند دقیقهٔ دیگر دوباره تلاش کنید.",
+  "OnlinePayments.NotFound": "این خرید پیدا نشد.",
+
   // Payments
   "Payments.AmountNotPositive": "مبلغ باید بزرگ‌تر از صفر باشد.",
   "Payments.AmountTooLarge": "مبلغ بیش از حد بزرگ است.",

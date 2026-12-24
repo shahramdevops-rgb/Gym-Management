@@ -94,8 +94,11 @@ public sealed record RevenueByMethodResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentMethod>))] PaymentMethod Method,
     MoneyFlowResponse Money);
 
-/// <param name="UserId">Who took the payments and gave the refunds (<c>ReceivedByUserId</c>).</param>
-public sealed record RevenueByStaffResponse(Guid UserId, string FullName, MoneyFlowResponse Money);
+/// <param name="UserId">
+/// Who took the payments and gave the refunds (<c>ReceivedByUserId</c>); <c>null</c>, with no name, for
+/// what members paid online, which nobody took (§17).
+/// </param>
+public sealed record RevenueByStaffResponse(Guid? UserId, string FullName, MoneyFlowResponse Money);
 
 /// <param name="Name">The category's name today: a renamed category is shown by its new name.</param>
 public sealed record ExpensesByCategoryResponse(Guid CategoryId, string Name, decimal Amount);

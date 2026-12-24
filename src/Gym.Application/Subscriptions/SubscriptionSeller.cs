@@ -142,6 +142,34 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
     }
 
     /// <summary>
+    /// Places a plan whose money the gateway has already verified (BUSINESS_RULES.md §17) and adds it
+    /// to the context, unsaved. The caller must already hold the member's lock inside its own
+    /// transaction, and saves it with the payment.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is refused here, a deactivated member included: the gym holds the money, so the plan
+    /// has to stand for it in the books. Whether the member may buy was asked before the money was
+    /// verified; the desk cancels and refunds what should not have been sold.
+    /// </remarks>
+    /// <param name="sessionPrice">The price of a session as the payment started, not today's.</param>
+    public async Task<Subscription> AddPaidOnlineMembershipAsync(
+        Guid memberId, int sessionCount, decimal sessionPrice, DateOnly today, CancellationToken cancellationToken)
+    {
+        var startDate = await NextPlanStartAsync(memberId, today, cancellationToken);
+
+        var created = Subscription.CreateMembership(memberId, sessionCount, sessionPrice, startDate);
+        if (created.IsFailure)
+        {
+            // The numbers passed these same rules when the payment started.
+            throw new InvalidOperationException($"A plan paid for online could not be written: {created.Error.Code}.");
+        }
+
+        db.Subscriptions.Add(created.Value);
+
+        return created.Value;
+    }
+
+    /// <summary>
     /// Places a free plan (BUSINESS_RULES.md §4 <i>Free plan</i>) and adds it to the context, unsaved.
     /// It reads no price. The caller must already hold the member's lock inside its own transaction,
     /// and saves; who may give it is the caller's to check.

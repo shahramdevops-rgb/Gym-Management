@@ -243,6 +243,18 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
 - **The prices on the public page come from the API, the days do not (roadmap 17.1, ADR 0012).** `site.js` fills every
   `[data-price-of]` from `GET /api/site/prices` (`SitePricesEndpoints`), the only API path the public host
   proxies while the shop is hidden. The sessions and days are static HTML; `SitePricesPageTests` holds them to `Subscription.DurationTable`.
+- **Buying online has one core, `OnlinePaymentSettler` (roadmap 17.2, ADR 0012).** The member's return
+  (`ReturnFromGatewayHandler`) and the jobs (`Jobs/OnlinePaymentsJob` over `SettleOnlinePaymentsHandler`: new ones
+  every 2 minutes, those older than an hour every 15) only name a payment; the settler asks the gateway, checks the
+  member again and saves the gym's yes (`accepted_at`), verifies, and records the plan, its `Payment` and the
+  attempt's status in one transaction. Every write is under the member's lock on the row as it is then
+  (`LockAndReadAsync` clears the change tracker first: EF Core would hand back the copy it read before the lock).
+  Nothing the browser sends is believed, and no lock is held during an HTTP call. `OnlinePayments:Provider` chooses the `IPaymentGateway` in
+  `Infrastructure/OnlinePayments/OnlinePaymentRegistration`: `Fake` (the default; a singleton a test tells what
+  happened at the bank, `Tell(authority, state)`) or `Zarinpal` (`Zarinpal:MerchantId`, a UUID and a secret;
+  `Zarinpal:Sandbox`). `OnlinePayments:Enabled` opens buying; in Production the app does not start with it on and the
+  fake gateway or the sandbox. A gateway that is unreachable or unreadable is an answer (`Unknown`, `NotVerified`),
+  never an exception, so an outage leaves a payment open for the job's next run.
 - **The shop's showcase is a second page of the site build (roadmap 16.4, ADR 0011).** Hidden from the public host since
   1405/10/03 (17.1): Caddy sends `/shop/` to the page and closes its API path; what follows is how it works when shown. `site/shop/index.html` +
   `src/site/shop/` are a second input of `vite.site.config.ts` (a multi-page build: `dist-site/index.html` and
@@ -674,5 +686,10 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   the waits are `Task.Delay(delay, TimeProvider)`, so a test with `FakeTimeProvider` decides when they end. An
   options list must have no default in code: the configuration binder adds to a list rather than replacing it.
   Jalali dates on the server come from .NET's own `PersianCalendar`, behind `Domain/Common/JalaliCalendar`.
+- The integration tests' clients never follow a redirect (`DatabaseFixture.ClientOptions`): the one from the bank
+  leads to the app's address, and the test server would answer it as if it were the API.
+- The test host runs a real Hangfire server, so the jobs `RecurringJobScheduler` adds at startup do run during a test. `online-payments-settle` skips a
+  payment's first 2 minutes, so tests keep `started_at` at now and call the handler themselves on a
+  `FakeTimeProvider` some minutes ahead (`SettleOnlinePaymentsTests`).
 - Perl with `-CSD` decodes the files it edits but not its own script: Persian typed inside a `-e` program is written
   back double-encoded (`Ø¨Ø§...`). Put Persian replacement text in a file and splice it in, or use the Edit tool.

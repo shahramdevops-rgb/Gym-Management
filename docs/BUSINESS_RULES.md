@@ -21,7 +21,7 @@ Decided values:
   has one currency, amounts are `decimal`/`numeric(18,2)` everywhere, and the frontend appends
   "تومان" when it formats money (`web/src/lib/format.ts`).
 - Payment methods = Cash, Card, BankTransfer (decided with the developer in task 4.4). A fourth,
-  Online, comes with buying a plan online and is never chosen at the desk (§17, not built yet).
+  Online («درگاه»), is written only by buying a plan online and never chosen at the desk (§17, task 17.2).
 - `Gym:CancelCheckInWindowMinutes` = 30
 - `Gym:PhoneDefaultRegion` = `IR` (Iran: a local `09…` number becomes `+989…`)
 - `Gym:TimeZone` = `Asia/Tehran`. Defines "today" for every business date (decided in task 4.1).
@@ -503,6 +503,7 @@ still be a member: someone who checks in on their own sessions and can be a trai
 
 - A payment belongs to exactly one of: a Subscription, a CafeOrder or a ServiceCharge (§7 *Gym services*), enforced by a check constraint. The service charge target arrived in task 5.7 and the cafe order target in task 7.2.
 - Fields: `Kind` (Payment or Refund), `Amount` (> 0), `Method`, `ReferenceNumber` (optional), `PaidAt` (UTC), `ReceivedByUserId`, `Reason` (required for refunds).
+  - `ReceivedByUserId` is empty for a payment made online, and only for that: no one at the desk took it (§17, task 17.2). A refund always names the staff user who gave it, that of an online plan too. The database enforces both.
 - A subscription cannot be overpaid.
 - Payments are never edited or deleted. A mistaken entry is fixed by undoing what it paid for, which refunds it: cancelling the subscription (§4 *Cancel*) or the cafe order (§8), voiding the charge (§7).
 - A refund cannot exceed the current net paid amount.
@@ -3945,8 +3946,8 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
 ## 17. Buying a plan online (خرید آنلاین پلن)
 
 Decided with the developer on 1405/10/03 (2026-12-24), with ADR 0012, roadmap Phase 17. Each line
-says who decided it, as in §15 and §16. Only the prices on the main domain are
-built (17.1), and nothing is on the server yet.
+says who decided it, as in §15 and §16. The prices on the main domain (17.1) and the payment core
+behind the app (17.2) are built; the app's own pages are not (17.3), and nothing is on the server yet.
 
 ### Where a plan is bought
 - **A member chooses and buys their plan themselves, in the site app**
@@ -3988,11 +3989,54 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   cancelled, failed or never finished leaves no plan and no debt. *Proposed by Claude, accepted by
   the developer.*
 - **The amount is fixed when the payment starts**: a price changed while the member is at the bank
-  does not reach that payment. *Proposed by Claude* (1405/10/03), confirmed with 17.2's plan.
-- *Open (17.2):* what happens when a payment is verified but its plan can no longer be sold, for
-  example the desk deactivated the member or sold them a plan in the meantime. Claude proposes: the
-  plan is queued after the other one where §4 allows it; otherwise the payment is not verified, so
-  the bank returns the money by itself, and the member is told so.
+  does not reach that payment. *Proposed by Claude, accepted by the developer* (1405/10/03, with
+  17.2's plan).
+- **The member's right to buy is checked twice**: when the payment starts, and again when the bank
+  says it is paid, just before the gym accepts it. If the member was deactivated or got a waiting
+  plan in between (from the desk, or from a second purchase of their own), the payment is **not
+  verified**: no plan, no debt, and the member is told that the money goes back to their card.
+  *Proposed by Claude, accepted by the developer* (1405/10/03, with 17.2's plan).
+- **Once a payment is verified, its plan is always written**, even for a member deactivated in that
+  very moment: the money is the gym's by then, and money with no plan behind it would be seen by
+  nobody. The desk cancels it and gives the money back (*Cancelling* below). *Proposed by Claude,
+  accepted by the developer* (1405/10/03).
+- **The bank's reference number is kept but not unique**: if the bank ever gave one number twice, a
+  unique index would refuse to record money that has really come. What stops the same money from
+  being recorded twice is the gateway's authority and the link from a purchase to its one payment,
+  both unique. *Proposed by Claude, accepted by the developer* (1405/10/03).
+- **The card's number is kept as the bank gives it, with its middle hidden** (`502229******5995`),
+  so the desk can tell which card to pay back (17.4). *Proposed by Claude, accepted by the
+  developer* (1405/10/03).
+- Details. *Decided by Claude during task 17.2; pending review.*
+  - A purchase is `Open` until the bank's answer is known, then `Paid`, `Failed` or `NotAccepted`
+    (paid at the bank, not accepted by the gym). A failed one that is paid after all, on a second
+    try in the same bank page, becomes `Paid`.
+  - A member may have several purchases open at once, as after closing the bank's page and starting
+    again. If two are paid, the first gives the plan; the second passes the check above or is not
+    accepted.
+  - The gym's yes to a payment is saved before the gateway is asked to verify it. From then on
+    nothing but the bank's own «no» closes it: not a lost answer, nor a plan the desk sells or a
+    member it deactivates in those seconds.
+  - A payment nobody came back from is asked about every 2 minutes in its first hour, from its
+    second minute on, and every 15 minutes after that. One still unfinished at the bank after 24
+    hours counts as failed; one the gateway gives no answer about, or does not verify, after 7
+    days, with an error in the log, since its money may have come. Money the gateway calls verified
+    is never given up.
+  - Neither the member's name nor their phone is sent to Zarinpal: only the amount, «خرید پلن ۱۲
+    جلسه، باشگاه پاسارگاد» and the purchase's own id.
+  - The gateway takes 1,000 to 100,000,000 Toman for one payment.
+  - Limits per address: 30 purchases started in 10 minutes, 60 returns from the bank in a minute.
+  - Buying is closed until the setting `OnlinePayments:Enabled` opens it (17.5). Closing it stops
+    new purchases only: one already at the bank is still settled.
+- *Open, asked of the developer 1405/10/03, before 17.5:* a member whose first payment was accepted but
+  whose verification was not heard sees «not known yet». If they buy again meanwhile, both are paid and
+  both plans are written, the second waiting after the first. Claude proposes: no second purchase
+  while an accepted one is still being verified. The price: if the first is never verified, that
+  member cannot buy online for up to 7 days, though still at the desk.
+- *Open, asked of Zarinpal's support before 17.5:* that money not verified really goes back to the
+  card by itself, and after how long; and how many minutes after paying a verification is still
+  accepted. Its guide says the first and not the second. If the first is not so for the gym's
+  account, `NotAccepted` needs a refund of its own.
 
 ### In the panel
 All proposed by Claude and accepted by the developer (1405/10/03).

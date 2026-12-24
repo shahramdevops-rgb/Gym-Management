@@ -31,6 +31,12 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             // A refund's reason explains what is being undone; a payment has none.
             table.HasCheckConstraint("ck_payments_refund_reason", "kind = 'Payment' OR reason IS NOT NULL");
 
+            // BUSINESS_RULES.md §17: nobody at the desk received what a member paid online. Every
+            // other row names a staff user, the refund of an online payment included.
+            table.HasCheckConstraint(
+                "ck_payments_received_by",
+                "(received_by_user_id IS NULL) = (kind = 'Payment' AND method = 'Online')");
+
             // A refund is never part of a «تسویه یکجا» (BUSINESS_RULES.md §5): each row of one is
             // refunded on its own.
             table.HasCheckConstraint("ck_payments_settlement_payment_only", "settlement_id IS NULL OR kind = 'Payment'");

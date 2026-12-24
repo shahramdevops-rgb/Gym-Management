@@ -67,7 +67,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   while it is reviewed
 - **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
   eNamad applied for beside it; 17.0 (ADR 0012, §17) and 17.1 (the prices on the site) merged on
-  1405/10/03 and waiting for their release with 14.1; then 17.2, the payment core
+  1405/10/03 and waiting for their release with 14.1; 17.2, the payment core, built 1405/10/03 on
+  `task/17.2-payment-core`, not merged; then 17.3, buying in the app
 
 ---
 
@@ -6245,15 +6246,29 @@ in the next session, not pushed, not released:
         `trainerCardNewUntil` set to a week later
 
 ### 17.2 The payment core (هستهٔ درگاه)
-- [ ] Asked first: a verified payment whose plan can no longer be sold (§17)
-- [ ] `IPaymentGateway` in Application, Zarinpal in Infrastructure with `HttpClient`, sandbox and
-      real chosen by settings; a fake one for tests and e2e, as the SMS sender has
-- [ ] `online_payments`: one row per attempt, authority and reference unique, the amount fixed at
-      the start; `PaymentMethod.Online`, `ReceivedByUserId` nullable with its check constraint
-- [ ] Start, return and verify; the plan and its payment in one transaction; verifying twice, and
+Built 1405/10/03 on `task/17.2-payment-core`. Buying is closed by its setting, and no page leads to
+it yet.
+- [x] Asked first: a verified payment whose plan can no longer be sold (§17 *The payment*): checked
+      again before verifying; not verified if it can no longer be sold; always written once verified
+- [x] `IPaymentGateway` in Application, Zarinpal in Infrastructure with `HttpClient`, sandbox and
+      real chosen by settings; a fake one for tests, as the SMS sender has
+- [x] `online_payments`: one row per attempt, the authority and the resulting payment unique, the
+      amount fixed at the start; `PaymentMethod.Online`, `ReceivedByUserId` nullable with its check
+      constraint. The bank's reference is *not* unique (ADR 0012, *Settled while building*)
+- [x] Start, return and verify; the plan and its payment in one transaction; verifying twice, and
       two returns at once, record once
-- [ ] The job that settles attempts that never came back; how long Zarinpal waits for a verify is
-      not in its guide, so it is asked of its support
+- [x] The job that settles attempts that never came back: every 2 minutes in their first hour, every
+      15 minutes after it, at most 45 seconds a run so a hanging gateway cannot hold up the other jobs
+- [x] Reviewed (`code-reviewer`, 1405/10/03): no way to two plans for one payment; three narrow ways to
+      money without a plan closed, by saving the gym's yes before the verify (`accepted_at`)
+- [x] «درگاه» where a payment's method is read, and the messages of the five new errors in Persian
+- [ ] The developer decides: a second purchase while an accepted one is still being verified (§17 *The
+      payment*, open)
+- [ ] The developer asks Zarinpal's support (before 17.5): does money that was not verified go back
+      to the card by itself, and when; how many minutes after paying is a verify still accepted.
+      The job looks every 2 minutes, so any window of 5 minutes or more is enough
+- For 17.5's release notes: once a member has paid online, an image older than 17.2 cannot read the
+  payments (it expects a receiver and does not know `Online`), so there is no `rollback` past it
 - [ ] The shop's 16.6 uses this core
 
 ### 17.3 Buying in the app (خرید در اپ)
@@ -6264,11 +6279,25 @@ in the next session, not pushed, not released:
 - [ ] Walked at 390 px, and on a real phone with the installed app and with Samsung Internet: out to
       the gateway and back into the app
 - [ ] e2e with the fake gateway: buy, cancel, return twice
+- What 17.2 left for this task:
+  - The app calls `POST /api/site/me/purchases` and gets an `authority`. The pay page on the main
+    domain sends the member to `https://payment.zarinpal.com/pg/StartPay/{authority}`, or to
+    `sandbox.zarinpal.com` when the authority starts with `S`
+  - The bank returns to `OnlinePayments:ReturnUrl`, a page on the main domain that Caddy sends on to
+    `GET /api/site/payments/return`; that settles the payment and redirects to
+    `OnlinePayments:ResultUrl`/{purchase id} in the app, which reads
+    `GET /api/site/me/purchases/{id}` and asks again while it is `Open`
+  - Not done: those two paths in the `Caddyfile` (and `PublicHostShopTests`), the `OnlinePayments`
+    settings in the production compose file and `deploy/env.example`
+  - The e2e stack runs as Production, where the fake gateway may not sell: it needs a way of its
+    own, decided in this task's plan
 
 ### 17.4 Online plans in the panel (خرید آنلاین در پنل)
 - [ ] Asked first: when the refund's tracking number is written, and by whom (§17)
 - [ ] «درگاه» in the history, the reports, the dashboard and the daily report; on no list the desk
-      chooses from; «ثبت توسط» «خرید آنلاین»
+      chooses from; «ثبت توسط» «خرید آنلاین». Since 17.2 the sums count an online payment and its
+      label is there; still missing are the split by method in the financial report and the daily
+      report SMS, the history's «روش پرداخت» filter, and the name in «ثبت توسط»
 - [ ] Cancelling an online plan and recording the money sent back
 - [ ] The «جدید» badge on what is new
 

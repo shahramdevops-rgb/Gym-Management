@@ -150,6 +150,11 @@ using Gym.Application.Notifications.SendTopStudentSms;
 using Gym.Application.Notifications.SendWelcomeBack;
 using Gym.Application.Notifications.SendDailySms;
 using Gym.Application.Notifications.UpdateSmsSettings;
+using Gym.Application.OnlinePayments;
+using Gym.Application.OnlinePayments.GetMyPurchase;
+using Gym.Application.OnlinePayments.ReturnFromGateway;
+using Gym.Application.OnlinePayments.SettleOnlinePayments;
+using Gym.Application.OnlinePayments.StartPlanPurchase;
 using Gym.Application.Payables.CancelPayable;
 using Gym.Application.Payables.GetPayable;
 using Gym.Application.Payables.ListPayables;
@@ -339,6 +344,13 @@ public static class DependencyInjection
         services.AddScoped<ListMyPlansHandler>();
         services.AddScoped<ListMyPaymentsHandler>();
         services.AddScoped<ListMyCafeOrdersHandler>();
+
+        // Buying a plan online (BUSINESS_RULES.md §17, ADR 0012, task 17.2).
+        services.AddScoped<OnlinePaymentSettler>();
+        services.AddScoped<StartPlanPurchaseHandler>();
+        services.AddScoped<GetMyPurchaseHandler>();
+        services.AddScoped<ReturnFromGatewayHandler>();
+        services.AddScoped<SettleOnlinePaymentsHandler>();
 
         // The trainer's timetable on the site (BUSINESS_RULES.md §15, task 15.6a).
         services.AddScoped<GetTimetableHandler>();

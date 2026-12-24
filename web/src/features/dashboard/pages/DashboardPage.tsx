@@ -100,6 +100,7 @@ const salesLabel = "فروش (به غیر از آنالیز، فروشگاه و 
 const methodLabels: Record<PaymentMethod, string> = {
   Card: "کارت",
   BankTransfer: "انتقال",
+  Online: "درگاه",
   Cash: "نقد",
 };
 

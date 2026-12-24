@@ -11,6 +11,7 @@ using Gym.Infrastructure.Calendar;
 using Gym.Infrastructure.Files;
 using Gym.Infrastructure.Identity;
 using Gym.Infrastructure.Jobs;
+using Gym.Infrastructure.OnlinePayments;
 using Gym.Infrastructure.Persistence;
 using Gym.Infrastructure.Phones;
 using Gym.Infrastructure.SiteAuth;
@@ -165,6 +166,9 @@ public static class DependencyInjection
         services.AddSingleton<ISmsRunSchedule, HangfireSmsRunSchedule>();
         services.AddScoped<DailySmsJob>();
 
+        // OnlinePayments:Provider chooses the bank's gateway (BUSINESS_RULES.md §17): see OnlinePaymentRegistration.
+        services.AddOnlinePayments(configuration);
+
         // The receipt is a background job per payment, enqueued after the payment is saved (task 10.9).
         services.AddSingleton<ISubscriptionReceiptScheduler, HangfireSubscriptionReceiptScheduler>();
         services.AddScoped<SubscriptionReceiptJob>();
@@ -201,6 +205,7 @@ public static class DependencyInjection
 
         // What the provider cancelled is sent again by itself, checked every 15 minutes (task 10.16).
         services.AddScoped<CancelledSmsResendJob>();
+        services.AddScoped<OnlinePaymentsJob>();
 
         // One left «در حال ارسال» by a stopped server is handed to its job again at start.
         services.AddHostedService<BroadcastRecoveryService>();

@@ -14,6 +14,9 @@ import type { FinancialPeriod } from "../api";
 import { ChartCard } from "./ChartCard";
 import { Initial } from "./Initial";
 
+/** The row of the money no one at the desk took: what members paid on the site (§17). */
+const onlineName = "خرید آنلاین";
+
 /**
  * Who took how much money in the range (§12 *Financial report*, by staff member): every payment
  * they took and every refund they gave, the largest net first, as the API orders them.
@@ -38,12 +41,12 @@ export function StaffMoneyTable({ rows }: { rows: FinancialPeriod["byStaff"] }) 
         </TableHeader>
         <TableBody>
           {rows.map((row) => (
-            <TableRow key={row.userId}>
+            <TableRow key={row.userId ?? "online"}>
               {/* Edged at its start in the card's tone, like every table row (13.2i). */}
               <TableCell className="tone-row-edge">
                 <span className="flex items-center gap-2">
-                  <Initial name={row.fullName} tone="violet" />
-                  {row.fullName}
+                  <Initial name={row.userId === null ? onlineName : row.fullName} tone="violet" />
+                  {row.userId === null ? onlineName : row.fullName}
                 </span>
               </TableCell>
               <TableCell label="دریافتی">{formatMoney(row.money.received)}</TableCell>

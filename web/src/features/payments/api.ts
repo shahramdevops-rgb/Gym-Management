@@ -13,7 +13,8 @@ export const paymentsPageSize = 10;
 
 /**
  * The order every "روش پرداخت" list shows: card, bank transfer, cash (BUSINESS_RULES.md §5). No
- * method is chosen in advance; the list starts on an empty "انتخاب کنید…".
+ * method is chosen in advance; the list starts on an empty "انتخاب کنید…". «درگاه» is not in it: the
+ * desk never takes money that way, a member pays it on the site (§17).
  */
 export const paymentMethods: PaymentMethod[] = ["Card", "BankTransfer", "Cash"];
 
@@ -21,6 +22,7 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
   Cash: "نقدی",
   Card: "کارت",
   BankTransfer: "انتقال بانکی",
+  Online: "درگاه",
 };
 
 /** Query keys. Every key starts with "payments". */

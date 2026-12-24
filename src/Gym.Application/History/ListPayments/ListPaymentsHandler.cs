@@ -131,7 +131,7 @@ public sealed class ListPaymentsHandler(
             .ToDictionaryAsync(member => member.Id, member => member.FullName, cancellationToken);
 
         var userNames = await users.FullNamesAsync(
-            rows.Select(row => row.Payment.ReceivedByUserId).Distinct().ToList(), cancellationToken);
+            rows.Select(row => row.Payment.ReceivedByUserId).OfType<Guid>().Distinct().ToList(), cancellationToken);
 
         var items = rows
             .Select(row => new HistoryPaymentResponse(
@@ -151,7 +151,7 @@ public sealed class ListPaymentsHandler(
                 row.Payment.Reason,
                 row.Payment.PaidAt,
                 row.Payment.TargetUndone,
-                userNames.GetValueOrDefault(row.Payment.ReceivedByUserId),
+                row.Payment.ReceivedByUserId is { } userId ? userNames.GetValueOrDefault(userId) : null,
                 row.Payment.SettlementId is { } settlementId
                     ? new SettlementSummary(
                         settlementId, row.Payment.SettlementTotal!.Value, row.Payment.SettlementItemCount!.Value)

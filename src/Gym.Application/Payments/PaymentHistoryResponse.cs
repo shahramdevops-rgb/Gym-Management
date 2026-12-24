@@ -39,7 +39,7 @@ public sealed record PaymentHistoryResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentMethod>))] PaymentMethod Method,
     string? ReferenceNumber,
     DateTimeOffset PaidAt,
-    Guid ReceivedByUserId,
+    Guid? ReceivedByUserId,
     string? Reason,
     DateTimeOffset CreatedAt,
     SettlementSummary? Settlement);

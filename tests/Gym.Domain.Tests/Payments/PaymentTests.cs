@@ -73,6 +73,40 @@ public sealed class PaymentTests
             .Error.ShouldBe(PaymentErrors.ReferenceNumberTooLong);
     }
 
+    // ---- Paid online (§17) ----
+
+    [Fact]
+    public void RegisterOnlineForSubscription_VerifiedMoney_HasNoReceiver()
+    {
+        var payment = Payment.RegisterOnlineForSubscription(SubscriptionId, 1_800_000m, "201", PaidAt).Value;
+
+        payment.Kind.ShouldBe(PaymentKind.Payment);
+        payment.Method.ShouldBe(PaymentMethod.Online);
+        payment.ReceivedByUserId.ShouldBeNull();
+        payment.ReferenceNumber.ShouldBe("201");
+        payment.SubscriptionId.ShouldBe(SubscriptionId);
+    }
+
+    [Fact]
+    public void Register_OnlineByAStaffUser_FailsWithMethodInvalid()
+    {
+        var id = Guid.CreateVersion7();
+
+        Payment.RegisterForSubscription(id, 100m, PaymentMethod.Online, null, UserId, PaidAt).Error.ShouldBe(PaymentErrors.MethodInvalid);
+        Payment.RegisterForCafeOrder(id, 100m, PaymentMethod.Online, null, UserId, PaidAt).Error.ShouldBe(PaymentErrors.MethodInvalid);
+        Payment.RegisterForServiceCharge(id, 100m, PaymentMethod.Online, null, UserId, PaidAt).Error.ShouldBe(PaymentErrors.MethodInvalid);
+    }
+
+    [Fact]
+    public void RegisterRefundForSubscription_OfAnOnlinePayment_NamesTheStaffUser()
+    {
+        var refund = Payment.RegisterRefundForSubscription(
+            SubscriptionId, 1_800_000m, PaymentMethod.Online, null, "انصراف", UserId, PaidAt).Value;
+
+        refund.Method.ShouldBe(PaymentMethod.Online);
+        refund.ReceivedByUserId.ShouldBe(UserId);
+    }
+
     // ---- RegisterRefundForSubscription ----
 
     [Fact]

@@ -48,7 +48,12 @@ public sealed class Payment : Entity
     /// <summary>A moment (UTC): when the payment was received, not a business date.</summary>
     public DateTimeOffset PaidAt { get; private set; }
 
-    public Guid ReceivedByUserId { get; private set; }
+    /// <summary>
+    /// The staff user who took the money or gave it back. <c>null</c> for exactly one kind of row: a
+    /// payment a member made online (BUSINESS_RULES.md §17), which nobody at the desk received. Giving
+    /// that money back is a staff user's work and names them.
+    /// </summary>
+    public Guid? ReceivedByUserId { get; private set; }
 
     /// <summary>Required for a refund; always null for a payment.</summary>
     public string? Reason { get; private set; }
@@ -64,6 +69,16 @@ public sealed class Payment : Entity
         Guid subscriptionId, decimal amount, PaymentMethod method, string? referenceNumber,
         Guid receivedByUserId, DateTimeOffset paidAt) =>
         Create(Target.Subscription(subscriptionId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
+
+    /// <summary>
+    /// Money a member paid online for a plan (BUSINESS_RULES.md §17), already verified with the
+    /// gateway. The one payment with no receiver, and the one way to write the method
+    /// <see cref="PaymentMethod.Online"/>.
+    /// </summary>
+    /// <param name="referenceNumber">The gateway's reference for the transaction, when it gave one.</param>
+    public static Result<Payment> RegisterOnlineForSubscription(
+        Guid subscriptionId, decimal amount, string? referenceNumber, DateTimeOffset paidAt) =>
+        Create(Target.Subscription(subscriptionId), PaymentKind.Payment, amount, PaymentMethod.Online, referenceNumber, receivedByUserId: null, paidAt, reason: null);
 
     /// <summary>
     /// A refund, or a "void" when it happens to be the full amount of a mistaken payment
@@ -179,8 +194,14 @@ public sealed class Payment : Entity
 
     private static Result<Payment> Create(
         Target target, PaymentKind kind, decimal amount, PaymentMethod method, string? referenceNumber,
-        Guid receivedByUserId, DateTimeOffset paidAt, string? reason)
+        Guid? receivedByUserId, DateTimeOffset paidAt, string? reason)
     {
+        // §17: the desk never takes money «از درگاه»; only the gateway's verified payment is written so.
+        if (kind == PaymentKind.Payment && method == PaymentMethod.Online && receivedByUserId is not null)
+        {
+            return Result.Failure<Payment>(PaymentErrors.MethodInvalid);
+        }
+
         var amountError = CheckAmount(amount);
         if (amountError is not null)
         {

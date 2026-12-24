@@ -40,7 +40,7 @@ verified the payment.**
   referrer, which is exactly what Zarinpal refuses.
 - **Each attempt is a row of its own** (`online_payments`): who, what is being bought, the amount
   fixed at the start, its status, Zarinpal's authority and its reference, both unique in the
-  database. The row knows what it pays for, so the shop's orders can use the same table and core.
+  database (the reference is not, see *Settled while building* below). The row knows what it pays for, so the shop's orders can use the same table and core.
 - **The browser's return is never believed.** It only tells the server to ask Zarinpal. The
   subscription and its `Payment` are then written in one transaction with the attempt's new status,
   so verifying twice records once. Verification is asked for as manual on each request, so that a
@@ -79,8 +79,35 @@ verified the payment.**
 - Every place that lists payment methods (reports, dashboard, history, the site's labels) learns the
   fourth, and every place that reads the receiver has to expect none.
 - A payment can be verified while its plan can no longer be sold (the member was deactivated in
-  between). That case needs a rule and a place where the Owner sees it (§17, open).
+  between). That case needs a rule and a place where the Owner sees it (settled below).
 - Until 17.5 the sandbox proves the code, not the bank: the first real purchase is a test of its
   own.
 - The fee of each online sale is the gym's, so an online plan brings in slightly less than the same
   plan at the desk; the panel records the price, not what Zarinpal settles.
+
+## Settled while building (task 17.2, 1405/10/03)
+
+Confirmed by the developer with the task's plan; the rules are in BUSINESS_RULES.md §17.
+
+- **The order is ask, check, verify, record.** The gateway is asked first (`inquiry`), which changes
+  nothing. Only then is the member's right to buy checked again, and only then is the money accepted
+  (`verify`). Before the verify the gym can still say no without owing a refund; after it the plan is
+  always written. That answers the case left open above, and there is nothing for the Owner to look
+  for: a refused payment has no money in the gym's hands.
+- **The gym's yes is written down before the verify is sent** (`accepted_at`). A verify can reach
+  Zarinpal and its answer be lost; without the note, an attempt that looks unfinished could be
+  closed as failed, or as not accepted, while the gym holds its money. Found by the review.
+- **The bank's reference is not unique in the database.** The authority and the link to the resulting
+  `Payment` are, and they are what stops double recording. A unique reference could only ever do
+  harm, by refusing to record money that has come.
+- **A refund of an online plan names its staff user.** The check constraint is therefore "no receiver
+  exactly when the row is a *payment* by `Online`", not "when it is `Online`": someone at the desk
+  decides to give the money back, and who it was matters.
+- **No lock is held while the gateway is asked.** It may take 15 seconds, and the desk would wait
+  for it. Two callers may both verify, since the gateway says yes to both (100, then 101); the one that
+  takes the member's lock second reads the row again, finds it paid and writes nothing.
+- **Amounts are sent in Rials with `currency: IRR`.** The guide gives the verify amount in Rials only,
+  so both requests use the one unit it documents for both.
+- **An older release cannot read an online payment.** `Online` is stored as text and read back into
+  an enum. Rolling back past 17.2 is safe only while no online payment has been written, which holds
+  until buying opens (17.5).

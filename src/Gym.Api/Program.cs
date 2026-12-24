@@ -151,6 +151,7 @@ try
     app.MapSiteAuthEndpoints();
     app.MapSiteCoachingEndpoints();
     app.MapSiteRecordsEndpoints();
+    app.MapSitePurchaseEndpoints();
     app.MapSiteTimetableEndpoints();
     app.MapSiteBookingEndpoints();
     app.MapStaffEndpoints();
