@@ -170,12 +170,31 @@ public sealed class CreateCafeOrderHandler(
             }
         }
 
+        if (command.Payment is { Method: PaymentMethod.Wallet } fromWallet)
+        {
+            // The only order that takes a member's lock: it spends money that was already there, and
+            // another payment may be spending it at this moment. Money handed over at the till races
+            // nothing, since nobody can pay an order that does not exist yet.
+            if (command.MemberId is { } walletMemberId)
+            {
+                await db.LockMemberAsync(walletMemberId, cancellationToken);
+            }
+
+            var walletMayPay = await WalletSpending.CheckAsync(
+                db, fromWallet.Method, command.MemberId, fromWallet.Amount, [new PaidItem(PaymentTargetKind.CafeOrder)], cancellationToken);
+            if (walletMayPay.IsFailure)
+            {
+                return Result.Failure<CafeOrderResponse>(walletMayPay.Error);
+            }
+        }
+
         db.CafeOrders.Add(order);
 
         if (command.Payment is { } payment && payment.Amount > 0)
         {
             var registered = Payment.RegisterForCafeOrder(
-                order.Id, payment.Amount, payment.Method, payment.ReferenceNumber, userId, time.GetUtcNow());
+                order.Id, payment.Amount, payment.Method, payment.ReferenceNumber, userId, time.GetUtcNow(),
+                WalletSpending.WalletOf(payment.Method, command.MemberId));
             if (registered.IsFailure)
             {
                 return Result.Failure<CafeOrderResponse>(registered.Error);

@@ -3479,6 +3479,75 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gym.Domain.Payments.WalletSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<decimal?>("MaxBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("max_balance");
+
+                    b.Property<decimal?>("MaxCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("max_charge");
+
+                    b.Property<decimal?>("MinCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("min_charge");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_wallet_settings");
+
+                    b.ToTable("wallet_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_wallet_settings_limits", "min_charge > 0 AND max_charge > 0 AND max_balance > 0 AND min_charge <= max_charge AND max_charge <= max_balance");
+
+                            t.HasCheckConstraint("ck_wallet_settings_on_needs_limits", "NOT is_enabled OR num_nulls(min_charge, max_charge, max_balance) = 0");
+
+                            t.HasCheckConstraint("ck_wallet_settings_single_row", "id = '5d0a7e36-91c4-4b2f-a8d3-6e1f4c9b7205'");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("5d0a7e36-91c4-4b2f-a8d3-6e1f4c9b7205"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 24, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = false
+                        });
+                });
+
             modelBuilder.Entity("Gym.Domain.Pricing.PriceList", b =>
                 {
                     b.Property<Guid>("Id")

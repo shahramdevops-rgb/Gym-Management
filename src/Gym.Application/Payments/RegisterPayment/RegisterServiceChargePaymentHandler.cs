@@ -50,12 +50,21 @@ public sealed class RegisterServiceChargePaymentHandler(IAppDbContext db, TimePr
             return Result.Failure<PaymentResponse>(PaymentErrors.Overpayment);
         }
 
+        var walletMayPay = await WalletSpending.CheckAsync(
+            db, command.Method, charge.MemberId, command.Amount,
+            [new PaidItem(PaymentTargetKind.ServiceCharge, charge.Kind)], cancellationToken);
+        if (walletMayPay.IsFailure)
+        {
+            return Result.Failure<PaymentResponse>(walletMayPay.Error);
+        }
+
         // The endpoint's policy requires an authenticated user, so this is a wiring bug if hit.
         var userId = currentUser.UserId
             ?? throw new InvalidOperationException("Register payment was called without an authenticated user.");
 
         var registered = Payment.RegisterForServiceCharge(
-            serviceChargeId, command.Amount, command.Method, command.ReferenceNumber, userId, time.GetUtcNow());
+            serviceChargeId, command.Amount, command.Method, command.ReferenceNumber, userId, time.GetUtcNow(),
+            WalletSpending.WalletOf(command.Method, charge.MemberId));
         if (registered.IsFailure)
         {
             return Result.Failure<PaymentResponse>(registered.Error);

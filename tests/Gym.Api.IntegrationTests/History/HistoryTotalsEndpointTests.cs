@@ -596,7 +596,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
     {
         var refund = Payment.RegisterRefundForSubscription(
             subscriptionId, amount, PaymentMethod.Cash, referenceNumber: null, "اضافه پرداخت",
-            paid.ReceivedByUserId, paid.PaidAt).Value;
+            paid.ReceivedByUserId, paid.PaidAt, walletMemberId: null).Value;
 
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

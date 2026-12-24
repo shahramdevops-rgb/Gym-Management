@@ -36,8 +36,8 @@ namespace Gym.Api.IntegrationTests.Reports;
 /// figures untouched.
 /// </summary>
 /// <remarks>
-/// No endpoint writes a wallet row yet, so those rows are saved through the entity, as the handlers
-/// of 18.3 will; everything else goes through the API.
+/// The wallet's own rows are saved through the entity: these tests are about the figures, and need
+/// moments and amounts the desk's limits would not allow. Everything else goes through the API.
 /// </remarks>
 [Collection(DatabaseCollectionDefinition.Name)]
 public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBase(fixture)
@@ -269,9 +269,9 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
             Charge(maryam.Id, 500_000m, PaymentMethod.Card, userId),
             PlanFromWallet(aliPlan.Id, ali.Id, 400_000m, userId),
             Payment.RegisterForCafeOrder(order.Id, 60_000m, PaymentMethod.Wallet, null, userId, Now, ali.Id).Value,
-            PlanFromWallet(maryamPlan.Id, maryam.Id, 500_000m, userId),
-            Payment.RegisterRefundForSubscription(maryamPlan.Id, 500_000m, PaymentMethod.Wallet, null, "انصراف", userId, Now, maryam.Id).Value);
-        await CancelPlanAsync(maryamPlan.Id);
+            PlanFromWallet(maryamPlan.Id, maryam.Id, 500_000m, userId));
+        await SendOkAsync<object>(
+            owner, token, HttpMethod.Post, $"/api/subscriptions/{maryamPlan.Id}/cancel", new { reason = "انصراف" });
 
         async Task<decimal> FromWallet(string filter) =>
             (await SalesTotalsOkAsync(owner, token, TodayRange() + filter)).FromWallet;
@@ -503,14 +503,6 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
 
         return client.SendAsync(request.WithBearer(token), TestContext.Current.CancellationToken);
     }
-
-    /// <summary>
-    /// Marks a plan cancelled with its money already back on the wallet: the refunder names the
-    /// wallet from 18.3 on, so today's cancel endpoint cannot return it.
-    /// </summary>
-    private Task CancelPlanAsync(Guid subscriptionId) =>
-        ExecuteAsync(
-            $"UPDATE subscriptions SET cancelled_at = {Now}, cancellation_reason = {"انصراف"} WHERE id = {subscriptionId}");
 
     private Task MoveSubscriptionSaleAsync(Guid subscriptionId, DateTimeOffset createdAt) =>
         ExecuteAsync($"UPDATE subscriptions SET created_at = {createdAt} WHERE id = {subscriptionId}");

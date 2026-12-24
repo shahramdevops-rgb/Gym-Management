@@ -1,6 +1,7 @@
 using Gym.Domain.Attendances;
 using Gym.Domain.Expenses;
 using Gym.Domain.Notifications;
+using Gym.Domain.Payments;
 using Gym.Domain.Pricing;
 using Gym.Domain.Shop;
 using Gym.Infrastructure.Persistence;
@@ -89,6 +90,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         LockersAfterMigration = await ReadLockersAsync(_connection);
         PriceListsAfterMigration = await ReadPriceListsAsync(_connection);
         LastEntrySchedulesAfterMigration = await ReadLastEntrySchedulesAsync(_connection);
+        WalletSettingsAfterMigration = await ReadWalletSettingsAsync(_connection);
         SmsSettingsAfterMigration = await ReadSmsSettingsAsync(_connection);
         ShopSettingsAfterMigration = await ReadShopSettingsAsync(_connection);
     }
@@ -198,6 +200,12 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public IReadOnlyList<(Guid Id, int SetDays)> LastEntrySchedulesAfterMigration { get; private set; } = [];
 
     /// <summary>
+    /// The wallet settings rows a fresh database gets from its migration (task 18.3): one, switched
+    /// off and with no limit set (<c>SetLimits</c>).
+    /// </summary>
+    public IReadOnlyList<(Guid Id, bool IsEnabled, int SetLimits)> WalletSettingsAfterMigration { get; private set; } = [];
+
+    /// <summary>
     /// The SMS settings rows a fresh database gets from its migration: one, with every switch off
     /// (<c>AnyOn</c>) and no field filled (<c>FilledFields</c>).
     /// </summary>
@@ -222,6 +230,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await RestoreLockersAsync(connection);
         await RestorePriceListAsync(connection);
         await RestoreLastEntryScheduleAsync(connection);
+        await RestoreWalletSettingsAsync(connection);
         await RestoreSmsSettingsAsync(connection);
         await RestoreShopSettingsAsync(connection);
     }
@@ -275,6 +284,32 @@ public sealed class DatabaseFixture : IAsyncLifetime
         while (await reader.ReadAsync(TestContext.Current.CancellationToken))
         {
             rows.Add((reader.GetGuid(0), reader.GetInt32(1)));
+        }
+
+        return rows;
+    }
+
+    /// <summary>The one wallet settings row, off and with no limit, as the migration seeds it (BUSINESS_RULES.md §18).</summary>
+    private static async Task RestoreWalletSettingsAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand(
+            "INSERT INTO wallet_settings (id, is_enabled, created_at) VALUES (@id, false, now())", connection);
+
+        command.Parameters.AddWithValue("id", WalletSettings.TheId);
+
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<(Guid Id, bool IsEnabled, int SetLimits)>> ReadWalletSettingsAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT id, is_enabled, num_nonnulls(min_charge, max_charge, max_balance) FROM wallet_settings", connection);
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+
+        var rows = new List<(Guid, bool, int)>();
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            rows.Add((reader.GetGuid(0), reader.GetBoolean(1), reader.GetInt32(2)));
         }
 
         return rows;

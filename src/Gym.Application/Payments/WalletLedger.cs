@@ -18,7 +18,8 @@ public static class WalletLedger
     /// What one wallet row does to its balance. Four kinds of row, two directions. Money from
     /// outside: a charge (payment) adds, giving it back (refund) takes off. The method Wallet is the
     /// other side of the same wallet: paying an item from it takes off, and the refund that returns
-    /// that money adds.
+    /// that money adds. <see cref="WalletRules.MovementOf"/> says the same for a row already read; the
+    /// database cannot call it.
     /// </summary>
     private static readonly Expression<Func<Payment, decimal>> Movement = payment =>
         (payment.Method == PaymentMethod.Wallet) == (payment.Kind == PaymentKind.Refund)
@@ -35,6 +36,22 @@ public static class WalletLedger
 
         return db.Payments
             .Where(payment => payment.WalletMemberId == memberId)
+            .SumAsync(Movement, cancellationToken);
+    }
+
+    /// <summary>
+    /// What the wallet held just before one of its rows: the rows older than it, by the moment and
+    /// then by the id, which is how its movements are listed. Where "what was left" starts for a page.
+    /// </summary>
+    public static Task<decimal> GetBalanceBeforeAsync(
+        IAppDbContext db, Guid memberId, DateTimeOffset paidAt, Guid paymentId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        return db.Payments
+            .Where(payment => payment.WalletMemberId == memberId)
+            .Where(payment =>
+                payment.PaidAt < paidAt || (payment.PaidAt == paidAt && payment.Id.CompareTo(paymentId) < 0))
             .SumAsync(Movement, cancellationToken);
     }
 

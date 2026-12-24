@@ -18,7 +18,8 @@ namespace Gym.Domain.Payments;
 /// <para>
 /// A wallet is not a record of its own (ADR 0013): it is the rows here that carry its member in
 /// <see cref="WalletMemberId"/>. A charge and its giving back are on no item; paying from it is an
-/// ordinary payment on an item with the method <see cref="PaymentMethod.Wallet"/>.
+/// ordinary payment on an item with the method <see cref="PaymentMethod.Wallet"/>. The factories ask
+/// for that member every time, <c>null</c> for other money, so no caller can forget it unnoticed.
 /// </para>
 /// </remarks>
 public sealed class Payment : Entity
@@ -76,7 +77,7 @@ public sealed class Payment : Entity
 
     public static Result<Payment> RegisterForSubscription(
         Guid subscriptionId, decimal amount, PaymentMethod method, string? referenceNumber,
-        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         Create(Target.Subscription(subscriptionId, walletMemberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
 
     /// <summary>
@@ -87,7 +88,7 @@ public sealed class Payment : Entity
     /// </summary>
     public static Result<Payment> RegisterRefundForSubscription(
         Guid subscriptionId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
-        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         CreateRefund(Target.Subscription(subscriptionId, walletMemberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
 
     /// <summary>
@@ -97,33 +98,34 @@ public sealed class Payment : Entity
     /// </summary>
     public static Result<Payment> RegisterForCafeOrder(
         Guid cafeOrderId, decimal amount, PaymentMethod method, string? referenceNumber,
-        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         Create(Target.CafeOrder(cafeOrderId, walletMemberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
 
     /// <summary>
     /// The cafe twin of <see cref="RegisterRefundForSubscription"/>. Cancelling a paid order
     /// writes one of these for whatever was actually paid, so the gym never holds money for
-    /// something it has decided is not owed (BUSINESS_RULES.md §5: there is no wallet).
+    /// something it has decided is not owed (BUSINESS_RULES.md §5). What was paid from the member's
+    /// wallet goes back to it (§18).
     /// </summary>
     public static Result<Payment> RegisterRefundForCafeOrder(
         Guid cafeOrderId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
-        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         CreateRefund(Target.CafeOrder(cafeOrderId, walletMemberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
 
     public static Result<Payment> RegisterForServiceCharge(
         Guid serviceChargeId, decimal amount, PaymentMethod method, string? referenceNumber,
-        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         Create(Target.ServiceCharge(serviceChargeId, walletMemberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
 
     /// <summary>
     /// The service-charge twin of <see cref="RegisterRefundForSubscription"/>. Voiding a charge
     /// that has been paid writes one of these for the whole net paid amount, so the gym never
-    /// holds money for something it has decided is not owed (BUSINESS_RULES.md §5: there is no
-    /// wallet and no credit balance).
+    /// holds money for something it has decided is not owed (BUSINESS_RULES.md §5). What was paid
+    /// from the member's wallet goes back to it (§18).
     /// </summary>
     public static Result<Payment> RegisterRefundForServiceCharge(
         Guid serviceChargeId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
-        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         CreateRefund(Target.ServiceCharge(serviceChargeId, walletMemberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
 
     /// <summary>

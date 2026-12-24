@@ -1,5 +1,6 @@
 using FluentValidation;
 
+using Gym.Domain.Common;
 using Gym.Domain.Payments;
 
 namespace Gym.Application.Payments;
@@ -21,10 +22,30 @@ public static class PaymentRules
             .WithErrorCode(PaymentErrors.AmountTooManyDecimals.Code).WithMessage(PaymentErrors.AmountTooManyDecimals.Description);
 
     /// <summary>
-    /// A method the desk may choose. <see cref="PaymentMethod.Wallet"/> is refused: no handler takes
-    /// money off a wallet yet, and it needs the balance and the switch checked first (§18, task 18.3).
+    /// The same checks for an amount that may be left empty, such as a limit not chosen yet.
+    /// </summary>
+    public static IRuleBuilderOptions<T, decimal?> ValidOptionalAmount<T>(this IRuleBuilderInitial<T, decimal?> rule) =>
+        rule.Cascade(CascadeMode.Stop)
+            .Must(amount => Check(amount) != PaymentErrors.AmountNotPositive)
+            .WithErrorCode(PaymentErrors.AmountNotPositive.Code).WithMessage(PaymentErrors.AmountNotPositive.Description)
+            .Must(amount => Check(amount) != PaymentErrors.AmountTooLarge)
+            .WithErrorCode(PaymentErrors.AmountTooLarge.Code).WithMessage(PaymentErrors.AmountTooLarge.Description)
+            .Must(amount => Check(amount) != PaymentErrors.AmountTooManyDecimals)
+            .WithErrorCode(PaymentErrors.AmountTooManyDecimals.Code).WithMessage(PaymentErrors.AmountTooManyDecimals.Description);
+
+    /// <summary>
+    /// How an item of a member may be paid: any method, their wallet included. The handler asks
+    /// <see cref="WalletSpending"/> whether the wallet may pay for it and holds enough (§18).
     /// </summary>
     public static IRuleBuilderOptions<T, PaymentMethod> ValidMethod<T>(this IRuleBuilderInitial<T, PaymentMethod> rule) =>
+        rule.Must(method => Enum.IsDefined(method))
+            .WithErrorCode(PaymentErrors.MethodInvalid.Code).WithMessage(PaymentErrors.MethodInvalid.Description);
+
+    /// <summary>
+    /// The methods by which money itself arrives or leaves, so never the wallet: what a guest pays,
+    /// who has none, and what is put on a wallet or given back from it.
+    /// </summary>
+    public static IRuleBuilderOptions<T, PaymentMethod> ValidMoneyMethod<T>(this IRuleBuilderInitial<T, PaymentMethod> rule) =>
         rule.Must(method => Enum.IsDefined(method) && method != PaymentMethod.Wallet)
             .WithErrorCode(PaymentErrors.MethodInvalid.Code).WithMessage(PaymentErrors.MethodInvalid.Description);
 
@@ -38,4 +59,6 @@ public static class PaymentRules
             .WithErrorCode(PaymentErrors.RefundReasonRequired.Code).WithMessage(PaymentErrors.RefundReasonRequired.Description)
             .MaximumLength(Payment.ReasonMaxLength)
             .WithErrorCode(PaymentErrors.RefundReasonTooLong.Code).WithMessage(PaymentErrors.RefundReasonTooLong.Description);
+
+    private static Error? Check(decimal? amount) => amount is { } given ? Payment.CheckAmount(given) : null;
 }

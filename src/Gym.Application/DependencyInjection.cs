@@ -237,6 +237,12 @@ using Gym.Application.Trainers.RestartTrainer;
 using Gym.Application.Trainers.SetTrainerPhoto;
 using Gym.Application.Trainers.StopTrainer;
 using Gym.Application.Trainers.UpdateTrainer;
+using Gym.Application.Wallets.ChargeWallet;
+using Gym.Application.Wallets.GetMemberWallet;
+using Gym.Application.Wallets.GetWalletSettings;
+using Gym.Application.Wallets.ListWalletMovements;
+using Gym.Application.Wallets.UpdateWalletSettings;
+using Gym.Application.Wallets.WithdrawFromWallet;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -454,6 +460,13 @@ public static class DependencyInjection
         services.AddScoped<RegisterCafeOrderPaymentHandler>();
         services.AddScoped<ListMemberPaymentsHandler>();
         services.AddScoped<SettleMemberDebtHandler>();
+
+        services.AddScoped<GetWalletSettingsHandler>();
+        services.AddScoped<UpdateWalletSettingsHandler>();
+        services.AddScoped<GetMemberWalletHandler>();
+        services.AddScoped<ListWalletMovementsHandler>();
+        services.AddScoped<ChargeWalletHandler>();
+        services.AddScoped<WithdrawFromWalletHandler>();
 
         services.AddScoped<RecordServiceChargeHandler>();
         services.AddScoped<RecordShopSaleHandler>();

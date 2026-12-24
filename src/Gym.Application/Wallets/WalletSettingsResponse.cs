@@ -1,0 +1,33 @@
+using Gym.Domain.Payments;
+
+namespace Gym.Application.Wallets;
+
+/// <summary>The wallet's switch and limits (BUSINESS_RULES.md §18 <i>The limits</i>).</summary>
+/// <param name="MinCharge">The least of one charge; <c>null</c> until the Owner sets it, as the other two.</param>
+/// <param name="MaxBalance">The most a wallet may hold, as the Owner set it.</param>
+/// <param name="LargestPlanPrice">
+/// What the largest plan costs today, <c>null</c> without a session price. A wallet may always hold
+/// this much, so when it is above <paramref name="MaxBalance"/> it is the limit that counts.
+/// </param>
+/// <param name="Version">Sent back with an edit, so an edit made on stale settings is refused.</param>
+public sealed record WalletSettingsResponse(
+    bool IsEnabled,
+    decimal? MinCharge,
+    decimal? MaxCharge,
+    decimal? MaxBalance,
+    decimal? LargestPlanPrice,
+    uint Version)
+{
+    public static WalletSettingsResponse From(WalletSettings settings, decimal? largestPlanPrice)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return new WalletSettingsResponse(
+            settings.IsEnabled,
+            settings.MinCharge,
+            settings.MaxCharge,
+            settings.MaxBalance,
+            largestPlanPrice,
+            settings.Version);
+    }
+}

@@ -1,0 +1,61 @@
+using Gym.Application.Common;
+using Gym.Application.Payments;
+using Gym.Domain.Common;
+using Gym.Domain.Members;
+using Gym.Domain.Payments;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace Gym.Application.Wallets.WithdrawFromWallet;
+
+/// <summary>
+/// Gives a member all or part of their balance back (پس دادن موجودی, BUSINESS_RULES.md §18 <i>Money
+/// back</i>). Owner only.
+/// </summary>
+/// <remarks>
+/// It asks neither the switch nor whether the member is active: the money is theirs, and a member who
+/// leaves the gym is the one most likely to want it back.
+/// </remarks>
+public sealed class WithdrawFromWalletHandler(IAppDbContext db, TimeProvider time, ICurrentUser currentUser)
+{
+    public async Task<Result<WalletChangeResponse>> Handle(
+        Guid memberId, WithdrawFromWalletCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var exists = await db.Members.AsNoTracking().AnyAsync(member => member.Id == memberId, cancellationToken);
+        if (!exists)
+        {
+            return Result.Failure<WalletChangeResponse>(MemberErrors.NotFound);
+        }
+
+        // The balance is read under the lock every payment from this wallet also takes, so money
+        // being spent at this moment cannot be given back as well.
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        await db.LockMemberAsync(memberId, cancellationToken);
+
+        var balance = await WalletLedger.GetBalanceAsync(db, memberId, cancellationToken);
+        if (command.Amount > balance)
+        {
+            return Result.Failure<WalletChangeResponse>(WalletErrors.NotEnoughBalance);
+        }
+
+        // The endpoint's policy requires an authenticated user, so this is a wiring bug if hit.
+        var userId = currentUser.UserId
+            ?? throw new InvalidOperationException("Withdraw from wallet was called without an authenticated user.");
+
+        var registered = Payment.RegisterWalletWithdrawal(
+            memberId, command.Amount, command.Method, command.ReferenceNumber, command.Reason, userId, time.GetUtcNow());
+        if (registered.IsFailure)
+        {
+            return Result.Failure<WalletChangeResponse>(registered.Error);
+        }
+
+        db.Payments.Add(registered.Value);
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return WalletChangeResponse.From(registered.Value, balance - command.Amount);
+    }
+}

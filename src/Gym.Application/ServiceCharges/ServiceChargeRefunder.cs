@@ -10,14 +10,15 @@ namespace Gym.Application.ServiceCharges;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A voided charge owes nothing, so money already collected for it has to leave the books too —
-/// §5 is explicit that there is no wallet and no credit balance, so it cannot simply sit against
-/// the member's name. The refund is written in the same transaction as the void.
+/// A voided charge owes nothing, so money already collected for it has to leave the books too: it
+/// cannot simply sit against the member's name. The refund is written in the same transaction as the
+/// void.
 /// </para>
 /// <para>
 /// <b>Money goes back the way it came.</b> The refunds are grouped by payment method rather than
-/// written as one row, so cash taken at the desk is returned as cash and a card payment is
-/// reversed on the card. That also means neither caller has to ask which method to use: voiding
+/// written as one row, so cash taken at the desk is returned as cash, a card payment is reversed on
+/// the card and what the member's wallet paid is on it again (§18); no other money is ever sent to a
+/// wallet. That also means neither caller has to ask which method to use: voiding
 /// from the screen and cancelling a check-in (which cannot ask anybody anything) behave the same.
 /// </para>
 /// </remarks>
@@ -43,7 +44,8 @@ public static class ServiceChargeRefunder
         foreach (var row in netPaidByMethod)
         {
             var refund = Payment.RegisterRefundForServiceCharge(
-                charge.Id, row.NetPaid, row.Method, referenceNumber: null, reason, userId, now);
+                charge.Id, row.NetPaid, row.Method, referenceNumber: null, reason, userId, now,
+                WalletSpending.WalletOf(row.Method, charge.MemberId));
 
             // The amount comes from rows this application wrote, each already within the money
             // rules, so a failure here is a bug rather than something a user can cause.

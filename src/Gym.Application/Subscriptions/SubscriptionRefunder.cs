@@ -12,8 +12,8 @@ namespace Gym.Application.Subscriptions;
 /// </summary>
 /// <remarks>
 /// <b>Money goes back the way it came</b>: one refund per payment method still in credit, so cash
-/// comes back as cash and a card payment is reversed on the card, and no caller has to ask which
-/// method to use.
+/// comes back as cash, a card payment is reversed on the card and what the member's wallet paid is on
+/// it again (§18), and no caller has to ask which method to use.
 /// </remarks>
 public static class SubscriptionRefunder
 {
@@ -35,7 +35,8 @@ public static class SubscriptionRefunder
         foreach (var row in netPaidByMethod)
         {
             var refund = Payment.RegisterRefundForSubscription(
-                subscription.Id, row.NetPaid, row.Method, referenceNumber: null, subscription.CancellationReason!, userId, now);
+                subscription.Id, row.NetPaid, row.Method, referenceNumber: null, subscription.CancellationReason!, userId, now,
+                WalletSpending.WalletOf(row.Method, subscription.MemberId));
 
             // The amount comes from rows this application wrote, each already within the money
             // rules, and the reason passed the cancel's own length check, so a failure here is a

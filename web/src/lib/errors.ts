@@ -357,6 +357,23 @@ export const errorMessages: Record<string, string> = {
   "Payments.InvalidSource": "بابت پرداخت معتبر نیست.",
   "Payments.InvalidPaidFilter": "فیلتر پرداخت معتبر نیست.",
 
+  // The wallet (کیف پول، §18)
+  "Wallet.Off": "شارژ کیف پول خاموش است. مدیر باشگاه آن را در تنظیمات روشن می‌کند.",
+  "Wallet.ChargeTooSmall": "این مبلغ از کمترین شارژی که باشگاه می‌پذیرد کمتر است.",
+  "Wallet.ChargeTooLarge": "این مبلغ از بیشترین شارژی که باشگاه در هر بار می‌پذیرد بیشتر است.",
+  "Wallet.BalanceTooLarge": "با این شارژ، موجودی کیف پول از سقفی که باشگاه گذاشته بیشتر می‌شود.",
+  "Wallet.NotEnoughBalance": "موجودی کیف پول برای این مبلغ کافی نیست.",
+  "Wallet.CannotPayForThis": "با کیف پول نمی‌شود پول فروشگاه، آنالیز و متفرقه را پرداخت کرد.",
+  "Wallet.OnlyForMembers": "فقط اعضا کیف پول دارند؛ این مورد به نام عضوی ثبت نشده است.",
+  "Wallet.LimitsRequired":
+    "برای روشن‌کردن کیف پول، کمترین و بیشترین مبلغ شارژ و سقف موجودی را وارد کنید.",
+  "Wallet.MinChargeAboveMax": "کمترین مبلغ شارژ نمی‌تواند از بیشترین آن بیشتر باشد.",
+  "Wallet.MaxChargeAboveMaxBalance": "بیشترین مبلغ شارژ نمی‌تواند از سقف موجودی بیشتر باشد.",
+  "Wallet.MaxBalanceBelowLargestPlan":
+    "سقف موجودی نمی‌تواند از قیمت بزرگ‌ترین پلن (۳۰ جلسه) کمتر باشد، وگرنه آن پلن را نمی‌شود با کیف پول خرید.",
+  "Wallet.SettingsChangedConcurrently":
+    "تنظیمات کیف پول هم‌زمان توسط شخص دیگری تغییر کرد. صفحه را دوباره باز کنید و دوباره امتحان کنید.",
+
   // Settling several items at once (تسویه یکجا)
   "Settlements.NoItems": "دست‌کم یک مورد را برای تسویه انتخاب کنید.",
   "Settlements.DuplicateItem": "یک مورد دو بار در تسویه آمده است.",

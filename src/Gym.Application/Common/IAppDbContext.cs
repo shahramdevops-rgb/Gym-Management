@@ -57,6 +57,8 @@ public interface IAppDbContext
 
     DbSet<Payment> Payments { get; }
 
+    DbSet<WalletSettings> WalletSettings { get; }
+
     DbSet<Locker> Lockers { get; }
 
     DbSet<Attendance> Attendances { get; }

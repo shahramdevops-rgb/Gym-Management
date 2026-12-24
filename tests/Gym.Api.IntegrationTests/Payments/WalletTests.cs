@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 
 using Gym.Api.IntegrationTests.Auth;
 using Gym.Api.IntegrationTests.Infrastructure;
@@ -30,8 +29,8 @@ namespace Gym.Api.IntegrationTests.Payments;
 /// an item reads one that is not.
 /// </summary>
 /// <remarks>
-/// No endpoint writes a wallet row yet, so the rows are saved through the entity, as the handlers of
-/// 18.3 will.
+/// The rows are saved through the entity, so each shape is written whatever the desk would allow. What
+/// the desk does with a wallet is <see cref="WalletEndpointTests"/>'s.
 /// </remarks>
 [Collection(DatabaseCollectionDefinition.Name)]
 public sealed class WalletTests(DatabaseFixture fixture) : DatabaseTestBase(fixture)
@@ -54,7 +53,7 @@ public sealed class WalletTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
             Payment.RegisterForSubscription(plan.Id, 300_000m, PaymentMethod.Wallet, null, userId, Now, member.Id).Value,
             Payment.RegisterWalletWithdrawal(member.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now).Value,
             // Neither of these is this wallet's: money taken for the plan at the desk, another member's charge.
-            Payment.RegisterForSubscription(plan.Id, 100_000m, PaymentMethod.Cash, null, userId, Now).Value,
+            Payment.RegisterForSubscription(plan.Id, 100_000m, PaymentMethod.Cash, null, userId, Now, walletMemberId: null).Value,
             Charge(other.Id, 50_000m, PaymentMethod.Cash, userId));
 
         // 1,500,000 in, 700,000 out and back, 300,000 spent, 200,000 given back.
@@ -79,7 +78,7 @@ public sealed class WalletTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
         await SaveAsync(
             Charge(member.Id, 1_000_000m, PaymentMethod.Card, userId),
             Payment.RegisterForSubscription(plan.Id, 300_000m, PaymentMethod.Wallet, null, userId, Now, member.Id).Value,
-            Payment.RegisterForSubscription(plan.Id, 100_000m, PaymentMethod.Cash, null, userId, Now).Value);
+            Payment.RegisterForSubscription(plan.Id, 100_000m, PaymentMethod.Cash, null, userId, Now, walletMemberId: null).Value);
 
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -215,27 +214,6 @@ public sealed class WalletTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
         var row = ofMember.Items.ShouldHaveSingleItem();
         row.MemberId.ShouldBe(member.Id);
         row.MemberFullName.ShouldBe("علی رضایی");
-    }
-
-    // ---- Nothing writes one yet ----
-
-    [Fact]
-    public async Task RegisterPayment_WithTheWallet_IsRefused()
-    {
-        // The method exists, but no handler checks a balance before 18.3.
-        var (owner, token, _) = await OwnerClientAsync();
-        var (_, plan) = await AddMemberWithPlanAsync("علی رضایی");
-
-        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/subscriptions/{plan.Id}/payments")
-        {
-            Content = JsonContent.Create(new { amount = 100_000m, method = "Wallet" }),
-        };
-        using var response = await owner.SendAsync(request.WithBearer(token), TestContext.Current.CancellationToken);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        body.RootElement.GetProperty("errors").GetProperty("method")[0].GetProperty("code").GetString()
-            .ShouldBe("Payments.MethodInvalid");
     }
 
     // ---- Helpers ----

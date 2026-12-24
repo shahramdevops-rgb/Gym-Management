@@ -59,6 +59,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Payment> Payments => Set<Payment>();
 
+    public DbSet<WalletSettings> WalletSettings => Set<WalletSettings>();
+
     public DbSet<Locker> Lockers => Set<Locker>();
 
     public DbSet<Attendance> Attendances => Set<Attendance>();

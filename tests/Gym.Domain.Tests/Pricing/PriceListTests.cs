@@ -26,6 +26,17 @@ public sealed class PriceListTests
     }
 
     [Fact]
+    public void LargestPlanPrice_WithASessionPrice_IsThirtySessions()
+    {
+        var prices = Empty();
+        prices.LargestPlanPrice.ShouldBeNull();
+
+        prices.Update(100_000m, 150_000m);
+
+        prices.LargestPlanPrice.ShouldBe(3_000_000m);
+    }
+
+    [Fact]
     public void Update_ZeroPrices_Succeeds() =>
         Empty().Update(0m, 0m).IsSuccess.ShouldBeTrue();
 

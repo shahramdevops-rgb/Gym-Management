@@ -420,9 +420,9 @@ public sealed class AuditLogsEndpointTests(DatabaseFixture fixture) : DatabaseTe
         var order = CafeOrder.Create(member.Id, [(product, 2)], Day, userId).Value;
         var payments = new[]
         {
-            Payment.RegisterForSubscription(subscription.Id, 100_000m, PaymentMethod.Cash, null, userId, now).Value,
-            Payment.RegisterForServiceCharge(charge.Id, 50_000m, PaymentMethod.Card, null, userId, now).Value,
-            Payment.RegisterForCafeOrder(order.Id, 40_000m, PaymentMethod.Cash, null, userId, now).Value,
+            Payment.RegisterForSubscription(subscription.Id, 100_000m, PaymentMethod.Cash, null, userId, now, walletMemberId: null).Value,
+            Payment.RegisterForServiceCharge(charge.Id, 50_000m, PaymentMethod.Card, null, userId, now, walletMemberId: null).Value,
+            Payment.RegisterForCafeOrder(order.Id, 40_000m, PaymentMethod.Cash, null, userId, now, walletMemberId: null).Value,
         };
         var notification = Notification.ForBirthday(member.Id, 1403, member.PhoneNumber, $"{fullName} عزیز، تولدت مبارک");
 

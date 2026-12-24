@@ -110,7 +110,7 @@ public sealed class WalletPaymentTests
     {
         // A handler that forgets whose wallet it is would take the money from nobody.
         Should.Throw<ArgumentException>(() =>
-            Payment.RegisterForSubscription(ItemId, 100m, PaymentMethod.Wallet, null, UserId, PaidAt));
+            Payment.RegisterForSubscription(ItemId, 100m, PaymentMethod.Wallet, null, UserId, PaidAt, walletMemberId: null));
     }
 
     [Fact]
@@ -134,5 +134,20 @@ public sealed class WalletPaymentTests
     public void CanPayFor_EachKind_IsOnlyTheGymsOwnThings(PaymentTargetKind target, ServiceChargeKind? kind, bool expected)
     {
         WalletRules.CanPayFor(target, kind).ShouldBe(expected);
+    }
+
+    // ---- What each row is ----
+
+    [Theory]
+    [InlineData(PaymentKind.Payment, PaymentMethod.Cash, WalletMovementKind.Charge, true)]
+    [InlineData(PaymentKind.Payment, PaymentMethod.Card, WalletMovementKind.Charge, true)]
+    [InlineData(PaymentKind.Refund, PaymentMethod.BankTransfer, WalletMovementKind.Withdrawal, false)]
+    [InlineData(PaymentKind.Payment, PaymentMethod.Wallet, WalletMovementKind.Spent, false)]
+    [InlineData(PaymentKind.Refund, PaymentMethod.Wallet, WalletMovementKind.Returned, true)]
+    public void MovementOf_EachKindOfRow_IsNamedAndSaysWhetherItAdds(
+        PaymentKind kind, PaymentMethod method, WalletMovementKind expected, bool adds)
+    {
+        WalletRules.MovementOf(kind, method).ShouldBe(expected);
+        WalletRules.Adds(expected).ShouldBe(adds);
     }
 }

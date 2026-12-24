@@ -4037,8 +4037,8 @@ who decided it:
 - *Accepted*: proposed by Claude and accepted by the developer the same day.
 - *Open*: asked at the start of its task; nothing is built on it before then.
 
-Its base (18.1) and its figures (18.2) are built, nobody can use it yet, and nothing of it is on the
-server. Until it is, §5's "there is no wallet" is the rule.
+Its base (18.1), its figures (18.2) and the desk's API (18.3) are built, no screen shows it yet, and
+nothing of it is on the server. Until it is, §5's "there is no wallet" is the rule.
 
 ### What it is
 - **A member keeps money ready with the gym and pays from it later.** *Decided by the developer*,
@@ -4070,12 +4070,25 @@ All accepted:
 - **A debt does not stop a charge, and a charge never pays a debt by itself.** *Accepted.*
 - **A deactivated member cannot charge.** One whose payment was already at the bank still gets it in
   their wallet, since the money is theirs. *Accepted.*
-- *Open (18.3):* the least and the most of one charge, and the most a wallet may hold. Claude
-  proposes that the Owner sets them on the settings screen, and that the most is never below the
-  price of the largest plan, or that plan could not be paid from it.
+
+### The limits
+All accepted (1405/10/03), built in 18.3.
+- **The Owner sets three amounts on the settings screen**: the least of one charge, the most of one
+  charge, and the most a wallet may hold. They are the gym's own numbers, so none is made up: all
+  three start empty, and the wallet cannot be switched on while one is.
+- **None goes past the next**: the least of a charge is not above the most of one, nor that above what
+  a wallet may hold.
+- **A wallet may always hold the price of the largest plan** (30 sessions, §3), or that plan could not
+  be paid from one. A smaller «سقف موجودی» is refused when it is typed. When the session price goes up
+  later, the change of price is not refused: the largest plan's price is the limit from then on, until
+  the Owner sets a larger one.
+- **The limits are for a charge only.** Money a cancellation returns is the member's own: it always
+  goes back to the wallet, over the limit or not, and the switch is not asked either.
 
 ### Paying from it
 All accepted.
+- **The wallet is the item's own member's.** Nobody chooses it, so nobody pays from another member's.
+  A guest's and a walk-in's items cannot be paid from one, since they have none.
 - **It pays for what is the gym's own: plans, single visits, هوازی and the cafe.**
 - **It does not pay for فروشگاه, آنالیز and متفرقه**, whose money is someone else's (§12): the gym
   counted the charge as its own, and would owe them that money from the drawer. For the same reason
@@ -4084,7 +4097,12 @@ All accepted.
   balance and with the balance beside it. The question before it is written is not "was the money
   received?" but how much comes off the wallet and how much is left.
 - **It may pay a part.** The rest is paid another way or stays owed, as any instalment (§5).
-- **«تسویه یکجا» may use it** as its one method, when every ticked item is one it can pay for.
+- **Never more than the balance**, whatever is paid at the same moment on another computer.
+- **«تسویه یکجا» may use it** as its one method, when every ticked item is one it can pay for. One
+  فروشگاه, آنالیز or متفرقه among them refuses the whole of it, also when the amount would not have
+  reached that item: the desk unticks it and settles the rest.
+- **A deactivated member's balance can still be spent on what they owe**: it is their money, and the
+  desk takes a payment from them in cash too.
 - **In the app a member can buy a plan from it**, under §17's rules for who may buy and when, with
   no gateway. A balance that is too small offers to charge what is missing first: one plan is never
   paid half from the wallet and half at the gateway.
@@ -4098,7 +4116,8 @@ All accepted.
   same step, and what was paid another way goes back that way: §5's one refund per method, unchanged.
   Money that was not paid from a wallet is never sent to one.
 - **A member may have their balance back, all or part of it** («پس دادن موجودی»). **Only the Owner
-  does it**, with a reason and the method the money leaves by, and never more than the balance.
+  does it**, with a reason and the method the money leaves by, and never more than the balance. A
+  deactivated member gets theirs back too.
 - **A wallet that was ever charged online is given back by bank transfer** to a card in the member's
   own name, with its tracking number, never in cash: otherwise the gym is a way to turn anyone's
   card into cash. The one exception is a mistake at the desk, below.
@@ -4156,8 +4175,8 @@ All accepted.
 - **The member sees «کیف پول من»** in the app: the balance and every movement, with its date, amount,
   what it was for and what was left after it. It is also how a member notices money taken from their
   wallet that they did not spend.
-- *Open (18.3):* an SMS to the member when their wallet is charged at the desk. Claude proposes one,
-  with a switch: it is the member's only proof that the cash they handed over was entered.
+- **An SMS tells the member that their wallet was charged at the desk**, with a switch that starts off:
+  it is their only proof that the cash they handed over was entered. *Accepted* (1405/10/03).
 
 ### Switching it on
 All accepted.

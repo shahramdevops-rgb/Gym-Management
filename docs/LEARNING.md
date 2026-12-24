@@ -2792,3 +2792,16 @@ The question that started this was whether a gym that is entirely internal — I
 - **An untouched test is a proof.** "Nothing changes while nobody uses a wallet" was not tested by new code: the old tests passed with their expected figures as they were, and only a zero for the new field was added.
 - **See a test fail once.** The first thirteen new tests were green at once, which proves little. The wallet's conditions were taken out of the code for a minute, seven tests turned red, and the code was put back.
 - **My notes:**
+
+## 18.3 — The wallet at the desk, the API (کیف پول پای پذیرش)
+
+- **A default value hides a decision.** `walletMemberId = null` compiled everywhere and would have been wrong in three refunders. Taking the default away made the compiler list every caller, and each had to say whose wallet it is. Use an optional argument only when leaving it out is always right.
+- **Do not ask the request for what the server knows.** The body says `method: "Wallet"` and nothing about whose; the handler takes the member from the item (`WalletSpending.WalletOf`). There is no field to forge, so there is no check to forget.
+- **The same lock, or no lock.** Five handlers spend a balance. If four take the member's row and the cafe till does not, the four protect nothing: the till reads the same balance beside them. A lock is a promise between everyone who touches the thing.
+- **Test the race, then break it.** The concurrency test fires five requests at one balance and expects one to win. A test like that can pass by luck, so the till's lock was taken out for a minute: two tests turned red. Then it was put back.
+- **A running balance from one number.** Each movement shows what was left after it. Instead of reading the wallet from its first day, the page asks the database for one sum, everything older than its oldest row, and adds up from there. Older pages cost the same.
+- **Order by something that cannot tie.** Rows of one settlement share their moment to the tick. Sorting by the moment alone could put a row on two pages, or on none; the id breaks the tie, and the sum compares the same two in the same order.
+- **A limit that depends on another table is checked at two moments.** «سقف موجودی» must cover the largest plan. It is checked when it is typed, and worked out again at each charge (`MaxBalanceFor`), because the price may change in between. Refusing the price change instead would tie two screens that have nothing to do with each other.
+- **Check what changed, not what is there.** Only a *new* «سقف موجودی» is compared with the prices. Otherwise, after a price rise, the Owner could not even switch the wallet off without first raising a number.
+- **Business rule or bad input?** "Fill the limits first" is a 400 (the form is wrong as it stands); "below the largest plan's price" is a 422 (the form is fine, today's prices refuse it). The frontend shows the first on a box and the second as a message.
+- **My notes:**

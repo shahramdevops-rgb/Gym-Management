@@ -69,8 +69,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   eNamad applied for beside it; 17.0 (ADR 0012, §17) and 17.1 (the prices on the site) merged on
   1405/10/03 and waiting for their release with 14.1; then 17.2, the payment core
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
-  merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments) and 18.2 (the
-  figures) done, next 18.3
+  merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments), 18.2 (the
+  figures) and 18.3 (the desk's API) done, next 18.4
 
 ---
 
@@ -6307,17 +6307,27 @@ Built 1405/10/03 (2026-12-24), the API's side; the cards and tiles are 18.4's.
       money once
 
 ### 18.3 At the desk, the API (کیف پول پای پذیرش)
-- [ ] Asked first: the limits, and the SMS for a charge at the desk (§18)
-- [ ] The switches and the limits in the settings; charge, give back, the balance and its movements
-- [ ] Paying from it on a plan, هوازی, the cafe (the till too) and «تسویه یکجا»; refused for
-      فروشگاه, آنالیز and متفرقه
-- [ ] `walletMemberId` becomes a required argument of the payment's factories, so the compiler lists
-      every caller, the three refunders included: one that forgets it could not cancel such an item
-- [ ] The wallet is the item's own member's, checked in the handler: neither the entity nor the
-      database can see it. `WalletRules.CanPayFor` gets its first callers
-- [ ] The cafe till takes the member's lock; two payments at once from one balance, tested
-- [ ] Cancelling a plan, an order and a هوازی, and cancel check-in, return the money to the wallet,
-      each with a test
+Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's.
+- [x] Asked first, accepted by the developer (1405/10/03): the Owner sets the limits (§18 *The
+      limits*), and a charge at the desk sends an SMS, with a switch
+- [x] The switch and the three limits: `WalletSettings`, one row like `PriceList`, seeded off and
+      empty (`AddWalletSettings`, a new table only); `GET /api/wallet-settings` (`StaffOrOwner`, with
+      the largest plan's price), `PUT` (`OwnerOnly`). The second switch, charging online, is 18.6's
+- [x] `POST /api/members/{id}/wallet/charges` (`StaffOrOwner`), `.../withdrawals` (`OwnerOnly`),
+      `GET .../wallet` and `GET .../wallet/movements`, each movement with what was left after it
+- [x] Paying from it on a plan, هوازی, the cafe (the till too) and «تسویه یکجا»: `WalletSpending`,
+      asked by all five handlers; refused for فروشگاه, آنالیز and متفرقه, a guest and a walk-in
+- [x] `walletMemberId` is a required argument of the payment's factories, so the compiler listed
+      every caller, the three refunders included
+- [x] The wallet is the item's own member's, worked out in the handler and never asked of the request.
+      `WalletRules.CanPayFor` has its first caller
+- [x] The cafe till takes the member's lock when it is paid from a wallet; five ways of spending one
+      balance at once, tested, and seen to fail without the lock
+- [x] Cancelling a plan, an order and a هوازی, and cancel check-in, return the money to the wallet,
+      each with a test; also to one that is full or switched off
+- [x] The Persian messages of the new errors and the audit log's names (`errors.ts`,
+      `auditFields.json`), and the API types
+- [ ] The SMS for a charge at the desk, its switch off at first
 
 ### 18.4 The panel (پنل)
 - [ ] The balance beside the debt on the profile and in the locker box; charging; «کیف پول» among

@@ -16,6 +16,7 @@
     "Locker": "کمد",
     "PriceList": "قیمت‌ها",
     "LastEntrySchedule": "آخرین ورود",
+    "WalletSettings": "تنظیمات کیف پول",
     "Notification": "پیامک",
     "SmsSettings": "تنظیمات پیامک",
     "SmsBroadcast": "پیامک گروهی",
@@ -427,6 +428,12 @@
       "Wednesday": { "label": "چهارشنبه" },
       "Thursday": { "label": "پنجشنبه" },
       "Friday": { "label": "جمعه" }
+    },
+    "WalletSettings": {
+      "IsEnabled": { "label": "کیف پول روشن" },
+      "MinCharge": { "label": "کمترین مبلغ شارژ", "format": "money" },
+      "MaxCharge": { "label": "بیشترین مبلغ شارژ", "format": "money" },
+      "MaxBalance": { "label": "سقف موجودی", "format": "money" }
     }
   }
 }

@@ -2,7 +2,7 @@ using Gym.Domain.ServiceCharges;
 
 namespace Gym.Domain.Payments;
 
-/// <summary>What a member's wallet may be spent on (BUSINESS_RULES.md §18 <i>Paying from it</i>).</summary>
+/// <summary>What a member's wallet may be spent on, and what each of its rows is (BUSINESS_RULES.md §18).</summary>
 public static class WalletRules
 {
     /// <summary>
@@ -19,4 +19,23 @@ public static class WalletRules
         PaymentTargetKind.Wallet => false,
         _ => throw new ArgumentOutOfRangeException(nameof(target), target, "Unknown payment target kind."),
     };
+
+    /// <summary>
+    /// Which of the four movements a wallet's row is (ADR 0013). Money from outside comes in as a
+    /// payment and leaves as a refund; the method Wallet is the other side of the same wallet, so a
+    /// payment by it spends and its refund returns.
+    /// </summary>
+    public static WalletMovementKind MovementOf(PaymentKind kind, PaymentMethod method) =>
+        (kind, method == PaymentMethod.Wallet) switch
+        {
+            (PaymentKind.Payment, false) => WalletMovementKind.Charge,
+            (PaymentKind.Refund, false) => WalletMovementKind.Withdrawal,
+            (PaymentKind.Payment, true) => WalletMovementKind.Spent,
+            (PaymentKind.Refund, true) => WalletMovementKind.Returned,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown payment kind."),
+        };
+
+    /// <summary>Whether a movement adds to the balance; every other one takes off it.</summary>
+    public static bool Adds(WalletMovementKind movement) =>
+        movement is WalletMovementKind.Charge or WalletMovementKind.Returned;
 }
