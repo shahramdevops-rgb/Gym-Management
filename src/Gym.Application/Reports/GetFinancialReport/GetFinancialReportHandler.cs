@@ -26,6 +26,11 @@ namespace Gym.Application.Reports.GetFinancialReport;
 /// chart under the map does (<c>TodayByHourHandler</c>), not with SQL that names the zone. A year of
 /// one gym's payments is a few tens of thousands of rows of six columns, which is little to send.
 /// </para>
+/// <para>
+/// Money is counted once, on the day it arrives (§18 <i>In the reports</i>). What a member pays from
+/// their wallet arrived with the charge, so those rows are set apart as soon as they are read: no
+/// figure of money received can count them by accident, and «از کیف پول» is added up from them.
+/// </para>
 /// </remarks>
 public sealed class GetFinancialReportHandler(
     IAppDbContext db, IGymCalendar calendar, SaleRows saleRows, IUserNames users)
@@ -172,16 +177,19 @@ public sealed class GetFinancialReportHandler(
             [RevenueSource.Cafe] = soldByKind.GetValueOrDefault(SaleSource.CafeOrder) ?? Sold.None,
         };
 
+        var facts = payments
+            .Select(payment => new PaymentFact(
+                calendar.DayOf(payment.PaidAt),
+                payment.Kind == PaymentKind.Payment ? payment.Amount : 0m,
+                payment.Kind == PaymentKind.Refund ? payment.Amount : 0m,
+                payment.Method,
+                payment.ReceivedByUserId,
+                SourceOf(payment.IsSingleSession, payment.ServiceKind, payment.IsCafeOrder)))
+            .ToLookup(payment => payment.Method == PaymentMethod.Wallet);
+
         return new RangeData(
-            payments
-                .Select(payment => new PaymentFact(
-                    calendar.DayOf(payment.PaidAt),
-                    payment.Kind == PaymentKind.Payment ? payment.Amount : 0m,
-                    payment.Kind == PaymentKind.Refund ? payment.Amount : 0m,
-                    payment.Method,
-                    payment.ReceivedByUserId,
-                    SourceOf(payment.IsSingleSession, payment.ServiceKind, payment.IsCafeOrder)))
-                .ToList(),
+            facts[false].ToList(),
+            facts[true].ToList(),
             expenses,
             sales,
             salesPaid,
@@ -204,6 +212,7 @@ public sealed class GetFinancialReportHandler(
                 return new RevenueBySourceResponse(
                     source,
                     Flow(data.Payments.Where(payment => payment.Source == source)),
+                    Flow(data.PaidFromWallets.Where(payment => payment.Source == source)).Net,
                     sold.Count,
                     sold.Amount,
                     sold.Paid,
@@ -346,8 +355,14 @@ public sealed class GetFinancialReportHandler(
 
     private sealed record ExpenseSum(DateOnly Date, Guid CategoryId, decimal Amount);
 
+    /// <param name="Payments">The money that came in and went back out, wallets' charges included.</param>
+    /// <param name="PaidFromWallets">
+    /// What was paid from a wallet or returned to one: it moved no money, so it is in no figure of
+    /// money received (§18).
+    /// </param>
     private sealed record RangeData(
         List<PaymentFact> Payments,
+        List<PaymentFact> PaidFromWallets,
         List<ExpenseSum> Expenses,
         decimal Sales,
         decimal SalesPaid,

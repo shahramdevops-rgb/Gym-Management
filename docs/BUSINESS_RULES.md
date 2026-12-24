@@ -2186,6 +2186,8 @@ dashboard (9.3).
   the day before `from` (1405/07/01–07/12 is compared with 1405/06/19–06/30).
 - **Day by day**: for every day of the range, net revenue and expenses, for the chart. A day with
   nothing is a zero, not a gap.
+- **A wallet** (§18 *In the reports*, not on the server) adds an eighth source, «شارژ کیف پول», and
+  keeps what is paid from it out of every figure of money received above.
 
 ### Receivables (مطالبات)
 
@@ -2561,6 +2563,9 @@ without adding up the rows.
 - **«پرداخت‌ها»** shows «دریافتی» (the payments), «بازگشت» (the refunds) and «خالص» (payments −
   refunds). Every payment and refund counts, a cancelled or voided item's included: the money did
   move, in and back out.
+- **A wallet** (§18 *In the reports*, not on the server) adds «از کیف پول» to both kinds of totals, and
+  changes the two sums above: for today «دریافتی با بدهی قبلی» is «دریافتی» + «پرداخت بدهی قبلی» −
+  «از کیف پول», and in «همهٔ فروش‌ها» it is the payments' «خالص» less the range's «شارژ کیف پول».
 
 ---
 
@@ -4022,8 +4027,8 @@ who decided it:
 - *Accepted*: proposed by Claude and accepted by the developer the same day.
 - *Open*: asked at the start of its task; nothing is built on it before then.
 
-Only its base is built (18.1), nobody can use it yet, and nothing of it is on the server. Until it
-is, §5's "there is no wallet" is the rule.
+Its base (18.1) and its figures (18.2) are built, nobody can use it yet, and nothing of it is on the
+server. Until it is, §5's "there is no wallet" is the rule.
 
 ### What it is
 - **A member keeps money ready with the gym and pays from it later.** *Decided by the developer*,
@@ -4032,7 +4037,9 @@ is, §5's "there is no wallet" is the rule.
   developer.* It is in the members' app (`app.pasargadgymplus.ir`), the installed app included, as
   buying a plan is (§17); the main domain gets no sign-in for it. *Where it is: accepted.*
 - **It is built on a branch of its own and merged only when it does not disturb the main program.**
-  *Decided by the developer.* What has to be true first is roadmap 18.7.
+  *Decided by the developer.* What has to be true first is roadmap 18.7. Nothing is merged or
+  released before the developer has tried all of it themselves and given the final word, and the
+  word may be no (said again on 1405/10/03).
 
 All accepted:
 - **One wallet per member of the gym.** A guest and a walk-in have none, as they have no account
@@ -4089,18 +4096,35 @@ All accepted.
   reason, by the method it was entered with, so the drawer comes right the same day.
 
 ### In the reports
-All accepted. Money is counted once, on the day it arrives; the two kinds of figure below
-are never mixed.
+All accepted, and built in 18.2 except the screens (18.4). Money is counted once, on the day it
+arrives; the kinds of figure below are never mixed.
 
 | | Charge | Paying from it | Return to it | Giving back |
 |---|---|---|---|---|
-| **What came in**: «دریافتی» and its methods, revenue by source, staff and day, net profit, the daily report, today's summary, the totals of «پرداخت‌ها», «پرداخت بدهی قبلی», «دریافتی با بدهی قبلی» | counts | no | no | comes off |
+| **What came in**: «دریافتی» and its methods, revenue by source, staff and day, net profit, the daily report, today's summary, the totals of «پرداخت‌ها» | counts | no | no | comes off |
+| **What came in for sales**: «پرداخت بدهی قبلی», «دریافتی با بدهی قبلی» (§12 *Totals in the history*) | no | no | no | no |
 | **What is paid of a sale**: debt, payment status, «پرداخت‌شده», «مانده», receivables, the sales sections' «دریافتی» | no | counts | comes off | no |
 
 - **A charge is a source of its own**, «شارژ کیف پول», beside plan, هوازی and the cafe.
-- **«از کیف پول» is written wherever the two kinds meet** and it is not zero: under «دریافتی بوفه»
-  and «دریافتی هوازی», and in the sales sections' totals. Without it the day's sales would no longer
-  add up to the drawer (§12 *Totals in the history*) with nothing to say why.
+- **A charge is neither a sale nor an old debt paid.** *Decided by the developer* (1405/10/03): it is
+  in neither «پرداخت بدهی قبلی» nor «دریافتی با بدهی قبلی», or a member who owes nothing would be
+  shown paying a debt. So in «همهٔ فروش‌ها», under §12's own conditions, «دریافتی با بدهی قبلی» is
+  the payments' «خالص» less the range's «شارژ کیف پول» (what was given back taken off).
+- **«از کیف پول» is written wherever the two kinds meet** and it is not zero, what was returned to a
+  wallet taken off:
+  - under «دریافتی بوفه» and «دریافتی هوازی»: what was paid for them from wallets in the range, by
+    the day it was paid;
+  - in the sales sections' totals: how much of their «دریافتی» was paid from wallets, whenever it was
+    paid, as «دریافتی» itself counts. For today «دریافتی» + «پرداخت بدهی قبلی» − «از کیف پول» is
+    «دریافتی با بدهی قبلی»; without it the day's sales would no longer add up to the drawer (§12
+    *Totals in the history*) with nothing to say why;
+  - under the totals of «پرداخت‌ها» (*decided by the developer*, 1405/10/03): the listed rows paid
+    from a wallet, which are in none of its other figures. With «روش پرداخت» on «کیف پول» it is the
+    only one that is not zero.
+- **An example** (the one the figures were approved on): yesterday a member charged 2,000,000; today
+  they buy a plan of 1,500,000 from the wallet and pay an old cafe debt of 100,000 in cash. Today
+  says «دریافتی» 1,500,000, «از کیف پول» 1,500,000, «پرداخت بدهی قبلی» 100,000 and «دریافتی با بدهی
+  قبلی» 100,000, and the drawer took in 100,000.
 - **«موجودی کیف پول اعضا»**, a card on the dashboard: what the gym holds for members now, whatever
   the range. It is owed to them, so it is not taken for profit. Owner only.
 - **In «پرداخت‌ها» every movement is a row**, with who took or gave it; the Staff's limit of 3 days

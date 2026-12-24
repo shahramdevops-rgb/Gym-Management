@@ -716,6 +716,34 @@ describe("DashboardPage", () => {
     expect(rows[3]).not.toHaveTextContent("فروخته شد");
   });
 
+  it("DashboardPage_WalletsCharged_AreABarOfTheirOwnUnderTheOthers", async () => {
+    // Zero in the test above, where the chart is what it was before there was a wallet (§18).
+    const charged = { received: 2500000, refunded: 500000, net: 2000000 };
+    mockApi({
+      ...dashboard,
+      "GET /api/reports/financial": () =>
+        json(200, {
+          ...financialReport,
+          current: {
+            ...financialReport.current,
+            bySource: financialReport.current.bySource.map((row) =>
+              row.source === "WalletCharge" ? { ...row, money: charged } : row,
+            ),
+          },
+        }),
+    });
+    renderApp("/dashboard", { session: session() });
+
+    const chart = (await screen.findByText("درآمد به تفکیک منبع")).closest(
+      "[data-slot=card]",
+    ) as HTMLElement;
+    const rows = within(chart).getAllByRole("listitem");
+
+    expect(rows).toHaveLength(8);
+    expect(rows[7]).toHaveTextContent("شارژ کیف پول");
+    expect(rows[7]).toHaveTextContent("۲٬۰۰۰٬۰۰۰ تومان");
+  });
+
   it("DashboardPage_NewMembers_SayTheyAreCountedOnTheirFirstPaidPlansSale", async () => {
     mockApi(dashboard);
     renderApp("/dashboard", { session: session() });

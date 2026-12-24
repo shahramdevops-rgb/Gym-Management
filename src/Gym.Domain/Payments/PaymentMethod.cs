@@ -9,8 +9,8 @@ public enum PaymentMethod
 
     /// <summary>
     /// کیف پول: the money was already with the gym, on the member's wallet (BUSINESS_RULES.md §18).
-    /// It pays for an item and brings nothing in, so no figure of money received may count it (the
-    /// figures learn that in task 18.2, before anything can write one).
+    /// It pays for an item and brings nothing in: a figure of what is paid of a sale counts it, and a
+    /// figure of money received never does (§18 <i>In the reports</i>).
     /// </summary>
     Wallet,
 }

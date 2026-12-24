@@ -10,6 +10,7 @@ using Gym.Application.Reports.GetReceivables;
 using Gym.Application.Reports.GetSubscriptionsSnapshot;
 using Gym.Application.Reports.GetTodaySummary;
 using Gym.Application.Reports.GetTopCafeProducts;
+using Gym.Application.Reports.GetWalletsHeld;
 
 namespace Gym.Api.Endpoints;
 
@@ -47,6 +48,14 @@ public static class ReportsEndpoints
                     Results.Ok(await handler.Handle(ct)))
             .WithName("GetReceivables")
             .Produces<ReceivablesResponse>();
+
+        // What the gym holds for its members now (§18 In the reports, roadmap 18.2).
+        reports.MapGet("/wallets", async (
+                GetWalletsHeldHandler handler,
+                CancellationToken ct) =>
+                    Results.Ok(await handler.Handle(ct)))
+            .WithName("GetWalletsHeld")
+            .Produces<WalletsHeldResponse>();
 
         reports.MapGet("/attendance", async (
                 [AsParameters] GetAttendanceReportQuery query,

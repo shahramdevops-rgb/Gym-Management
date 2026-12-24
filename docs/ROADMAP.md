@@ -68,7 +68,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
 - **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
   eNamad applied for beside it; 17.0 (ADR 0012, §17) written, next 17.1, the prices on the site
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
-  merged only at the end; 18.0 (ADR 0013, §18) and 18.1 (the wallet in the payments) done, next 18.2
+  merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments) and 18.2 (the
+  figures) done, next 18.3
 
 ---
 
@@ -6225,6 +6226,8 @@ How it is built:
 - **On one branch of its own, `task/18-wallet`, in its own folder**, merged only at the end and only
   if it does not disturb the main program (the developer, 1405/10/03). `main` is merged into it
   before every task, so the two do not drift apart.
+- **Nothing is merged or released before the developer has tested all of it themselves and given the
+  final word** (said again on 1405/10/03). The word may be no, so nothing on `main` may depend on it.
 - Plan first, one task per session. Every task ends with green tests, a `code-reviewer` pass and a
   short LEARNING.md entry.
 - The production server holds real data: the migration only adds, and no existing payment changes.
@@ -6251,19 +6254,21 @@ How it is built:
       `Wallet`, and the forms' list of methods does not offer it
 
 ### 18.2 The figures (گزارش‌ها)
-- [ ] Asked first: §18's table counts a charge in «پرداخت بدهی قبلی» and «دریافتی با بدهی قبلی», but
-      §12 defines both as money taken on *sales*, and a charge is no sale. Claude proposes that
-      neither counts it, and «از کیف پول» says what a sale got from a wallet
-- [ ] Where the method `Wallet` still counts as money in (found by the 18.1 review):
-      `GetFinancialReportHandler` (revenue, by source, by staff, the days, net profit),
-      `PaymentTotalsHandler`, `SalesTotalsHandler.TakenInRangeAsync`
-- [ ] Two lists the compiler does not check: `revenueSourceOrder` (dashboard) and
-      `paymentSourceFilters` (history) have no wallet entry yet
-- [ ] The two kinds of figure of §18 *In the reports*: the financial report, the dashboard, today's
-      summary, the daily report, the histories' totals
-- [ ] «شارژ کیف پول» as a source, «از کیف پول» where the two meet, «موجودی کیف پول اعضا»
-- [ ] **The proof**: with no wallet row, every report answers exactly as before; with a charge spent
-      on a plan, the money is counted once
+Built 1405/10/03 (2026-12-24), the API's side; the cards and tiles are 18.4's.
+- [x] Asked first, decided by the developer (1405/10/03): a charge counts in neither «پرداخت بدهی
+      قبلی» nor «دریافتی با بدهی قبلی», since it is no sale; and «از کیف پول» stands under the totals
+      of «پرداخت‌ها» too, so the rows add up
+- [x] `main` merged in first (the trainers' cards, 14.1)
+- [x] The financial report sets the rows paid from a wallet apart as it reads them, so revenue, by
+      source, by method, by staff, the days and the net profit cannot count them; the daily report and
+      today's summary follow, since they ask the same handler
+- [x] `fromWallet` in the financial report's sources, the sales' totals and the payments' totals
+      (§18 says what each one counts)
+- [x] «موجودی کیف پول اعضا»: `GET /api/reports/wallets`, Owner only (`WalletLedger.GetTotalHeldAsync`)
+- [x] «شارژ کیف پول» as a bar of the dashboard's «درآمد به تفکیک منبع», drawn only when it is not zero
+- [x] **The proof**: the reports' and the totals' own tests pass with their expected figures
+      untouched; `WalletFiguresTests` spends a charge on a plan, the cafe and هوازی and finds the
+      money once
 
 ### 18.3 At the desk, the API (کیف پول پای پذیرش)
 - [ ] Asked first: the limits, and the SMS for a charge at the desk (§18)
@@ -6281,7 +6286,12 @@ How it is built:
 ### 18.4 The panel (پنل)
 - [ ] The balance beside the debt on the profile and in the locker box; charging; «کیف پول» among
       the methods of every payment form; giving back (Owner); the settings
-- [ ] The dashboard's and the histories' new figures; the «جدید» badge; demo data
+- [ ] The dashboard's and the histories' new figures, all answered by the API since 18.2: «از کیف پول»
+      on «دریافتی بوفه» and «دریافتی هوازی» and in both kinds of totals, each only when it is not
+      zero, and the card «موجودی کیف پول اعضا»
+- [ ] «شارژ کیف پول» in the history's «بابت» (`paymentSourceFilters`, which the compiler does not
+      check) and «کیف پول» in its «روش پرداخت»: once the switch is on, so nothing shows before it
+- [ ] The «جدید» badge; demo data
 
 ### 18.5 «کیف پول من» in the app
 - [ ] The balance and its movements, right at phone width
@@ -6300,7 +6310,7 @@ How it is built:
   - [ ] a copy of real-sized data gives the same figures before and after the migration;
   - [ ] no wallet row can be written while the switch is off, so `./server.sh rollback` stays safe
         until the Owner turns it on
-- [ ] The developer tries it, then decides whether it is merged
+- [ ] The developer tests all of it themselves, then decides whether it is merged at all
 - [ ] Released with both switches off; the wallet is turned on first, charging online later
 
 18.5's buying and 18.6 may be left for a second round: the rest is a working wallet without them.

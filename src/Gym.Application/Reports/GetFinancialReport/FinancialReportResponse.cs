@@ -16,7 +16,10 @@ public sealed record FinancialReportResponse(
     IReadOnlyList<FinancialDayResponse> Days);
 
 /// <summary>One range's money.</summary>
-/// <param name="Revenue">Payments, refunds and their difference, by <c>PaidAt</c>.</param>
+/// <param name="Revenue">
+/// Payments, refunds and their difference, by <c>PaidAt</c>. A wallet's charge counts the day it is
+/// put on; what is later paid from the wallet is not received again (BUSINESS_RULES.md §18).
+/// </param>
 /// <param name="BySource">All eight sources, always in the same order, zeros included.</param>
 /// <param name="ByMethod">All three methods in the desk's order: card, bank transfer, cash.</param>
 /// <param name="ReceivedByMethod">
@@ -66,6 +69,11 @@ public sealed record FinancialPeriodResponse(
 public sealed record MoneyFlowResponse(decimal Received, decimal Refunded, decimal Net);
 
 /// <param name="Money">The money received for this source in the range, by <c>PaidAt</c>.</param>
+/// <param name="FromWallet">
+/// «از کیف پول»: what was paid for this source from members' wallets in the range, less what was
+/// returned to them, by <c>PaidAt</c>. It is no part of <paramref name="Money"/> (BUSINESS_RULES.md
+/// §18). Below zero when more was returned in the range than paid.
+/// </param>
 /// <param name="Sold">
 /// How many of this source were sold in the range, by the day each sale belongs to, cancelled and
 /// voided sales left out: the rule <see cref="FinancialPeriodResponse.Sales"/> follows, counted
@@ -85,6 +93,7 @@ public sealed record MoneyFlowResponse(decimal Received, decimal Refunded, decim
 public sealed record RevenueBySourceResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter<RevenueSource>))] RevenueSource Source,
     MoneyFlowResponse Money,
+    decimal FromWallet,
     int Sold,
     decimal SoldAmount,
     decimal SoldPaid,

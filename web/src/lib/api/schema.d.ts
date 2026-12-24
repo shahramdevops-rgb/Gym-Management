@@ -2932,6 +2932,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/wallets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetWalletsHeld"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/attendance": {
         parameters: {
             query?: never;
@@ -4733,6 +4749,8 @@ export interface components {
             refunded: number | string;
             /** Format: double */
             net: number | string;
+            /** Format: double */
+            fromWallet: number | string;
         };
         PlaceResponse: {
             /** Format: date */
@@ -4934,6 +4952,8 @@ export interface components {
         RevenueBySourceResponse: {
             source: components["schemas"]["RevenueSource"];
             money: components["schemas"]["MoneyFlowResponse"];
+            /** Format: double */
+            fromWallet: number | string;
             /** Format: int32 */
             sold: number | string;
             /** Format: double */
@@ -4979,6 +4999,8 @@ export interface components {
             priorDebtPaid: number | string;
             /** Format: double */
             netPaidWithPriorDebt: number | string;
+            /** Format: double */
+            fromWallet: number | string;
         };
         SaleSummary: {
             description: string;
@@ -6036,6 +6058,10 @@ export interface components {
         };
         VoidServiceChargeCommand: {
             reason: string;
+        };
+        WalletsHeldResponse: {
+            /** Format: double */
+            total: number | string;
         };
         WeeklySessionItem: {
             day: components["schemas"]["DayOfWeek"];
@@ -18412,6 +18438,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceivablesResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWalletsHeld: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletsHeldResponse"];
                 };
             };
             /** @description Unauthorized */

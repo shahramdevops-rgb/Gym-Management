@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 using Gym.Application.Common;
 using Gym.Domain.Payments;
 
@@ -13,6 +15,17 @@ namespace Gym.Application.Payments;
 public static class WalletLedger
 {
     /// <summary>
+    /// What one wallet row does to its balance. Four kinds of row, two directions. Money from
+    /// outside: a charge (payment) adds, giving it back (refund) takes off. The method Wallet is the
+    /// other side of the same wallet: paying an item from it takes off, and the refund that returns
+    /// that money adds.
+    /// </summary>
+    private static readonly Expression<Func<Payment, decimal>> Movement = payment =>
+        (payment.Method == PaymentMethod.Wallet) == (payment.Kind == PaymentKind.Refund)
+            ? payment.Amount
+            : -payment.Amount;
+
+    /// <summary>
     /// The member's balance now. Before money is taken off a wallet it has to be read under the
     /// member's lock, or two payments at once would both see the whole of it.
     /// </summary>
@@ -20,15 +33,21 @@ public static class WalletLedger
     {
         ArgumentNullException.ThrowIfNull(db);
 
-        // Four kinds of row, two directions. Money from outside: a charge (payment) adds, giving it
-        // back (refund) takes off. The method Wallet is the other side of the same wallet: paying an
-        // item from it takes off, and the refund that returns that money adds.
         return db.Payments
             .Where(payment => payment.WalletMemberId == memberId)
-            .SumAsync(
-                payment => (payment.Method == PaymentMethod.Wallet) == (payment.Kind == PaymentKind.Refund)
-                    ? payment.Amount
-                    : -payment.Amount,
-                cancellationToken);
+            .SumAsync(Movement, cancellationToken);
+    }
+
+    /// <summary>
+    /// What the gym holds on every member's wallet now («موجودی کیف پول اعضا»): the balances added
+    /// up. No balance is ever below zero, so none hides what is owed to another member.
+    /// </summary>
+    public static Task<decimal> GetTotalHeldAsync(IAppDbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        return db.Payments
+            .Where(payment => payment.WalletMemberId != null)
+            .SumAsync(Movement, cancellationToken);
     }
 }

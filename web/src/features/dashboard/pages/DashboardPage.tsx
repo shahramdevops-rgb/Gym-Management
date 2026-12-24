@@ -107,11 +107,14 @@ const methodLabels: Record<PaymentMethod, string> = {
 /**
  * The sources in the dashboard's order (cafe above فروشگاه), each bar the money received, and on
  * the plan and single-visit bars how many were sold in the range (§12 *Financial report*).
+ *
+ * «شارژ کیف پول» is left out while it is zero: until a wallet is used the dashboard is exactly what
+ * it was before there was one (§18 *In the reports*).
  */
 function bySourceItems(period: FinancialPeriod): BarListItem[] {
   return revenueSourceOrder.flatMap((source) => {
     const row = period.bySource.find((item) => item.source === source);
-    if (row === undefined) {
+    if (row === undefined || (source === "WalletCharge" && Number(row.money.net) === 0)) {
       return [];
     }
 

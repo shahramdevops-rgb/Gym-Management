@@ -2771,3 +2771,13 @@ The question that started this was whether a gym that is entirely internal — I
 - **An error for the user, an exception for the programmer.** A charge "by wallet" returns `Payments.MethodInvalid`, since a request could ask for it. An item paid by the method `Wallet` with no wallet named throws, since only a bug in our own code can do that.
 - **Refuse before you support.** Adding a value to an enum opens every endpoint that takes the enum. `ValidMethod` refuses `Wallet` from the same commit that adds it, until 18.3 checks the balance and the switch.
 - **My notes:**
+
+## 18.2 — The wallet in the figures (گزارش‌های کیف پول)
+
+- **"Money arrived" and "money earned" are two questions.** A charge arrives today and is spent next week. Counting both ends would show the same money twice, so every figure picks one: «دریافتی» asks what came in (the charge counts, spending it does not), «مانده» asks what is paid of a sale (the other way round).
+- **Set rows apart where they are read, not where they are added up.** The financial report adds up the same rows eight ways. A `Method != Wallet` in each would work until the ninth forgets it. `ToLookup` splits the rows once, right after the query, so a breakdown cannot see a wallet's row unless it asks for it.
+- **A figure that explains a gap.** «دریافتی» of the sales and the drawer now differ on purpose. «از کیف پول» is the difference, so the Owner can still add the day up. When two correct numbers disagree, show the third that says why.
+- **One expression, used by two queries.** `Expression<Func<Payment, decimal>>` is code EF can read and turn into SQL, so a member's balance and the total of all balances share one rule. A plain `Func` would compile too, but EF could not translate it.
+- **An untouched test is a proof.** "Nothing changes while nobody uses a wallet" was not tested by new code: the old tests passed with their expected figures as they were, and only a zero for the new field was added.
+- **See a test fail once.** The first thirteen new tests were green at once, which proves little. The wallet's conditions were taken out of the code for a minute, seven tests turned red, and the code was put back.
+- **My notes:**

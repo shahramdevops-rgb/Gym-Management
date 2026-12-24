@@ -112,6 +112,7 @@ using Gym.Application.Reports.GetReceivables;
 using Gym.Application.Reports.GetSubscriptionsSnapshot;
 using Gym.Application.Reports.GetTodaySummary;
 using Gym.Application.Reports.GetTopCafeProducts;
+using Gym.Application.Reports.GetWalletsHeld;
 using Gym.Application.Lockers.GetLocker;
 using Gym.Application.Lockers.ListLockers;
 using Gym.Application.Lockers.ListLockerVisitsToday;
@@ -468,6 +469,7 @@ public static class DependencyInjection
 
         services.AddScoped<GetFinancialReportHandler>();
         services.AddScoped<GetReceivablesHandler>();
+        services.AddScoped<GetWalletsHeldHandler>();
         services.AddScoped<GetAttendanceReportHandler>();
         services.AddScoped<GetSubscriptionsSnapshotHandler>();
         services.AddScoped<GetTopCafeProductsHandler>();

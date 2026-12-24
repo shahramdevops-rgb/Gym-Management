@@ -51,6 +51,8 @@ export const revenueSourceOrder: RevenueSource[] = [
   "Miscellaneous",
   "Analysis",
   "Other",
+  // Drawn only when there is something to draw (§18): see `bySourceItems` on the dashboard.
+  "WalletCharge",
 ];
 
 /**

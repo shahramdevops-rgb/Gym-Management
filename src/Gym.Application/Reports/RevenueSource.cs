@@ -31,7 +31,7 @@ public enum RevenueSource
 
     /// <summary>
     /// شارژ کیف پول: money put on members' wallets less what was given back (§18). What is later
-    /// paid from a wallet is not received again (left out of the other sources in task 18.2).
+    /// paid from a wallet is not received again, so it is in none of the other sources' money.
     /// </summary>
     WalletCharge,
 }
