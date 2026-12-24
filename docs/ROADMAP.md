@@ -4340,10 +4340,35 @@ its placeholder photo and «به‌زودی».
         server that day, read-only, and typed in: the page does not follow the app. Read them again
         before a release
 - [ ] Waiting for the gym: کیاوش رادور زنگنه's certificates; the third trainer, if there is one
-- [ ] Asked by the developer (1405/08/07, at 15.4's start), for when the photos come: the app's
+- [x] Asked by the developer (1405/08/07, at 15.4's start), for when the photos come: the app's
       trainers' list shows each trainer's photo too, and pressing one opens that trainer's own page
       with everything about them (specialty, experience, certificates); the details then live with
       the trainer (the Owner enters them in «مربیان»), not only on the public page
+      - Built 1405/10/03 (2026-12-24), branch `task/14.1b-trainer-profiles`, **not released**
+        (BUSINESS_RULES.md §15 *A trainer's card*). The form in «مربیان» takes a photo, title,
+        specialty, years and certificates; the photo shows on the panel's own boxes too (asked that
+        day). In the app: the photo and title in «انتخاب مربی» and «مربی من», and `/trainers/{id}`
+        with everything. The hours come from the weekly pattern and «شاگرد فعال» from «شاگردان من»
+      - Migration `AddTrainerCards` adds only empty columns to `trainers`
+      - On the day of the release: set `trainerCardNewUntil` (`features/trainers/trainerCard.ts`) to
+        a week later. After it, the Owner enters the two trainers' details and photos once
+- [ ] Found by the code review of the trainers' cards, left for later by the developer (1405/10/03,
+      "write it in the plan, we will fix it later"). The first one is a real fault, the others small:
+      - **«ذخیره» and closing work while a photo is still going up** (`TrainerFormDialog`,
+        `TrainerPhotoField`), so the photo can be lost behind «تغییرات مربی ذخیره شد», its error
+        reaches nobody, or the save is refused with «این مربی هم‌زمان تغییر کرد». Fix: while a photo is
+        being saved (a shared `mutationKey` and `useIsMutating`), neither button works and the dialog
+        does not close; the photo field waits while the form is saved. Until then: wait for the photo
+        to show, then press «ذخیره»
+      - With the same trainer's form open in two places, changing the photo in the older one lets its
+        old texts and phone overwrite the newer ones. Fix: take the new version from the photo's
+        answer only if the trainer's other values are still the form's
+      - The trainer's page in the app does not try again after a dropped request (`retry: false` in
+        `useTrainerCard`). Fix: no retry only for a 4xx, as `features/members/api.ts` does
+      - Two API tests to add: a member who is a trainer is refused a card (422), and a student with no
+        coaching period counts as active
+- [ ] Later, if the developer wants it: the public page's cards read from «مربیان» too, so nothing is
+      typed twice
 
 ### 14.2 Finding the gym (مسیریابی و اینستاگرام)
 - [x] Waiting for the gym: its location link for Neshan and Balad

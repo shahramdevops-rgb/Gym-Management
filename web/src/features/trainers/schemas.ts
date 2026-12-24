@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { errorMessages } from "@/lib/errors";
+import { normalizeDigits } from "@/lib/normalize";
 
 /** The Persian text for a code. Throws at import if the catalogue lacks it, so a typo fails every test. */
 function message(code: string): string {
@@ -9,6 +10,15 @@ function message(code: string): string {
     throw new Error(`No Persian message for ${code} in lib/errors.ts.`);
   }
   return text;
+}
+
+/** The years as typed («۸»), or `null` for an empty box; `NaN` for anything but a whole number. */
+export function yearsOf(typed: string): number | null {
+  const digits = normalizeDigits(typed).trim();
+  if (digits === "") {
+    return null;
+  }
+  return /^\d+$/.test(digits) ? Number(digits) : Number.NaN;
 }
 
 /**
@@ -27,6 +37,14 @@ export const trainerSchema = z.object({
     .trim()
     .min(1, message("Members.PhoneRequired"))
     .max(30, message("Members.PhoneInvalid")),
+  // The card the members see (§15 *A trainer's card*): every part may stay empty.
+  title: z.string().trim().max(100, message("Trainers.TitleTooLong")),
+  specialty: z.string().trim().max(300, message("Trainers.SpecialtyTooLong")),
+  experienceYears: z.string().refine((typed) => {
+    const years = yearsOf(typed);
+    return years === null || (years >= 1 && years <= 70);
+  }, message("Trainers.ExperienceYearsOutOfRange")),
+  certificates: z.string().trim().max(500, message("Trainers.CertificatesTooLong")),
 });
 
 export type TrainerValues = z.infer<typeof trainerSchema>;

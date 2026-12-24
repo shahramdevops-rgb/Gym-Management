@@ -280,6 +280,15 @@
     "ServiceCharge": { "Kind": { "label": "نوع", "format": "serviceChargeKind" } },
     "Notification": { "Kind": { "label": "نوع", "format": "notificationKind" } },
     "SmsBroadcast": { "Status": { "label": "وضعیت", "format": "broadcastStatus" } },
+    "Trainer": {
+      "Title": { "label": "عنوان" },
+      "Specialty": { "label": "تخصص" },
+      "ExperienceYears": { "label": "سال سابقه" },
+      "Certificates": { "label": "مدرک‌ها" },
+      "PhotoId": { "label": "عکس", "format": "reference" },
+      "PhotoWidth": { "format": "hidden" },
+      "PhotoHeight": { "format": "hidden" }
+    },
     "TrainerRequest": {
       "Status": { "label": "وضعیت", "format": "trainerRequestStatus" },
       "AnsweredOn": { "label": "روز پاسخ مربی" },

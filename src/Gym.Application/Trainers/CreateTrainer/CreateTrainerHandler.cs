@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Gym.Application.Trainers.CreateTrainer;
 
 /// <summary>
-/// The Owner makes someone a trainer, with a name and a phone (BUSINESS_RULES.md §15 <i>Trainers</i>).
+/// The Owner makes someone a trainer, with a name and a phone, and the card the members see if they
+/// like (BUSINESS_RULES.md §15 <i>Trainers</i>, <i>A trainer's card</i>).
 /// The first period starts today. The phone may be a member's: one person can be both.
 /// </summary>
 public sealed class CreateTrainerHandler(IAppDbContext db, IPhoneNormalizer phones, IGymCalendar calendar)
@@ -32,6 +33,13 @@ public sealed class CreateTrainerHandler(IAppDbContext db, IPhoneNormalizer phon
         if (created.IsFailure)
         {
             return Result.Failure<TrainerResponse>(created.Error);
+        }
+
+        var described = created.Value.Describe(
+            new TrainerProfile(command.Title, command.Specialty, command.ExperienceYears, command.Certificates));
+        if (described.IsFailure)
+        {
+            return Result.Failure<TrainerResponse>(described.Error);
         }
 
         // The check above can pass for two requests at once; the unique index decides.

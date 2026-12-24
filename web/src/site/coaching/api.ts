@@ -30,12 +30,30 @@ function refreshAfterFailure(queryClient: QueryClient, key: readonly string[]) {
 
 // ---- The member (BUSINESS_RULES.md §15 *A member and their trainer*) ----
 
-/** The trainers a member can pick, by name only until 14.1's photos. */
+/** The trainers a member can pick, each with their photo and title (14.1). */
 export function useTrainerChoices() {
   return useQuery({
     queryKey: trainerChoicesQueryKey,
     queryFn: async () => {
       const { data, error } = await siteApi.GET("/api/site/coaching/trainers");
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  });
+}
+
+/** One trainer's card (§15 *A trainer's card*), read when their page opens. */
+export function useTrainerCard(trainerId: string) {
+  return useQuery({
+    queryKey: [...trainerChoicesQueryKey, trainerId],
+    // Someone who stopped being a trainer stays so: asking again only delays «پیدا نشد».
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await siteApi.GET("/api/site/coaching/trainers/{trainerId}", {
+        params: { path: { trainerId } },
+      });
       if (error !== undefined) {
         throw error;
       }

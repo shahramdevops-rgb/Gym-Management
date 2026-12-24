@@ -1,7 +1,6 @@
 using Gym.Api.Authorization;
 using Gym.Api.Common;
 using Gym.Api.Filters;
-using Gym.Application.Common.Files;
 using Gym.Application.Shop;
 using Gym.Application.Shop.AddShopPhoto;
 using Gym.Application.Shop.CreateShopCategory;
@@ -19,7 +18,6 @@ using Gym.Application.Shop.UpdateShopContacts;
 using Gym.Application.Shop.UpdateShopProduct;
 
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Net.Http.Headers;
 
 namespace Gym.Api.Endpoints;
 
@@ -30,9 +28,6 @@ namespace Gym.Api.Endpoints;
 /// </summary>
 public static class ShopEndpoints
 {
-    /// <summary>A little above the 10 MB a photo may be, for the form's own bytes.</summary>
-    private const long PhotoRequestLimit = IImageProcessor.MaxUploadBytes + (512 * 1024);
-
     public static IEndpointRouteBuilder MapShopEndpoints(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -159,7 +154,7 @@ public static class ShopEndpoints
                     return (await handler.Handle(id, content, file?.Length ?? 0, ct)).ToHttpResult();
                 })
             .DisableAntiforgery()
-            .WithMetadata(new RequestSizeLimitAttribute(PhotoRequestLimit))
+            .WithMetadata(new RequestSizeLimitAttribute(PhotoFiles.RequestLimit))
             .RequireAuthorization(Policies.ShopAdmin)
             .WithName("AddShopPhoto")
             .Accepts<IFormFile>("multipart/form-data")
@@ -188,15 +183,10 @@ public static class ShopEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // Public: anyone may view a product photo (ADR 0011), the site's catalogue included. A
-        // photo's id never gets other bytes, so a browser may keep it for a year.
+        // Public: anyone may view a product photo (ADR 0011), the site's catalogue included.
         shop.MapGet("/photos/{photoId:guid}/{size}", async (
                 Guid photoId, string size, GetShopPhotoHandler handler, HttpResponse response, CancellationToken ct) =>
-                (await handler.Handle(photoId, size, ct)).ToHttpResult(stream =>
-                {
-                    response.Headers[HeaderNames.CacheControl] = "public, max-age=31536000, immutable";
-                    return Results.File(stream, "image/webp");
-                }))
+                (await handler.Handle(photoId, size, ct)).ToHttpResult(stream => PhotoFiles.Webp(stream, response)))
             .AllowAnonymous()
             .WithName("GetShopPhoto")
             .Produces(StatusCodes.Status200OK, contentType: "image/webp")

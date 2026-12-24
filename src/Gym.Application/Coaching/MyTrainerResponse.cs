@@ -28,6 +28,8 @@ public sealed record MyTrainerResponse(MyTrainerLinkResponse? Trainer, MyTrainer
                     TrainerId = trainer.Id,
                     trainer.FullName,
                     trainer.PhoneNumber,
+                    trainer.Title,
+                    trainer.PhotoId,
                     link.StartedOn,
                     PeriodEndsOn = db.CoachingPeriods.Where(period => period.LinkId == link.Id).Max(period => (DateOnly?)period.EndsOn),
                 })
@@ -53,7 +55,7 @@ public sealed record MyTrainerResponse(MyTrainerLinkResponse? Trainer, MyTrainer
                 && RenewalRequest.CanAsk(link.PeriodEndsOn, today, await CoachingPeriods.SoonDaysAsync(db, cancellationToken));
 
             trainer = new MyTrainerLinkResponse(
-                link.TrainerId, link.FullName, link.PhoneNumber, link.StartedOn, link.PeriodEndsOn, renewal, canAsk);
+                link.TrainerId, link.FullName, link.PhoneNumber, link.StartedOn, link.PeriodEndsOn, renewal, canAsk, link.Title, link.PhotoId);
         }
 
         var request = await db.TrainerRequests.AsNoTracking()
@@ -82,6 +84,7 @@ public sealed record MyTrainerResponse(MyTrainerLinkResponse? Trainer, MyTrainer
 /// Whether «درخواست تمدید» shows: the period's last days (the SMS settings' number for them) or after
 /// it is over, and no request waiting.
 /// </param>
+/// <param name="Title">What the trainer is at the gym, from their card (14.1); <c>null</c> without one, as the photo.</param>
 public sealed record MyTrainerLinkResponse(
     Guid TrainerId,
     string FullName,
@@ -89,7 +92,9 @@ public sealed record MyTrainerLinkResponse(
     DateOnly Since,
     DateOnly? PeriodEndsOn,
     [property: JsonConverter(typeof(JsonStringEnumConverter<RenewalRequestStatus>))] RenewalRequestStatus? Renewal,
-    bool CanAskRenewal);
+    bool CanAskRenewal,
+    string? Title,
+    Guid? PhotoId);
 
 /// <param name="PhoneNumber">The trainer asked, E.164: the receipt goes to them before they accept (task 15.7r).</param>
 public sealed record MyTrainerRequestResponse(Guid RequestId, Guid TrainerId, string FullName, string PhoneNumber, DateOnly RequestedOn);

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { DialogSuccess } from "@/components/DialogSuccess";
-import { FormField } from "@/components/FormField";
+import { FormField, TextareaField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,11 +14,13 @@ import {
 } from "@/components/ui/dialog";
 import { dialogActionsClassName } from "@/components/ui/dialogActions";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
+import { toPersianDigits } from "@/lib/format";
 import { normalizeDigits, normalizePersianText } from "@/lib/normalize";
 import { cn } from "@/lib/utils";
 
 import { useCreateTrainer, useUpdateTrainer, type Trainer, type TrainerInput } from "../api";
-import { trainerSchema, type TrainerValues } from "../schemas";
+import { trainerSchema, yearsOf, type TrainerValues } from "../schemas";
+import { TrainerPhotoField } from "./TrainerPhotoField";
 
 /**
  * Errors the API reports for the whole request that are really about one field: the phone needs
@@ -32,6 +34,10 @@ const codeFields = {
   "Members.PhoneRequired": "phoneNumber",
   "Trainers.FullNameRequired": "fullName",
   "Trainers.FullNameTooLong": "fullName",
+  "Trainers.TitleTooLong": "title",
+  "Trainers.SpecialtyTooLong": "specialty",
+  "Trainers.ExperienceYearsOutOfRange": "experienceYears",
+  "Trainers.CertificatesTooLong": "certificates",
 } as const;
 
 /** Values are normalized before they are sent, never while typing, as the member's form does. */
@@ -39,8 +45,14 @@ function toInput(values: TrainerValues): TrainerInput {
   return {
     fullName: normalizePersianText(values.fullName),
     phoneNumber: normalizeDigits(values.phoneNumber).trim(),
+    title: textOrNull(values.title.trim()),
+    specialty: textOrNull(values.specialty.trim()),
+    experienceYears: yearsOf(values.experienceYears),
+    certificates: textOrNull(values.certificates.trim()),
   };
 }
+
+const textOrNull = (text: string) => (text === "" ? null : text);
 
 /**
  * A mobile's own ten digits (`9121234567`), whichever way it is written: the saved `+98912…`, a
@@ -58,9 +70,12 @@ interface TrainerFormDialogProps {
 }
 
 /**
- * «افزودن مربی» and «ویرایش» (BUSINESS_RULES.md §15 *Trainers*): a name and a phone. The trainer
- * then signs in on the site with that phone. A new phone ends the old one's site sessions, so the
- * form says so as soon as the phone is changed.
+ * «افزودن مربی» and «ویرایش» (BUSINESS_RULES.md §15 *Trainers*, *A trainer's card*): a name and a
+ * phone, then the card the members see in the app, every part of it optional. The trainer signs in
+ * on the site with that phone. A new phone ends the old one's site sessions, so the form says so as
+ * soon as the phone is changed.
+ *
+ * The photo needs a trainer to belong to, so for a new one it is asked for once they are saved.
  */
 export function TrainerFormDialog({ open, trainer, onClose }: TrainerFormDialogProps) {
   return (
@@ -71,7 +86,9 @@ export function TrainerFormDialog({ open, trainer, onClose }: TrainerFormDialogP
   );
 }
 
-function TrainerFormContent({ trainer, onClose }: Omit<TrainerFormDialogProps, "open">) {
+function TrainerFormContent({ trainer: opened, onClose }: Omit<TrainerFormDialogProps, "open">) {
+  // The trainer as last saved: a new photo changes their version, which «ذخیره» then sends.
+  const [trainer, setTrainer] = useState(opened);
   const create = useCreateTrainer();
   const update = useUpdateTrainer();
   const [saved, setSaved] = useState<Trainer | null>(null);
@@ -81,6 +98,10 @@ function TrainerFormContent({ trainer, onClose }: Omit<TrainerFormDialogProps, "
     defaultValues: {
       fullName: trainer?.fullName ?? "",
       phoneNumber: trainer?.phoneNumber ?? "",
+      title: trainer?.title ?? "",
+      specialty: trainer?.specialty ?? "",
+      experienceYears: toPersianDigits(trainer?.experienceYears ?? ""),
+      certificates: trainer?.certificates ?? "",
     },
   });
 
@@ -107,14 +128,16 @@ function TrainerFormContent({ trainer, onClose }: Omit<TrainerFormDialogProps, "
     return (
       <DialogContent>
         <DialogSuccess
-          title={trainer === undefined ? "مربی ثبت شد" : "تغییرات مربی ذخیره شد"}
+          title={opened === undefined ? "مربی ثبت شد" : "تغییرات مربی ذخیره شد"}
           description={
-            trainer === undefined
-              ? `«${saved.fullName}» حالا می‌تواند با همین شماره موبایل وارد سایت شود.`
+            opened === undefined
+              ? `«${saved.fullName}» حالا می‌تواند با همین شماره موبایل وارد سایت شود. اگر عکسش را دارید، همین حالا بگذارید.`
               : saved.fullName
           }
           onClose={onClose}
-        />
+        >
+          {opened === undefined && <TrainerPhotoField trainer={saved} onSaved={setSaved} />}
+        </DialogSuccess>
       </DialogContent>
     );
   }
@@ -155,6 +178,44 @@ function TrainerFormContent({ trainer, onClose }: Omit<TrainerFormDialogProps, "
             </p>
           )}
         </div>
+
+        <fieldset className="space-y-4 border-t pt-4">
+          <legend className="sr-only">کارت مربی در اپ اعضا</legend>
+          <p className="text-sm text-muted-foreground">
+            اعضا این‌ها را در اپ، روی کارت مربی می‌بینند. هر کدام خالی بماند، نشان داده نمی‌شود.
+          </p>
+          {trainer !== undefined && <TrainerPhotoField trainer={trainer} onSaved={setTrainer} />}
+          <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
+            <FormField
+              label="عنوان"
+              autoComplete="off"
+              placeholder="مثلاً مربی کلیستنیکس"
+              error={errors.title?.message}
+              {...form.register("title")}
+            />
+            <FormField
+              label="سال سابقه"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="۸"
+              error={errors.experienceYears?.message}
+              {...form.register("experienceYears")}
+            />
+          </div>
+          <TextareaField
+            label="تخصص"
+            rows={2}
+            placeholder="مثلاً حجم، تفکیک و کاهش وزن"
+            error={errors.specialty?.message}
+            {...form.register("specialty")}
+          />
+          <TextareaField
+            label="مدرک‌ها"
+            rows={2}
+            error={errors.certificates?.message}
+            {...form.register("certificates")}
+          />
+        </fieldset>
 
         <div className={cn("flex flex-wrap gap-2", dialogActionsClassName)}>
           <Button type="submit" disabled={isSubmitting}>

@@ -3,16 +3,21 @@ using Gym.Api.Common;
 using Gym.Api.Filters;
 using Gym.Application.Trainers;
 using Gym.Application.Trainers.CreateTrainer;
+using Gym.Application.Trainers.GetTrainerPhoto;
 using Gym.Application.Trainers.ListTrainers;
+using Gym.Application.Trainers.RemoveTrainerPhoto;
 using Gym.Application.Trainers.RestartTrainer;
+using Gym.Application.Trainers.SetTrainerPhoto;
 using Gym.Application.Trainers.StopTrainer;
 using Gym.Application.Trainers.UpdateTrainer;
+
+using Microsoft.AspNetCore.Mvc;
 
 namespace Gym.Api.Endpoints;
 
 /// <summary>
 /// «مربیان» in the panel (BUSINESS_RULES.md §15 <i>Trainers</i>). Owner only, reading included: only
-/// the Owner makes someone a trainer.
+/// the Owner makes someone a trainer. A trainer's photo is the one anonymous endpoint here.
 /// </summary>
 /// <remarks>
 /// There is no delete: a trainer is stopped, and made one again with a new period.
@@ -67,6 +72,39 @@ public static class TrainersEndpoints
             .Produces<TrainerResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // One file named "file", as a product's photo goes up (ShopEndpoints): the token is in the
+        // Authorization header, never a cookie, so there is nothing for the antiforgery check.
+        group.MapPost("/{id:guid}/photo", async (Guid id, IFormFile? file, SetTrainerPhotoHandler handler, CancellationToken ct) =>
+                {
+                    await using var content = file?.OpenReadStream();
+                    return (await handler.Handle(id, content, file?.Length ?? 0, ct)).ToHttpResult();
+                })
+            .DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute(PhotoFiles.RequestLimit))
+            .WithName("SetTrainerPhoto")
+            .Accepts<IFormFile>("multipart/form-data")
+            .Produces<TrainerResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapDelete("/{id:guid}/photo", async (Guid id, RemoveTrainerPhotoHandler handler, CancellationToken ct) =>
+                (await handler.Handle(id, ct)).ToHttpResult())
+            .WithName("RemoveTrainerPhoto")
+            .Produces<TrainerResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Outside the Owner's group: an <img> sends no token (GetTrainerPhotoHandler).
+        app.MapGet($"{Prefix}/photos/{{photoId:guid}}/{{size}}", async (
+                Guid photoId, string size, GetTrainerPhotoHandler handler, HttpResponse response, CancellationToken ct) =>
+                (await handler.Handle(photoId, size, ct)).ToHttpResult(stream => PhotoFiles.Webp(stream, response)))
+            .AllowAnonymous()
+            .WithTags("Trainers")
+            .WithName("GetTrainerPhoto")
+            .Produces(StatusCodes.Status200OK, contentType: "image/webp")
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
     }

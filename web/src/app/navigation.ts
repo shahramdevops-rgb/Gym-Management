@@ -27,6 +27,7 @@ import {
 
 import { gymRoles, type Role } from "@/features/auth/api";
 import { lastEntryNewUntil } from "@/features/settings/lastEntry";
+import { trainerCardNewUntil } from "@/features/trainers/trainerCard";
 import type { Tone } from "@/lib/tone";
 
 import { paths } from "./paths";
@@ -115,7 +116,13 @@ export const navigation: NavigationGroup[] = [
     tone: "teal",
     items: [
       { to: paths.staff, label: "کارمندان", icon: Users, roles: ["Owner"] },
-      { to: paths.trainers, label: "مربیان", icon: Dumbbell, roles: ["Owner"] },
+      {
+        to: paths.trainers,
+        label: "مربیان",
+        icon: Dumbbell,
+        roles: ["Owner"],
+        newUntil: trainerCardNewUntil,
+      },
       {
         to: paths.settings,
         label: "تنظیمات",
