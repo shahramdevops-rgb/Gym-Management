@@ -67,6 +67,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   while it is reviewed
 - **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
   eNamad applied for beside it; 17.0 (ADR 0012, §17) written, next 17.1, the prices on the site
+- **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
+  merged only at the end; 18.0 (ADR 0013, §18) done, next 18.1
 
 ---
 
@@ -6179,6 +6181,82 @@ How it is built:
       and its refund, then buying is opened
 
 Later, not in this phase: paying a debt online; the shop's own payment (16.6).
+
+---
+
+## Phase 18 — The wallet (کیف پول)
+Asked by the developer on 1405/10/03 (2026-12-24): members keep money with the gym, charge it on the
+site if they want, and pay from it. The decision is ADR 0013 (accepted) and the rules are
+BUSINESS_RULES.md §18, where each line says whether it is decided, accepted or open.
+
+How it is built:
+- **On one branch of its own, `task/18-wallet`, in its own folder**, merged only at the end and only
+  if it does not disturb the main program (the developer, 1405/10/03). `main` is merged into it
+  before every task, so the two do not drift apart.
+- Plan first, one task per session. Every task ends with green tests, a `code-reviewer` pass and a
+  short LEARNING.md entry.
+- The production server holds real data: the migration only adds, and no existing payment changes.
+- **18.1 and 17.2 change the same files** (the payment, its methods, the financial report). They are
+  not built at the same time, and the second starts by merging the first.
+- 18.1 to 18.4 need nothing from Phase 17. 18.5's buying needs 17.3, and 18.6 needs 17.2.
+
+### 18.0 The decision (docs only)
+- [x] ADR 0013, BUSINESS_RULES.md §18 and this phase written, branch `task/18-wallet` (1405/10/03)
+- [x] The developer confirmed them; ADR 0013 accepted, §0 and §5 point to it (1405/10/03). When
+      each switch is turned on was left to Claude (§18 *Switching it on*)
+
+### 18.1 The wallet in the payments (پایهٔ کیف پول)
+- [ ] Domain: `PaymentMethod.Wallet`, a payment on no item that charges a wallet and its refund, the
+      items a wallet may pay for; unit tests
+- [ ] The migration: `wallet_member_id`, its foreign key and index, and the check constraint of
+      ADR 0013; tried on a copy with existing payments
+- [ ] The balance, calculated in one place, as `PaymentLedger` does net paid
+- [ ] The five places that take every payment to be on an item learn the row that is not (ADR 0013
+      names them), each with a test
+- [ ] No endpoint and no screen yet: nothing can write a wallet row
+
+### 18.2 The figures (گزارش‌ها)
+- [ ] The two kinds of figure of §18 *In the reports*: the financial report, the dashboard, today's
+      summary, the daily report, the histories' totals
+- [ ] «شارژ کیف پول» as a source, «از کیف پول» where the two meet, «موجودی کیف پول اعضا»
+- [ ] **The proof**: with no wallet row, every report answers exactly as before; with a charge spent
+      on a plan, the money is counted once
+
+### 18.3 At the desk, the API (کیف پول پای پذیرش)
+- [ ] Asked first: the limits, and the SMS for a charge at the desk (§18)
+- [ ] The switches and the limits in the settings; charge, give back, the balance and its movements
+- [ ] Paying from it on a plan, هوازی, the cafe (the till too) and «تسویه یکجا»; refused for
+      فروشگاه, آنالیز and متفرقه
+- [ ] The cafe till takes the member's lock; two payments at once from one balance, tested
+- [ ] Cancelling a plan, an order and a هوازی, and cancel check-in, return the money to the wallet,
+      each with a test
+
+### 18.4 The panel (پنل)
+- [ ] The balance beside the debt on the profile and in the locker box; charging; «کیف پول» among
+      the methods of every payment form; giving back (Owner); the settings
+- [ ] The dashboard's and the histories' new figures; the «جدید» badge; demo data
+
+### 18.5 «کیف پول من» in the app
+- [ ] The balance and its movements, right at phone width
+- [ ] Buying a plan from it (needs 17.3)
+
+### 18.6 Charging online (شارژ آنلاین)
+- [ ] Asked first: Zarinpal's answer about charging a wallet (§18 *Before charging online opens*)
+- [ ] A charge as something an online payment can pay for, on 17.2's core; verifying twice charges
+      once; the offer to charge what is missing for a plan
+- [ ] e2e with the fake gateway: charge, cancel, return twice
+- [ ] The wallet's part in the terms and returns pages, approved by the Owner
+
+### 18.7 Merging (ادغام)
+- [ ] `main` merged in, every test and e2e green, and:
+  - [ ] with the switches off, nothing on any screen has changed;
+  - [ ] a copy of real-sized data gives the same figures before and after the migration;
+  - [ ] no wallet row can be written while the switch is off, so `./server.sh rollback` stays safe
+        until the Owner turns it on
+- [ ] The developer tries it, then decides whether it is merged
+- [ ] Released with both switches off; the wallet is turned on first, charging online later
+
+18.5's buying and 18.6 may be left for a second round: the rest is a working wallet without them.
 
 ---
 
