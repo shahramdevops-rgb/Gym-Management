@@ -2,6 +2,7 @@ using System.Security.Claims;
 
 using Gym.Api.Authorization;
 using Gym.Api.Common;
+using Gym.Api.Configuration;
 using Gym.Api.Filters;
 using Gym.Application.Bookings;
 using Gym.Application.Coaching;
@@ -20,6 +21,7 @@ using Gym.Application.Coaching.GetMyTrainer;
 using Gym.Application.Coaching.GetStudentNews;
 using Gym.Application.Coaching.GetStudents;
 using Gym.Application.Coaching.GetTopStudents;
+using Gym.Application.Coaching.GetTrainerCard;
 using Gym.Application.Coaching.ListTrainerChoices;
 using Gym.Application.Coaching.MoveStudentToPast;
 using Gym.Application.Coaching.RenewCoachingPeriod;
@@ -29,6 +31,7 @@ using Gym.Application.Coaching.SetCoachingDaysLeft;
 using Gym.Application.Coaching.SeeMyCoachingNews;
 using Gym.Application.Coaching.SeeMyTopPlaces;
 using Gym.Application.Coaching.SeeStudentNews;
+using Gym.Application.Trainers.GetTrainerPhoto;
 
 namespace Gym.Api.Endpoints;
 
@@ -57,6 +60,26 @@ public static class SiteCoachingEndpoints
             .WithName("ListSiteTrainers")
             .Produces<IReadOnlyList<TrainerChoiceResponse>>()
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        member.MapGet("/trainers/{trainerId:guid}", async (ClaimsPrincipal user, Guid trainerId, GetTrainerCardHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), trainerId, ct)).ToHttpResult())
+            .WithName("GetSiteTrainerCard")
+            .Produces<TrainerCardResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        // Outside the member's group: an <img> sends no token (GetTrainerPhotoHandler). A stranger can
+        // ask too, so it shares the public photos' limit per address, as the shop's showcase does.
+        app.MapGet($"{root}/trainers/photos/{{photoId:guid}}/{{size}}", async (
+                Guid photoId, string size, GetTrainerPhotoHandler handler, HttpResponse response, CancellationToken ct) =>
+                (await handler.HandleForSite(photoId, size, ct)).ToHttpResult(stream => PhotoFiles.Webp(stream, response)))
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitingConfiguration.SiteShopPolicy)
+            .WithTags("Site coaching")
+            .WithName("GetSiteTrainerPhoto")
+            .Produces(StatusCodes.Status200OK, contentType: "image/webp")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         member.MapGet("/my-trainer", async (ClaimsPrincipal user, GetMyTrainerHandler handler, CancellationToken ct) =>
                 (await handler.Handle(SiteUser.AccountId(user), ct)).ToHttpResult())

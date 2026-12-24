@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 
 import { json, mockApi, problem } from "@/test/mockApi";
 
-import { renderSite, siteAccess } from "../test/renderSite";
+import { emptyHome, renderSite, siteAccess } from "../test/renderSite";
 
 const reza = {
   trainerId: "0199a000-0000-7000-8000-000000000201",
@@ -15,9 +15,12 @@ const sara = {
   phoneNumber: "+989361234567",
 };
 
-const withTrainer = { trainer: { ...reza, since: "2026-10-20" }, request: null };
+const withTrainer = {
+  trainer: { ...reza, title: null, photoId: null, since: "2026-10-20" },
+  request: null,
+};
 const changing = {
-  trainer: { ...reza, since: "2026-10-20" },
+  trainer: { ...reza, title: null, photoId: null, since: "2026-10-20" },
   request: {
     requestId: "0199a000-0000-7000-8000-000000000301",
     ...sara,
@@ -166,5 +169,29 @@ describe("MyTrainerCard", () => {
 
     expect(await card.findByRole("alert")).toHaveTextContent("در حال حاضر مربی ندارید.");
     expect(await card.findByText("هنوز مربی ندارید.")).toBeInTheDocument();
+  });
+
+  it("MyTrainer_WithACard_ShowsThePhotoAndTheTitleAndOpensTheirPage", async () => {
+    // 14.1: the trainer's photo and title, and their name leads to their page.
+    mockApi({
+      ...emptyHome,
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/coaching/my-trainer": () =>
+        json(200, {
+          trainer: { ...withTrainer.trainer, title: "مربی کلیستنیکس", photoId: "ph1" },
+          request: null,
+        }),
+    });
+
+    const { container } = renderSite("/", { access: siteAccess() });
+
+    expect(await screen.findByText("مربی کلیستنیکس")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: reza.fullName })).toHaveAttribute(
+      "href",
+      `/trainers/${reza.trainerId}`,
+    );
+    expect(
+      container.querySelector('img[src="/api/site/coaching/trainers/photos/ph1/small"]'),
+    ).toBeInTheDocument();
   });
 });

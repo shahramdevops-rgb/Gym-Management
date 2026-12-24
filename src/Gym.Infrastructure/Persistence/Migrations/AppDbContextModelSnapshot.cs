@@ -4706,6 +4706,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Certificates")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("certificates");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -4713,6 +4718,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<int?>("ExperienceYears")
+                        .HasColumnType("integer")
+                        .HasColumnName("experience_years");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -4725,6 +4734,28 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("phone_number");
+
+                    b.Property<int?>("PhotoHeight")
+                        .HasColumnType("integer")
+                        .HasColumnName("photo_height");
+
+                    b.Property<Guid?>("PhotoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_id");
+
+                    b.Property<int?>("PhotoWidth")
+                        .HasColumnType("integer")
+                        .HasColumnName("photo_width");
+
+                    b.Property<string>("Specialty")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("specialty");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("title");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -4749,9 +4780,19 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("trainers", null, t =>
                         {
+                            t.HasCheckConstraint("ck_trainers_certificates_not_blank", "certificates IS NULL OR btrim(certificates) <> ''");
+
+                            t.HasCheckConstraint("ck_trainers_experience_years", "experience_years BETWEEN 1 AND 70");
+
                             t.HasCheckConstraint("ck_trainers_full_name_not_blank", "btrim(full_name) <> ''");
 
                             t.HasCheckConstraint("ck_trainers_phone_number_e164", "phone_number ~ '^\\+[0-9]{7,15}$'");
+
+                            t.HasCheckConstraint("ck_trainers_photo_with_size", "num_nonnulls(photo_id, photo_width, photo_height) IN (0, 3) AND photo_width > 0 AND photo_height > 0");
+
+                            t.HasCheckConstraint("ck_trainers_specialty_not_blank", "specialty IS NULL OR btrim(specialty) <> ''");
+
+                            t.HasCheckConstraint("ck_trainers_title_not_blank", "title IS NULL OR btrim(title) <> ''");
                         });
                 });
 

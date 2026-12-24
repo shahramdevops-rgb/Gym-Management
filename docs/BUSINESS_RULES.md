@@ -2650,7 +2650,8 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     links `pasargadgymplus.ir/app`, redirected like `/qr`, so the page never names the app's host.
   - **A trainer's card on the public page has «انتخاب این مربی»** (15.4d, plan approved by the
     developer 1405/08/14): it links `pasargadgymplus.ir/app/trainers`, which opens the app's
-    «انتخاب مربی» list (not the one trainer: the app names no trainer in an address). A signed-out
+    «انتخاب مربی» list (not the one trainer: the public page's cards are typed by hand and do not
+    know which trainer of the app they are; the app's own pages are *A trainer's card*). A signed-out
     visitor signs in or signs up first and is then taken there. Only the cards of real trainers
     have it; the empty ones keep «به‌زودی».
 - **A member's program can be seen and followed without internet**: the program last opened stays
@@ -2804,6 +2805,27 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
   today's code SMS out of the gym's 300, and this month's count and cost; when today's 300 is
   reached, «نیاز به اقدام» shows it too.
 
+### A trainer's card (کارت مربی, 14.1)
+Asked by the developer (1405/08/07) and built on 1405/10/03, plan approved that day: the details live
+with the trainer in «مربیان», and the members see them in the app.
+- **The Owner writes the card** in «مربیان», in the form that has the name and phone: a photo, a
+  title («مربی کلیستنیکس»), a specialty, the years of experience (1 to 70) and the certificates.
+  **Each part is optional and an empty one is not shown**, so a trainer can be made first and
+  described later. The trainer does not edit it.
+- **The days and hours, and the number of active students, are never typed.** The hours are those of
+  the trainer's weekly pattern, touching sessions joined into one stretch, Saturday first; a day
+  changed by hand does not change them. For a trainer whose first pattern has not begun, that one.
+  The active students are the active ones of «شاگردان من»; zero is not shown.
+- **A photo is saved as soon as it is chosen**, replaces the one before it, and can be removed. It is
+  re-encoded as the shop's photos are (§16), without its place and camera data; at most 10 MB.
+- **Where it shows**: the photo and title on the trainer's box in the panel; in the app on «انتخاب
+  مربی» and in «مربی من», where pressing the name or the photo opens the trainer's own page with
+  everything, and «انتخاب این مربی». A trainer without a photo has a plain figure in its place.
+- **Only members who can pick a trainer read a card, and only of someone who is a trainer now.** The
+  photo itself is read without signing in (a picture in a page cannot send a sign-in), by an id
+  nobody can guess, and in the app only while the person is a trainer.
+- **The public page's cards stay typed by hand** for now; they do not follow «مربیان».
+
 ### A member and their trainer
 - **Each member has at most one trainer at a time.** *Decided by the developer.* The database
   holds it too (one open link per member).
@@ -2863,8 +2885,8 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     back and forth cannot cost many SMS (`Coaching.TooManyRequestsToday`).
   - *Proposed by Claude, accepted with the plan* (1405/08/07): a request does not expire; after a
     decline the member may ask again, the same trainer too; no plan is needed to ask (picking a
-    trainer is not entering the gym, §7); only trainers now are listed, by name only until 14.1's
-    photos and details.
+    trainer is not entering the gym, §7); only trainers now are listed, each with their photo and
+    title since 14.1 (*A trainer's card*).
   - **A trainer picks no trainer** (*decided by the developer*, 1405/09/25, 15.7r, in place of "a
     trainer who is also a member cannot pick themselves"): a person who is a trainer now and a
     member with the same phone has no «انتخاب مربی», neither on the home nor in «سانس‌های من», and

@@ -153,6 +153,11 @@ export const errorMessages: Record<string, string> = {
   "Trainers.PhoneAlreadyExists": "این شماره موبایل قبلاً برای مربی دیگری ثبت شده است.",
   "Trainers.FullNameRequired": "نام مربی را وارد کنید.",
   "Trainers.FullNameTooLong": "نام مربی بیش از حد طولانی است.",
+  "Trainers.TitleTooLong": "عنوان حداکثر ۱۰۰ نویسه است.",
+  "Trainers.SpecialtyTooLong": "تخصص حداکثر ۳۰۰ نویسه است.",
+  "Trainers.CertificatesTooLong": "مدرک‌ها حداکثر ۵۰۰ نویسه است.",
+  "Trainers.ExperienceYearsOutOfRange": "سال سابقه عددی از ۱ تا ۷۰ است.",
+  "Trainers.PhotoNotFound": "عکس مربی پیدا نشد.",
   "Trainers.AlreadyStopped": "مربی‌گری این شخص قبلاً تمام شده است.",
   "Trainers.AlreadyActive": "این شخص هم‌اکنون مربی است.",
   "Trainers.ChangedConcurrently":

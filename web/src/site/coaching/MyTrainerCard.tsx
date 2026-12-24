@@ -19,6 +19,7 @@ import {
   type MyTrainer,
 } from "./api";
 import { periodLine, periodState } from "./period";
+import { TrainerPhoto } from "./TrainerPhoto";
 
 /**
  * «مربی من» on an active member's home (BUSINESS_RULES.md §15 *A member and their trainer*, roadmap
@@ -38,6 +39,8 @@ import { periodLine, periodState } from "./period";
  * Since 15.7r the trainer's number shows under their name, with a call icon, and so does the one
  * asked while the request waits: the member sends them the fee's receipt. Both waiting boxes say
  * so, as the member's SMS does (BUSINESS_RULES.md §15, the developer, 1405/09/25).
+ *
+ * Since 14.1 the trainer's photo and title show too, and their name opens their page.
  */
 export function MyTrainerCard() {
   const myTrainer = useMyTrainer();
@@ -67,20 +70,40 @@ export function MyTrainerCard() {
             {myTrainer.data.trainer === null ? (
               <p className="text-sm text-muted-foreground">هنوز مربی ندارید.</p>
             ) : (
-              <div>
-                <p className="font-semibold">{myTrainer.data.trainer.fullName}</p>
-                <TrainerPhone
-                  fullName={myTrainer.data.trainer.fullName}
-                  phoneNumber={myTrainer.data.trainer.phoneNumber}
-                />
-                <p className="text-sm text-muted-foreground">
-                  از {formatDate(myTrainer.data.trainer.since)}
-                </p>
-                {myTrainer.data.trainer.periodEndsOn !== null && (
-                  <p className="text-sm text-muted-foreground">
-                    {periodLine(periodState(myTrainer.data.trainer.periodEndsOn, gymToday()))}
-                  </p>
+              <div className="flex gap-3">
+                {myTrainer.data.trainer.photoId !== null && (
+                  <Link
+                    to={sitePaths.trainer(myTrainer.data.trainer.trainerId)}
+                    aria-hidden
+                    tabIndex={-1}
+                    className="shrink-0"
+                  >
+                    <TrainerPhoto photoId={myTrainer.data.trainer.photoId} />
+                  </Link>
                 )}
+                <div className="min-w-0">
+                  <Link
+                    to={sitePaths.trainer(myTrainer.data.trainer.trainerId)}
+                    className="font-semibold underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
+                  >
+                    {myTrainer.data.trainer.fullName}
+                  </Link>
+                  {myTrainer.data.trainer.title !== null && (
+                    <p className="text-sm text-muted-foreground">{myTrainer.data.trainer.title}</p>
+                  )}
+                  <TrainerPhone
+                    fullName={myTrainer.data.trainer.fullName}
+                    phoneNumber={myTrainer.data.trainer.phoneNumber}
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    از {formatDate(myTrainer.data.trainer.since)}
+                  </p>
+                  {myTrainer.data.trainer.periodEndsOn !== null && (
+                    <p className="text-sm text-muted-foreground">
+                      {periodLine(periodState(myTrainer.data.trainer.periodEndsOn, gymToday()))}
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 
