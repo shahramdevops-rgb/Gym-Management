@@ -3792,6 +3792,9 @@ anywhere in the stored number" (§2 now says the same as here).
   lists.
 
 ### The showcase (ویترین)
+**Hidden from the site since 1405/10/03 until there is a shop** (*decided by the developer*, §17 *What
+the eNamad sees*). The rules below hold for when it comes back.
+
 Decided with the developer at the start of 16.4 (1405/08/24): each line was proposed by Claude and
 accepted ("all the proposals"), except the two the developer said themselves, marked so.
 - **The shop is on the gym's main domain**, `pasargadgymplus.ir`: the public page's «فروشگاه»
@@ -3829,7 +3832,8 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
   page and the photos counted together (the photos are kept by the browser for a year, so a
   second visit asks for none). It is there to stop a flood: a carrier puts many phones behind one
   address, and one first visit asks for a photo per product.
-- **Of the API, the main domain reaches only the showcase** (`/api/site/shop`): no sign-in of
+- **Of the API, the main domain reaches only the showcase** (`/api/site/shop`, closed while the
+  shop is hidden) and the price of a session (`/api/site/prices`, §17): no sign-in of
   either kind and nothing of the panel's is reachable from the gym's public address. A path with
   an encoded slash or backslash (`%2F`, `%5C`) is refused on every host, since Caddy and the API
   would read it as two different paths (found in 16.4's review).
@@ -3931,7 +3935,8 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
 ## 17. Buying a plan online (خرید آنلاین پلن)
 
 Decided with the developer on 1405/10/03 (2026-12-24), with ADR 0012, roadmap Phase 17. Each line
-says who decided it, as in §15 and §16. Nothing of this is built or on the server yet.
+says who decided it, as in §15 and §16. Only the prices on the main domain are
+built (17.1), and nothing is on the server yet.
 
 ### Where a plan is bought
 - **A member chooses and buys their plan themselves, in the site app**
@@ -3943,8 +3948,10 @@ says who decided it, as in §15 and §16. Nothing of this is built or on the ser
 - **«خرید پلن» on the main domain leads to the app's buying page.** Someone not signed in gives
   their phone and code first and comes back to the buying page by themselves. *Proposed by Claude,
   accepted by the developer.*
-- **The prices shown are the ones on the settings screen** (§3 *Prices*), read when the page opens,
-  never typed into the page. If they cannot be read, or `SessionPrice` is unset, the section keeps
+- **The prices shown are the ones on the settings screen** (§3 *Prices*), never typed into the page:
+  read when the page opens and again when its reader comes back to it, never from a copy the browser
+  kept, so a price changed in the panel is the page's at once (asked by the developer, 1405/10/03).
+  If they cannot be read, or `SessionPrice` is unset, the section keeps
   its explanation and its button, without numbers. *Proposed by Claude, accepted by the developer.*
 
 ### What is sold, to whom
@@ -3993,6 +4000,8 @@ All proposed by Claude and accepted by the developer (1405/10/03).
 - **The refund is an entry with the method «درگاه»**, and the money goes back by a bank transfer to
   the member's card, recorded with its tracking number; or by Zarinpal's own refund, if the account
   allows it. *Proposed by Claude, accepted by the developer.*
+- **The money is back within 7 working days of the cancel, at the latest**, however the plan was
+  paid; the returns page says so. *Proposed by Claude, accepted by the developer* (1405/10/03).
 - *Open (17.4):* whether the tracking number is asked for in the cancel itself or added once the
   money has been sent, and who sends it.
 
@@ -4013,9 +4022,10 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   pharmacies and not in gyms, and online only with that body's licence. Whether it still holds, and
   whether the gym has such a licence, has to be asked before a supplement is put on the site; an
   eNamad does not stand in for the licence. This reopens §16 *Products*' "they can be sold".
-- **The terms and returns pages speak only of goods today.** They get the plans' part (how one is
-  bought, when it starts, cancelling before the first visit) in 17.1, and the Owner approves the
-  text. *Proposed by Claude.*
+- **The terms and returns pages speak of the plans** since 17.1 (how one is bought, when it starts,
+  cancelling before the first visit, the money going back the way it was paid), and no longer of
+  goods while the shop is hidden. *Proposed by Claude; the Owner saw the pages and approved them*
+  (1405/10/03).
 
 ---
 

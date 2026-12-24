@@ -57,10 +57,11 @@ const footerLink = "font-semibold text-foreground transition-colors hover:text-p
 
 /** The eNamad's pages beside the public page (web/public-site), in the order of its foot. */
 const sitePages = [
+  { folder: "plans", label: "قیمت‌ها" },
   { folder: "about", label: "دربارهٔ ما" },
   { folder: "contact", label: "تماس با ما" },
   { folder: "terms", label: "قوانین" },
-  { folder: "returns", label: "بازگشت کالا" },
+  { folder: "returns", label: "لغو و برگشت پول" },
   { folder: "privacy", label: "حریم خصوصی" },
 ] as const;
 

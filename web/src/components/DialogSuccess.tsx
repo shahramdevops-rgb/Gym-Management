@@ -11,6 +11,8 @@ interface DialogSuccessProps {
   description?: string;
   /** What was saved, when the desk should be able to check it (the cafe lists the items). */
   children?: ReactNode;
+  /** While something in `children` is still being saved (a trainer's photo). */
+  closeDisabled?: boolean;
   onClose: () => void;
 }
 
@@ -21,7 +23,13 @@ interface DialogSuccessProps {
  * The close button takes the focus, which moves it off the form that is gone and lets Enter close
  * the box — the next member is usually already waiting.
  */
-export function DialogSuccess({ title, description, children, onClose }: DialogSuccessProps) {
+export function DialogSuccess({
+  title,
+  description,
+  children,
+  closeDisabled = false,
+  onClose,
+}: DialogSuccessProps) {
   return (
     <>
       <DialogHeader>
@@ -33,7 +41,7 @@ export function DialogSuccess({ title, description, children, onClose }: DialogS
       </DialogHeader>
       {children}
       <div className={cn("flex", dialogActionsClassName)}>
-        <Button variant="outline" autoFocus onClick={onClose}>
+        <Button variant="outline" autoFocus disabled={closeDisabled} onClick={onClose}>
           بستن
         </Button>
       </div>

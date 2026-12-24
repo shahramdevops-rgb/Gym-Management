@@ -18,7 +18,13 @@ import { toPersianDigits } from "@/lib/format";
 import { normalizeDigits, normalizePersianText } from "@/lib/normalize";
 import { cn } from "@/lib/utils";
 
-import { useCreateTrainer, useUpdateTrainer, type Trainer, type TrainerInput } from "../api";
+import {
+  useCreateTrainer,
+  useTrainerPhotoSaving,
+  useUpdateTrainer,
+  type Trainer,
+  type TrainerInput,
+} from "../api";
 import { trainerSchema, yearsOf, type TrainerValues } from "../schemas";
 import { TrainerPhotoField } from "./TrainerPhotoField";
 
@@ -75,11 +81,14 @@ interface TrainerFormDialogProps {
  * on the site with that phone. A new phone ends the old one's site sessions, so the form says so as
  * soon as the phone is changed.
  *
- * The photo needs a trainer to belong to, so for a new one it is asked for once they are saved.
+ * The photo needs a trainer to belong to, so for a new one it is asked for once they are saved. While
+ * one is being saved the box neither closes (the ✕ and Escape included) nor saves.
  */
 export function TrainerFormDialog({ open, trainer, onClose }: TrainerFormDialogProps) {
+  const photoSaving = useTrainerPhotoSaving();
+
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && !photoSaving && onClose()}>
       {/* Mounted only while open, so every opening starts from the trainer's saved values. */}
       {open && <TrainerFormContent trainer={trainer} onClose={onClose} />}
     </Dialog>
@@ -91,6 +100,7 @@ function TrainerFormContent({ trainer: opened, onClose }: Omit<TrainerFormDialog
   const [trainer, setTrainer] = useState(opened);
   const create = useCreateTrainer();
   const update = useUpdateTrainer();
+  const photoSaving = useTrainerPhotoSaving();
   const [saved, setSaved] = useState<Trainer | null>(null);
 
   const form = useForm<TrainerValues>({
@@ -134,6 +144,7 @@ function TrainerFormContent({ trainer: opened, onClose }: Omit<TrainerFormDialog
               ? `«${saved.fullName}» حالا می‌تواند با همین شماره موبایل وارد سایت شود. اگر عکسش را دارید، همین حالا بگذارید.`
               : saved.fullName
           }
+          closeDisabled={photoSaving}
           onClose={onClose}
         >
           {opened === undefined && <TrainerPhotoField trainer={saved} onSaved={setSaved} />}
@@ -184,7 +195,9 @@ function TrainerFormContent({ trainer: opened, onClose }: Omit<TrainerFormDialog
           <p className="text-sm text-muted-foreground">
             اعضا این‌ها را در اپ، روی کارت مربی می‌بینند. هر کدام خالی بماند، نشان داده نمی‌شود.
           </p>
-          {trainer !== undefined && <TrainerPhotoField trainer={trainer} onSaved={setTrainer} />}
+          {trainer !== undefined && (
+            <TrainerPhotoField trainer={trainer} disabled={isSubmitting} onSaved={setTrainer} />
+          )}
           <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
             <FormField
               label="عنوان"
@@ -218,10 +231,15 @@ function TrainerFormContent({ trainer: opened, onClose }: Omit<TrainerFormDialog
         </fieldset>
 
         <div className={cn("flex flex-wrap gap-2", dialogActionsClassName)}>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting || photoSaving}>
             {isSubmitting ? "در حال ذخیره…" : trainer === undefined ? "ثبت مربی" : "ذخیره"}
           </Button>
-          <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting || photoSaving}
+            onClick={onClose}
+          >
             انصراف
           </Button>
         </div>

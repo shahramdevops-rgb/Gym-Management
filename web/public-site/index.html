@@ -14,12 +14,28 @@
     <meta name="color-scheme" content="dark" />
     <!-- The one address search engines should list (roadmap 14.5): www and the .com redirect here. -->
     <link rel="canonical" href="https://pasargadgymplus.ir/" />
+    <!-- The card a link shows in Telegram, WhatsApp and the like (roadmap 17.1). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fa_IR" />
+    <meta property="og:site_name" content="باشگاه پاسارگاد پلاس" />
+    <meta property="og:title" content="باشگاه پاسارگاد پلاس" />
+    <meta
+      property="og:description"
+      content="پاسارگاد پلاس، باشگاه بدنسازی، کراس‌فیت و کلیستنیکس آقایان. سوله‌ی ۱۰۰۰ متر؛ هر روز سال، از ۷ صبح تا ۱۰:۳۰ شب و جمعه‌ها از ۱۲ ظهر."
+    />
+    <meta property="og:url" content="https://pasargadgymplus.ir/" />
+    <meta property="og:image" content="https://pasargadgymplus.ir/img/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="لوگو و نام باشگاه پاسارگاد پلاس، کرمانشاه" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./img/favicon.png" type="image/png" />
 
     <!--
       The gym's public face (roadmap 13.3). Static files only: this page, site.css, site.js, the
-      font and the photos. Nothing here calls the API, so the page keeps serving while the
-      application, the database or a release is down. Caddy serves the folder from /srv-public.
+      font and the photos. Only the prices ask the API, and the page reads whole without
+      their answer, so it keeps serving while the application, the database or a
+      release is down. Caddy serves the folder from /srv-public.
 
       Design direction "Stone and steel": dark stone, bronze light and bronze smoke. The hero is a
       slider of athletes between two layers of smoke; the background lights up where the pointer
@@ -137,7 +153,7 @@
 
         <!-- A row on a computer; on a phone a drawer from the side that the three-line button opens -->
         <nav class="topnav" id="topnav" aria-label="بخش‌های سایت">
-          <a href="#shop">فروشگاه</a>
+          <a href="#prices">قیمت‌ها</a>
           <a href="#facilities">امکانات</a>
           <a href="#coaches">مربیان</a>
           <a href="#contact">ساعت کاری و نشانی</a>
@@ -253,90 +269,60 @@
       </div>
 
       <!--
-        The shop (roadmap 16.4, BUSINESS_RULES.md §16 "The showcase"): the online shop's newest
-        products, with their prices, each leading to its page under /shop/. Right after the opening
-        since 2026-11-18, above «پاسارگاد» (the developer). site.js asks the API for them (/api/site/shop/showcase,
-        the one path of the API this host reaches, deploy/Caddyfile) and puts them in
-        [data-shop-goods]. Until they arrive, and whenever the API does not answer or the shop
-        holds nothing, the six shelves below stay: the gym's own categories on Unsplash
-        placeholders without a brand on them: shop-protein 4CzpHxVzTFA, shop-creatine
-        -Tu9jm9tpLo, shop-supplements UTPZnnEVW4E, shop-bands IZOAOjvwhaM, shop-wear xPJYL0l5Ii8,
-        shop-perfume zvqq7CG8BwY.
+        The prices (roadmap 17.1, BUSINESS_RULES.md §17). The sessions and days are §3's table, and
+        SitePricesPageTests fails if they ever differ from the code's. The price itself is never
+        written here: site.js asks the API for the one on the panel's settings screen
+        (/api/site/prices) and fills every [data-price-of], which holds a number of sessions. Until
+        it answers, and whenever it does not, the money lines stay hidden and the rest reads whole.
       -->
-      <section class="shop" id="shop" aria-labelledby="shop-title" data-shop>
+      <section class="prices" id="prices" aria-labelledby="prices-title" data-prices>
         <div class="section-head wrap" data-reveal>
-          <p class="eyebrow"><span class="eyebrow__num">۰۱</span> فروشگاه</p>
-          <h2 id="shop-title">هرچه برای تمرین لازم داری، همین‌جا.</h2>
-          <p class="shop__lead">در سالن اصلی، کنار درب ورودی.</p>
+          <p class="eyebrow"><span class="eyebrow__num">۰۱</span> قیمت‌ها</p>
+          <h2 id="prices-title">هر چند جلسه که بخواهی.</h2>
+          <p class="prices__lead">
+            تعداد جلسه را خودت انتخاب می‌کنی، از ۵ تا ۳۰. قیمت هر جلسه در همهٔ پلن‌ها یکی است.
+          </p>
         </div>
 
-        <ul class="shop__grid" data-reveal data-shop-shelves>
-          <li class="shelf shelf--big">
-            <figure class="photo shelf__photo">
-              <img src="./img/shop-protein.webp" alt="" loading="lazy" width="1200" height="900" />
-            </figure>
-            <div class="shelf__text">
-              <span class="shelf__num">۰۱</span>
-              <h3 class="shelf__name">پروتئین</h3>
-            </div>
-          </li>
-          <li class="shelf">
-            <figure class="photo shelf__photo">
-              <img src="./img/shop-creatine.webp" alt="" loading="lazy" width="1200" height="900" />
-            </figure>
-            <div class="shelf__text">
-              <span class="shelf__num">۰۲</span>
-              <h3 class="shelf__name">کراتین</h3>
-            </div>
-          </li>
-          <li class="shelf">
-            <figure class="photo shelf__photo">
-              <img
-                src="./img/shop-supplements.webp"
-                alt=""
-                loading="lazy"
-                width="1200"
-                height="900"
-              />
-            </figure>
-            <div class="shelf__text">
-              <span class="shelf__num">۰۳</span>
-              <h3 class="shelf__name">مکمل</h3>
-            </div>
-          </li>
-          <li class="shelf shelf--wide">
-            <figure class="photo shelf__photo">
-              <img src="./img/shop-bands.webp" alt="" loading="lazy" width="1200" height="900" />
-            </figure>
-            <div class="shelf__text">
-              <span class="shelf__num">۰۴</span>
-              <h3 class="shelf__name">شیکر و کش</h3>
-            </div>
-          </li>
-          <li class="shelf shelf--wide">
-            <figure class="photo shelf__photo">
-              <img src="./img/shop-wear.webp" alt="" loading="lazy" width="1200" height="900" />
-            </figure>
-            <div class="shelf__text">
-              <span class="shelf__num">۰۵</span>
-              <h3 class="shelf__name">لباس ورزشی</h3>
-            </div>
-          </li>
-          <li class="shelf shelf--wide">
-            <figure class="photo shelf__photo">
-              <img src="./img/shop-perfume.webp" alt="" loading="lazy" width="1200" height="900" />
-            </figure>
-            <div class="shelf__text">
-              <span class="shelf__num">۰۶</span>
-              <h3 class="shelf__name">عطر</h3>
-            </div>
-          </li>
-        </ul>
+        <div class="wrap">
+          <p class="rate" data-price-line hidden>
+            <span>قیمت هر جلسه</span>
+            <strong data-price-of="1"></strong>
+          </p>
 
-        <ul class="shop__goods" aria-label="تازه‌های فروشگاه" data-shop-goods hidden></ul>
-        <p class="shop__more wrap" data-shop-more hidden>
-          <a class="btn btn--ghost" href="/shop/">همهٔ کالاها</a>
-        </p>
+          <ul class="tiers" data-reveal>
+            <li class="tier">
+              <h3 class="tier__sessions">۵ تا ۱۰ جلسه</h3>
+              <p class="tier__days">۳۰ روز مهلت</p>
+              <p class="tier__price" data-price-line hidden>
+                <span>۱۰ جلسه</span> <strong data-price-of="10"></strong>
+              </p>
+            </li>
+            <li class="tier">
+              <h3 class="tier__sessions">۱۱ تا ۲۰ جلسه</h3>
+              <p class="tier__days">۴۵ روز مهلت</p>
+              <p class="tier__price" data-price-line hidden>
+                <span>۱۶ جلسه</span> <strong data-price-of="16"></strong>
+              </p>
+            </li>
+            <li class="tier">
+              <h3 class="tier__sessions">۲۱ تا ۳۰ جلسه</h3>
+              <p class="tier__days">۷۰ روز مهلت</p>
+              <p class="tier__price" data-price-line hidden>
+                <span>۲۴ جلسه</span> <strong data-price-of="24"></strong>
+              </p>
+            </li>
+          </ul>
+
+          <p class="prices__note">
+            خرید آنلاین پلن به‌زودی در اپ باشگاه باز می‌شود؛ تا آن موقع پلن را در پذیرش باشگاه بخر.
+          </p>
+
+          <div class="prices__actions">
+            <a class="btn btn--bronze" href="./plans/">همهٔ قیمت‌ها و شرایط</a>
+            <a class="btn btn--ghost" href="/app">ورود به اپ</a>
+          </div>
+        </div>
       </section>
 
       <!-- One line, and the numbers cast on barbell plates that roll in and settle -->
@@ -538,7 +524,7 @@
                 </li>
                 <li>
                   <h3><span>فروشگاه</span></h3>
-                  <p>پروتئین، کراتین و مکمل، شیکر و کش، لباس ورزشی و عطر.</p>
+                  <p>شیکر و کش، لباس ورزشی و عطر.</p>
                 </li>
                 <li>
                   <h3><span>آنالیز بدن</span></h3>
@@ -1122,14 +1108,14 @@
       <p class="footer__word" aria-hidden="true">پاسارگاد</p>
       <!-- The eNamad asks for the address with its postal code, a landline and an email at the foot
            of the site too (roadmap 16.9, BUSINESS_RULES.md §16): the same on every page of this
-           host (contact/, privacy/ and the shop's pages). -->
+           host (contact/, plans/, privacy/ and the rest). -->
       <div class="footer__info wrap">
         <nav class="footer__links" aria-label="صفحه‌های سایت">
-          <a href="/shop/">فروشگاه</a>
+          <a href="./plans/">قیمت‌ها</a>
           <a href="./about/">دربارهٔ ما</a>
           <a href="./contact/">تماس با ما</a>
           <a href="./terms/">قوانین</a>
-          <a href="./returns/">بازگشت کالا</a>
+          <a href="./returns/">لغو و برگشت پول</a>
           <a href="./privacy/">حریم خصوصی</a>
         </nav>
         <address class="footer__address">

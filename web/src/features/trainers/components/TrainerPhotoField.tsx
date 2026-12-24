@@ -18,19 +18,23 @@ const maxBytes = 10 * 1024 * 1024;
  * picture show that did not come from it. On a phone the browser offers the camera or the gallery.
  *
  * `onSaved` hands the trainer back with their new `version`, which the form needs to save after it.
+ * `disabled` while the form itself is being saved: the two would meet on the same version.
  */
 export function TrainerPhotoField({
   trainer,
+  disabled = false,
   onSaved,
 }: {
   trainer: Trainer;
+  disabled?: boolean;
   onSaved: (trainer: Trainer) => void;
 }) {
   const setPhoto = useSetTrainerPhoto();
   const removePhoto = useRemoveTrainerPhoto();
   const inputId = useId();
   const [problem, setProblem] = useState<string | null>(null);
-  const busy = setPhoto.isPending || removePhoto.isPending;
+  const saving = setPhoto.isPending || removePhoto.isPending;
+  const locked = saving || disabled;
 
   async function save(change: () => Promise<Trainer>) {
     setProblem(null);
@@ -60,7 +64,7 @@ export function TrainerPhotoField({
               type="file"
               accept="image/jpeg,image/png,image/webp"
               className="peer sr-only"
-              disabled={busy}
+              disabled={locked}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
@@ -74,7 +78,7 @@ export function TrainerPhotoField({
               className={cn(
                 "inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium",
                 "peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/30 hover:bg-accent",
-                busy && "pointer-events-none opacity-50",
+                locked && "pointer-events-none opacity-50",
               )}
             >
               <ImagePlus aria-hidden className="size-4" />
@@ -86,15 +90,15 @@ export function TrainerPhotoField({
                 size="sm"
                 variant="ghost"
                 className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                disabled={busy}
+                disabled={locked}
                 onClick={() => void save(() => removePhoto.mutateAsync(trainer.id))}
               >
                 حذف عکس
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground" role={busy ? "status" : undefined}>
-            {busy ? "در حال ذخیرهٔ عکس…" : "عکس همان لحظه ذخیره می‌شود؛ تا ۱۰ مگابایت."}
+          <p className="text-xs text-muted-foreground" role={saving ? "status" : undefined}>
+            {saving ? "در حال ذخیرهٔ عکس…" : "عکس همان لحظه ذخیره می‌شود؛ تا ۱۰ مگابایت."}
           </p>
         </div>
       </div>

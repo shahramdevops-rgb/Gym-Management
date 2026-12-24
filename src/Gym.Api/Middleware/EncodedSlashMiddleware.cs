@@ -11,7 +11,8 @@ namespace Gym.Api.Middleware;
 /// <remarks>
 /// <para>
 /// <b>Why.</b> Caddy decides which host may reach which part of the API by the path (the gym's
-/// public address reaches <c>/api/site/shop</c> only, deploy/Caddyfile). It matches the path
+/// public address reached <c>/api/site/shop</c> only when this was found, deploy/Caddyfile). It
+/// matches the path
 /// decoded and cleaned of <c>..</c>, then forwards it as it was sent. Kestrel does not decode
 /// <c>%2F</c> before it removes the <c>..</c> segments, so the two can disagree on where a path
 /// ends: <c>/api/site/shop/a%2Fb%2Fc/../../../auth/login</c> is the shop's path to Caddy and the
