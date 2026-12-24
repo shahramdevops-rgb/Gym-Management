@@ -73,6 +73,9 @@ internal sealed class RecordingScheduleRequestSmsScheduler : RecordingSmsJobSche
 /// <summary>The SMS of a month's first student (task 15.7t): <c>SubscriptionId</c> is then the place.</summary>
 internal sealed class RecordingTopStudentSmsScheduler : RecordingSmsJobScheduler, ITopStudentSmsScheduler;
 
+/// <summary>The SMS about a wallet's charge (task 18.3): <c>SubscriptionId</c> is then the charge.</summary>
+internal sealed class RecordingWalletChargeSmsScheduler : RecordingSmsJobScheduler, IWalletChargeSmsScheduler;
+
 /// <summary>
 /// The cancelled session's SMS asked for (task 15.6c), named by the trainer's save and the student, as
 /// the others are by one id.

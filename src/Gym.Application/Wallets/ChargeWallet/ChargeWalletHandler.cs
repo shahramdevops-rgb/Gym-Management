@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.Notifications.SendWalletChargeSms;
 using Gym.Application.Payments;
 using Gym.Application.Pricing;
 using Gym.Domain.Common;
@@ -17,7 +18,8 @@ namespace Gym.Application.Wallets.ChargeWallet;
 /// A debt neither stops a charge nor is paid by it: the two are shown side by side and never taken
 /// off each other.
 /// </remarks>
-public sealed class ChargeWalletHandler(IAppDbContext db, TimeProvider time, ICurrentUser currentUser)
+public sealed class ChargeWalletHandler(
+    IAppDbContext db, TimeProvider time, ICurrentUser currentUser, WalletChargeSms sms)
 {
     public async Task<Result<WalletChangeResponse>> Handle(
         Guid memberId, ChargeWalletCommand command, CancellationToken cancellationToken)
@@ -70,6 +72,11 @@ public sealed class ChargeWalletHandler(IAppDbContext db, TimeProvider time, ICu
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        // The member's SMS, sent in the background and never able to fail this charge (§18). Not the
+        // request's token: the charge is saved, so a browser that went away now must not cost the
+        // member the SMS that proves it.
+        await sms.QueueAsync(registered.Value.Id, CancellationToken.None);
 
         return WalletChangeResponse.From(registered.Value, balance + command.Amount);
     }

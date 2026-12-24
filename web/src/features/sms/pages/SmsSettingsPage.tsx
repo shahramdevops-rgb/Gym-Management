@@ -319,6 +319,7 @@ function SmsSettingsForm({ current, notice, onNotice, onStale, stale }: SmsSetti
           form={form}
           morningSendTime={current.subscriptionReceipt.morningSendTime}
         />
+        <WalletChargeFieldset form={form} morningSendTime={current.walletCharge.morningSendTime} />
         <WelcomeFieldset form={form} morningSendTime={current.welcome.morningSendTime} />
         <DebtReminderFieldset form={form} />
         <KindFieldset kind="absence" form={form} />
@@ -850,6 +851,29 @@ function SubscriptionReceiptFieldset({ form, morningSendTime }: SubscriptionRece
       description={`وقتی پول یک پلن کامل پرداخت شد، به خود عضو: تعداد جلسه، تاریخ شروع و پایان، و مبلغ. همان لحظه فرستاده می‌شود؛ پرداختی که بعد از ساعت ۲۲ ثبت شود، صبح روز بعد ساعت ${morning}. تک‌جلسه و اشتراک رایگان رسید ندارند. پلنی که برای بعد خریده شده، به‌جای تاریخ‌ها تعداد روزش را می‌گوید.`}
       preview={<SamplePreview kind="subscriptionReceipt" />}
       toggle={<OnSwitch {...form.register("subscriptionReceipt.enabled")} />}
+    />
+  );
+}
+
+interface WalletChargeFieldsetProps {
+  form: UseFormReturn<SmsSettingsValues>;
+  /** `HH:mm:ss` from the API: when the SMS for a charge after 22:00 goes, fixed in the code. */
+  morningSendTime: string;
+}
+
+/**
+ * The member's SMS when their wallet is charged at the desk (BUSINESS_RULES.md §18 *The SMS for a charge*,
+ * task 18.3): only a switch, beside the receipt, the other message about money taken at the desk.
+ */
+function WalletChargeFieldset({ form, morningSendTime }: WalletChargeFieldsetProps) {
+  const morning = toPersianDigits(morningSendTime.slice(0, 5));
+
+  return (
+    <KindCard
+      title="شارژ کیف پول"
+      description={`وقتی کیف پول عضو در پذیرش شارژ شد، به خود عضو: مبلغ شارژ و موجودی پس از آن. همان لحظه فرستاده می‌شود؛ شارژی که بعد از ساعت ۲۲ ثبت شود، صبح روز بعد ساعت ${morning}. برای هر شارژ یک پیامک؛ خرج‌کردن از کیف پول و پس‌دادن موجودی پیامک ندارد.`}
+      preview={<SamplePreview kind="walletCharge" />}
+      toggle={<OnSwitch {...form.register("walletCharge.enabled")} />}
     />
   );
 }

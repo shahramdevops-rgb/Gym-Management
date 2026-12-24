@@ -1562,7 +1562,8 @@ sent that the Owner did not choose, and the same message is never paid for twice
   member (*The welcome* below), one `DebtReminder` per member and debt (*The debt reminder*
   below), one `Absence` per member and absence (*The absence SMS* below), one `WelcomeBack` per member and
   absence (*The welcome back* below), one `Broadcast` per
-  member and broadcast (*The broadcast* below). Running the job twice sends nothing twice. A cheque or instalment whose date is changed after its SMS went out
+  member and broadcast (*The broadcast* below), one `WalletCharge` per charge of a wallet (§18 *The SMS
+  for a charge*). Running the job twice sends nothing twice. A cheque or instalment whose date is changed after its SMS went out
   gets no second one (§0).
 
 ### The daily report (گزارش روزانه)
@@ -1880,6 +1881,7 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   | Coaching period's last days (§15, 15.7n) | on/off, days left, send time | 3–14 days; never empty, 7 to start with |
   | A trainer picked, a renewal asked (§15, 15.7r; two kinds) | on/off each | sent at once; after 22:00 at 10:00, fixed |
   | A student's pick sent (§15, 15.6d) | on/off | sent at once; after 22:00 at 10:00, fixed; starts off |
+  | A wallet charged at the desk (§18, 18.3) | on/off | sent at once; after 22:00 at 10:00, fixed; starts off |
 
   Every send time is between **08:00 and 22:00** (Asia/Tehran), both included, on a quarter hour
   (:00, :15, :30, :45), chosen as an hour and a minute (decided with the developer, 1405/07/14,
@@ -4037,8 +4039,8 @@ who decided it:
 - *Accepted*: proposed by Claude and accepted by the developer the same day.
 - *Open*: asked at the start of its task; nothing is built on it before then.
 
-Its base (18.1), its figures (18.2) and the desk's API (18.3) are built, no screen shows it yet, and
-nothing of it is on the server. Until it is, §5's "there is no wallet" is the rule.
+Its base (18.1), its figures (18.2) and the desk's API (18.3) are built; the only screen that shows it
+yet is the card of its SMS on «تنظیمات پیامک»; and nothing of it is on the server. Until it is, §5's "there is no wallet" is the rule.
 
 ### What it is
 - **A member keeps money ready with the gym and pays from it later.** *Decided by the developer*,
@@ -4070,6 +4072,9 @@ All accepted:
 - **A debt does not stop a charge, and a charge never pays a debt by itself.** *Accepted.*
 - **A deactivated member cannot charge.** One whose payment was already at the bank still gets it in
   their wallet, since the money is theirs. *Accepted.*
+- **The same charge sent twice is entered once**: when the answer is lost and the desk presses the
+  button again, the second is refused. Two real charges of the same amount, one after the other, are
+  still two. *Accepted* (1405/10/03); built with the form, in 18.4.
 
 ### The limits
 All accepted (1405/10/03), built in 18.3.
@@ -4169,7 +4174,8 @@ All accepted.
 | Charge | ✅ at the desk | ✅ at the desk | ✅ online |
 | Pay from it | ✅ | ✅ | a plan |
 | Give the balance back | ✅ | ❌ | ❌ |
-| The switches, the limits, what the gym holds in all | ✅ | ❌ | ❌ |
+| The switches and the limits | ✅ sets them | sees them | ❌ |
+| What the gym holds in all | ✅ | ❌ | ❌ |
 
 - **The desk sees the balance** on the member's profile and in the locker box, beside the debt.
 - **The member sees «کیف پول من»** in the app: the balance and every movement, with its date, amount,
@@ -4177,6 +4183,23 @@ All accepted.
   wallet that they did not spend.
 - **An SMS tells the member that their wallet was charged at the desk**, with a switch that starts off:
   it is their only proof that the cash they handed over was entered. *Accepted* (1405/10/03).
+
+### The SMS for a charge (پیامک شارژ)
+Accepted by the developer with 18.3's plan (1405/10/03, 2026-12-24).
+- **One SMS to the member (`WalletCharge`) for each charge at the desk**: the amount, and the balance
+  **right after that charge**. A message that goes the next morning still says that balance, not the
+  one of the morning.
+- **Nothing else on the wallet sends one**: not a payment from it, not money returned to it, not the
+  Owner giving it back.
+- **Its own switch on «تنظیمات پیامک»** (§10 *SMS settings*), Owner only, off at first, apart from the
+  wallet's own switch. A charge gets an SMS only when all SMS and this kind are on at the moment it is
+  written; turning it on later sends nothing for charges made before.
+- **When**: at once, in the background; for a charge outside 08:00–22:00, at 10:00 in the morning, as
+  the receipt (§10 *The subscription receipt*). A charge never waits for its SMS nor fails with it.
+- **Checked again when it is sent**: nothing goes if all SMS or this kind has been turned off since, or
+  the member deactivated (as every member's SMS).
+- **One per charge**, enforced by a unique index on the charge. Written before it is sent, tried again
+  and resent as every kind (§10 *The daily runs*).
 
 ### Switching it on
 All accepted.

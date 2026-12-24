@@ -49,6 +49,7 @@ const empty: SmsSettings = {
   renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
   scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
   topStudent: { enabled: false, morningSendTime: "10:00:00" },
+  walletCharge: { enabled: false, morningSendTime: "10:00:00" },
   version: 1,
 };
 
@@ -85,6 +86,7 @@ const filled: SmsSettings = {
   renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
   scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
   topStudent: { enabled: false, morningSendTime: "10:00:00" },
+  walletCharge: { enabled: false, morningSendTime: "10:00:00" },
   version: 5,
 };
 
@@ -145,6 +147,10 @@ const samples: SmsSamples = {
   ),
   topStudent: sample(
     "علی عزیز، تبریک! در آذر نفر اول شاگردان مربی علی شریفی‌پور شدی؛ ۹۲٪ سانس‌ها رو به‌موقع اومدی.\nباشگاه پاسارگاد\nلغو11",
+    2,
+  ),
+  walletCharge: sample(
+    "علی عزیز، کیف پول شما در باشگاه پاسارگاد ۵۰۰٬۰۰۰ تومان شارژ شد. موجودی پس از شارژ: ۸۰۰٬۰۰۰ تومان. سپاس!\nلغو11",
     2,
   ),
 };
@@ -484,6 +490,7 @@ describe("SmsSettingsPage", () => {
       renewalWelcome: { enabled: false },
       scheduleRequest: { enabled: false },
       topStudent: { enabled: false },
+      walletCharge: { enabled: false },
       version: empty.version,
     });
   });
@@ -936,6 +943,28 @@ describe("SmsSettingsPage", () => {
     expect(await screen.findByText("تغییرها ثبت شد.")).toBeInTheDocument();
     const body = await api.requestsTo("PUT", "/api/sms/settings")[0]!.clone().json();
     expect(body.topStudent).toEqual({ enabled: true });
+  });
+
+  it("SmsSettingsPage_WalletCharge_IsASwitchWithItsText", async () => {
+    const api = ownerWith(empty, {
+      "PUT /api/sms/settings": () => json(200, { ...filled, version: 2 }),
+    });
+    renderApp("/sms-settings", { session: session() });
+
+    const card = await screen.findByRole("group", { name: "شارژ کیف پول" });
+    expect(switchOf("شارژ کیف پول")).not.toBeChecked();
+    expect(within(card).queryAllByRole("textbox")).toHaveLength(0);
+    expect(within(card).getByText(/صبح روز بعد ساعت ۱۰:۰۰/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(previewOf("شارژ کیف پول")).toHaveTextContent("موجودی پس از شارژ: ۸۰۰٬۰۰۰ تومان"),
+    );
+
+    fireEvent.click(switchOf("شارژ کیف پول"));
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+
+    expect(await screen.findByText("تغییرها ثبت شد.")).toBeInTheDocument();
+    const body = await api.requestsTo("PUT", "/api/sms/settings")[0]!.clone().json();
+    expect(body.walletCharge).toEqual({ enabled: true });
   });
 
   it("SmsSettingsPage_SessionCancelled_IsOnlyASwitchWithItsTwoTexts", async () => {

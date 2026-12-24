@@ -118,6 +118,7 @@ internal sealed class GymApiFactory : WebApplicationFactory<Program>
             services.Replace(ServiceDescriptor.Singleton<ICoachingWelcomeSmsScheduler, RecordingCoachingWelcomeSmsScheduler>());
             services.Replace(ServiceDescriptor.Singleton<IScheduleRequestSmsScheduler, RecordingScheduleRequestSmsScheduler>());
             services.Replace(ServiceDescriptor.Singleton<ITopStudentSmsScheduler, RecordingTopStudentSmsScheduler>());
+            services.Replace(ServiceDescriptor.Singleton<IWalletChargeSmsScheduler, RecordingWalletChargeSmsScheduler>());
             services.Replace(ServiceDescriptor.Singleton<IBroadcastScheduler, RecordingBroadcastScheduler>());
 
             // It reads the database at start, and this host starts before the test database is

@@ -195,6 +195,10 @@ public static class DependencyInjection
         services.AddSingleton<ITopStudentSmsScheduler, HangfireTopStudentSmsScheduler>();
         services.AddScoped<TopStudentSmsJob>();
 
+        // The member's SMS about a charge of their wallet, one job per charge at the desk (task 18.3).
+        services.AddSingleton<IWalletChargeSmsScheduler, HangfireWalletChargeSmsScheduler>();
+        services.AddScoped<WalletChargeSmsJob>();
+
         // A broadcast is one job, enqueued after it is saved, which writes and sends its messages (task 10.13).
         services.AddSingleton<IBroadcastScheduler, HangfireBroadcastScheduler>();
         services.AddScoped<BroadcastJob>();

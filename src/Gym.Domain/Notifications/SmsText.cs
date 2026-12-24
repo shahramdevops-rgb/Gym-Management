@@ -411,6 +411,20 @@ public static class SmsText
             $"{FirstName(memberFullName)} عزیز، تبریک! در {JalaliCalendar.MonthName(month)} نفر اول شاگردان مربی {Fit(trainerFullName, MaxTrainerNameWords)} شدی؛ {Number(percent)}٪ سانس‌ها رو به‌موقع اومدی.\n{GymSignature}");
     }
 
+    /// <summary>
+    /// To the member whose wallet was charged at the desk (task 18.3, BUSINESS_RULES.md §18
+    /// <i>The SMS for a charge</i>): the amount, and what the wallet held right after it (approved by the
+    /// developer, 1405/10/03; two parts).
+    /// </summary>
+    /// <param name="amount">What was put on it, in Toman.</param>
+    /// <param name="balanceAfter">
+    /// The balance just after this charge, not when the SMS goes: the text says «پس از شارژ», so it
+    /// stays true for a message sent the next morning, whatever was spent since.
+    /// </param>
+    public static string ForWalletCharge(string fullName, decimal amount, decimal balanceAfter) =>
+        WithOptOut(
+            $"{FirstName(fullName)} عزیز، کیف پول شما در باشگاه پاسارگاد {Amount(amount)} تومان شارژ شد. موجودی پس از شارژ: {Amount(balanceAfter)} تومان. سپاس!");
+
     /// <summary><c>2026-11-07</c> → <c>شنبه</c>.</summary>
     public static string DayName(DateOnly date) => DayNames[(int)date.DayOfWeek];
 

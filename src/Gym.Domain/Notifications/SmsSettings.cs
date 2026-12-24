@@ -245,6 +245,12 @@ public sealed class SmsSettings : Entity
     /// </summary>
     public bool TopStudentEnabled { get; private set; }
 
+    /// <summary>
+    /// The member's SMS when their wallet is charged at the desk (§18 <i>The SMS for a charge</i>, task 18.3).
+    /// Only a switch: it goes to the member's own number, at once.
+    /// </summary>
+    public bool WalletChargeEnabled { get; private set; }
+
     /// <summary>Postgres <c>xmin</c>, so a stale edit cannot overwrite a newer one.</summary>
     public uint Version { get; private set; }
 
@@ -267,8 +273,8 @@ public sealed class SmsSettings : Entity
         kind is NotificationKind.DailyReport or NotificationKind.WelcomeBack ? DailyReportLatestSendTime : LatestSendTime;
 
     /// <summary>
-    /// When a receipt, a welcome, a trainer's SMS (a request, a student's pick) or a member's after a coaching request asked for now is
-    /// to be sent (§10 <i>The subscription receipt</i>, <i>The welcome</i>; §15): <c>null</c> for at once, within 08:00–22:00; otherwise 10:00 the next
+    /// When a receipt, a welcome, a trainer's SMS (a request, a student's pick), a member's after a coaching request or a wallet's charge asked for now is
+    /// to be sent (§10 <i>The subscription receipt</i>, <i>The welcome</i>; §15; §18): <c>null</c> for at once, within 08:00–22:00; otherwise 10:00 the next
     /// morning, which is the same day before 08:00 and the day after once it is past 22:00. A local
     /// date and time in the gym's zone.
     /// </summary>
@@ -405,6 +411,10 @@ public sealed class SmsSettings : Entity
         // Queued by the month's announcement, not by a daily run.
         NotificationKind.TopStudent => new(
             TopStudentEnabled, Threshold: null, SendTime: null),
+
+        // Sent at each charge at the desk, not by a daily run.
+        NotificationKind.WalletCharge => new(
+            WalletChargeEnabled, Threshold: null, SendTime: null),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown notification kind."),
     };
 
@@ -429,6 +439,7 @@ public sealed class SmsSettings : Entity
     /// <param name="renewalWelcomeEnabled">The member's SMS after asking for a renewal: a switch only (task 15.7r).</param>
     /// <param name="scheduleRequestEnabled">The trainer's SMS after a student picked their sessions: a switch only (task 15.6d).</param>
     /// <param name="topStudentEnabled">The member's SMS for coming first in a month: a switch only (task 15.7t).</param>
+    /// <param name="walletChargeEnabled">The member's SMS for a charge of their wallet at the desk: a switch only (task 18.3).</param>
     public Result Update(
         bool enabled,
         SmsKindSettings subscriptionExpiring,
@@ -452,7 +463,8 @@ public sealed class SmsSettings : Entity
         bool coachingWelcomeEnabled,
         bool renewalWelcomeEnabled,
         bool scheduleRequestEnabled,
-        bool topStudentEnabled)
+        bool topStudentEnabled,
+        bool walletChargeEnabled)
     {
         ArgumentNullException.ThrowIfNull(subscriptionExpiring);
         ArgumentNullException.ThrowIfNull(lowSessions);
@@ -538,6 +550,7 @@ public sealed class SmsSettings : Entity
         RenewalWelcomeEnabled = renewalWelcomeEnabled;
         ScheduleRequestEnabled = scheduleRequestEnabled;
         TopStudentEnabled = topStudentEnabled;
+        WalletChargeEnabled = walletChargeEnabled;
 
         return Result.Success();
     }

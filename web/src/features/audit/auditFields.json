@@ -170,6 +170,7 @@
     "AbsentSince": { "label": "غیبت از روز" },
     "BroadcastId": { "label": "پیامک گروهی", "format": "reference" },
     "TimetableChangeId": { "label": "ذخیرهٔ برنامهٔ مربی", "format": "reference" },
+    "PaymentId": { "label": "پرداخت", "format": "reference" },
     "TrainerLinkId": { "label": "مربی عضو", "format": "reference" },
     "PeriodEndsOn": { "label": "روز آخر دورهٔ مربی‌گری" },
     "Text": { "label": "متن" },
@@ -240,6 +241,7 @@
     "RenewalWelcomeEnabled": { "label": "ثبت درخواست تمدید: روشن" },
     "ScheduleRequestEnabled": { "label": "برنامه‌چینی شاگرد: روشن" },
     "TopStudentEnabled": { "label": "شاگرد برتر ماه: روشن" },
+    "WalletChargeEnabled": { "label": "شارژ کیف پول: روشن" },
 
     "Audience": { "label": "گیرندگان", "format": "broadcastAudience" },
     "StopReason": { "label": "دلیل توقف", "format": "broadcastStopReason" },

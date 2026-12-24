@@ -142,6 +142,7 @@ public sealed class SmsSettingsConfiguration : IEntityTypeConfiguration<SmsSetti
             RenewalWelcomeEnabled = false,
             ScheduleRequestEnabled = false,
             TopStudentEnabled = false,
+            WalletChargeEnabled = false,
         });
     }
 

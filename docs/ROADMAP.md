@@ -6307,7 +6307,8 @@ Built 1405/10/03 (2026-12-24), the API's side; the cards and tiles are 18.4's.
       money once
 
 ### 18.3 At the desk, the API (کیف پول پای پذیرش)
-Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's.
+Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's, but for the card of the SMS on
+«تنظیمات پیامک».
 - [x] Asked first, accepted by the developer (1405/10/03): the Owner sets the limits (§18 *The
       limits*), and a charge at the desk sends an SMS, with a switch
 - [x] The switch and the three limits: `WalletSettings`, one row like `PriceList`, seeded off and
@@ -6321,7 +6322,7 @@ Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's.
       every caller, the three refunders included
 - [x] The wallet is the item's own member's, worked out in the handler and never asked of the request.
       `WalletRules.CanPayFor` has its first caller
-- [x] The cafe till takes the member's lock when it is paid from a wallet; five ways of spending one
+- [x] The cafe till takes the member's lock when it is paid from a wallet; six ways of spending one
       balance at once, tested, and seen to fail without the lock
 - [x] Cancelling a plan, an order and a هوازی, and cancel check-in, return the money to the wallet,
       each with a test; also to one that is full or switched off
@@ -6331,9 +6332,20 @@ Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's.
       lock. **`main` still has it, for cash and card: to be fixed there on its own**
 - [x] The Persian messages of the new errors and the audit log's names (`errors.ts`,
       `auditFields.json`), and the API types
-- [ ] The SMS for a charge at the desk, its switch off at first
+- [x] The SMS for a charge at the desk, its switch off at first: `WalletCharge` (§18 *The SMS for a
+      charge*), queued by `ChargeWalletHandler` after its commit as the receipt is, one per charge
+      (`notifications.payment_id`, `AddWalletChargeSms`: a column, a switch and the checks, no row
+      touched); its card «شارژ کیف پول» with its sample on «تنظیمات پیامک»; the text in
+      `docs/sms-texts.md`
 
 ### 18.4 The panel (پنل)
+- [ ] First `main` merged in. 15.5c conflicts in `ListMemberPaymentsHandler` and
+      `GetFinancialReportHandler`: its `MemberPayments.PaymentsOfMember` knows no wallet row, so the
+      member's payments must keep theirs, and «هزینه‌های من» must leave them out, or a charge counts
+      twice, when charged and when spent
+- [ ] A charge sent twice (the answer lost, the button pressed again) is written twice today: the
+      second is refused, by a key the form sends (§18 *Charging it*, accepted by the developer
+      1405/10/03)
 - [ ] The balance beside the debt on the profile and in the locker box; charging; «کیف پول» among
       the methods of every payment form; giving back (Owner); the settings
 - [ ] The dashboard's and the histories' new figures, all answered by the API since 18.2: «از کیف پول»
@@ -6341,7 +6353,8 @@ Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's.
       zero, and the card «موجودی کیف پول اعضا»
 - [ ] «شارژ کیف پول» in the history's «بابت» (`paymentSourceFilters`, which the compiler does not
       check) and «کیف پول» in its «روش پرداخت»: once the switch is on, so nothing shows before it
-- [ ] The «جدید» badge; demo data
+- [ ] The «جدید» badge, on the card «شارژ کیف پول» of «تنظیمات پیامک» too (built in 18.3 without
+      one); demo data (its wallet charges need the demo's SMS queue, `DemoSmsJobs`)
 
 ### 18.5 «کیف پول من» in the app
 - [ ] The balance and its movements, right at phone width
@@ -6356,11 +6369,14 @@ Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's.
 
 ### 18.7 Merging (ادغام)
 - [ ] `main` merged in, every test and e2e green, and:
-  - [ ] with the switches off, nothing on any screen has changed;
+  - [ ] with the switches off, nothing on any screen has changed, but for the wallet's own settings and
+        the card of its SMS on the Owner's settings pages;
   - [ ] a copy of real-sized data gives the same figures before and after the migration;
   - [ ] no wallet row can be written while the switch is off, so `./server.sh rollback` stays safe
         until the Owner turns it on
 - [ ] The developer tests all of it themselves, then decides whether it is merged at all
+- [ ] The lines written before it, that there is no wallet, brought up to date: §0's payment methods, and
+      §5 and §7
 - [ ] Released with both switches off; the wallet is turned on first, charging online later
 
 18.5's buying and 18.6 may be left for a second round: the rest is a working wallet without them.

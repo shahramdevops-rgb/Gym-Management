@@ -4467,7 +4467,7 @@ export interface components {
             signInCodeLimitReached: boolean;
         };
         /** @enum {unknown} */
-        NotificationKind: "SubscriptionExpiring" | "LowSessions" | "Birthday" | "PayableDue" | "DailyReport" | "SubscriptionReceipt" | "Welcome" | "DebtReminder" | "Absence" | "Broadcast" | "WelcomeBack" | "TrainerRequest" | "SessionCancelled" | "CoachingPeriodEnding" | "CoachingWelcome" | "RenewalWelcome" | "ScheduleRequest" | "TopStudent";
+        NotificationKind: "SubscriptionExpiring" | "LowSessions" | "Birthday" | "PayableDue" | "DailyReport" | "SubscriptionReceipt" | "Welcome" | "DebtReminder" | "Absence" | "Broadcast" | "WelcomeBack" | "TrainerRequest" | "SessionCancelled" | "CoachingPeriodEnding" | "CoachingWelcome" | "RenewalWelcome" | "ScheduleRequest" | "TopStudent" | "WalletCharge";
         /** @enum {unknown} */
         NotificationStatus: "Pending" | "Sent" | "Failed" | "Unknown";
         OldDebtResponse: {
@@ -5694,6 +5694,7 @@ export interface components {
             renewalWelcome: components["schemas"]["SmsSample"];
             scheduleRequest: components["schemas"]["SmsSample"];
             topStudent: components["schemas"]["SmsSample"];
+            walletCharge: components["schemas"]["SmsSample"];
         };
         SmsSettingsResponse: {
             enabled: boolean;
@@ -5716,6 +5717,7 @@ export interface components {
             renewalWelcome: components["schemas"]["CoachingWelcomeSettingsResponse"];
             scheduleRequest: components["schemas"]["TrainerRequestSettingsResponse"];
             topStudent: components["schemas"]["TrainerRequestSettingsResponse"];
+            walletCharge: components["schemas"]["WalletChargeSettingsResponse"];
             /** Format: uint32 */
             version: number | string;
         };
@@ -6146,6 +6148,7 @@ export interface components {
             renewalWelcome: components["schemas"]["CoachingWelcomeSettings"];
             scheduleRequest: components["schemas"]["TrainerRequestSettings"];
             topStudent: components["schemas"]["TrainerRequestSettings"];
+            walletCharge: components["schemas"]["WalletChargeSettings"];
             /** Format: uint32 */
             version: number | string;
         };
@@ -6200,6 +6203,14 @@ export interface components {
             paidAt: string;
             /** Format: double */
             balance: number | string;
+        };
+        WalletChargeSettings: {
+            enabled: boolean;
+        };
+        WalletChargeSettingsResponse: {
+            enabled: boolean;
+            /** Format: time */
+            morningSendTime: string;
         };
         /** @enum {unknown} */
         WalletMovementKind: "Charge" | "Withdrawal" | "Spent" | "Returned";

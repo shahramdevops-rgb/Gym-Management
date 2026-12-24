@@ -67,7 +67,8 @@ public sealed class GetSmsSamplesHandler(IGymCalendar calendar)
             RenewalWelcome: Sample(SmsText.ForRenewalWelcome(SampleMemberName, SamplePeriodTrainerName)),
             ScheduleRequest: Sample(SmsText.ForScheduleRequest(SampleTrainerName, SampleMemberName)),
             TopStudent: Sample(SmsText.ForTopStudent(
-                SampleMemberName, SamplePeriodTrainerName, JalaliMonth.Of(today).Previous().Month, SampleTopStudentPercent)));
+                SampleMemberName, SamplePeriodTrainerName, JalaliMonth.Of(today).Previous().Month, SampleTopStudentPercent)),
+            WalletCharge: Sample(SmsText.ForWalletCharge(SampleMemberName, amount: 500_000m, balanceAfter: 800_000m)));
     }
 
     private static SmsSample Sample(string text) => new(text, SmsParts.Count(text));
