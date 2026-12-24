@@ -68,7 +68,7 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
 - **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
   eNamad applied for beside it; 17.0 (ADR 0012, §17) written, next 17.1, the prices on the site
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
-  merged only at the end; 18.0 (ADR 0013, §18) done, next 18.1
+  merged only at the end; 18.0 (ADR 0013, §18) and 18.1 (the wallet in the payments) done, next 18.2
 
 ---
 
@@ -6213,16 +6213,27 @@ How it is built:
       each switch is turned on was left to Claude (§18 *Switching it on*)
 
 ### 18.1 The wallet in the payments (پایهٔ کیف پول)
-- [ ] Domain: `PaymentMethod.Wallet`, a payment on no item that charges a wallet and its refund, the
-      items a wallet may pay for; unit tests
-- [ ] The migration: `wallet_member_id`, its foreign key and index, and the check constraint of
-      ADR 0013; tried on a copy with existing payments
-- [ ] The balance, calculated in one place, as `PaymentLedger` does net paid
-- [ ] The five places that take every payment to be on an item learn the row that is not (ADR 0013
+- [x] Domain: `PaymentMethod.Wallet`, a payment on no item that charges a wallet and its refund, the
+      items a wallet may pay for (`WalletRules`); unit tests
+- [x] The migration `AddMemberWallet`: `wallet_member_id`, its foreign key and index, and the check
+      constraint of ADR 0013; a test runs it over a table that already holds payments
+- [x] The balance, calculated in one place (`WalletLedger`), as `PaymentLedger` does net paid
+- [x] The five places that take every payment to be on an item learn the row that is not (ADR 0013
       names them), each with a test
-- [ ] No endpoint and no screen yet: nothing can write a wallet row
+- [x] The Persian names of the new kinds, because the panel's and the app's histories are typed by
+      the API: «شارژ کیف پول», «پس دادن موجودی کیف پول», and «کیف پول» as a method
+- [x] No endpoint and no screen yet: nothing can write a wallet row. `ValidMethod` refuses the method
+      `Wallet`, and the forms' list of methods does not offer it
 
 ### 18.2 The figures (گزارش‌ها)
+- [ ] Asked first: §18's table counts a charge in «پرداخت بدهی قبلی» and «دریافتی با بدهی قبلی», but
+      §12 defines both as money taken on *sales*, and a charge is no sale. Claude proposes that
+      neither counts it, and «از کیف پول» says what a sale got from a wallet
+- [ ] Where the method `Wallet` still counts as money in (found by the 18.1 review):
+      `GetFinancialReportHandler` (revenue, by source, by staff, the days, net profit),
+      `PaymentTotalsHandler`, `SalesTotalsHandler.TakenInRangeAsync`
+- [ ] Two lists the compiler does not check: `revenueSourceOrder` (dashboard) and
+      `paymentSourceFilters` (history) have no wallet entry yet
 - [ ] The two kinds of figure of §18 *In the reports*: the financial report, the dashboard, today's
       summary, the daily report, the histories' totals
 - [ ] «شارژ کیف پول» as a source, «از کیف پول» where the two meet, «موجودی کیف پول اعضا»
@@ -6234,6 +6245,10 @@ How it is built:
 - [ ] The switches and the limits in the settings; charge, give back, the balance and its movements
 - [ ] Paying from it on a plan, هوازی, the cafe (the till too) and «تسویه یکجا»; refused for
       فروشگاه, آنالیز and متفرقه
+- [ ] `walletMemberId` becomes a required argument of the payment's factories, so the compiler lists
+      every caller, the three refunders included: one that forgets it could not cancel such an item
+- [ ] The wallet is the item's own member's, checked in the handler: neither the entity nor the
+      database can see it. `WalletRules.CanPayFor` gets its first callers
 - [ ] The cafe till takes the member's lock; two payments at once from one balance, tested
 - [ ] Cancelling a plan, an order and a هوازی, and cancel check-in, return the money to the wallet,
       each with a test

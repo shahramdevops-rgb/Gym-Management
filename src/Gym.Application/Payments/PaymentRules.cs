@@ -20,8 +20,12 @@ public static class PaymentRules
             .Must(amount => Payment.CheckAmount(amount) != PaymentErrors.AmountTooManyDecimals)
             .WithErrorCode(PaymentErrors.AmountTooManyDecimals.Code).WithMessage(PaymentErrors.AmountTooManyDecimals.Description);
 
+    /// <summary>
+    /// A method the desk may choose. <see cref="PaymentMethod.Wallet"/> is refused: no handler takes
+    /// money off a wallet yet, and it needs the balance and the switch checked first (§18, task 18.3).
+    /// </summary>
     public static IRuleBuilderOptions<T, PaymentMethod> ValidMethod<T>(this IRuleBuilderInitial<T, PaymentMethod> rule) =>
-        rule.IsInEnum()
+        rule.Must(method => Enum.IsDefined(method) && method != PaymentMethod.Wallet)
             .WithErrorCode(PaymentErrors.MethodInvalid.Code).WithMessage(PaymentErrors.MethodInvalid.Description);
 
     public static IRuleBuilderOptions<T, string?> ValidReferenceNumber<T>(this IRuleBuilderInitial<T, string?> rule) =>

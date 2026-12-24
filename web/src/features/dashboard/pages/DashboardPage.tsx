@@ -101,6 +101,7 @@ const methodLabels: Record<PaymentMethod, string> = {
   Card: "کارت",
   BankTransfer: "انتقال",
   Cash: "نقد",
+  Wallet: "کیف پول",
 };
 
 /**

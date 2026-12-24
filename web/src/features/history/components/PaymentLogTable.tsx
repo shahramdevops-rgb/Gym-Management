@@ -185,7 +185,7 @@ function KindBadge({ kind }: { kind: HistoryPayment["kind"] }) {
   );
 }
 
-/** The plan's numbers, the service's Persian name, or the cafe. */
+/** The plan's numbers, the service's Persian name, the cafe, or the wallet's own movement (§18). */
 function paidForLabel(item: HistoryPayment): string {
   switch (item.source) {
     case "Subscription":
@@ -198,5 +198,7 @@ function paidForLabel(item: HistoryPayment): string {
         : serviceChargeLabel(item.serviceKind, item.serviceDescription);
     case "CafeOrder":
       return paymentSourceLabels.CafeOrder;
+    case "Wallet":
+      return item.kind === "Refund" ? "پس دادن موجودی کیف پول" : paymentSourceLabels.Wallet;
   }
 }

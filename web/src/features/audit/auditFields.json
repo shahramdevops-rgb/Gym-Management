@@ -101,6 +101,7 @@
     "PayableId": { "label": "چک یا قسط", "format": "reference" },
     "ServiceChargeId": { "label": "خدمت", "format": "reference" },
     "CafeOrderId": { "label": "سفارش بوفه", "format": "reference" },
+    "WalletMemberId": { "label": "کیف پول", "format": "reference" },
     "RoleId": { "label": "نقش", "format": "reference" },
 
     "UserId": { "label": "کاربر", "format": "user" },

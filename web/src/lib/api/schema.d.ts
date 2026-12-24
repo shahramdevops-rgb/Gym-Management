@@ -4626,7 +4626,7 @@ export interface components {
         /** @enum {unknown} */
         PaymentKind: "Payment" | "Refund";
         /** @enum {unknown} */
-        PaymentMethod: "Cash" | "Card" | "BankTransfer";
+        PaymentMethod: "Cash" | "Card" | "BankTransfer" | "Wallet";
         PaymentResponse: {
             /** Format: uuid */
             id: string;
@@ -4653,7 +4653,7 @@ export interface components {
         /** @enum {unknown} */
         PaymentStatus: "Unpaid" | "Partial" | "Paid";
         /** @enum {unknown} */
-        PaymentTargetKind: "Subscription" | "ServiceCharge" | "CafeOrder";
+        PaymentTargetKind: "Subscription" | "ServiceCharge" | "CafeOrder" | "Wallet";
         PaymentTotalsResponse: {
             /** Format: double */
             received: number | string;
@@ -4878,7 +4878,7 @@ export interface components {
             money: components["schemas"]["MoneyFlowResponse"];
         };
         /** @enum {unknown} */
-        RevenueSource: "Membership" | "SingleSession" | "Cardio" | "Miscellaneous" | "Analysis" | "Other" | "Cafe";
+        RevenueSource: "Membership" | "SingleSession" | "Cardio" | "Miscellaneous" | "Analysis" | "Other" | "Cafe" | "WalletCharge";
         RevertPayableCommand: {
             reason: string;
         };

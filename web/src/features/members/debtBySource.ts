@@ -21,6 +21,9 @@ function sourceOf(item: MemberDebtItem): { order: number; label: string } {
       };
     case "CafeOrder":
       return { order: 2, label: "بدهی بوفه" };
+    // A wallet is never owed (§18): the kind is only in the payments' history.
+    case "Wallet":
+      return { order: 3, label: "کیف پول" };
   }
 }
 

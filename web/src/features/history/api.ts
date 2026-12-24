@@ -8,7 +8,7 @@ import type { components } from "@/lib/api/schema";
 export type HistoryAttendance = components["schemas"]["HistoryAttendanceResponse"];
 export type HistoryPayment = components["schemas"]["HistoryPaymentResponse"];
 export type HistoryServiceCharge = components["schemas"]["HistoryServiceChargeResponse"];
-/** What a payment was for: a subscription, هوازی or the cafe. */
+/** What a payment was for: a subscription, هوازی, the cafe or the member's wallet. */
 export type PaymentSource = components["schemas"]["PaymentTargetKind"];
 
 export const historyPageSize = 50;
@@ -20,6 +20,7 @@ export const paymentSourceLabels: Record<PaymentSource, string> = {
   Subscription: "اشتراک",
   ServiceCharge: "هوازی",
   CafeOrder: "بوفه",
+  Wallet: "شارژ کیف پول",
 };
 
 /**

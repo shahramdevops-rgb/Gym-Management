@@ -147,6 +147,8 @@ function paidForLabel(payment: MyPayment): string {
       return serviceLabel(payment.serviceKind, payment.serviceDescription);
     case "CafeOrder":
       return cafeLabel;
+    case "Wallet":
+      return payment.kind === "Refund" ? "پس دادن موجودی کیف پول" : "شارژ کیف پول";
   }
 }
 

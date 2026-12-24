@@ -56,6 +56,7 @@ public static class AuditMembers
         var notifications = db.Notifications.Where(notification => notification.MemberId == memberId).Select(notification => notification.Id);
         var payments = db.Payments
             .Where(payment =>
+                payment.WalletMemberId == memberId ||
                 (payment.SubscriptionId != null && subscriptions.Contains(payment.SubscriptionId.Value)) ||
                 (payment.ServiceChargeId != null && charges.Contains(payment.ServiceChargeId.Value)) ||
                 (payment.CafeOrderId != null && orders.Contains(payment.CafeOrderId.Value)))
@@ -86,7 +87,7 @@ public static class AuditMembers
         var payments = await LookupAsync(
             KeysOf(rows, PaymentType),
             ids => db.Payments.Where(payment => ids.Contains(payment.Id))
-                .Select(payment => new { payment.Id, payment.SubscriptionId, payment.ServiceChargeId, payment.CafeOrderId }),
+                .Select(payment => new { payment.Id, payment.SubscriptionId, payment.ServiceChargeId, payment.CafeOrderId, payment.WalletMemberId }),
             payment => payment.Id,
             cancellationToken);
         var items = await LookupAsync(
@@ -146,7 +147,7 @@ public static class AuditMembers
                 CafeOrderType => orderMembers.GetValueOrDefault(key),
                 CafeOrderItemType => items.TryGetValue(key, out var item) ? orderMembers.GetValueOrDefault(item.OrderId) : null,
                 NotificationType => notificationMembers.GetValueOrDefault(key),
-                PaymentType => payments.TryGetValue(key, out var payment) ? PaymentMember(payment.SubscriptionId, payment.ServiceChargeId, payment.CafeOrderId) : null,
+                PaymentType => payments.TryGetValue(key, out var payment) ? PaymentMember(payment.SubscriptionId, payment.ServiceChargeId, payment.CafeOrderId) ?? payment.WalletMemberId : null,
                 _ => (Guid?)null,
             };
 

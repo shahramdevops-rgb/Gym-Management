@@ -3,7 +3,8 @@ namespace Gym.Application.Reports;
 /// <summary>
 /// What money was received for (BUSINESS_RULES.md §12 <i>Financial report</i>). A payment points at
 /// a subscription, a service charge or a cafe order; the report splits the first by whether it is a
-/// single visit and the second by its kind, so the Owner reads seven figures, not three.
+/// single visit and the second by its kind, so the Owner reads seven figures, not three. An eighth
+/// is money on no item: a member's wallet charged (§18).
 /// </summary>
 public enum RevenueSource
 {
@@ -27,4 +28,10 @@ public enum RevenueSource
 
     /// <summary>بوفه.</summary>
     Cafe,
+
+    /// <summary>
+    /// شارژ کیف پول: money put on members' wallets less what was given back (§18). What is later
+    /// paid from a wallet is not received again (left out of the other sources in task 18.2).
+    /// </summary>
+    WalletCharge,
 }

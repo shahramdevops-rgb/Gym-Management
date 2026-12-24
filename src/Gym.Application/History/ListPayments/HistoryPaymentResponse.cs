@@ -12,8 +12,10 @@ namespace Gym.Application.History.ListPayments;
 /// own payment history row (<c>PaymentHistoryResponse</c>) plus whose money it was, who took it and
 /// whether its item has since been undone.
 /// </summary>
-/// <param name="Source">What the money was for: a subscription, هوازی or the cafe.</param>
-/// <param name="TargetId">The subscription, service charge or cafe order this money went against.</param>
+/// <param name="Source">What the money was for: a subscription, هوازی, the cafe or the member's wallet.</param>
+/// <param name="TargetId">
+/// The subscription, service charge or cafe order this money went against; for a wallet, its member.
+/// </param>
 /// <param name="MemberId">
 /// Whose item it was. <c>null</c> for a cafe order of a walk-in, and for a guest's cafe order or
 /// charge: neither has a member (§7 <i>Guest visit</i>, §8).

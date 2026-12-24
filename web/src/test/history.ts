@@ -107,6 +107,26 @@ export const guestCafePayment: HistoryPayment = {
   guestName: "مریم احمدی",
 };
 
+/** Money put on a member's wallet (BUSINESS_RULES.md §18): it is for no item, but it is theirs. */
+export const walletCharge: HistoryPayment = {
+  ...planPayment,
+  id: "0199a000-0000-7000-8000-0000000000e7",
+  source: "Wallet",
+  targetId: reza.id,
+  subscriptionPlan: null,
+  amount: 500000,
+  targetUndone: false,
+};
+
+export const walletGivenBack: HistoryPayment = {
+  ...walletCharge,
+  id: "0199a000-0000-7000-8000-0000000000e8",
+  kind: "Refund",
+  amount: 70000,
+  method: "Cash",
+  reason: "دیگر نمی‌آید",
+};
+
 export const liveCardio: HistoryServiceCharge = {
   id: "0199a000-0000-7000-8000-0000000000c1",
   memberId: reza.id,

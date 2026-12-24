@@ -3,16 +3,23 @@ using Gym.Domain.Common;
 namespace Gym.Domain.Payments;
 
 /// <summary>
-/// Money moving for a subscription, a service charge or a cafe order (BUSINESS_RULES.md §5).
-/// Never edited or deleted: a mistaken entry is fixed with a full refund whose reason explains
-/// the mistake.
+/// Money moving for a subscription, a service charge or a cafe order (BUSINESS_RULES.md §5), or in
+/// and out of a member's wallet (§18). Never edited or deleted: a mistaken entry is fixed with a
+/// full refund whose reason explains the mistake.
 /// </summary>
 /// <remarks>
+/// <para>
 /// All three targets are now set by something: <see cref="SubscriptionId"/> since task 4.4,
 /// <see cref="ServiceChargeId"/> since the cardio charge (5.7) and <see cref="CafeOrderId"/> since
 /// cafe orders (7.2). The database's one-target check constraint has been enforced from this
 /// table's first row throughout. A "void" (BUSINESS_RULES.md §5) is not a separate code path: it
 /// is a full-amount refund whose reason explains the mistake.
+/// </para>
+/// <para>
+/// A wallet is not a record of its own (ADR 0013): it is the rows here that carry its member in
+/// <see cref="WalletMemberId"/>. A charge and its giving back are on no item; paying from it is an
+/// ordinary payment on an item with the method <see cref="PaymentMethod.Wallet"/>.
+/// </para>
 /// </remarks>
 public sealed class Payment : Entity
 {
@@ -36,6 +43,13 @@ public sealed class Payment : Entity
 
     /// <summary>BUSINESS_RULES.md §7 <i>Gym services</i>: the third thing a payment can belong to.</summary>
     public Guid? ServiceChargeId { get; private set; }
+
+    /// <summary>
+    /// The member whose wallet this row moves (BUSINESS_RULES.md §18): set on a charge and a giving
+    /// back, which are on no item, and on whatever is paid from the wallet or returned to it.
+    /// <c>null</c> for all other money.
+    /// </summary>
+    public Guid? WalletMemberId { get; private set; }
 
     public PaymentKind Kind { get; private set; }
 
@@ -62,8 +76,8 @@ public sealed class Payment : Entity
 
     public static Result<Payment> RegisterForSubscription(
         Guid subscriptionId, decimal amount, PaymentMethod method, string? referenceNumber,
-        Guid receivedByUserId, DateTimeOffset paidAt) =>
-        Create(Target.Subscription(subscriptionId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        Create(Target.Subscription(subscriptionId, walletMemberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
 
     /// <summary>
     /// A refund, or a "void" when it happens to be the full amount of a mistaken payment
@@ -73,8 +87,8 @@ public sealed class Payment : Entity
     /// </summary>
     public static Result<Payment> RegisterRefundForSubscription(
         Guid subscriptionId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
-        Guid receivedByUserId, DateTimeOffset paidAt) =>
-        CreateRefund(Target.Subscription(subscriptionId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        CreateRefund(Target.Subscription(subscriptionId, walletMemberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
 
     /// <summary>
     /// Money taken for a cafe order (BUSINESS_RULES.md §8), whether at the till or later against
@@ -83,8 +97,8 @@ public sealed class Payment : Entity
     /// </summary>
     public static Result<Payment> RegisterForCafeOrder(
         Guid cafeOrderId, decimal amount, PaymentMethod method, string? referenceNumber,
-        Guid receivedByUserId, DateTimeOffset paidAt) =>
-        Create(Target.CafeOrder(cafeOrderId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        Create(Target.CafeOrder(cafeOrderId, walletMemberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
 
     /// <summary>
     /// The cafe twin of <see cref="RegisterRefundForSubscription"/>. Cancelling a paid order
@@ -93,13 +107,13 @@ public sealed class Payment : Entity
     /// </summary>
     public static Result<Payment> RegisterRefundForCafeOrder(
         Guid cafeOrderId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
-        Guid receivedByUserId, DateTimeOffset paidAt) =>
-        CreateRefund(Target.CafeOrder(cafeOrderId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        CreateRefund(Target.CafeOrder(cafeOrderId, walletMemberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
 
     public static Result<Payment> RegisterForServiceCharge(
         Guid serviceChargeId, decimal amount, PaymentMethod method, string? referenceNumber,
-        Guid receivedByUserId, DateTimeOffset paidAt) =>
-        Create(Target.ServiceCharge(serviceChargeId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        Create(Target.ServiceCharge(serviceChargeId, walletMemberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
 
     /// <summary>
     /// The service-charge twin of <see cref="RegisterRefundForSubscription"/>. Voiding a charge
@@ -109,8 +123,31 @@ public sealed class Payment : Entity
     /// </summary>
     public static Result<Payment> RegisterRefundForServiceCharge(
         Guid serviceChargeId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId = null) =>
+        CreateRefund(Target.ServiceCharge(serviceChargeId, walletMemberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
+
+    /// <summary>
+    /// Money put on a member's wallet (شارژ, BUSINESS_RULES.md §18). It arrives like any payment, by
+    /// cash, card or transfer, and is on no item yet; from the wallet itself it cannot come.
+    /// </summary>
+    public static Result<Payment> RegisterWalletCharge(
+        Guid memberId, decimal amount, PaymentMethod method, string? referenceNumber,
         Guid receivedByUserId, DateTimeOffset paidAt) =>
-        CreateRefund(Target.ServiceCharge(serviceChargeId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
+        method == PaymentMethod.Wallet
+            ? Result.Failure<Payment>(PaymentErrors.MethodInvalid)
+            : Create(Target.Wallet(memberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
+
+    /// <summary>
+    /// Money of a wallet given back to its member (پس دادن موجودی, §18): a refund on no item, with
+    /// its reason. Whether the balance covers it is checked by the caller, which is the only place
+    /// that knows the balance.
+    /// </summary>
+    public static Result<Payment> RegisterWalletWithdrawal(
+        Guid memberId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
+        Guid receivedByUserId, DateTimeOffset paidAt) =>
+        method == PaymentMethod.Wallet
+            ? Result.Failure<Payment>(PaymentErrors.MethodInvalid)
+            : CreateRefund(Target.Wallet(memberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
 
     /// <summary>
     /// Marks this payment as one row of a «تسویه یکجا». Called by the settle handlers right after
@@ -128,6 +165,11 @@ public sealed class Payment : Entity
         if (Kind != PaymentKind.Payment)
         {
             throw new InvalidOperationException("A refund cannot be part of a settlement.");
+        }
+
+        if (SubscriptionId is null && ServiceChargeId is null && CafeOrderId is null)
+        {
+            throw new InvalidOperationException("A wallet's charge settles no item.");
         }
 
         if (SettlementId is not null)
@@ -181,6 +223,13 @@ public sealed class Payment : Entity
         Target target, PaymentKind kind, decimal amount, PaymentMethod method, string? referenceNumber,
         Guid receivedByUserId, DateTimeOffset paidAt, string? reason)
     {
+        // An item paid from a wallet names the wallet, and one paid any other way names none. The
+        // caller decides both together, so a mismatch is a bug, not something a user can cause.
+        if (!target.IsWallet && (method == PaymentMethod.Wallet) != (target.WalletMemberId is not null))
+        {
+            throw new ArgumentException("The wallet's member goes with the method Wallet, and only with it.", nameof(target));
+        }
+
         var amountError = CheckAmount(amount);
         if (amountError is not null)
         {
@@ -203,6 +252,7 @@ public sealed class Payment : Entity
             SubscriptionId = target.SubscriptionId,
             ServiceChargeId = target.ServiceChargeId,
             CafeOrderId = target.CafeOrderId,
+            WalletMemberId = target.WalletMemberId,
             Kind = kind,
             Amount = amount,
             Method = method,
@@ -215,15 +265,21 @@ public sealed class Payment : Entity
 
     /// <summary>
     /// The one thing this payment belongs to (BUSINESS_RULES.md §5), so the rule is in the type
-    /// system rather than in a comment above three nullable parameters. The check constraint in
-    /// the database says the same thing about the row.
+    /// system rather than in a comment above three nullable parameters: one item, with the wallet
+    /// it was paid from if any, or a wallet and no item (§18). The check constraint in the database
+    /// says the same thing about the row.
     /// </summary>
-    private readonly record struct Target(Guid? SubscriptionId, Guid? ServiceChargeId, Guid? CafeOrderId)
+    private readonly record struct Target(Guid? SubscriptionId, Guid? ServiceChargeId, Guid? CafeOrderId, Guid? WalletMemberId)
     {
-        public static Target Subscription(Guid id) => new(id, null, null);
+        /// <summary>On no item: the wallet itself is charged or given back.</summary>
+        public bool IsWallet => SubscriptionId is null && ServiceChargeId is null && CafeOrderId is null;
 
-        public static Target ServiceCharge(Guid id) => new(null, id, null);
+        public static Target Subscription(Guid id, Guid? walletMemberId) => new(id, null, null, walletMemberId);
 
-        public static Target CafeOrder(Guid id) => new(null, null, id);
+        public static Target ServiceCharge(Guid id, Guid? walletMemberId) => new(null, id, null, walletMemberId);
+
+        public static Target CafeOrder(Guid id, Guid? walletMemberId) => new(null, null, id, walletMemberId);
+
+        public static Target Wallet(Guid memberId) => new(null, null, null, memberId);
     }
 }

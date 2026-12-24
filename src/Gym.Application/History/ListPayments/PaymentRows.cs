@@ -47,6 +47,9 @@ public sealed class PaymentRows(IAppDbContext db, IGymCalendar calendar)
             PaymentTargetKind.Subscription => payments.Where(payment => payment.SubscriptionId != null),
             PaymentTargetKind.ServiceCharge => payments.Where(payment => payment.ServiceChargeId != null),
             PaymentTargetKind.CafeOrder => payments.Where(payment => payment.CafeOrderId != null),
+            // The wallet itself charged or given back; an item paid from it is that item's row (§18).
+            PaymentTargetKind.Wallet => payments.Where(payment =>
+                payment.WalletMemberId != null && payment.Method != PaymentMethod.Wallet),
             _ => payments,
         };
 
@@ -58,10 +61,12 @@ public sealed class PaymentRows(IAppDbContext db, IGymCalendar calendar)
         }
 
         // "Belongs to one of this member's items" rather than a join, because a payment has three
-        // possible parents — the same filter as the member's own payment history.
+        // possible parents — the same filter as the member's own payment history. A wallet's charge
+        // is on no item and names its member itself (§18).
         if (filter.MemberId is { } memberId)
         {
             payments = payments.Where(payment =>
+                payment.WalletMemberId == memberId ||
                 db.Subscriptions.Any(subscription =>
                     subscription.Id == payment.SubscriptionId && subscription.MemberId == memberId) ||
                 db.ServiceCharges.Any(charge =>

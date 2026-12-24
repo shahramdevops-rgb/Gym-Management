@@ -62,7 +62,7 @@ export const soldCountNouns: Partial<Record<RevenueSource, string>> = {
   SingleSession: "تک‌جلسه",
 };
 
-/** The seven sources in the API's own order, and their names on screen (§12 *Financial report*). */
+/** The sources in the API's own order, and their names on screen (§12 *Financial report*, §18). */
 export const revenueSourceLabels: Record<RevenueSource, string> = {
   Membership: "پلن",
   SingleSession: "تک‌جلسه‌ای",
@@ -71,6 +71,7 @@ export const revenueSourceLabels: Record<RevenueSource, string> = {
   Analysis: "آنالیز",
   Other: "متفرقه",
   Cafe: "بوفه",
+  WalletCharge: "شارژ کیف پول",
 };
 
 /**

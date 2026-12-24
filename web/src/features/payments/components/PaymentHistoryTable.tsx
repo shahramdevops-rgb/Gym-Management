@@ -143,8 +143,9 @@ function KindBadge({ kind }: { kind: PaymentHistoryItem["kind"] }) {
 }
 
 /**
- * What the money went against: the plan's name now, the Persian word for the service, or the
- * cafe. A `switch` over every kind, so TypeScript complains if a fourth one is added unlabelled.
+ * What the money went against: the plan's name now, the Persian word for the service, the cafe, or
+ * the member's wallet itself (§18). A `switch` over every kind, so TypeScript complains if another
+ * one is added unlabelled.
  */
 function paidForLabel(payment: PaymentHistoryItem): string {
   switch (payment.targetKind) {
@@ -154,5 +155,7 @@ function paidForLabel(payment: PaymentHistoryItem): string {
       return serviceChargeLabel(payment.serviceKind, payment.serviceDescription);
     case "CafeOrder":
       return "کافه";
+    case "Wallet":
+      return payment.kind === "Refund" ? "پس دادن موجودی کیف پول" : "شارژ کیف پول";
   }
 }

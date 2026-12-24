@@ -4000,7 +4000,8 @@ who decided it:
 - *Accepted*: proposed by Claude and accepted by the developer the same day.
 - *Open*: asked at the start of its task; nothing is built on it before then.
 
-Nothing of this is built or on the server yet. Until it is, §5's "there is no wallet" is the rule.
+Only its base is built (18.1), nobody can use it yet, and nothing of it is on the server. Until it
+is, §5's "there is no wallet" is the rule.
 
 ### What it is
 - **A member keeps money ready with the gym and pays from it later.** *Decided by the developer*,

@@ -84,6 +84,8 @@ const kindOrder: Record<MemberDebtItem["kind"], number> = {
   CafeOrder: 0,
   ServiceCharge: 1,
   Subscription: 2,
+  // Never owed, so never in the list (§18).
+  Wallet: 3,
 };
 
 function inSettlementOrder(items: MemberDebtItem[]): MemberDebtItem[] {

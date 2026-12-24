@@ -11,7 +11,8 @@ namespace Gym.Application.Payments.ListMemberPayments;
 
 /// <summary>
 /// A member's payment history across everything they have paid for — subscriptions, service
-/// charges and cafe orders — newest first (task 4.5, extended in 5.7 and 7.3).
+/// charges, cafe orders and what went in and out of their wallet — newest first (task 4.5,
+/// extended in 5.7, 7.3 and 18.1).
 /// </summary>
 public sealed class ListMemberPaymentsHandler(IAppDbContext db)
 {
@@ -30,9 +31,11 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
         // a payment has three possible parents and a join would have to become a union. The
         // labels below are correlated subqueries for the same reason; at most one of them fires
         // per row, since a payment belongs to exactly one thing (BUSINESS_RULES.md §5). A cafe
-        // order needs no label: its lines are on the order, and the kind says "cafe".
+        // order needs no label: its lines are on the order, and the kind says "cafe". A wallet's
+        // charge is on none of the three and names the member itself (§18).
         var payments = db.Payments.AsNoTracking()
             .Where(payment =>
+                payment.WalletMemberId == memberId ||
                 db.Subscriptions.Any(subscription =>
                     subscription.Id == payment.SubscriptionId && subscription.MemberId == memberId) ||
                 db.ServiceCharges.Any(charge =>
@@ -52,10 +55,12 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
                 payment.Id,
                 TargetKind = payment.SubscriptionId != null
                     ? PaymentTargetKind.Subscription
-                    : payment.ServiceChargeId != null ? PaymentTargetKind.ServiceCharge : PaymentTargetKind.CafeOrder,
+                    : payment.ServiceChargeId != null ? PaymentTargetKind.ServiceCharge
+                    : payment.CafeOrderId != null ? PaymentTargetKind.CafeOrder : PaymentTargetKind.Wallet,
                 TargetId = payment.SubscriptionId != null
                     ? payment.SubscriptionId!.Value
-                    : payment.ServiceChargeId != null ? payment.ServiceChargeId!.Value : payment.CafeOrderId!.Value,
+                    : payment.ServiceChargeId != null ? payment.ServiceChargeId!.Value
+                    : payment.CafeOrderId != null ? payment.CafeOrderId!.Value : payment.WalletMemberId!.Value,
                 // A plan has no name (BUSINESS_RULES.md §3): the row carries its numbers and the
                 // frontend labels it.
                 SubscriptionPlan = db.Subscriptions

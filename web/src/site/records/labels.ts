@@ -51,6 +51,7 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
   Cash: "نقدی",
   Card: "کارت",
   BankTransfer: "انتقال بانکی",
+  Wallet: "کیف پول",
 };
 
 const serviceKindLabels: Record<ServiceKind, string> = {

@@ -20,6 +20,8 @@ import {
   shopSale,
   voidedCardio,
   walkInCafePayment,
+  walletCharge,
+  walletGivenBack,
 } from "@/test/history";
 import { reza, membersPage } from "@/test/members";
 import { json, mockApi, owner, session, signedInHandlers, staffUser } from "@/test/mockApi";
@@ -151,6 +153,23 @@ describe("HistoryPage", () => {
     expect(within(walkIn).getByText("بوفه")).toBeInTheDocument();
     expect(within(walkIn).queryByText("لغو شده")).not.toBeInTheDocument();
     expect(within(walkIn).getByText("نقدی")).toBeInTheDocument();
+  });
+
+  it("Payments_WalletChargedAndGivenBack_NamesEachAndWhoseItIs", async () => {
+    mockApi({
+      ...handlers(),
+      "GET /api/payments": () => historyPage([walletGivenBack, walletCharge]),
+    });
+    renderApp("/history?tab=payments", { session: session() });
+
+    await screen.findByText("شارژ کیف پول");
+    const charge = rowWith("شارژ کیف پول");
+    expect(within(charge).getByText(reza.fullName)).toBeInTheDocument();
+    expect(within(charge).getByText("کارت")).toBeInTheDocument();
+    expect(within(charge).getByText(formatMoney(500000))).toBeInTheDocument();
+    const givenBack = rowWith("پس دادن موجودی کیف پول");
+    expect(within(givenBack).getByText("استرداد")).toBeInTheDocument();
+    expect(within(givenBack).getByText(walletGivenBack.reason!)).toBeInTheDocument();
   });
 
   it("Payments_OneSettlement_ShowsOneHeadingWithTheTotalAndItsItemsUnderIt", async () => {

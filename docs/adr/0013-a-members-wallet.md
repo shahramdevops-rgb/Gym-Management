@@ -82,8 +82,9 @@ balance is their sum.**
 ## Consequences
 
 - Easier: the drawer, "by whom" and the histories need no second source, because a charge is in the
-  table they already read. A cancelled item paid from the wallet returns its money with the code
-  that exists.
+  table they already read. A cancelled item paid from the wallet returns its money by the rule that
+  exists, "back the way it came": the refunders already go method by method, and only have to name
+  the wallet on the row (18.3). A refund that forgets it fails loudly rather than losing the money.
 - **Five places must learn the row with no item** before the first one is written, and the compiler
   finds none of them; tests have to:
   - the financial report (`GetFinancialReportHandler`) would count a charge as the cafe's money;

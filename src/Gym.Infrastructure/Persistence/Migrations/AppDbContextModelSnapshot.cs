@@ -3437,6 +3437,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<Guid?>("WalletMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("wallet_member_id");
+
                     b.HasKey("Id")
                         .HasName("pk_payments");
 
@@ -3459,11 +3463,15 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("SubscriptionId")
                         .HasDatabaseName("ix_payments_subscription_id");
 
+                    b.HasIndex("WalletMemberId")
+                        .HasDatabaseName("ix_payments_wallet_member_id")
+                        .HasFilter("wallet_member_id IS NOT NULL");
+
                     b.ToTable("payments", null, t =>
                         {
                             t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
 
-                            t.HasCheckConstraint("ck_payments_one_target", "num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1");
+                            t.HasCheckConstraint("ck_payments_one_target", "(num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1 AND (method = 'Wallet') = (wallet_member_id IS NOT NULL)) OR (num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0 AND wallet_member_id IS NOT NULL AND method <> 'Wallet' AND settlement_id IS NULL)");
 
                             t.HasCheckConstraint("ck_payments_refund_reason", "kind = 'Payment' OR reason IS NOT NULL");
 
@@ -5513,6 +5521,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SubscriptionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_payments_subscriptions_subscription_id");
+
+                    b.HasOne("Gym.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("WalletMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payments_members_wallet_member_id");
                 });
 
             modelBuilder.Entity("Gym.Domain.ServiceCharges.ServiceCharge", b =>

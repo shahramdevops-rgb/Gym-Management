@@ -51,6 +51,36 @@ describe("PaymentHistoryTable", () => {
     expect(screen.getByText("کافه")).toBeInTheDocument();
   });
 
+  it("tells a wallet's charge and its giving back from what was paid from it", () => {
+    render(
+      <PaymentHistoryTable
+        payments={[
+          payment({ targetKind: "Wallet", amount: 500000, method: "Card" }),
+          payment({
+            targetKind: "Wallet",
+            kind: "Refund",
+            amount: 70000,
+            method: "Cash",
+            reason: "انصراف عضو",
+          }),
+          payment({ targetKind: "CafeOrder", amount: 30000, method: "Wallet" }),
+        ]}
+      />,
+    );
+
+    // Money on no item: named as the wallet's own movement, with the method it came or went by.
+    const charge = screen.getByText("شارژ کیف پول").closest("tr")!;
+    expect(charge).toHaveTextContent("پرداخت");
+    expect(charge).toHaveTextContent("کارت");
+    expect(charge).toHaveTextContent(formatMoney(500000));
+    const givenBack = screen.getByText("پس دادن موجودی کیف پول").closest("tr")!;
+    expect(givenBack).toHaveTextContent("استرداد");
+    expect(givenBack).toHaveTextContent("نقدی");
+    // Paid from it: the item is what the money was for, the wallet is only how.
+    const fromIt = screen.getByText("کافه").closest("tr")!;
+    expect(within(fromIt).getByText("کیف پول")).toBeInTheDocument();
+  });
+
   it("puts the rows of one settlement under one heading with the whole amount", () => {
     const settlement = { id: crypto.randomUUID(), total: 450000, itemCount: 2 };
     render(

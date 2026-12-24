@@ -86,6 +86,7 @@ public sealed class GetFinancialReportHandler(
                     .Where(charge => charge.Id == payment.ServiceChargeId)
                     .Select(charge => (ServiceChargeKind?)charge.Kind)
                     .FirstOrDefault(),
+                IsCafeOrder = payment.CafeOrderId != null,
             })
             .ToListAsync(cancellationToken);
 
@@ -179,7 +180,7 @@ public sealed class GetFinancialReportHandler(
                     payment.Kind == PaymentKind.Refund ? payment.Amount : 0m,
                     payment.Method,
                     payment.ReceivedByUserId,
-                    SourceOf(payment.IsSingleSession, payment.ServiceKind)))
+                    SourceOf(payment.IsSingleSession, payment.ServiceKind, payment.IsCafeOrder)))
                 .ToList(),
             expenses,
             sales,
@@ -311,9 +312,10 @@ public sealed class GetFinancialReportHandler(
 
     /// <summary>
     /// A payment points at exactly one of a subscription, a service charge or a cafe order (§5, a
-    /// check constraint): a single-session flag means the first, a kind the second, neither the third.
+    /// check constraint): a single-session flag means the first, a kind the second. One that points
+    /// at none of the three is a wallet's charge (§18), which must not be read as the cafe's.
     /// </summary>
-    private static RevenueSource SourceOf(bool? isSingleSession, ServiceChargeKind? serviceKind) =>
+    private static RevenueSource SourceOf(bool? isSingleSession, ServiceChargeKind? serviceKind, bool isCafeOrder) =>
         (isSingleSession, serviceKind) switch
         {
             (true, _) => RevenueSource.SingleSession,
@@ -322,7 +324,7 @@ public sealed class GetFinancialReportHandler(
             (null, ServiceChargeKind.Miscellaneous) => RevenueSource.Miscellaneous,
             (null, ServiceChargeKind.Analysis) => RevenueSource.Analysis,
             (null, ServiceChargeKind.Other) => RevenueSource.Other,
-            (null, null) => RevenueSource.Cafe,
+            (null, null) => isCafeOrder ? RevenueSource.Cafe : RevenueSource.WalletCharge,
             _ => throw new UnreachableException($"Service charge kind {serviceKind} has no revenue source."),
         };
 

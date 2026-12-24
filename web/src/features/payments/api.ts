@@ -13,7 +13,8 @@ export const paymentsPageSize = 10;
 
 /**
  * The order every "روش پرداخت" list shows: card, bank transfer, cash (BUSINESS_RULES.md §5). No
- * method is chosen in advance; the list starts on an empty "انتخاب کنید…".
+ * method is chosen in advance; the list starts on an empty "انتخاب کنید…". The wallet is not on it
+ * yet: the API refuses it until the desk can pay from one (§18, roadmap 18.3 and 18.4).
  */
 export const paymentMethods: PaymentMethod[] = ["Card", "BankTransfer", "Cash"];
 
@@ -21,6 +22,7 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
   Cash: "نقدی",
   Card: "کارت",
   BankTransfer: "انتقال بانکی",
+  Wallet: "کیف پول",
 };
 
 /** Query keys. Every key starts with "payments". */
