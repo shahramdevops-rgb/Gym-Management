@@ -2148,6 +2148,14 @@ main > section[id] {
   }
 }
 
+/* The narrowest phones: the back's rows closer together, so its button stays inside the card */
+@media (max-width: 359px) {
+  .coach__about {
+    gap: 0.5rem;
+    margin-block-start: 0;
+  }
+}
+
 /* ---------- The shop: a showcase ----------
    A phone swipes along one row of tall shelves; a computer sees them all at once, one big and
    the rest around it. A band of light crosses a shelf when the pointer comes. */

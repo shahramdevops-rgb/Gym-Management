@@ -2747,6 +2747,19 @@ The question that started this was whether a gym that is entirely internal — I
 - **A rollback is only as safe as the oldest reader.** A notification's kind is stored as text and read back into an enum. An older version that meets a new kind such as `TopStudent` cannot read that row. "Additive migration" is therefore not the whole story: rolling back is safe only while the new switches have written nothing.
 - **My notes:**
 
+## 14.1 — A trainer's card in the app (کارت مربی)
+
+- **Do not store what can be worked out.** The hours on the card come from the weekly pattern and the active students from the links, each read when the page opens. Typed by hand on the public page, the first trainer's hours had already drifted from his own timetable; computed, they cannot. Only what no table knows (title, specialty, years, certificates, photo) is stored.
+- **A value object for values that travel together.** `TrainerProfile` groups the four texts, so `Trainer.Describe(profile)` checks them in one place, instead of four more parameters on every method.
+- **Three columns, all or none.** A photo is an id, a width and a height. The database holds "all three or none" with `num_nonnulls(photo_id, photo_width, photo_height) IN (0, 3)`. The first version, written with `=` and `OR`, let a photo without a size through: a comparison with `NULL` is neither true nor false, and a `CHECK` refuses only *false*.
+- **A new id for every photo.** Replacing a photo makes a new id and address, so the old address can be cached for a year with no way to show a stale picture.
+- **Save the row first, then delete the old file.** If the delete fails, a file nobody points to stays on the disk (harmless); the other order could leave a trainer pointing at a file that is gone.
+- **An `<img>` sends no token.** The API's sign-in is a header, which only `fetch` can add. So the photo is open to whoever knows its unguessable id, and the site's address answers only for a trainer now. Personal photos (15.10) will need more than this.
+- **Concurrency tokens move with every write.** Saving a photo changes the row's `xmin`, so the open form's version would be refused as "changed by someone else". The photo's answer carries the new version, and the form keeps the trainer *as last saved*.
+- **Do not repeat a question whose answer cannot change.** React Query retries a failed read once. For a 404 that only delays «پیدا نشد» by a second, so the card's query has `retry: false`.
+- **Normalise for searching, not for showing.** `normalizePersianText` turns a half-space into a space so names can be found. Used on the title it turned «کمک‌مربی» into «کمک مربی», seen only by walking the screen.
+- **My notes:**
+
 ## 17.1 The prices on the public site
 
 - **A public response is its own type, even when it looks like a subset.** `GET /api/site/prices` returns `SitePricesResponse` with one number instead of reusing the panel's `PricesResponse`. The trade-off is one more small record; what it buys is that a field added for the panel never reaches strangers by itself.

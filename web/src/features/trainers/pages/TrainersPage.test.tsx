@@ -25,6 +25,11 @@ const hamid: Trainer = {
   ],
   lastSignedInAt: "2026-10-27T15:10:00Z",
   version: 3,
+  title: "مربی بدنسازی",
+  specialty: "حجم و تفکیک",
+  experienceYears: 12,
+  certificates: null,
+  photo: { id: "ph1", width: 1086, height: 1448 },
 };
 
 const nazanin: Trainer = {
@@ -35,6 +40,11 @@ const nazanin: Trainer = {
   periods: [{ startedOn: "2026-05-01", endedOn: "2026-09-15" }],
   lastSignedInAt: null,
   version: 7,
+  title: null,
+  specialty: null,
+  experienceYears: null,
+  certificates: null,
+  photo: null,
 };
 
 function ownerWith(extra: Record<string, Handler> = {}) {
@@ -47,6 +57,13 @@ function ownerWith(extra: Record<string, Handler> = {}) {
 
 function boxOf(name: string) {
   return screen.getByRole("article", { name });
+}
+
+async function openEditOfHamid() {
+  renderApp("/trainers", { session: session() });
+  await screen.findByText("حمید رستمی");
+  fireEvent.click(within(boxOf("حمید رستمی")).getByRole("button", { name: "ویرایش" }));
+  return screen.findByRole("dialog");
 }
 
 async function bodyOf(request: Request) {
@@ -114,7 +131,14 @@ describe("TrainersPage", () => {
 
     expect(await within(dialog).findByText("مربی ثبت شد")).toBeInTheDocument();
     const [request] = api.requestsTo("POST", "/api/trainers");
-    expect(await bodyOf(request!)).toEqual({ fullName: "علی یوسفی", phoneNumber: "09127778899" });
+    expect(await bodyOf(request!)).toEqual({
+      fullName: "علی یوسفی",
+      phoneNumber: "09127778899",
+      title: null,
+      specialty: null,
+      experienceYears: null,
+      certificates: null,
+    });
     // The list is asked again, so the new box shows.
     await waitFor(() => expect(api.requestsTo("GET", "/api/trainers")).toHaveLength(2));
   });
@@ -177,6 +201,10 @@ describe("TrainersPage", () => {
     expect(await bodyOf(request!)).toEqual({
       fullName: "حمید رستمی",
       phoneNumber: "09129998877",
+      title: "مربی بدنسازی",
+      specialty: "حجم و تفکیک",
+      experienceYears: 12,
+      certificates: null,
       version: 3,
     });
   });
@@ -250,5 +278,123 @@ describe("TrainersPage", () => {
     fireEvent.click(within(boxOf("نازنین کاظمی")).getByRole("button", { name: "شروع دوباره" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("این شخص هم‌اکنون مربی است.");
+  });
+
+  // ---- The card the members see (§15 *A trainer's card*, 14.1) ----
+
+  it("TrainersPage_ATrainerWithACard_ShowsThePhotoAndTheTitle", async () => {
+    ownerWith();
+
+    renderApp("/trainers", { session: session() });
+
+    await screen.findByText("حمید رستمی");
+    expect(within(boxOf("حمید رستمی")).getByText("مربی بدنسازی")).toBeInTheDocument();
+    expect(boxOf("حمید رستمی").querySelector("img")).toHaveAttribute(
+      "src",
+      "/api/trainers/photos/ph1/small",
+    );
+    expect(boxOf("نازنین کاظمی").querySelector("img")).toBeNull();
+  });
+
+  it("EditTrainer_TheCard_SendsPersianDigitsAsANumberAndEmptyBoxesAsNull", async () => {
+    const api = ownerWith({ [`PUT /api/trainers/${hamid.id}`]: () => json(200, hamid) });
+    const dialog = await openEditOfHamid();
+
+    // Typed as shown: the half-space stays, unlike a name's, which is searched by.
+    fireEvent.change(within(dialog).getByLabelText("عنوان"), {
+      target: { value: " کمک‌مربی " },
+    });
+    fireEvent.change(within(dialog).getByLabelText("سال سابقه"), { target: { value: "۸" } });
+    fireEvent.change(within(dialog).getByLabelText("تخصص"), { target: { value: "  " } });
+    fireEvent.change(within(dialog).getByLabelText("مدرک‌ها"), {
+      target: { value: "مربیگری درجه ۲" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "ذخیره" }));
+
+    expect(await within(dialog).findByText("تغییرات مربی ذخیره شد")).toBeInTheDocument();
+    const [request] = api.requestsTo("PUT", `/api/trainers/${hamid.id}`);
+    expect(await bodyOf(request!)).toMatchObject({
+      title: "کمک‌مربی",
+      specialty: null,
+      experienceYears: 8,
+      certificates: "مربیگری درجه ۲",
+    });
+  });
+
+  it("EditTrainer_YearsThatAreNoNumber_SaysSoAndSendsNothing", async () => {
+    const api = ownerWith();
+    const dialog = await openEditOfHamid();
+
+    fireEvent.change(within(dialog).getByLabelText("سال سابقه"), { target: { value: "خیلی" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "ذخیره" }));
+
+    expect(await within(dialog).findByText("سال سابقه عددی از ۱ تا ۷۰ است.")).toBeInTheDocument();
+    expect(api.requestsTo("PUT", `/api/trainers/${hamid.id}`)).toHaveLength(0);
+  });
+
+  it("EditTrainer_ANewPhoto_IsSavedAtOnceAndTheFormSendsItsVersion", async () => {
+    // A stand-in the test's Request accepts, as in ShopCatalog.test; the real multipart is covered
+    // by the API's tests (TrainerCardTests) and the walk in the browser.
+    vi.stubGlobal(
+      "FormData",
+      class extends URLSearchParams {
+        override append(name: string, value: string | Blob) {
+          super.append(name, value instanceof File ? value.name : String(value));
+        }
+      },
+    );
+    const withNew = { ...hamid, version: 4, photo: { id: "ph2", width: 800, height: 1000 } };
+    const api = ownerWith({
+      [`POST /api/trainers/${hamid.id}/photo`]: () => json(200, withNew),
+      [`PUT /api/trainers/${hamid.id}`]: () => json(200, { ...withNew, version: 5 }),
+    });
+    const dialog = await openEditOfHamid();
+
+    fireEvent.change(within(dialog).getByLabelText("تغییر عکس"), {
+      target: { files: [new File(["fake"], "hamid.jpg", { type: "image/jpeg" })] },
+    });
+
+    await waitFor(() =>
+      expect(dialog.querySelector("img")).toHaveAttribute("src", "/api/trainers/photos/ph2/small"),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "ذخیره" }));
+    expect(await within(dialog).findByText("تغییرات مربی ذخیره شد")).toBeInTheDocument();
+    const [request] = api.requestsTo("PUT", `/api/trainers/${hamid.id}`);
+    expect((await bodyOf(request!)).version).toBe(4);
+  });
+
+  it("EditTrainer_RemovePhoto_ShowsThePlainFigure", async () => {
+    const api = ownerWith({
+      [`DELETE /api/trainers/${hamid.id}/photo`]: () =>
+        json(200, { ...hamid, version: 4, photo: null }),
+    });
+    const dialog = await openEditOfHamid();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "حذف عکس" }));
+
+    await waitFor(() => expect(dialog.querySelector("img")).toBeNull());
+    expect(within(dialog).getByLabelText("انتخاب عکس")).toBeInTheDocument();
+    expect(api.requestsTo("DELETE", `/api/trainers/${hamid.id}/photo`)).toHaveLength(1);
+  });
+
+  it("CreateTrainer_Saved_OffersThePhoto", async () => {
+    ownerWith({ "POST /api/trainers": () => json(201, { ...nazanin, isActive: true }) });
+    renderApp("/trainers", { session: session() });
+    await screen.findByText("حمید رستمی");
+    fireEvent.click(screen.getByRole("button", { name: "افزودن مربی" }));
+    const dialog = await screen.findByRole("dialog");
+    // Nothing to give a photo to before the trainer is saved.
+    expect(within(dialog).queryByLabelText("انتخاب عکس")).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("نام و نام خانوادگی"), {
+      target: { value: "نازنین کاظمی" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("شماره موبایل"), {
+      target: { value: "09351112233" },
+    });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "ثبت مربی" }));
+
+    expect(await within(dialog).findByText("مربی ثبت شد")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("انتخاب عکس")).toBeInTheDocument();
   });
 });

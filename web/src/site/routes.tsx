@@ -50,6 +50,10 @@ export const siteRoutes: RouteObject[] = [
         ...lazyPage(async () => (await import("./coaching/TrainersPage")).TrainersPage),
       },
       {
+        path: sitePaths.trainerPattern,
+        ...lazyPage(async () => (await import("./coaching/TrainerPage")).TrainerPage),
+      },
+      {
         path: sitePaths.timetable,
         ...lazyPage(async () => (await import("./timetable/TimetablePage")).TimetablePage),
       },

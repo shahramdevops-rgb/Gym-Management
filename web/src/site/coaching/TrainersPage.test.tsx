@@ -4,9 +4,23 @@ import { json, mockApi, problem } from "@/test/mockApi";
 
 import { activeMember, emptyHome, renderSite, siteAccess, trainer } from "../test/renderSite";
 
-const reza = { trainerId: "0199a000-0000-7000-8000-000000000201", fullName: "رضا کریمی" };
-const sara = { trainerId: "0199a000-0000-7000-8000-000000000202", fullName: "سارا احمدی" };
-const mina = { trainerId: "0199a000-0000-7000-8000-000000000203", fullName: "مینا رضایی" };
+/** Without a title or a photo, as a trainer whose card the Owner has not filled in yet. */
+const noCard = { title: null, photoId: null };
+const reza = {
+  trainerId: "0199a000-0000-7000-8000-000000000201",
+  fullName: "رضا کریمی",
+  ...noCard,
+};
+const sara = {
+  trainerId: "0199a000-0000-7000-8000-000000000202",
+  fullName: "سارا احمدی",
+  ...noCard,
+};
+const mina = {
+  trainerId: "0199a000-0000-7000-8000-000000000203",
+  fullName: "مینا رضایی",
+  ...noCard,
+};
 
 const changing = {
   trainer: { ...reza, since: "2026-10-20" },
@@ -111,5 +125,27 @@ describe("TrainersPage", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("عضویت شما در باشگاه غیرفعال است");
     expect(screen.queryByRole("heading", { name: "انتخاب مربی" })).not.toBeInTheDocument();
+  });
+
+  it("Trainers_WithACard_ShowsTheTitleAndThePhotoAndLinksToTheirPage", async () => {
+    mockApi({
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/coaching/trainers": () =>
+        json(200, [{ ...reza, title: "مربی کلیستنیکس", photoId: "ph1" }, sara]),
+      "GET /api/site/coaching/my-trainer": () => json(200, { trainer: null, request: null }),
+    });
+
+    renderSite("/trainers", { access: siteAccess() });
+
+    await screen.findByRole("list", { name: "مربیان" });
+    expect(row("رضا کریمی").getByText("مربی کلیستنیکس")).toBeInTheDocument();
+    expect(row("رضا کریمی").getByRole("link", { name: "رضا کریمی" })).toHaveAttribute(
+      "href",
+      `/trainers/${reza.trainerId}`,
+    );
+    const photos = screen.getByRole("list", { name: "مربیان" }).querySelectorAll("img");
+    expect([...photos].map((photo) => photo.getAttribute("src"))).toEqual([
+      "/api/site/coaching/trainers/photos/ph1/small",
+    ]);
   });
 });

@@ -754,12 +754,17 @@
       <!--
         The trainers: cards on a dark stage under one bronze light. The card in front is the
         chosen one; the others wait at its sides. A tap turns the card over. Names, photos and
-        details come from the gym later: until then each card says «به‌زودی». The photos
-        (img/coach-2.webp and coach-3.webp, 800×1000) are Unsplash placeholders taken from behind,
-        so no stranger's face stands under a trainer's name: sHfo3WOgGTU, 9If-9MsWBDQ are coach-3,
-        coach-2. The gym's own replace them under the same names. Card 01 is the gym's own since
-        2026-11-05: علی شریفی پور, the photo the developer sent, whole in the middle of a
-        912×800 file with its own blurred mirror at the sides (the card's box only trims that).
+        details come from the gym: what it has not given yet says «به‌زودی». The photo of card 03
+        (img/coach-3.webp, 800×1000, sHfo3WOgGTU) is an Unsplash placeholder taken from behind, so
+        no stranger's face stands under a trainer's name. The gym's own replaces it under the same
+        name. Card 01 is the gym's own since 2026-11-05: علی شریفی پور, the photo the developer
+        sent, whole in the middle of a 912×800 file with its own blurred mirror at the sides (the
+        card's box only trims that). Card 02 is the gym's own since 2026-12-24: کیاوش رادور زنگنه,
+        the photo the developer sent, the whole file (1086×1448); the card's box trims only the
+        dark ceiling and the foot of it. His certificates are still to come.
+        Both trainers' hours are their weekly patterns in the app, and «شاگرد فعال» is their own
+        count there («شاگردان من»), read on 2026-12-24 and typed here: the page does not follow the
+        app when they change.
       -->
       <section class="coaches" id="coaches" aria-labelledby="coaches-title" data-coaches>
         <div class="section-head wrap" data-reveal>
@@ -779,6 +784,7 @@
                   </figure>
                   <p class="coach__num">۰۱</p>
                   <h3 class="coach__name">علی شریفی پور</h3>
+                  <p class="coach__role">مربی بادی‌کراس</p>
                   <p class="coach__role">تخصص: حجم، تفکیک و کاهش وزن</p>
                   <dl class="coach__stats">
                     <div>
@@ -786,8 +792,8 @@
                       <dd>۱۲</dd>
                     </div>
                     <div>
-                      <dt>شاگرد</dt>
-                      <dd>—</dd>
+                      <dt>شاگرد فعال</dt>
+                      <dd>۲۸</dd>
                     </div>
                   </dl>
                   <span class="coach__sheen" aria-hidden="true"></span>
@@ -795,15 +801,21 @@
                 <div class="coach__face coach__back">
                   <!-- The specialties and the certificates were written by Claude on 2026-11-05 at
                        the developer's request, and kept as they are by the developer the same day
-                       (general, nothing special claimed). Years (12) and hours are the developer's. -->
+                       (general, nothing special claimed). Years (12) are the developer's; the hours are his
+                       weekly pattern in the app, from 2026-12-23. -->
                   <dl class="coach__about">
+                    <div>
+                      <dt>بادی‌کراس</dt>
+                      <dd>تلفیق بدنسازی + کراس‌فیت + اصلاحی سلامتی</dd>
+                    </div>
                     <div>
                       <dt>مدرک‌ها</dt>
                       <dd>مربیگری بدنسازی و پرورش اندام، تغذیه‌ی ورزشی، حرکات اصلاحی</dd>
                     </div>
                     <div>
                       <dt>حضور در باشگاه</dt>
-                      <dd>همه‌روزه جز جمعه، ۱۰ صبح تا ۱۲ ظهر و ۳ عصر تا ۱۰ شب</dd>
+                      <dd>روزهای زوج: ۱۰ تا ۱۲ ظهر و ۵ تا ۸ شب</dd>
+                      <dd>روزهای فرد: ۳ تا ۵ عصر و ۷ تا ۹:۳۰ شب</dd>
                     </div>
                   </dl>
                   <!-- 15.4d: /app/trainers is redirected to the app's «انتخاب مربی» (Caddy on the
@@ -817,23 +829,30 @@
               </div>
             </article>
 
-            <article class="coach" tabindex="0" aria-label="مربی ۰۲" data-coach>
+            <article class="coach" tabindex="0" aria-label="کیاوش رادور زنگنه" data-coach>
               <div class="coach__card">
                 <div class="coach__face coach__front">
                   <figure class="coach__photo">
-                    <img src="./img/coach-2.webp" alt="" loading="lazy" width="800" height="1000" />
+                    <img
+                      src="./img/coach-2.webp"
+                      alt=""
+                      loading="lazy"
+                      width="1086"
+                      height="1448"
+                    />
                   </figure>
                   <p class="coach__num">۰۲</p>
-                  <h3 class="coach__name">مربی ۰۲</h3>
-                  <p class="coach__role">تخصص: به‌زودی</p>
+                  <h3 class="coach__name">کیاوش رادور زنگنه</h3>
+                  <p class="coach__role">مربی کلیستنیکس</p>
+                  <p class="coach__role">کمک‌مربی بادی‌کراس</p>
                   <dl class="coach__stats">
                     <div>
                       <dt>سال سابقه</dt>
-                      <dd>—</dd>
+                      <dd>۸</dd>
                     </div>
                     <div>
-                      <dt>شاگرد</dt>
-                      <dd>—</dd>
+                      <dt>شاگرد فعال</dt>
+                      <dd>۲</dd>
                     </div>
                   </dl>
                   <span class="coach__sheen" aria-hidden="true"></span>
@@ -841,19 +860,23 @@
                 <div class="coach__face coach__back">
                   <dl class="coach__about">
                     <div>
+                      <dt>سابقه</dt>
+                      <dd>۸ سال کار در کلیستنیکس</dd>
+                    </div>
+                    <div>
                       <dt>مدرک‌ها</dt>
                       <dd>به‌زودی</dd>
                     </div>
                     <div>
-                      <dt>افتخارها</dt>
-                      <dd>به‌زودی</dd>
-                    </div>
-                    <div>
                       <dt>حضور در باشگاه</dt>
-                      <dd>به‌زودی</dd>
+                      <dd>سه‌شنبه: ۴ عصر تا ۱۰ شب</dd>
+                      <dd>چهارشنبه: ۱۲ ظهر تا ۳ عصر و ۷ تا ۱۰ شب</dd>
+                      <dd>پنجشنبه: ۱۲ ظهر تا ۶ عصر</dd>
                     </div>
                   </dl>
-                  <p class="coach__pick">انتخاب این مربی، به‌زودی</p>
+                  <a class="btn btn--bronze btn--small coach__choose" href="/app/trainers"
+                    >انتخاب این مربی</a
+                  >
                 </div>
               </div>
             </article>
@@ -873,7 +896,7 @@
                       <dd>—</dd>
                     </div>
                     <div>
-                      <dt>شاگرد</dt>
+                      <dt>شاگرد فعال</dt>
                       <dd>—</dd>
                     </div>
                   </dl>

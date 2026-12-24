@@ -35,6 +35,27 @@ public sealed class Trainer : Entity
     /// <summary>E.164. Unique among trainers, stopped ones included.</summary>
     public string PhoneNumber { get; private set; } = string.Empty;
 
+    /// <inheritdoc cref="TrainerProfile.Title" path="/param"/>
+    public string? Title { get; private set; }
+
+    /// <inheritdoc cref="TrainerProfile.Specialty" path="/param"/>
+    public string? Specialty { get; private set; }
+
+    public int? ExperienceYears { get; private set; }
+
+    public string? Certificates { get; private set; }
+
+    /// <summary>The photo's id, which names its files; <c>null</c> without one. Set with its size or not at all.</summary>
+    public Guid? PhotoId { get; private set; }
+
+    public int? PhotoWidth { get; private set; }
+
+    public int? PhotoHeight { get; private set; }
+
+    /// <summary>The trainer's photo; <c>null</c> without one.</summary>
+    public TrainerPhoto? Photo =>
+        PhotoId is { } id && PhotoWidth is { } width && PhotoHeight is { } height ? new TrainerPhoto(id, width, height) : null;
+
     /// <summary>Postgres <c>xmin</c>: the second of two edits at once fails instead of overwriting.</summary>
     public uint Version { get; private set; }
 
@@ -89,6 +110,64 @@ public sealed class Trainer : Entity
     }
 
     /// <summary>
+    /// What the members read about the trainer (task 14.1). Each text is trimmed, and a blank one is
+    /// none; allowed while stopped too, as the name is.
+    /// </summary>
+    public Result Describe(TrainerProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        var title = TextOrNull(profile.Title);
+        var specialty = TextOrNull(profile.Specialty);
+        var certificates = TextOrNull(profile.Certificates);
+
+        if (title?.Length > TrainerProfile.TitleMaxLength)
+        {
+            return Result.Failure(TrainerErrors.TitleTooLong);
+        }
+
+        if (specialty?.Length > TrainerProfile.SpecialtyMaxLength)
+        {
+            return Result.Failure(TrainerErrors.SpecialtyTooLong);
+        }
+
+        if (certificates?.Length > TrainerProfile.CertificatesMaxLength)
+        {
+            return Result.Failure(TrainerErrors.CertificatesTooLong);
+        }
+
+        if (profile.ExperienceYears is < TrainerProfile.MinExperienceYears or > TrainerProfile.MaxExperienceYears)
+        {
+            return Result.Failure(TrainerErrors.ExperienceYearsOutOfRange);
+        }
+
+        Title = title;
+        Specialty = specialty;
+        ExperienceYears = profile.ExperienceYears;
+        Certificates = certificates;
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Gives the trainer a photo in place of the one they had, under a new id; the caller stores its
+    /// files and deletes the old one's.
+    /// </summary>
+    public TrainerPhoto ChangePhoto(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+
+        var photo = new TrainerPhoto(Guid.CreateVersion7(), width, height);
+        (PhotoId, PhotoWidth, PhotoHeight) = (photo.Id, photo.Width, photo.Height);
+
+        return photo;
+    }
+
+    /// <summary>Takes the photo off; with none there is nothing to do.</summary>
+    public void RemovePhoto() => (PhotoId, PhotoWidth, PhotoHeight) = (null, null, null);
+
+    /// <summary>
     /// The Owner stops someone being a trainer: the open period ends today. Their students' links
     /// end with it (15.4); everything recorded about the students stays.
     /// </summary>
@@ -122,6 +201,8 @@ public sealed class Trainer : Entity
 
         return Result.Success();
     }
+
+    private static string? TextOrNull(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static bool IsE164(string value) =>
         value.Length is >= 8 and <= 16 && value[0] == '+' && value.Skip(1).All(char.IsAsciiDigit);

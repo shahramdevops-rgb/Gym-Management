@@ -6,7 +6,6 @@ using Gym.Application.Shop.GetShowcase;
 using Gym.Application.Shop.GetShowcasePhoto;
 using Gym.Application.Shop.GetShowcaseProduct;
 
-using Microsoft.Net.Http.Headers;
 
 namespace Gym.Api.Endpoints;
 
@@ -56,11 +55,7 @@ public static class SiteShopEndpoints
         // gets other bytes, so a browser may keep it for a year, and a second visit asks for none.
         group.MapGet("/photos/{photoId:guid}/{size}", async (
                 Guid photoId, string size, GetShowcasePhotoHandler handler, HttpResponse response, CancellationToken ct) =>
-                (await handler.Handle(photoId, size, ct)).ToHttpResult(stream =>
-                {
-                    response.Headers[HeaderNames.CacheControl] = "public, max-age=31536000, immutable";
-                    return Results.File(stream, "image/webp");
-                }))
+                (await handler.Handle(photoId, size, ct)).ToHttpResult(stream => PhotoFiles.Webp(stream, response)))
             .AllowAnonymous()
             .WithName("GetShowcasePhoto")
             .Produces(StatusCodes.Status200OK, contentType: "image/webp")

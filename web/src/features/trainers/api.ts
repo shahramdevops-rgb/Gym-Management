@@ -8,9 +8,22 @@ export type Trainer = components["schemas"]["TrainerResponse"];
 
 export type TrainerPeriod = components["schemas"]["TrainerPeriodResponse"];
 
+/** The form's values; the four after the phone are the card the members see, `null` when left empty. */
 export interface TrainerInput {
   fullName: string;
   phoneNumber: string;
+  title: string | null;
+  specialty: string | null;
+  experienceYears: number | null;
+  certificates: string | null;
+}
+
+/**
+ * A trainer photo's address, stopped trainers' too (BUSINESS_RULES.md §15 *A trainer's card*); an id
+ * never gets other bytes, so the browser keeps it. `small` (480 px) is the list's copy.
+ */
+export function trainerPhotoUrl(photoId: string, size: "small" | "large"): string {
+  return `/api/trainers/photos/${photoId}/${size}`;
 }
 
 const trainersQueryKey = ["trainers"] as const;
@@ -67,6 +80,36 @@ export function useUpdateTrainer() {
       return data;
     },
   );
+}
+
+/** One photo as `multipart/form-data` with the field `file`, in place of the one before it. */
+export function useSetTrainerPhoto() {
+  return useTrainerMutation(async ({ id, file }: { id: string; file: File }) => {
+    const form = new FormData();
+    form.append("file", file);
+    const { data, error } = await api.POST("/api/trainers/{id}/photo", {
+      params: { path: { id } },
+      // The form goes as it is; the browser writes its multipart boundary.
+      body: form as never,
+      bodySerializer: (body: unknown) => body as FormData,
+    });
+    if (error !== undefined) {
+      throw error;
+    }
+    return data;
+  });
+}
+
+export function useRemoveTrainerPhoto() {
+  return useTrainerMutation(async (id: string) => {
+    const { data, error } = await api.DELETE("/api/trainers/{id}/photo", {
+      params: { path: { id } },
+    });
+    if (error !== undefined) {
+      throw error;
+    }
+    return data;
+  });
 }
 
 /** «پایان مربی‌گری» or «شروع دوباره»: the open period ends today, or a new one starts today. */

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Gym.Application.Trainers.UpdateTrainer;
 
 /// <summary>
-/// The Owner corrects a trainer's name or phone (BUSINESS_RULES.md §15), stopped trainers too. The
+/// The Owner corrects a trainer's name, phone or card (BUSINESS_RULES.md §15), stopped trainers too. The
 /// form's <c>Version</c> refuses a stale edit, and <c>xmin</c> the moment between read and write,
 /// as for a member.
 /// </summary>
@@ -56,6 +56,13 @@ public sealed class UpdateTrainerHandler(IAppDbContext db, IPhoneNormalizer phon
         if (updated.IsFailure)
         {
             return Result.Failure<TrainerResponse>(updated.Error);
+        }
+
+        var described = trainer.Describe(
+            new TrainerProfile(command.Title, command.Specialty, command.ExperienceYears, command.Certificates));
+        if (described.IsFailure)
+        {
+            return Result.Failure<TrainerResponse>(described.Error);
         }
 
         // A sign-in with the old phone may be finishing at this moment: the phone's lock waits for

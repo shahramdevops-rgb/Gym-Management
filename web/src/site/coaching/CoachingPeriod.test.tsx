@@ -353,6 +353,8 @@ describe("the coaching period", () => {
           trainer: {
             trainerId: "0199a000-0000-7000-8000-000000000201",
             fullName: "رضا کریمی",
+            title: null,
+            photoId: null,
             since: "2026-10-20",
             periodEndsOn: addDays(gymToday(), 11),
           },

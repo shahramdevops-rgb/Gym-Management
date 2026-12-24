@@ -6,6 +6,7 @@ import { PhoneNumber } from "@/features/members/components/MembersTable";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 import type { Trainer } from "../api";
+import { TrainerPhoto } from "./TrainerPhoto";
 
 interface TrainerBoxProps {
   trainer: Trainer;
@@ -17,8 +18,8 @@ interface TrainerBoxProps {
 }
 
 /**
- * One trainer as a small box (the panel's taste: a grid of boxes, not a long table): the name,
- * the phone, whether they train now and since when, their last sign-in on the site, and the
+ * One trainer as a small box (the panel's taste: a grid of boxes, not a long table): the photo and
+ * the title the members see (*A trainer's card*, asked by the developer 1405/10/03), the name, the phone, whether they train now and since when, their last sign-in on the site, and the
  * periods before this one with their dates (BUSINESS_RULES.md §15 *Trainers*).
  */
 export function TrainerBox({ trainer, busy, onEdit, onStop, onRestart }: TrainerBoxProps) {
@@ -31,13 +32,17 @@ export function TrainerBox({ trainer, busy, onEdit, onStop, onRestart }: Trainer
       className="flex flex-col gap-3 rounded-xl border border-s-[3px] tone-edge bg-card p-4"
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 space-y-0.5">
-          <h3 className="truncate font-medium">{trainer.fullName}</h3>
-          <p className="text-sm text-muted-foreground">
-            <PhoneNumber value={trainer.phoneNumber} />
-          </p>
+        <div className="flex min-w-0 gap-3">
+          <TrainerPhoto trainer={trainer} />
+          <div className="min-w-0 space-y-1">
+            <h3 className="font-medium">{trainer.fullName}</h3>
+            <p className="text-sm text-muted-foreground">
+              <PhoneNumber value={trainer.phoneNumber} />
+            </p>
+            {trainer.title !== null && <p className="text-sm">{trainer.title}</p>}
+          </div>
         </div>
-        <Badge variant={trainer.isActive ? "success" : "secondary"}>
+        <Badge className="shrink-0" variant={trainer.isActive ? "success" : "secondary"}>
           {trainer.isActive ? "مربی" : "پایان‌یافته"}
         </Badge>
       </div>
