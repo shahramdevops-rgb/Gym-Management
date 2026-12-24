@@ -2216,6 +2216,17 @@ and «دریافتی با بدهی قبلی» equals the money that came in that
 
 Release needs no migration.
 
+### 6.5.42 A payment that waited for a void (پرداخت هم‌زمان با ابطال)
+Found by the review of the wallet's 18.3 (1405/10/03, 2026-12-24), older than it; the developer asked
+for it to be fixed on `main` too («کاری نباید بذاریم که بمونه»). On `fix/pay-voided-charge` from `main`,
+not released. No migration, nothing on a screen.
+- [x] `RegisterServiceChargePaymentHandler` read the هوازی or desk sale, waited for the member's (or
+      the guest's visit's) lock, and trusted what it had read: a void that finished meanwhile was not
+      seen, so the money stayed on a voided charge, and a corrected amount was still compared with the
+      old one. Both are read again under the lock, as a plan's and a cafe order's payment already did
+- [x] Tests (integration): a void and a corrected amount while the payment waits, each seen to fail
+      without the fix. The test holds the lock itself and lets go once the payment is waiting
+
 #### Housekeeping before Phase 9 (2026-10-04)
 Phase 6.5 closed with a check of the whole repository, so the next task starts clean:
 - [x] Full suite on `6b3159e`: 1509 backend and 785 frontend tests green, `dotnet build` with zero

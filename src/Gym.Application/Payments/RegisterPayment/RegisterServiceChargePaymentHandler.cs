@@ -31,21 +31,29 @@ public sealed class RegisterServiceChargePaymentHandler(IAppDbContext db, TimePr
             return Result.Failure<PaymentResponse>(ServiceChargeErrors.NotFound);
         }
 
-        // A voided charge owes nothing (§5 Member debt), so there is nothing to pay against it.
-        if (charge.VoidedAt is not null)
-        {
-            return Result.Failure<PaymentResponse>(ServiceChargeErrors.AlreadyVoided);
-        }
-
         // "Cannot be overpaid" is a sum-across-rows invariant no check constraint can express, so
         // two payments racing for the same charge are serialized by the charge's lock, the member's
         // as RegisterPaymentHandler does for a subscription, or a guest's visit.
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         await ServiceChargeLock.TakeAsync(db, charge, cancellationToken);
 
+        // Read again under the lock rather than trusted from the read above: voiding the charge and
+        // correcting its amount take the same lock, so either one that finished while this request
+        // waited is seen here. Whose charge it is never changes.
+        var current = await db.ServiceCharges
+            .Where(c => c.Id == serviceChargeId)
+            .Select(c => new { c.Amount, c.VoidedAt })
+            .SingleAsync(cancellationToken);
+
+        // A voided charge owes nothing (§5 Member debt), so there is nothing to pay against it.
+        if (current.VoidedAt is not null)
+        {
+            return Result.Failure<PaymentResponse>(ServiceChargeErrors.AlreadyVoided);
+        }
+
         var netPaid = await PaymentLedger.GetNetPaidForServiceChargeAsync(db, serviceChargeId, cancellationToken);
         var updatedNetPaid = netPaid + command.Amount;
-        if (updatedNetPaid > charge.Amount)
+        if (updatedNetPaid > current.Amount)
         {
             return Result.Failure<PaymentResponse>(PaymentErrors.Overpayment);
         }
@@ -66,7 +74,7 @@ public sealed class RegisterServiceChargePaymentHandler(IAppDbContext db, TimePr
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var status = PaymentStatusCalculator.Calculate(charge.Amount, updatedNetPaid);
+        var status = PaymentStatusCalculator.Calculate(current.Amount, updatedNetPaid);
 
         return PaymentResponse.From(registered.Value, updatedNetPaid, status);
     }
