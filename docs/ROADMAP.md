@@ -6189,8 +6189,11 @@ How it is built:
 What is left of 17.1, for a session of its own (the developer, 1405/10/03). The code is finished,
 reviewed and tested (4322 backend, 1634 frontend, 26 end-to-end); nothing is merged, pushed or
 released:
-- [ ] The Owner says within how many days a cancelled plan's money goes back (the returns page gives
-      no number yet; Claude proposed 7 working days)
+- [x] The Owner says within how many days a cancelled plan's money goes back: 7 working days at the
+      latest (1405/10/03), on the returns page
+- [x] The card a link to the site shows in Telegram and WhatsApp (asked 1405/10/03 on Claude's
+      proposal): the logo and the gym's name, `img/preview.png`, on all seven pages. Its address has
+      no fingerprint, and those apps keep a card for days: a changed picture gets a new name
 - [ ] `docs/17-online-plans` and `task/17.1-prices-page` merged into `main`, which has gone on since
       with the trainers' cards and profiles (14.1, unreleased)
       - 1405/10/03: `main` merged into `task/17.1-prices-page` first, both sides of `site.css` and

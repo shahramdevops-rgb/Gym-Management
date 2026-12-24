@@ -3993,6 +3993,8 @@ All proposed by Claude and accepted by the developer (1405/10/03).
 - **The refund is an entry with the method «درگاه»**, and the money goes back by a bank transfer to
   the member's card, recorded with its tracking number; or by Zarinpal's own refund, if the account
   allows it. *Proposed by Claude, accepted by the developer.*
+- **The money is back within 7 working days of the cancel, at the latest**, however the plan was
+  paid; the returns page says so. *Proposed by Claude, accepted by the developer* (1405/10/03).
 - *Open (17.4):* whether the tracking number is asked for in the cancel itself or added once the
   money has been sent, and who sends it.
 
