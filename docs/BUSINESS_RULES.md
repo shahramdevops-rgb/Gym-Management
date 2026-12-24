@@ -3763,6 +3763,9 @@ anywhere in the stored number" (§2 now says the same as here).
   lists.
 
 ### The showcase (ویترین)
+**Hidden from the site since 1405/10/03 until there is a shop** (*decided by the developer*, §17 *What
+the eNamad sees*). The rules below hold for when it comes back.
+
 Decided with the developer at the start of 16.4 (1405/08/24): each line was proposed by Claude and
 accepted ("all the proposals"), except the two the developer said themselves, marked so.
 - **The shop is on the gym's main domain**, `pasargadgymplus.ir`: the public page's «فروشگاه»

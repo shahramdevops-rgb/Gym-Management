@@ -19,11 +19,11 @@ COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/web/dist /srv
 # The members' and trainers' app (roadmap 15.3), the second entry of the same build, served on its
 # own host ({$SITE_DOMAIN}). It holds the shop's showcase too (roadmap 16.4, dist-site/shop), which
-# Caddy serves on the public host under /shop/.
+# Caddy serves nowhere while the shop is hidden (1405/10/03).
 COPY --from=build /src/web/dist-site /srv-site
 # The gym's public page. Static files only, never built, so it keeps serving while the
-# application is down (deploy/Caddyfile, {$PUBLIC_DOMAIN}); only its «قیمت‌ها» and «فروشگاه»
-# sections ask the API, and both read whole when there is no answer.
+# application is down (deploy/Caddyfile, {$PUBLIC_DOMAIN}); only its «قیمت‌ها» asks the API,
+# and it reads whole when there is no answer.
 COPY web/public-site /srv-public
 # Each file the page names gets its content's fingerprint in its address
 # (./img/slide-1.webp → ./img/slide-1.webp?v=b45d33dca8). A changed file has a new address, so a

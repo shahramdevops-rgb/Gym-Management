@@ -5,8 +5,8 @@
 #
 #   {$DOMAIN}           panel.example.ir   the staff's application, and nothing else
 #   {$SITE_DOMAIN}      app.example.ir     the members' and trainers' app (roadmap 15.3, ADR 0010)
-#   {$PUBLIC_DOMAIN}    example.ir         the gym's public page (static files) and the shop's
-#                                          showcase under /shop/, with the one API path it reads
+#   {$PUBLIC_DOMAIN}    example.ir         the gym's public page (static files), with the one API
+#                                          path it reads, the price of a session
 #   www.{$PUBLIC_DOMAIN}                   redirects to the public page
 #   {$REDIRECT_DOMAIN}  example.com        redirects to the public page
 #   www.{$REDIRECT_DOMAIN}                 redirects to the public page
@@ -158,10 +158,9 @@
 # The gym's public face. The page itself is static files (the page, its stylesheet, one script,
 # the font and the photos), served without touching the API, so a release or a database outage
 # never takes the gym's website down with it.
-# Since roadmap 16.4 the shop's showcase lives here too, under /shop/ (BUSINESS_RULES.md §16 "The
-# showcase"): this is the domain the eNamad and the payment gateway are registered for. It reads
-# the shop's path of the API, /api/site/shop, and since 17.1 the price of a session for the page's
-# «قیمت‌ها», /api/site/prices; nothing else of the API is reachable from this host.
+# This is the domain the eNamad and the payment gateway are registered for. Its «قیمت‌ها» reads one
+# path of the API, /api/site/prices (17.1), and nothing else of the API is reachable from this host.
+# The shop's showcase (16.4) lives here too when there is a shop; it is hidden since 1405/10/03.
 # Unset (local smoke tests) it falls back to a single-label name, which keeps Caddy on its
 # internal CA instead of asking Let's Encrypt for an unobtainable certificate.
 {$PUBLIC_DOMAIN:no-public-site} {
@@ -172,9 +171,9 @@
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		# Only the site's own files may load. Its scripts are files (site.js, the shop's bundle),
+		# Only the site's own files may load. Its scripts are files (site.js),
 		# never inline, so script-src needs no 'unsafe-inline'. Nothing is fetched from another
-		# host: the shop's products and their photos come from this host's own /api/site/shop.
+		# host: the prices come from this host's own /api/site/prices.
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		-Server
@@ -194,22 +193,18 @@
 	redir /qr / 302
 	redir /app https://{$SITE_DOMAIN:no-site-app}/ 302
 	redir /app/trainers https://{$SITE_DOMAIN:no-site-app}/trainers 302
-	# The shop's pages are under /shop/, where its router's base is.
-	redir /shop /shop/ 302
+	# The shop is hidden until it has goods (the developer, 1405/10/03, BUSINESS_RULES.md §17 "What
+	# the eNamad sees"): its addresses lead to the page, and its path of the API is closed below with
+	# the rest. How it comes back: docs/ROADMAP.md 16.10.
+	@shop path /shop /shop/*
+	redir @shop / 302
 
-	# The shop's showcase and its photos, one of the two paths of the API this host reaches.
-	# Anonymous and read-only, with its own rate limit (SiteShopEndpoints). The API answers to the panel's and
-	# the app's hosts only (AllowedHosts, docker-compose.prod.yml), so the request goes on under
-	# the app's name, where every /api/site path already lives; the visitor's address still
-	# reaches the API for the rate limit (X-Forwarded-For, which Caddy sets itself).
-	handle /api/site/shop/* {
-		reverse_proxy api:8080 {
-			header_up Host {$SITE_DOMAIN:no-site-app}
-		}
-	}
-
-	# The price of a session (roadmap 17.1, BUSINESS_RULES.md §17): one address, not a folder, so
-	# nothing beside it becomes reachable with it.
+	# The price of a session (roadmap 17.1, BUSINESS_RULES.md §17), the one path of the API this host
+	# reaches: one address, not a folder, so nothing beside it becomes reachable with it. Anonymous
+	# and read-only, with its own rate limit (SitePricesEndpoints). The API answers to the panel's
+	# and the app's hosts only (AllowedHosts, docker-compose.prod.yml), so the request goes on under
+	# the app's name, where every /api/site path already lives; the visitor's address still reaches
+	# the API for the rate limit (X-Forwarded-For, which Caddy sets itself).
 	handle /api/site/prices {
 		reverse_proxy api:8080 {
 			header_up Host {$SITE_DOMAIN:no-site-app}
@@ -221,29 +216,11 @@
 		respond 404
 	}
 
-	# The shop's hashed files, built with the app's (web/dist-site/assets). Forever for a hashed
-	# name, a 404 for one that is not there, as on the other two hosts.
-	handle /assets/* {
-		root * /srv-site
-		header Cache-Control "public, max-age=31536000, immutable"
-		file_server
-	}
-
-	# The shop's page (web/dist-site/shop/index.html). Its router reads the address, so every
-	# address under /shop/ is that page; it names hashed files, so a browser asks again each time.
-	handle /shop/* {
-		root * /srv-site
-		header Cache-Control "no-cache"
-		try_files {path} /shop/index.html
-		file_server
-	}
-
 	# The public page. Every file, the photos too: a browser asks before it reuses its copy (a 304
 	# costs nothing), so a release is seen at once. Until 2026-10-16 the photos had no
 	# Cache-Control, a browser guessed hours of freshness, and phones kept showing the old slides
 	# under the same names. web/Dockerfile also gives each file's address its content's fingerprint
-	# (?v=), which reaches copies a browser already holds. Set here rather than for the whole
-	# host: a product photo from the API brings its own year-long Cache-Control.
+	# (?v=), which reaches copies a browser already holds.
 	handle {
 		root * /srv-public
 		header Cache-Control "no-cache"

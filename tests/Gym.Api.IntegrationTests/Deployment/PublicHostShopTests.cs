@@ -5,31 +5,29 @@ using Gym.Api.IntegrationTests.Infrastructure;
 namespace Gym.Api.IntegrationTests.Deployment;
 
 /// <summary>
-/// The shop's showcase on the gym's public address (roadmap 16.4): the public host hands the API
-/// the shop's own path and the price of a session (17.1), nothing else, and serves the shop's page under <c>/shop/</c>.
+/// The gym's public address and the shop (roadmap 16.4 and 17.1): the public host hands the API the
+/// price of a session and nothing else, and the shop's showcase is hidden from it until there is a
+/// shop (the developer, 1405/10/03, BUSINESS_RULES.md §17).
 /// </summary>
 /// <remarks>
 /// Only production reads deploy/Caddyfile, so a slip shows nowhere before the server: a wider
 /// <c>/api/*</c> here would put the staff's login and the app's sign-in on the gym's public
-/// address, and a missing page fallback would make every product's address a 404. The files are
-/// checked here, as <see cref="PanelInstallTests"/> and SearchIndexingTests do for theirs.
+/// address. The files are checked here, as <see cref="PanelInstallTests"/> and SearchIndexingTests do for theirs.
 /// </remarks>
 public sealed partial class PublicHostShopTests
 {
     private const string CaddyfilePath = "deploy/Caddyfile";
     private const string PublicBlockOpening = "{$PUBLIC_DOMAIN:no-public-site} {";
     private const string AppBlockOpening = "{$SITE_DOMAIN:no-site-app} {";
-    private const string ShopIndexPath = "web/site/shop/index.html";
-    private const string SiteMapPath = "web/public-site/sitemap.xml";
 
     [Fact]
-    public void PublicHost_OfTheApi_ProxiesTheShowcaseAndThePriceOnly()
+    public void PublicHost_OfTheApi_ProxiesThePriceOnly()
     {
         var block = SiteBlock(PublicBlockOpening);
 
         var proxied = ProxiedPath().Matches(block).Select(match => match.Groups["path"].Value).ToList();
 
-        proxied.ShouldBe(["/api/site/shop/*", "/api/site/prices"]);
+        proxied.ShouldBe(["/api/site/prices"]);
         ReverseProxy().Count(block).ShouldBe(proxied.Count, "every proxy rule on the public host names its path.");
     }
 
@@ -40,8 +38,8 @@ public sealed partial class PublicHostShopTests
 
         block.ShouldContain("handle /api/* {\n\t\trespond 404\n\t}");
         // The more specific path is written first only for the reader: Caddy sorts handle blocks
-        // by how specific their path is, so the shop's wins either way.
-        block.IndexOf("handle /api/site/shop/*", StringComparison.Ordinal)
+        // by how specific their path is, so the price's wins either way.
+        block.IndexOf("handle /api/site/prices", StringComparison.Ordinal)
             .ShouldBeLessThan(block.IndexOf("handle /api/* {", StringComparison.Ordinal));
     }
 
@@ -58,29 +56,35 @@ public sealed partial class PublicHostShopTests
     }
 
     [Fact]
-    public void PublicHost_EveryAddressUnderShop_IsTheShopsPage()
+    public void PublicHost_WhileTheShopIsHidden_ItsAddressesLeadToThePage()
     {
         var block = SiteBlock(PublicBlockOpening);
 
-        block.ShouldContain("redir /shop /shop/ 302");
-        block.ShouldContain("handle /shop/* {\n\t\troot * /srv-site\n\t\theader Cache-Control \"no-cache\"\n\t\ttry_files {path} /shop/index.html");
-        block.ShouldContain("handle /assets/* {\n\t\troot * /srv-site");
+        block.ShouldContain("@shop path /shop /shop/*\n\tredir @shop / 302");
+        block.ShouldNotContain("/srv-site");
+    }
+
+    [Theory]
+    [InlineData("index.html")]
+    [InlineData("about/index.html")]
+    [InlineData("contact/index.html")]
+    [InlineData("plans/index.html")]
+    [InlineData("privacy/index.html")]
+    [InlineData("returns/index.html")]
+    [InlineData("terms/index.html")]
+    [InlineData("sitemap.xml")]
+    public void PublicPages_WhileTheShopIsHidden_NeverLeadToIt(string page)
+    {
+        var text = RepositoryFiles.ReadAllText($"web/public-site/{page}");
+
+        text.ShouldNotContain("/shop/");
+        text.ShouldNotContain("#shop");
     }
 
     [Fact]
     public void AppHost_TheShop_IsSentToThePublicHost() =>
         SiteBlock(AppBlockOpening)
             .ShouldContain("@shop path /shop /shop/*\n\tredir @shop https://{$PUBLIC_DOMAIN:no-public-site}{uri} 302");
-
-    [Fact]
-    public void ShopIndexHtml_IsMeantToBeFound()
-    {
-        var html = RepositoryFiles.ReadAllText(ShopIndexPath);
-
-        html.ShouldNotContain("noindex");
-        SiteBlock(PublicBlockOpening).ShouldNotContain("X-Robots-Tag");
-        RepositoryFiles.ReadAllText(SiteMapPath).ShouldContain("<loc>https://pasargadgymplus.ir/shop/</loc>");
-    }
 
     /// <summary>One site block of the Caddyfile: from its opening line to the next site's.</summary>
     private static string SiteBlock(string openingLine)

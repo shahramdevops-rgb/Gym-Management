@@ -241,9 +241,10 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   template that `vite.site.config.ts` fills with the build's hashed file names (the list is the version), registered
   in builds only (`src/site/serviceWorker.ts`); it never handles `/api`. The panel still has none (13.4).
 - **The prices on the public page come from the API, the days do not (roadmap 17.1, ADR 0012).** `site.js` fills every
-  `[data-price-of]` from `GET /api/site/prices` (`SitePricesEndpoints`), the second and last API path the public host
-  proxies. The sessions and days are static HTML; `SitePricesPageTests` holds them to `Subscription.DurationTable`.
-- **The shop's showcase is a second page of the site build (roadmap 16.4, ADR 0011).** `site/shop/index.html` +
+  `[data-price-of]` from `GET /api/site/prices` (`SitePricesEndpoints`), the only API path the public host
+  proxies while the shop is hidden. The sessions and days are static HTML; `SitePricesPageTests` holds them to `Subscription.DurationTable`.
+- **The shop's showcase is a second page of the site build (roadmap 16.4, ADR 0011).** Hidden from the public host since
+  1405/10/03 (17.1): Caddy sends `/shop/` to the page and closes its API path; what follows is how it works when shown. `site/shop/index.html` +
   `src/site/shop/` are a second input of `vite.site.config.ts` (a multi-page build: `dist-site/index.html` and
   `dist-site/shop/index.html` share `dist-site/assets/`). It is served on the gym's **public** host under `/shop/`,
   not on the app's: Caddy answers every address under `/shop/` with that page (its router's base is `/shop`), serves
