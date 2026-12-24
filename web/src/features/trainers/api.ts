@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -28,6 +28,9 @@ export function trainerPhotoUrl(photoId: string, size: "small" | "large"): strin
 
 const trainersQueryKey = ["trainers"] as const;
 
+/** Names the photo's two changes, so `useTrainerPhotoSaving` can tell one is under way. */
+const trainerPhotoMutationKey = ["trainers", "photo"] as const;
+
 /** Every trainer, the active ones first: a gym has a handful, so there are no pages. */
 export function useTrainers() {
   return useQuery({
@@ -43,10 +46,14 @@ export function useTrainers() {
 }
 
 /** Every change to a trainer refreshes the list, so a box never shows stale state. */
-function useTrainerMutation<TArgs>(request: (args: TArgs) => Promise<Trainer>) {
+function useTrainerMutation<TArgs>(
+  request: (args: TArgs) => Promise<Trainer>,
+  mutationKey?: typeof trainerPhotoMutationKey,
+) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey,
     mutationFn: request,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: trainersQueryKey }),
   });
@@ -97,7 +104,7 @@ export function useSetTrainerPhoto() {
       throw error;
     }
     return data;
-  });
+  }, trainerPhotoMutationKey);
 }
 
 export function useRemoveTrainerPhoto() {
@@ -109,7 +116,15 @@ export function useRemoveTrainerPhoto() {
       throw error;
     }
     return data;
-  });
+  }, trainerPhotoMutationKey);
+}
+
+/**
+ * A photo is on its way to the server or being removed. The form around it waits: closed or saved
+ * meanwhile, the photo's failure would reach nobody, and «ذخیره» would send the version from before it.
+ */
+export function useTrainerPhotoSaving(): boolean {
+  return useIsMutating({ mutationKey: trainerPhotoMutationKey }) > 0;
 }
 
 /** «پایان مربی‌گری» or «شروع دوباره»: the open period ends today, or a new one starts today. */

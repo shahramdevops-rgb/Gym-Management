@@ -70,6 +70,36 @@ async function bodyOf(request: Request) {
   return (await request.json()) as Record<string, unknown>;
 }
 
+/**
+ * A stand-in the test's Request accepts, as in ShopCatalog.test; the real multipart is covered by
+ * the API's tests (TrainerCardTests) and the walk in the browser.
+ */
+function stubFormData() {
+  vi.stubGlobal(
+    "FormData",
+    class extends URLSearchParams {
+      override append(name: string, value: string | Blob) {
+        super.append(name, value instanceof File ? value.name : String(value));
+      }
+    },
+  );
+}
+
+function choosePhoto(dialog: HTMLElement, label: string) {
+  fireEvent.change(within(dialog).getByLabelText(label), {
+    target: { files: [new File(["fake"], "photo.jpg", { type: "image/jpeg" })] },
+  });
+}
+
+/** An answer the test gives when it chooses to, for what the screen does while it waits. */
+function heldAnswer() {
+  let answer: (response: Response) => void = () => undefined;
+  const response = new Promise<Response>((resolve) => {
+    answer = resolve;
+  });
+  return { handler: () => response, answer: (value: Response) => answer(value) };
+}
+
 describe("TrainersPage", () => {
   it("TrainersPage_StaffUser_SeesNoAccessMessage", async () => {
     const api = mockApi(signedInHandlers(staffUser));
@@ -333,16 +363,7 @@ describe("TrainersPage", () => {
   });
 
   it("EditTrainer_ANewPhoto_IsSavedAtOnceAndTheFormSendsItsVersion", async () => {
-    // A stand-in the test's Request accepts, as in ShopCatalog.test; the real multipart is covered
-    // by the API's tests (TrainerCardTests) and the walk in the browser.
-    vi.stubGlobal(
-      "FormData",
-      class extends URLSearchParams {
-        override append(name: string, value: string | Blob) {
-          super.append(name, value instanceof File ? value.name : String(value));
-        }
-      },
-    );
+    stubFormData();
     const withNew = { ...hamid, version: 4, photo: { id: "ph2", width: 800, height: 1000 } };
     const api = ownerWith({
       [`POST /api/trainers/${hamid.id}/photo`]: () => json(200, withNew),
@@ -350,9 +371,7 @@ describe("TrainersPage", () => {
     });
     const dialog = await openEditOfHamid();
 
-    fireEvent.change(within(dialog).getByLabelText("تغییر عکس"), {
-      target: { files: [new File(["fake"], "hamid.jpg", { type: "image/jpeg" })] },
-    });
+    choosePhoto(dialog, "تغییر عکس");
 
     await waitFor(() =>
       expect(dialog.querySelector("img")).toHaveAttribute("src", "/api/trainers/photos/ph2/small"),
@@ -361,6 +380,68 @@ describe("TrainersPage", () => {
     expect(await within(dialog).findByText("تغییرات مربی ذخیره شد")).toBeInTheDocument();
     const [request] = api.requestsTo("PUT", `/api/trainers/${hamid.id}`);
     expect((await bodyOf(request!)).version).toBe(4);
+  });
+
+  it("EditTrainer_PhotoStillGoingUp_NeitherSavesNorCloses", async () => {
+    stubFormData();
+    const photo = heldAnswer();
+    const withNew = { ...hamid, version: 4, photo: { id: "ph2", width: 800, height: 1000 } };
+    const api = ownerWith({
+      [`POST /api/trainers/${hamid.id}/photo`]: photo.handler,
+      [`PUT /api/trainers/${hamid.id}`]: () => json(200, { ...withNew, version: 5 }),
+    });
+    const dialog = await openEditOfHamid();
+    const save = within(dialog).getByRole("button", { name: "ذخیره" });
+
+    choosePhoto(dialog, "تغییر عکس");
+
+    await waitFor(() => expect(save).toBeDisabled());
+    expect(within(dialog).getByRole("button", { name: "انصراف" })).toBeDisabled();
+    expect(within(dialog).getByRole("status")).toHaveTextContent("در حال ذخیرهٔ عکس…");
+    // Nor by the corner's ✕ or Escape.
+    fireEvent.click(within(dialog).getByRole("button", { name: "بستن" }));
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(api.requestsTo("PUT", `/api/trainers/${hamid.id}`)).toHaveLength(0);
+
+    photo.answer(json(200, withNew));
+
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    expect(await within(dialog).findByText("تغییرات مربی ذخیره شد")).toBeInTheDocument();
+    const [request] = api.requestsTo("PUT", `/api/trainers/${hamid.id}`);
+    expect((await bodyOf(request!)).version).toBe(4);
+  });
+
+  it("EditTrainer_PhotoRefusedAfterAWait_SaysSoAndTheFormWorksAgain", async () => {
+    stubFormData();
+    const photo = heldAnswer();
+    ownerWith({ [`POST /api/trainers/${hamid.id}/photo`]: photo.handler });
+    const dialog = await openEditOfHamid();
+    choosePhoto(dialog, "تغییر عکس");
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "ذخیره" })).toBeDisabled(),
+    );
+
+    photo.answer(problem(400, "Photos.TooLarge"));
+
+    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "ذخیره" })).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "انصراف" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("EditTrainer_TheFormBeingSaved_ThePhotoWaits", async () => {
+    const form = heldAnswer();
+    ownerWith({ [`PUT /api/trainers/${hamid.id}`]: form.handler });
+    const dialog = await openEditOfHamid();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "ذخیره" }));
+
+    await waitFor(() => expect(within(dialog).getByLabelText("تغییر عکس")).toBeDisabled());
+    expect(within(dialog).getByRole("button", { name: "حذف عکس" })).toBeDisabled();
+    form.answer(json(200, { ...hamid, version: 4 }));
+    expect(await within(dialog).findByText("تغییرات مربی ذخیره شد")).toBeInTheDocument();
   });
 
   it("EditTrainer_RemovePhoto_ShowsThePlainFigure", async () => {
@@ -378,7 +459,12 @@ describe("TrainersPage", () => {
   });
 
   it("CreateTrainer_Saved_OffersThePhoto", async () => {
-    ownerWith({ "POST /api/trainers": () => json(201, { ...nazanin, isActive: true }) });
+    stubFormData();
+    const photo = heldAnswer();
+    ownerWith({
+      "POST /api/trainers": () => json(201, { ...nazanin, isActive: true }),
+      [`POST /api/trainers/${nazanin.id}/photo`]: photo.handler,
+    });
     renderApp("/trainers", { session: session() });
     await screen.findByText("حمید رستمی");
     fireEvent.click(screen.getByRole("button", { name: "افزودن مربی" }));
@@ -396,5 +482,15 @@ describe("TrainersPage", () => {
 
     expect(await within(dialog).findByText("مربی ثبت شد")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("انتخاب عکس")).toBeInTheDocument();
+
+    // The box stays until the photo is in, or its failure would reach nobody.
+    choosePhoto(dialog, "انتخاب عکس");
+    const [close, corner] = within(dialog).getAllByRole("button", { name: "بستن" });
+    await waitFor(() => expect(close).toBeDisabled());
+    fireEvent.click(corner!);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    photo.answer(json(200, { ...nazanin, photo: { id: "ph3", width: 800, height: 1000 } }));
+    await waitFor(() => expect(close).toBeEnabled());
+    expect(dialog.querySelector("img")).toHaveAttribute("src", "/api/trainers/photos/ph3/small");
   });
 });

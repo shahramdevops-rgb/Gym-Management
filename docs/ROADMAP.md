@@ -66,7 +66,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   eNamad first (1405/08/20): 16.2 to 16.4 and 16.9 make a showcase to apply with, the rest is built
   while it is reviewed
 - **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
-  eNamad applied for beside it; 17.0 (ADR 0012, §17) written, next 17.1, the prices on the site
+  eNamad applied for beside it; 17.0 (ADR 0012, §17) and 17.1 (the prices on the site) merged on
+  1405/10/03 and waiting for their release with 14.1; then 17.2, the payment core
 
 ---
 
@@ -4354,14 +4355,16 @@ its placeholder photo and «به‌زودی».
       - Migration `AddTrainerCards` adds only empty columns to `trainers`
       - On the day of the release: set `trainerCardNewUntil` (`features/trainers/trainerCard.ts`) to
         a week later. After it, the Owner enters the two trainers' details and photos once
-- [ ] Found by the code review of the trainers' cards, left for later by the developer (1405/10/03,
-      "write it in the plan, we will fix it later"). The first one is a real fault, the others small:
-      - **«ذخیره» and closing work while a photo is still going up** (`TrainerFormDialog`,
-        `TrainerPhotoField`), so the photo can be lost behind «تغییرات مربی ذخیره شد», its error
-        reaches nobody, or the save is refused with «این مربی هم‌زمان تغییر کرد». Fix: while a photo is
-        being saved (a shared `mutationKey` and `useIsMutating`), neither button works and the dialog
-        does not close; the photo field waits while the form is saved. Until then: wait for the photo
-        to show, then press «ذخیره»
+- [x] Found by the code review of the trainers' cards, and a real fault: **«ذخیره» and closing worked
+      while a photo was still going up** (`TrainerFormDialog`, `TrainerPhotoField`), so the photo could
+      be lost behind «تغییرات مربی ذخیره شد», its error reached nobody, or the save was refused with
+      «این مربی هم‌زمان تغییر کرد»
+      - Fixed 1405/10/03 on `fix/14.1-trainer-photo-save`, before the release, since the Owner enters
+        two photos right after it: while a photo is being saved (`useTrainerPhotoSaving`) neither
+        button works and the dialog does not close, by the ✕ or Escape either; the photo waits while
+        the form is saved. Walked in the panel with a slowed upload, at 390 and 1280 px
+- [ ] The review's three small ones, left for later by the developer (1405/10/03, "write it in the
+      plan, we will fix it later"):
       - With the same trainer's form open in two places, changing the photo in the older one lets its
         old texts and phone overwrite the newer ones. Fix: take the new version from the photo's
         answer only if the trainer's other values are still the form's
@@ -6187,14 +6190,14 @@ How it is built:
 - [x] The Owner approves the texts (1405/10/03, on a local preview)
 
 What is left of 17.1, for a session of its own (the developer, 1405/10/03). The code is finished,
-reviewed and tested (4322 backend, 1634 frontend, 26 end-to-end); nothing is merged, pushed or
-released:
+reviewed and tested (4322 backend, 1634 frontend, 26 end-to-end). Merged into `main` on 1405/10/03
+in the next session, not pushed, not released:
 - [x] The Owner says within how many days a cancelled plan's money goes back: 7 working days at the
       latest (1405/10/03), on the returns page
 - [x] The card a link to the site shows in Telegram and WhatsApp (asked 1405/10/03 on Claude's
       proposal): the logo and the gym's name, `img/preview.png`, on all seven pages. Its address has
       no fingerprint, and those apps keep a card for days: a changed picture gets a new name
-- [ ] `docs/17-online-plans` and `task/17.1-prices-page` merged into `main`, which has gone on since
+- [x] `docs/17-online-plans` and `task/17.1-prices-page` merged into `main`, which has gone on since
       with the trainers' cards and profiles (14.1, unreleased)
       - 1405/10/03: `main` merged into `task/17.1-prices-page` first, both sides of `site.css` and
         LEARNING.md kept, `schema.d.ts` generated again from the merged API. The page looked at again
@@ -6202,8 +6205,12 @@ released:
         On the merged code: 4353 backend, 1648 frontend and the end-to-end suite, all green
 - [ ] The way the eNamad proves the domain (a file or a meta tag), if the application asks for it
       in time; otherwise a small release of its own
-- [ ] **Released on its own** (late at night, `./backup.sh run` first, the unreleased 14.1 named and
-      asked about, `npm run screenshots`), then the gym's manager applies for the eNamad
+- [ ] **Released with 14.1**, the trainers' cards and profiles (the developer, 1405/10/03), late at
+      night, `./backup.sh run` first; then the gym's manager applies for the eNamad. **The wallet
+      (Phase 18) is not in it**, nor in any release until the developer says so: all of its work
+      stays on `task/18-wallet`
+      - That day: the trainers' hours and «شاگرد فعال» read again from the server (14.1), and
+        `trainerCardNewUntil` set to a week later
 
 ### 17.2 The payment core (هستهٔ درگاه)
 - [ ] Asked first: a verified payment whose plan can no longer be sold (§17)
