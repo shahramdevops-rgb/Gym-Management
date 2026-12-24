@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { json, mockApi, problem } from "@/test/mockApi";
 
 import { emptyHome, renderSite, siteAccess } from "../test/renderSite";
+import { trainerPhotoUrl } from "./trainerCard";
 
 const reza = {
   trainerId: "0199a000-0000-7000-8000-000000000201",
@@ -50,6 +51,70 @@ describe("MyTrainerCard", () => {
     const card = await myTrainerCard();
     expect(await card.findByText("هنوز مربی ندارید.")).toBeInTheDocument();
     expect(card.getByRole("link", { name: "انتخاب مربی" })).toHaveAttribute("href", "/trainers");
+  });
+
+  it("MyTrainer_NoTrainer_ShowsTheGymsTrainersWithTheirPhotos", async () => {
+    mockApi({
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/coaching/my-trainer": () => json(200, { trainer: null, request: null }),
+      "GET /api/site/coaching/trainers": () =>
+        json(200, [
+          {
+            trainerId: reza.trainerId,
+            fullName: "رضا کریمی",
+            title: "مربی بدنسازی",
+            photoId: "p1",
+          },
+          { trainerId: sara.trainerId, fullName: "سارا احمدی", title: null, photoId: null },
+        ]),
+    });
+
+    renderSite("/", { access: siteAccess() });
+
+    const card = await myTrainerCard();
+    const list = within(await card.findByRole("list", { name: "مربیان باشگاه" }));
+    const [first, second] = list.getAllByRole("link");
+    expect(first).toHaveTextContent("رضا کریمیمربی بدنسازی");
+    expect(first).toHaveAttribute("href", `/trainers/${reza.trainerId}`);
+    expect(first!.querySelector("img")).toHaveAttribute("src", trainerPhotoUrl("p1", "small"));
+    // No photo yet: the name still shows, beside a plain figure.
+    expect(second).toHaveTextContent("سارا احمدی");
+    expect(second!.querySelector("img")).toBeNull();
+    expect(card.getByRole("link", { name: "انتخاب مربی" })).toBeInTheDocument();
+  });
+
+  it("MyTrainer_NoTrainerAndTheListFails_KeepsTheButtonAndShowsNoError", async () => {
+    const api = mockApi({
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/coaching/my-trainer": () => json(200, { trainer: null, request: null }),
+      "GET /api/site/coaching/trainers": () => problem(500, "Server.Error"),
+    });
+
+    renderSite("/", { access: siteAccess() });
+
+    const card = await myTrainerCard();
+    expect(await card.findByRole("link", { name: "انتخاب مربی" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.requestsTo("GET", "/api/site/coaching/trainers")).not.toHaveLength(0),
+    );
+    expect(card.queryByRole("list", { name: "مربیان باشگاه" })).not.toBeInTheDocument();
+    expect(card.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["with a trainer", withTrainer],
+    ["with only a request waiting", { ...changing, trainer: null }],
+  ])("MyTrainer_%s_DoesNotAskForTheGymsTrainers", async (_, myTrainer) => {
+    const api = mockApi({
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      "GET /api/site/coaching/my-trainer": () => json(200, myTrainer),
+    });
+
+    renderSite("/", { access: siteAccess() });
+
+    const card = await myTrainerCard();
+    await card.findByRole("link", { name: /^(تغییر|انتخاب) مربی$/ });
+    expect(api.requestsTo("GET", "/api/site/coaching/trainers")).toHaveLength(0);
   });
 
   it("MyTrainer_ChangingTrainer_ShowsTheTrainerAndTheWaitingRequest", async () => {

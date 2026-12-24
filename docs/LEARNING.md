@@ -2758,6 +2758,7 @@ The question that started this was whether a gym that is entirely internal — I
 - **Concurrency tokens move with every write.** Saving a photo changes the row's `xmin`, so the open form's version would be refused as "changed by someone else". The photo's answer carries the new version, and the form keeps the trainer *as last saved*.
 - **Do not repeat a question whose answer cannot change.** React Query retries a failed read once. For a 404 that only delays «پیدا نشد» by a second, so the card's query has `retry: false`.
 - **A mutation's state can be read outside the component that runs it.** The photo field uploads, but the buttons that must wait are its parent's. A `mutationKey` names the upload and `useIsMutating` counts those under way anywhere, so the form knows without a callback passed up for "started" and "finished".
+- **An extra may fail quietly; the main thing may not.** The trainers' photos on the member's home are an extra beside «انتخاب مربی». When their list cannot be read, the card shows nothing in their place and keeps the button, and the page behind it reports the error. An alert about something the member did not ask for would only worry them.
 - **Normalise for searching, not for showing.** `normalizePersianText` turns a half-space into a space so names can be found. Used on the title it turned «کمک‌مربی» into «کمک مربی», seen only by walking the screen.
 - **My notes:**
 
