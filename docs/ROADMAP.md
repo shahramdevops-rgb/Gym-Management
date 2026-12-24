@@ -4337,7 +4337,7 @@ its placeholder photo and «به‌زودی».
 - [x] The first trainer, علی شریفی پور: photo, specialty, 12 years, certificates, hours (2026-11-05,
       released); «انتخاب این مربی» opens the app's trainers since 15.4d
 - [x] The second, کیاوش رادور زنگنه, 1405/10/03 (2026-12-24), branch `task/14.1-trainer-cards`,
-      merged, **not released**: photo, «مربی کلیستنیکس», «کمک‌مربی بادی‌کراس», 8 years. Same day
+      merged, **not released**: photo, «مربی کلیستنیکس», «کمک‌مربی بادی‌کراس», 8 years (5 since later that day, corrected by the developer). Same day
       علی شریفی پور's card says «مربی بادی‌کراس» and what it is, and his hours are corrected
       - Both trainers' hours and «شاگرد فعال» (the active ones of «شاگردان من») were read from the
         server that day, read-only, and typed in: the page does not follow the app. Read them again
@@ -4355,7 +4355,8 @@ its placeholder photo and «به‌زودی».
       - Migration `AddTrainerCards` adds only empty columns to `trainers`
       - A member with no trainer sees the gym's trainers on the home itself, in «مربی من»
         (`GymTrainers`), asked by the developer the same day after seeing it in pictures; branch
-        `task/14.1-trainers-on-home`
+        `task/14.1-trainers-on-home`. Their years show under the name, not their number of students,
+        which side by side would send everyone to the busier one
       - On the day of the release: set `trainerCardNewUntil` (`features/trainers/trainerCard.ts`) to
         a week later. After it, the Owner enters the two trainers' details and photos once
 - [x] Found by the code review of the trainers' cards, and a real fault: **«ذخیره» and closing worked

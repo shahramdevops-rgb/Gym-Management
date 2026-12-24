@@ -2823,8 +2823,10 @@ with the trainer in «مربیان», and the members see them in the app.
   مربی» and in «مربی من», where pressing the name or the photo opens the trainer's own page with
   everything, and «انتخاب این مربی». A trainer without a photo has a plain figure in its place.
 - **A member with no trainer sees all of the gym's trainers on the home itself**, in «مربی من»: each
-  one's photo, name and title, before pressing «انتخاب مربی». A member with a trainer, or with a
-  request waiting, does not. *Decided by the developer* (1405/10/03).
+  one's photo, name, title and years, before pressing «انتخاب مربی». A member with a trainer, or
+  with a request waiting, does not. *Decided by the developer* (1405/10/03). The number of active
+  students is only on the trainer's own page: side by side it would send everyone to the busier
+  one. *Proposed by Claude, accepted by the developer* (1405/10/03).
 - **Only members who can pick a trainer read a card, and only of someone who is a trainer now.** The
   photo itself is read without signing in (a picture in a page cannot send a sign-in), by an id
   nobody can guess, and in the app only while the person is a trainer.

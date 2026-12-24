@@ -5838,6 +5838,8 @@ export interface components {
             trainerId: string;
             fullName: string;
             title: null | string;
+            /** Format: int32 */
+            experienceYears: null | number | string;
             /** Format: uuid */
             photoId: null | string;
         };

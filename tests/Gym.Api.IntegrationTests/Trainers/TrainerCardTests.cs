@@ -280,23 +280,27 @@ public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase
     public async Task ListAndMyTrainer_CarryTheTitleAndThePhoto()
     {
         var (panel, owner) = await OwnerAsync();
-        var trainer = await AddTrainerAsync(row => row.Describe(new TrainerProfile("مربی کلیستنیکس", null, null, null)));
+        var trainer = await AddTrainerAsync(row => row.Describe(new TrainerProfile("مربی کلیستنیکس", null, 5, null)));
         var photo = await PhotoOfAsync(panel, owner, trainer.Id);
         await AddStudentAsync(trainer.Id, MemberPhone, acceptedDaysAgo: 1);
         var (client, member) = await SignedInAsync(MemberPhone);
 
         using var list = await SendAsync(client, member, HttpMethod.Get, SitePath);
         using var mine = await SendAsync(client, member, HttpMethod.Get, "/api/site/coaching/my-trainer");
+        var choice = (await list.ReadJsonAsync()).EnumerateArray().ShouldHaveSingleItem();
 
         foreach (var row in new[]
         {
-            (await list.ReadJsonAsync()).EnumerateArray().ShouldHaveSingleItem(),
+            choice,
             (await mine.ReadJsonAsync()).GetProperty("trainer"),
         })
         {
             row.GetProperty("title").GetString().ShouldBe("مربی کلیستنیکس");
             row.GetProperty("photoId").GetGuid().ShouldBe(photo.Id);
         }
+
+        // The years stand under each name on the home of a member with no trainer.
+        choice.GetProperty("experienceYears").GetInt32().ShouldBe(5);
     }
 
     // ---- The database holds the rules too ----

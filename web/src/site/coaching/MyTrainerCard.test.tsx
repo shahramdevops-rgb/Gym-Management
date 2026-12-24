@@ -63,9 +63,16 @@ describe("MyTrainerCard", () => {
             trainerId: reza.trainerId,
             fullName: "رضا کریمی",
             title: "مربی بدنسازی",
+            experienceYears: 12,
             photoId: "p1",
           },
-          { trainerId: sara.trainerId, fullName: "سارا احمدی", title: null, photoId: null },
+          {
+            trainerId: sara.trainerId,
+            fullName: "سارا احمدی",
+            title: null,
+            experienceYears: null,
+            photoId: null,
+          },
         ]),
     });
 
@@ -74,11 +81,11 @@ describe("MyTrainerCard", () => {
     const card = await myTrainerCard();
     const list = within(await card.findByRole("list", { name: "مربیان باشگاه" }));
     const [first, second] = list.getAllByRole("link");
-    expect(first).toHaveTextContent("رضا کریمیمربی بدنسازی");
+    expect(first).toHaveTextContent("رضا کریمیمربی بدنسازی۱۲ سال سابقه");
     expect(first).toHaveAttribute("href", `/trainers/${reza.trainerId}`);
     expect(first!.querySelector("img")).toHaveAttribute("src", trainerPhotoUrl("p1", "small"));
     // No photo yet: the name still shows, beside a plain figure.
-    expect(second).toHaveTextContent("سارا احمدی");
+    expect(second!.textContent).toBe("سارا احمدی");
     expect(second!.querySelector("img")).toBeNull();
     expect(card.getByRole("link", { name: "انتخاب مربی" })).toBeInTheDocument();
   });
