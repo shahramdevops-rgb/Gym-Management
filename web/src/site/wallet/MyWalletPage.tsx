@@ -15,12 +15,14 @@ import { useSiteMe } from "../auth/api";
 import { SiteFrame } from "../components/SiteFrame";
 import { sitePaths } from "../paths";
 import { cafeLabel, paymentMethodLabels, planLabel, serviceLabel } from "../records/labels";
+import { ChargeOnlineCard } from "./ChargeOnlineCard";
 import { useMyWallet, useMyWalletMovements, type MyWallet, type MyWalletMovement } from "./api";
 
 /**
  * «کیف پول من» (BUSINESS_RULES.md §18 *In the app*, roadmap 18.5): the balance, what it is for, and
  * every movement with what was left after it, so a member sees money taken from their wallet that they
- * did not spend. Read only: it is charged at the desk, and spent on a plan from «خرید پلن».
+ * did not spend. It is charged at the desk or, while the gym lets it, here at the gateway (18.6), and
+ * spent on a plan from «خرید پلن».
  */
 export function MyWalletPage() {
   const me = useSiteMe();
@@ -54,6 +56,9 @@ export function MyWalletPage() {
       ) : (
         <>
           <Balance wallet={wallet.data} />
+          {wallet.data.onlineCharge !== null && (
+            <ChargeOnlineCard range={wallet.data.onlineCharge} />
+          )}
           <Movements />
         </>
       )}
@@ -70,16 +75,22 @@ function Balance({ wallet }: { wallet: MyWallet }) {
           {formatMoney(wallet.balance)}
         </p>
         <div className="text-sm leading-7 text-muted-foreground">
-          <p>
-            {wallet.canBeCharged
-              ? "برای شارژ به پذیرش باشگاه بیایید."
-              : "شارژ کیف پول فعلاً بسته است، ولی موجودی‌تان را می‌توانید خرج کنید."}
-          </p>
+          <p>{howToCharge(wallet)}</p>
           <p>برای پلن، تک‌جلسه‌ای، هوازی و بوفه است، نه فروشگاه، آنالیز و متفرقه.</p>
         </div>
       </CardContent>
     </Card>
   );
+}
+
+function howToCharge(wallet: MyWallet): string {
+  if (!wallet.canBeCharged) {
+    return "شارژ کیف پول فعلاً بسته است، ولی موجودی‌تان را می‌توانید خرج کنید.";
+  }
+
+  return wallet.onlineCharge === null
+    ? "برای شارژ به پذیرش باشگاه بیایید."
+    : "از همین صفحه یا در پذیرش باشگاه شارژ می‌شود.";
 }
 
 function Movements() {
@@ -150,11 +161,11 @@ function MovementRow({ movement }: { movement: MyWalletMovement }) {
   );
 }
 
-/** «شارژ», «پس دادن موجودی», «پرداخت بوفه», «برگشت اشتراک ۱۲ جلسه - ۳۰ روزه»: as the panel says them. */
+/** «شارژ», «شارژ آنلاین», «پس دادن موجودی», «پرداخت بوفه», «برگشت اشتراک ۱۲ جلسه - ۳۰ روزه»: as the panel says them. */
 function movementLabel(movement: MyWalletMovement): string {
   switch (movement.kind) {
     case "Charge":
-      return "شارژ";
+      return movement.method === "Online" ? "شارژ آنلاین" : "شارژ";
     case "Withdrawal":
       return "پس دادن موجودی";
     case "Spent":

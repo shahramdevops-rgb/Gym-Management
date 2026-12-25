@@ -32,9 +32,12 @@ function renderSettings(settings: WalletSettings, extra: Record<string, Handler>
 
 async function card() {
   const region = await screen.findByRole("region", { name: /کیف پول/ });
-  await within(region).findByRole("checkbox");
+  await within(region).findByRole("checkbox", walletSwitch);
   return region;
 }
+
+const walletSwitch = { name: "شارژ کیف پول روشن باشد" };
+const onlineSwitch = { name: "عضو خودش هم آنلاین شارژ کند" };
 
 function type(region: HTMLElement, label: string, value: string) {
   fireEvent.change(within(region).getByLabelText(label), { target: { value } });
@@ -49,7 +52,9 @@ describe("WalletSettingsCard", () => {
 
     const region = await card();
 
-    expect(within(region).getByRole("checkbox")).not.toBeChecked();
+    expect(within(region).getByRole("checkbox", walletSwitch)).not.toBeChecked();
+    expect(within(region).getByRole("checkbox", onlineSwitch)).not.toBeChecked();
+    expect(within(region).getByRole("checkbox", onlineSwitch)).toBeDisabled();
     expect(within(region).getByLabelText("کمترین شارژ (تومان)")).toHaveValue("");
     expect(within(region).getByLabelText("بیشترین شارژ در هر بار (تومان)")).toHaveValue("");
     expect(within(region).getByLabelText("سقف موجودی (تومان)")).toHaveValue("");
@@ -60,7 +65,7 @@ describe("WalletSettingsCard", () => {
     const api = renderSettings(walletSettingsOff);
     const region = await card();
 
-    fireEvent.click(within(region).getByRole("checkbox"));
+    fireEvent.click(within(region).getByRole("checkbox", walletSwitch));
     type(region, "کمترین شارژ (تومان)", "100000");
     type(region, "بیشترین شارژ در هر بار (تومان)", "3000000");
     save(region);
@@ -89,7 +94,7 @@ describe("WalletSettingsCard", () => {
     });
     const region = await card();
 
-    fireEvent.click(within(region).getByRole("checkbox"));
+    fireEvent.click(within(region).getByRole("checkbox", walletSwitch));
     type(region, "کمترین شارژ (تومان)", "۱۰۰٬۰۰۰");
     type(region, "بیشترین شارژ در هر بار (تومان)", "3000000");
     type(region, "سقف موجودی (تومان)", "5000000");
@@ -99,10 +104,60 @@ describe("WalletSettingsCard", () => {
     const [request] = api.requestsTo("PUT", "/api/wallet-settings");
     expect(await request!.clone().json()).toEqual({
       isEnabled: true,
+      isOnlineEnabled: false,
       minCharge: "100000",
       maxCharge: "3000000",
       maxBalance: "5000000",
       version: 1,
+    });
+  });
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])(
+    "WalletSettings_ChargingOnline_IsSentAndSaysTheGatewayIsClosed: open %s",
+    async (isGatewayOpen, saysClosed) => {
+      const api = renderSettings(
+        { ...walletOn, isGatewayOpen },
+        {
+          "PUT /api/wallet-settings": () =>
+            json(200, { ...walletOn, isOnlineEnabled: true, version: 5 }),
+        },
+      );
+      const region = await card();
+      expect(within(region).queryByText(/درگاه بانکی هنوز باز نشده/) !== null).toBe(saysClosed);
+
+      fireEvent.click(within(region).getByRole("checkbox", onlineSwitch));
+      save(region);
+
+      expect(await within(region).findByText("تغییرها ثبت شد.")).toBeInTheDocument();
+      const [request] = api.requestsTo("PUT", "/api/wallet-settings");
+      expect(await request!.clone().json()).toMatchObject({
+        isEnabled: true,
+        isOnlineEnabled: true,
+      });
+    },
+  );
+
+  it("WalletSettings_WalletSwitchedOff_TakesChargingOnlineWithIt", async () => {
+    const api = renderSettings(
+      { ...walletOn, isOnlineEnabled: true },
+      {
+        "PUT /api/wallet-settings": () => json(200, { ...walletOn, isEnabled: false, version: 5 }),
+      },
+    );
+    const region = await card();
+
+    fireEvent.click(within(region).getByRole("checkbox", walletSwitch));
+    expect(within(region).getByRole("checkbox", onlineSwitch)).not.toBeChecked();
+    save(region);
+
+    expect(await within(region).findByText("تغییرها ثبت شد.")).toBeInTheDocument();
+    const [request] = api.requestsTo("PUT", "/api/wallet-settings");
+    expect(await request!.clone().json()).toMatchObject({
+      isEnabled: false,
+      isOnlineEnabled: false,
     });
   });
 
@@ -136,7 +191,7 @@ describe("WalletSettingsCard", () => {
     });
     const region = await card();
 
-    fireEvent.click(within(region).getByRole("checkbox"));
+    fireEvent.click(within(region).getByRole("checkbox", walletSwitch));
     save(region);
 
     expect(

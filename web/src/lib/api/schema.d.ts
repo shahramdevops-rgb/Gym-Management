@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site/me/wallet/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartWalletCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/site/me/attendance": {
         parameters: {
             query?: never;
@@ -4439,6 +4455,7 @@ export interface components {
         MemberWalletResponse: {
             /** Format: double */
             balance: number | string;
+            wasChargedOnline: boolean;
         };
         MoneyFlowResponse: {
             /** Format: double */
@@ -4561,9 +4578,9 @@ export interface components {
             status: components["schemas"]["OnlinePaymentStatus"];
             isBeingVerified: boolean;
             /** Format: int32 */
-            sessionCount: number | string;
+            sessionCount: null | number | string;
             /** Format: int32 */
-            durationDays: number | string;
+            durationDays: null | number | string;
             /** Format: double */
             amount: number | string;
             /** Format: date-time */
@@ -4573,6 +4590,8 @@ export interface components {
             startDate: null | string;
             /** Format: date */
             endDate: null | string;
+            /** Format: double */
+            walletBalance: null | number | string;
         };
         MySessionsResponse: {
             /** Format: date */
@@ -4692,6 +4711,7 @@ export interface components {
             canBeCharged: boolean;
             /** Format: double */
             balance: number | string;
+            onlineCharge: null | components["schemas"]["OnlineChargeRange"];
         };
         NeedsAttentionResponse: {
             /** Format: date */
@@ -4719,6 +4739,12 @@ export interface components {
             owed: number | string;
             /** Format: date */
             oldestSaleOn: string;
+        };
+        OnlineChargeRange: {
+            /** Format: double */
+            min: number | string;
+            /** Format: double */
+            max: number | string;
         };
         /** @enum {unknown} */
         OnlinePaymentStatus: "Open" | "Paid" | "Failed" | "NotAccepted";
@@ -5166,6 +5192,7 @@ export interface components {
             /** Format: double */
             balance: number | string;
             canBeCharged: boolean;
+            onlineCharge: null | components["schemas"]["OnlineChargeRange"];
         };
         PlanSummary: {
             /** Format: int32 */
@@ -6055,6 +6082,13 @@ export interface components {
         };
         /** @enum {unknown} */
         StaffRole: "Staff" | "Shop";
+        StartedChargeResponse: {
+            /** Format: uuid */
+            id: string;
+            payUrl: string;
+            /** Format: double */
+            amount: number | string;
+        };
         StartedPurchaseResponse: {
             /** Format: uuid */
             id: string;
@@ -6067,6 +6101,10 @@ export interface components {
         StartPlanPurchaseCommand: {
             /** Format: int32 */
             sessionCount: number | string;
+        };
+        StartWalletChargeCommand: {
+            /** Format: double */
+            amount: number | string;
         };
         StudentAttendanceResponse: {
             /** Format: uuid */
@@ -6509,6 +6547,7 @@ export interface components {
         };
         UpdateWalletSettingsCommand: {
             isEnabled: boolean;
+            isOnlineEnabled: boolean;
             /** Format: double */
             minCharge: null | number | string;
             /** Format: double */
@@ -6587,6 +6626,8 @@ export interface components {
         };
         WalletSettingsResponse: {
             isEnabled: boolean;
+            isOnlineEnabled: boolean;
+            isGatewayOpen: boolean;
             /** Format: double */
             minCharge: null | number | string;
             /** Format: double */
@@ -6669,6 +6710,8 @@ export interface components {
             reason: string;
             /** Format: uuid */
             requestId: string;
+            /** @default false */
+            isDeskMistake: boolean;
         };
     };
     responses: never;
@@ -6767,6 +6810,84 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartWalletCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartWalletChargeCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedChargeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -110,6 +110,8 @@ export function tokenWithRoles(...roles: string[]): string {
 /** The members' wallets as they are until the Owner switches them on (BUSINESS_RULES.md §18). */
 export const walletSettingsOff = {
   isEnabled: false,
+  isOnlineEnabled: false,
+  isGatewayOpen: false,
   minCharge: null,
   maxCharge: null,
   maxBalance: null,

@@ -61,8 +61,8 @@ const givenBack = {
   referenceNumber: null,
 };
 
-function shown(balance: number, canBeCharged = true) {
-  return { isShown: true, canBeCharged, balance };
+function shown(balance: number, canBeCharged = true, onlineCharge: object | null = null) {
+  return { isShown: true, canBeCharged, balance, onlineCharge };
 }
 
 function page(items: unknown[], totalCount = items.length) {
@@ -91,7 +91,7 @@ describe("MyWalletCard", () => {
   });
 
   it.each<[string, Handler]>([
-    ["not shown", () => json(200, { isShown: false, canBeCharged: false, balance: 0 })],
+    ["not shown", () => json(200, { ...shown(0, false), isShown: false })],
     ["not answered", () => problem(500, "Unexpected")],
   ])("MyWallet_%s_LeavesNothingOnTheHome", async (_, answer) => {
     const { requestsTo } = render("/", { [walletPath]: answer });
@@ -126,6 +126,16 @@ describe("MyWalletPage", () => {
     expect(rows[4]).toHaveTextContent("شارژ");
     expect(rows[4]).toHaveTextContent("+ ۱٬۵۰۰٬۰۰۰ تومان");
     expect(rows[4]).toHaveTextContent("پیگیری ۱۲۳۴۵۶");
+  });
+
+  it("MyWalletPage_AnOnlineCharge_SaysSo", async () => {
+    render("/wallet", {
+      [walletPath]: () => json(200, shown(1_500_000)),
+      [movementsPath]: () => json(200, page([{ ...charge, method: "Online" }])),
+    });
+
+    const list = await screen.findByRole("list", { name: "گردش کیف پول" });
+    expect(within(list).getByRole("listitem")).toHaveTextContent(/شارژ آنلاین.*درگاه/);
   });
 
   it("MyWalletPage_MoreThanAPage_IsReadByPages", async () => {

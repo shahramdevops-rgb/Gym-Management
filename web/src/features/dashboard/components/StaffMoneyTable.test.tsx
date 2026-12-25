@@ -21,7 +21,7 @@ describe("StaffMoneyTable", () => {
       />,
     );
 
-    const online = screen.getByText("خرید آنلاین").closest("tr")!;
+    const online = screen.getByText("پرداخت آنلاین").closest("tr")!;
     expect(within(online).getAllByText("۱٬۸۰۰٬۰۰۰ تومان")).toHaveLength(2);
     expect(screen.getByText("سارا رضایی")).toBeInTheDocument();
   });

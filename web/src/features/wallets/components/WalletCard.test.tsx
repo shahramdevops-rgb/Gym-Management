@@ -37,12 +37,14 @@ function profile({
   settings = walletOn,
   user = staffUser,
   member = reza,
+  wasChargedOnline = false,
   extra = {},
 }: {
   balance?: number;
   settings?: WalletSettings;
   user?: typeof owner;
   member?: typeof reza;
+  wasChargedOnline?: boolean;
   extra?: Record<string, Handler>;
 } = {}) {
   const api = mockApi({
@@ -50,7 +52,7 @@ function profile({
     [`GET /api/members/${reza.id}`]: () => json(200, member),
     [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([]),
     [`GET /api/members/${reza.id}/debt`]: () => memberDebt(),
-    ...walletHandlers(reza.id, balance, settings),
+    ...walletHandlers(reza.id, balance, settings, wasChargedOnline),
     ...extra,
   });
   renderApp(`/members/${reza.id}`, { session: session() });
@@ -391,7 +393,71 @@ describe("WalletCard", () => {
       method: "Cash",
       referenceNumber: null,
       reason: "به درخواست عضو",
+      isDeskMistake: false,
       requestId: expect.stringMatching(uuid),
+    });
+  });
+
+  // §18 *Money back*: a wallet ever charged online must not turn a card into cash.
+  async function openGiveBackOfAnOnlineWallet() {
+    const api = profile({
+      user: owner,
+      wasChargedOnline: true,
+      extra: {
+        [`POST ${withdrawalsPath}`]: () => json(201, { ...change, amount: 200000, balance: 0 }),
+      },
+    });
+    await balanceShown();
+    fireEvent.click(await screen.findByRole("button", { name: "پس دادن موجودی" }));
+    const form = await screen.findByRole("form", { name: "پس دادن موجودی" });
+    fireEvent.change(within(form).getByLabelText("دلیل"), { target: { value: "انصراف" } });
+
+    return { api, form };
+  }
+
+  async function giveBack(form: HTMLElement) {
+    fireEvent.click(within(form).getByRole("button", { name: "تأیید پس دادن" }));
+    const dialog = await screen.findByRole("dialog", { name: "آیا پول به عضو پس داده شد؟" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "بله، پس داده شد" }));
+    expect(await screen.findByText("۲۰۰٬۰۰۰ تومان به عضو پس داده شد.")).toBeInTheDocument();
+  }
+
+  it("GiveBack_AWalletChargedOnline_IsByBankTransferWithItsNumber", async () => {
+    const { api, form } = await openGiveBackOfAnOnlineWallet();
+    expect(within(form).queryByLabelText("روش پرداخت")).not.toBeInTheDocument();
+
+    fireEvent.click(within(form).getByRole("button", { name: "تأیید پس دادن" }));
+    expect(
+      await within(form).findByText("شماره پیگیری انتقال بانکی را وارد کنید."),
+    ).toBeInTheDocument();
+
+    fireEvent.change(within(form).getByLabelText("شماره پیگیری انتقال"), {
+      target: { value: "998877" },
+    });
+    await giveBack(form);
+
+    const [request] = api.requestsTo("POST", withdrawalsPath);
+    expect(await request!.clone().json()).toMatchObject({
+      method: "BankTransfer",
+      referenceNumber: "998877",
+      isDeskMistake: false,
+    });
+  });
+
+  it("GiveBack_ADeskMistakeOnAWalletChargedOnline_GoesTheWayTheOwnerPicks", async () => {
+    const { api, form } = await openGiveBackOfAnOnlineWallet();
+
+    fireEvent.click(within(form).getByLabelText("اصلاح شارژی است که پذیرش اشتباه ثبت کرده"));
+    // No way is picked for them, and the number is not needed.
+    expect(within(form).getByLabelText("روش پرداخت")).toHaveValue("");
+    pickMethod(form, "Cash");
+    await giveBack(form);
+
+    const [request] = api.requestsTo("POST", withdrawalsPath);
+    expect(await request!.clone().json()).toMatchObject({
+      method: "Cash",
+      referenceNumber: null,
+      isDeskMistake: true,
     });
   });
 
@@ -432,5 +498,25 @@ describe("WalletCard", () => {
     expect(spent).toHaveTextContent("موجودی: ۵۰۰٬۰۰۰ تومان");
     expect(charged).toHaveTextContent(/شارژ.*\+ ۵۶۰٬۰۰۰ تومان/);
     expect(charged).toHaveTextContent("کارت · 889911");
+  });
+
+  it("Movements_AnOnlineCharge_SaysSo", async () => {
+    profile({
+      balance: 560000,
+      extra: {
+        [`GET /api/members/${reza.id}/wallet/movements`]: () =>
+          json(200, {
+            items: [{ ...walletMovements[2]!, method: "Online", referenceNumber: "1001" }],
+            page: 1,
+            pageSize: 10,
+            totalCount: 1,
+          }),
+      },
+    });
+    await balanceShown();
+    fireEvent.click(screen.getByRole("button", { name: "گردش" }));
+
+    const list = await screen.findByRole("list", { name: "گردش کیف پول" });
+    expect(within(list).getByRole("listitem")).toHaveTextContent(/شارژ آنلاین.*درگاه · 1001/);
   });
 });

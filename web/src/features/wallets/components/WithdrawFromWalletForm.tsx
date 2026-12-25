@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useState, type ChangeEvent } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { FormField, MoneyField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
@@ -27,11 +27,14 @@ const codeFields = {
   "Payments.RefundReasonRequired": "reason",
   "Payments.RefundReasonTooLong": "reason",
   "Wallet.NotEnoughBalance": "amount",
+  "Wallet.TrackingNumberRequired": "referenceNumber",
 } as const;
 
 interface WithdrawFromWalletFormProps {
   memberId: string;
   balance: string;
+  /** Money of this wallet ever came through the gateway, whoever charges it now (§18 *Money back*). */
+  wasChargedOnline: boolean;
   onDone: (text: string) => void;
   onCancel: () => void;
 }
@@ -40,10 +43,14 @@ interface WithdrawFromWalletFormProps {
  * «پس دادن موجودی», the Owner's alone (BUSINESS_RULES.md §18 *Money back*): money of the wallet handed
  * back to its member, all of it unless a smaller amount is typed, with how it was given and why. Also
  * how a charge entered by mistake is put right. Sent again after a lost answer, it is written once.
+ *
+ * A wallet ever charged online would turn a card into cash, so its money goes back by bank transfer
+ * alone; the tick is for the one other thing that can be meant, a mistake of the desk's own.
  */
 export function WithdrawFromWalletForm({
   memberId,
   balance,
+  wasChargedOnline,
   onDone,
   onCancel,
 }: WithdrawFromWalletFormProps) {
@@ -52,8 +59,18 @@ export function WithdrawFromWalletForm({
   const [toConfirm, setToConfirm] = useState<WithdrawValues | null>(null);
 
   const form = useForm<WithdrawValues>({
-    resolver: zodResolver(withdrawSchema),
-    defaultValues: emptyWithdrawValues(balance),
+    resolver: zodResolver(withdrawSchema(wasChargedOnline)),
+    defaultValues: emptyWithdrawValues(balance, wasChargedOnline),
+  });
+  const isDeskMistake = useWatch({ control: form.control, name: "isDeskMistake" });
+  const isTransferOnly = wasChargedOnline && !isDeskMistake;
+  const deskMistake = form.register("isDeskMistake", {
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      // Put right, the money goes the way it came: the Owner picks which, as everywhere else.
+      const none = "" as WithdrawValues["method"];
+      form.setValue("method", event.target.checked ? none : "BankTransfer");
+      form.clearErrors();
+    },
   });
 
   const onSubmit = form.handleSubmit((values) => {
@@ -77,6 +94,7 @@ export function WithdrawFromWalletForm({
           referenceNumber:
             values.referenceNumber.trim() === "" ? null : values.referenceNumber.trim(),
           reason: values.reason,
+          isDeskMistake: values.isDeskMistake,
           requestId,
         }),
       );
@@ -116,6 +134,19 @@ export function WithdrawFromWalletForm({
           <UnansweredNotice what="پس دادن" request={unanswered} onStartNew={startNew} />
         )}
 
+        {wasChargedOnline && (
+          <>
+            <p className="text-muted-foreground">
+              این کیف پول آنلاین شارژ شده است؛ موجودی‌اش فقط با انتقال بانکی به حساب خود عضو و با
+              شماره پیگیری پس داده می‌شود.
+            </p>
+            <label className="flex w-fit items-center gap-2">
+              <input type="checkbox" className="size-4 accent-primary" {...deskMistake} />
+              اصلاح شارژی است که پذیرش اشتباه ثبت کرده
+            </label>
+          </>
+        )}
+
         <div className="flex flex-wrap items-start gap-3">
           <div className="w-44">
             <Controller
@@ -133,12 +164,14 @@ export function WithdrawFromWalletForm({
               )}
             />
           </div>
-          <div className="w-36">
-            <PaymentMethodField error={errors.method?.message} {...form.register("method")} />
-          </div>
+          {!isTransferOnly && (
+            <div className="w-36">
+              <PaymentMethodField error={errors.method?.message} {...form.register("method")} />
+            </div>
+          )}
           <div className="min-w-40 flex-1">
             <FormField
-              label="شماره پیگیری (اختیاری)"
+              label={isTransferOnly ? "شماره پیگیری انتقال" : "شماره پیگیری (اختیاری)"}
               dir="ltr"
               autoComplete="off"
               error={errors.referenceNumber?.message}

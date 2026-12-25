@@ -23,10 +23,11 @@ export function walletHandlers(
   memberId: string,
   balance: number,
   settings: WalletSettings = walletOn,
+  wasChargedOnline = false,
 ): Record<string, Handler> {
   return {
     "GET /api/wallet-settings": () => json(200, settings),
-    [`GET /api/members/${memberId}/wallet`]: () => json(200, { balance }),
+    [`GET /api/members/${memberId}/wallet`]: () => json(200, { balance, wasChargedOnline }),
   };
 }
 

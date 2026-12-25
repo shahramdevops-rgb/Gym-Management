@@ -211,9 +211,10 @@ export async function seedMember(
 
 /**
  * The wallet opened by the Owner, as «تنظیمات» does it (18.4), with limits every spec can live with.
- * `wallet.spec.ts` sees it switched off first, so a spec that opens it runs after that one.
+ * `wallet.spec.ts` sees it switched off first, so a spec that opens it runs after that one. Charging
+ * online (18.6) is the second switch, off unless it is asked for.
  */
-export async function openWallets(api: APIRequestContext) {
+export async function openWallets(api: APIRequestContext, { online = false } = {}) {
   const token = await ownerToken(api);
   const response = await api.get("/api/wallet-settings", {
     headers: { Authorization: `Bearer ${token}` },
@@ -221,6 +222,7 @@ export async function openWallets(api: APIRequestContext) {
   const { version } = (await response.json()) as { version: number };
   await send(api, token, "PUT", "/api/wallet-settings", {
     isEnabled: true,
+    isOnlineEnabled: online,
     minCharge: 50_000,
     maxCharge: 3_000_000,
     maxBalance: 5_000_000,

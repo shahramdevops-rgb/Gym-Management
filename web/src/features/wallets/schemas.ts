@@ -75,19 +75,45 @@ export function chargeLimitsText(settings: WalletSettings): string | null {
   return `هر بار از ${formatMoney(settings.minCharge)} تا ${formatMoney(settings.maxCharge)}؛ موجودی حداکثر ${formatMoney(most)}.`;
 }
 
-/** Money given back from a wallet: a payment's boxes, and why. */
-export const withdrawSchema = registerPaymentSchema.extend({
+const withdrawValuesSchema = registerPaymentSchema.extend({
   reason: z
     .string()
     .trim()
     .min(1, "دلیل پس دادن موجودی را وارد کنید.")
     .max(500, message("Payments.RefundReasonTooLong")),
+  isDeskMistake: z.boolean(),
 });
 
-export type WithdrawValues = z.infer<typeof withdrawSchema>;
+export type WithdrawValues = z.infer<typeof withdrawValuesSchema>;
 
-export function emptyWithdrawValues(balance: string): DefaultValues<WithdrawValues> {
-  return { ...emptyRegisterPaymentValues, amount: balance.replace(/\.00$/, ""), reason: "" };
+/**
+ * Money given back from a wallet: a payment's boxes, and why. One that was ever charged online is
+ * given back by bank transfer alone, with its tracking number, unless the desk puts its own mistake
+ * right (BUSINESS_RULES.md §18 *Money back*).
+ */
+export function withdrawSchema(wasChargedOnline: boolean) {
+  return withdrawValuesSchema.superRefine((values, context) => {
+    if (wasChargedOnline && !values.isDeskMistake && values.referenceNumber.trim() === "") {
+      context.addIssue({
+        code: "custom",
+        path: ["referenceNumber"],
+        message: message("Wallet.TrackingNumberRequired"),
+      });
+    }
+  });
+}
+
+export function emptyWithdrawValues(
+  balance: string,
+  wasChargedOnline: boolean,
+): DefaultValues<WithdrawValues> {
+  return {
+    ...emptyRegisterPaymentValues,
+    amount: balance.replace(/\.00$/, ""),
+    reason: "",
+    isDeskMistake: false,
+    ...(wasChargedOnline && { method: "BankTransfer" }),
+  };
 }
 
 const limitNames = ["minCharge", "maxCharge", "maxBalance"] as const;
@@ -99,6 +125,7 @@ const limitNames = ["minCharge", "maxCharge", "maxBalance"] as const;
 export const walletSettingsSchema = z
   .object({
     isEnabled: z.boolean(),
+    isOnlineEnabled: z.boolean(),
     minCharge: z.string(),
     maxCharge: z.string(),
     maxBalance: z.string(),

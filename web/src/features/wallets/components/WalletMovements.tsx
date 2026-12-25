@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pager } from "@/components/Pager";
 import { LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
-import { paymentMethodLabels } from "@/features/payments/api";
+import { paidByMemberLabel, paymentMethodLabels } from "@/features/payments/api";
 import { serviceChargeLabel } from "@/features/serviceCharges/api";
 import { planLabel } from "@/features/subscriptions/planLabel";
 import { errorMessage } from "@/lib/errors";
@@ -80,11 +80,11 @@ function MovementRow({ movement }: { movement: WalletMovement }) {
   );
 }
 
-/** «شارژ», «پس دادن موجودی», «پرداخت هوازی», «برگشت اشتراک ۱۲ جلسه». */
+/** «شارژ», «شارژ آنلاین», «پس دادن موجودی», «پرداخت هوازی», «برگشت اشتراک ۱۲ جلسه». */
 function movementLabel(movement: WalletMovement): string {
   switch (movement.kind) {
     case "Charge":
-      return "شارژ";
+      return paidByMemberLabel(movement.method, movement.targetKind) ?? "شارژ";
     case "Withdrawal":
       return "پس دادن موجودی";
     case "Spent":

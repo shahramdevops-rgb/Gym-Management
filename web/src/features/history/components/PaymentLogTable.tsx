@@ -79,7 +79,7 @@ function PaymentRow({ item }: { item: HistoryPayment }) {
       <TableCell label="مبلغ">{formatMoney(item.amount)}</TableCell>
       <TableCell label="روش">{paymentMethodLabels[item.method]}</TableCell>
       <TableCell label="ثبت توسط">
-        {item.receivedByFullName ?? paidByMemberLabel(item.method) ?? emptyValue}
+        {item.receivedByFullName ?? paidByMemberLabel(item.method, item.source) ?? emptyValue}
       </TableCell>
       <TableCell label="توضیح" className="text-muted-foreground">
         {/* One block, so on a phone the note stays under the reason instead of beside it. */}

@@ -21,7 +21,8 @@ const bought = {
   balanceAfter: 420_000,
 };
 
-const richOffer = () => planOffer({ wallet: { balance: 1_500_000, canBeCharged: true } });
+const richOffer = () =>
+  planOffer({ wallet: { balance: 1_500_000, canBeCharged: true, onlineCharge: null } });
 
 function renderBuy(handlers: Record<string, Handler> = {}) {
   const api = mockApi({
@@ -110,7 +111,11 @@ describe("buying a plan from the wallet", () => {
 
   it("BuyFromWallet_TooLittle_SaysHowMuchIsMissingAndLeavesTheBank", async () => {
     renderBuy({
-      [offerPath]: () => json(200, planOffer({ wallet: { balance: 500_000, canBeCharged: true } })),
+      [offerPath]: () =>
+        json(
+          200,
+          planOffer({ wallet: { balance: 500_000, canBeCharged: true, onlineCharge: null } }),
+        ),
     });
 
     expect(await screen.findByText(/موجودی کیف پول شما/)).toHaveTextContent(
@@ -140,7 +145,13 @@ describe("buying a plan from the wallet", () => {
     async (canBeCharged, words) => {
       renderBuy({
         [offerPath]: () =>
-          json(200, planOffer({ canPayOnline: false, wallet: { balance: 500_000, canBeCharged } })),
+          json(
+            200,
+            planOffer({
+              canPayOnline: false,
+              wallet: { balance: 500_000, canBeCharged, onlineCharge: null },
+            }),
+          ),
       });
 
       expect(await screen.findByText(/موجودی کیف پول شما/)).toHaveTextContent(words);

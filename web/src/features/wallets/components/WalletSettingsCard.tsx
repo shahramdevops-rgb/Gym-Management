@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useState, type ChangeEvent, type ReactNode } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { MoneyField } from "@/components/FormField";
 import { NewBadge } from "@/components/NewBadge";
@@ -50,6 +50,7 @@ function toInput(
 ): WalletSettingsInput {
   return {
     isEnabled: values.isEnabled,
+    isOnlineEnabled: values.isEnabled && values.isOnlineEnabled,
     minCharge: moneyOrNull(values.minCharge),
     maxCharge: moneyOrNull(values.maxCharge),
     maxBalance: moneyOrNull(values.maxBalance),
@@ -59,7 +60,7 @@ function toInput(
 
 /**
  * Owner only, on the settings screen (roadmap 18.4): the members' wallets (BUSINESS_RULES.md §18
- * *The limits*), a switch and three limits, saved together. Until it is switched on, only this card
+ * *The limits*), two switches and three limits, saved together. Until it is switched on, only this card
  * and the one of its SMS speak of a wallet anywhere in the panel.
  *
  * Filled from one `version` and sent back with it, like the prices: if someone saved meanwhile,
@@ -149,6 +150,7 @@ function WalletSettingsForm({
   const updateSettings = useUpdateWalletSettings();
   const defaultValues: WalletSettingsValues = {
     isEnabled: current.isEnabled,
+    isOnlineEnabled: current.isOnlineEnabled,
     minCharge: amountText(current.minCharge),
     maxCharge: amountText(current.maxCharge),
     maxBalance: amountText(current.maxBalance),
@@ -180,11 +182,34 @@ function WalletSettingsForm({
   });
 
   const { errors, isSubmitting } = form.formState;
+  const isOn = useWatch({ control: form.control, name: "isEnabled" });
+  // The second switch goes off with the first, and is not on again by itself (§18).
+  const walletSwitch = form.register("isEnabled", {
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      if (!event.target.checked) {
+        form.setValue("isOnlineEnabled", false);
+      }
+    },
+  });
 
   return (
     // Every box is a native input, and their change events bubble up to here.
     <form className="grid gap-4" onSubmit={submit} onChange={() => onNotice(null)} noValidate>
-      <OnSwitch label="شارژ کیف پول روشن باشد" {...form.register("isEnabled")} />
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-2">
+          <OnSwitch label="شارژ کیف پول روشن باشد" {...walletSwitch} />
+          <OnSwitch
+            label="عضو خودش هم آنلاین شارژ کند"
+            {...form.register("isOnlineEnabled")}
+            disabled={!isOn}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          شارژ آنلاین در اپ باشگاه و از درگاه بانکی است، با همین سه مبلغ. موجودی کیف پولی که آنلاین
+          شارژ شده باشد فقط با انتقال بانکی پس داده می‌شود.
+          {!current.isGatewayOpen && " درگاه بانکی هنوز باز نشده، پس تا آن روز در اپ دیده نمی‌شود."}
+        </p>
+      </div>
 
       <div className="flex flex-wrap items-start gap-3">
         {limits.map((limit) => (

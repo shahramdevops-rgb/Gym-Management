@@ -120,8 +120,11 @@ export function WalletCard({ memberId, isActive }: WalletCardProps) {
             )}
             {open === "withdraw" && (
               <WithdrawFromWalletForm
+                // A first online charge changes how it may be given back, so the form starts again.
+                key={String(wallet.data?.wasChargedOnline)}
                 memberId={memberId}
                 balance={balance}
+                wasChargedOnline={wallet.data?.wasChargedOnline ?? false}
                 onDone={done}
                 onCancel={() => setOpen(null)}
               />

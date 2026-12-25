@@ -38,12 +38,22 @@ export const onlinePurchaseLabel = "خرید آنلاین";
 /** The same for a plan bought in the app from the member's wallet, where no bank had a part (§18). */
 export const appPurchaseLabel = "خرید در اپ";
 
+/** The same for a wallet its member charged in the app, at the gateway (§18). */
+export const onlineChargeLabel = "شارژ آنلاین";
+
 /**
  * «ثبت توسط» of money nobody at the desk took, or `null` when somebody did: only what a member paid by
  * themselves has no name.
  */
-export function paidByMemberLabel(method: PaymentMethod): string | null {
-  return method === "Online" ? onlinePurchaseLabel : method === "Wallet" ? appPurchaseLabel : null;
+export function paidByMemberLabel(
+  method: PaymentMethod,
+  source: components["schemas"]["PaymentTargetKind"],
+): string | null {
+  if (method === "Online") {
+    return source === "Wallet" ? onlineChargeLabel : onlinePurchaseLabel;
+  }
+
+  return method === "Wallet" ? appPurchaseLabel : null;
 }
 
 export const paymentMethodLabels: Record<PaymentMethod, string> = {

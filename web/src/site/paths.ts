@@ -40,9 +40,13 @@ export const sitePaths = {
   wallet: "/wallet",
   /** «خرید پلن» (17.3); the public page's `/app/buy` leads here. */
   buy: "/buy",
+  /** The same, opened on a number of sessions: back from charging the wallet for that plan (18.6). */
+  buySessions: (sessions: number) => `/buy?sessions=${sessions}`,
   /** What became of one purchase (17.3): where the member lands when they are back from the bank. */
   purchase: (purchaseId: string) => `/purchases/${purchaseId}`,
   purchasePattern: "/purchases/:purchaseId",
+  /** The same of a charge of the wallet (18.6): the word tells the page what it is before the gym does. */
+  charge: (chargeId: string) => `/purchases/${chargeId}?charge=1`,
   /** The same for a return that names no payment of the gym (`OnlinePayments:ResultUrl`). */
   purchases: "/purchases",
 } as const;

@@ -1,6 +1,6 @@
 import { ArrowRight, Clock, Minus, Plus } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { useState, type ReactNode } from "react";
+import { Link, Navigate, useSearchParams } from "react-router";
 
 import { LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
@@ -13,7 +13,9 @@ import { cn } from "@/lib/utils";
 import { useSiteMe } from "../auth/api";
 import { SiteFrame } from "../components/SiteFrame";
 import { gymSiteAddress, sitePaths } from "../paths";
+import { chargeForMissing, isFull, useChargeOnline } from "../wallet/onlineCharge";
 import { usePlanOffer, useStartPurchase, type PlanOffer } from "./api";
+import { useBackFromTheBank } from "./backFromTheBank";
 import { leaveForPayment } from "./leave";
 import { commonSessions, daysFor, earlierPaymentRecorded, membersOnly, priceFor } from "./offer";
 import { HomeButton, Outcome, OutcomeRow, PlanBought } from "./Outcome";
@@ -23,7 +25,8 @@ import { useWalletPurchase, type WalletPurchase } from "./walletPurchase";
 /**
  * «خرید پلن» (BUSINESS_RULES.md §17, roadmap 17.3): the member picks the number of sessions, sees the
  * days, the first day and the price as they pick, and pays at the bank or, when it holds enough, from
- * their wallet (§18, roadmap 18.5). Someone who cannot buy now reads why instead. Opened from «اشتراک
+ * their wallet (§18, roadmap 18.5); one that holds too little can be charged with what is missing, and
+ * the member comes back here (18.6). Someone who cannot buy now reads why instead. Opened from «اشتراک
  * من» and from the public page's `/app/buy`, after signing in.
  */
 export function BuyPage() {
@@ -157,47 +160,34 @@ function PlanPicker({
 }) {
   const min = Number(offer.minSessions);
   const max = Number(offer.maxSessions);
-  const [sessions, setSessions] = useState(Number(offer.suggestedSessions));
+  const [search] = useSearchParams();
+  const [sessions, setSessions] = useState(() => firstSessions(offer, search.get("sessions")));
   const start = useStartPurchase();
-  const navigate = useNavigate();
-  const purchaseId = start.data?.id;
-
-  // The browser is on its way to the bank and this page goes with it. When it is seen again, the
-  // member pressed «back» or closed the bank's page: what became of the payment is the next question,
-  // not another one.
-  useEffect(() => {
-    if (purchaseId === undefined) {
-      return;
-    }
-    const backAgain = () => {
-      if (document.visibilityState === "visible") {
-        void navigate(sitePaths.purchase(purchaseId), { replace: true });
-      }
-    };
-    const fromHistory = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        backAgain();
-      }
-    };
-    document.addEventListener("visibilitychange", backAgain);
-    window.addEventListener("pageshow", fromHistory);
-    return () => {
-      document.removeEventListener("visibilitychange", backAgain);
-      window.removeEventListener("pageshow", fromHistory);
-    };
-  }, [purchaseId, navigate]);
+  const online = useChargeOnline();
+  useBackFromTheBank(start.data === undefined ? undefined : sitePaths.purchase(start.data.id));
 
   const days = daysFor(offer, sessions);
   const price = priceFor(offer, sessions);
   const leaving = start.isPending || start.isSuccess;
-  const busy = leaving || wallet.isPending;
+  const busy = leaving || online.isLeaving || wallet.isPending;
   const balance = offer.wallet === null ? undefined : Number(offer.wallet.balance);
   const walletHoldsIt = balance !== undefined && price !== undefined && balance >= price;
-  // The two ways to pay share the page, so the last one tried is the one it speaks about.
-  const problem = start.error ?? wallet.error;
+  const missing =
+    balance === undefined || price === undefined || walletHoldsIt ? 0 : price - balance;
+  const toCharge =
+    missing === 0 ? null : chargeForMissing(missing, offer.wallet?.onlineCharge ?? null);
+  // The ways to pay share the page, so the last one tried is the one it speaks about.
+  const problem = start.error ?? online.error ?? wallet.error;
+
+  const chargeTheRest = (amount: number) => {
+    wallet.startNew();
+    start.reset();
+    online.charge({ amount: String(amount), forSessions: sessions });
+  };
 
   const payAtTheBank = () => {
     wallet.startNew();
+    online.reset();
     start.mutate(
       { sessionCount: sessions, amount: price, startDate: offer.startDate },
       { onSuccess: (purchase) => leaveForPayment(purchase.payUrl) },
@@ -275,8 +265,27 @@ function PlanPicker({
         <p className="text-center text-sm leading-7">
           {walletHoldsIt || price === undefined
             ? `موجودی کیف پول شما ${formatMoney(balance)} است.`
-            : `موجودی کیف پول شما ${formatMoney(balance)} است و برای این پلن ${formatMoney(price - balance)} کم دارد. ${whatToDoAboutTheRest(offer)}`}
+            : `موجودی کیف پول شما ${formatMoney(balance)} است و برای این پلن ${formatMoney(missing)} کم دارد. ${toCharge === null ? whatToDoAboutTheRest(offer) : ""}`.trimEnd()}
         </p>
+      )}
+
+      {toCharge !== null && (
+        <div className="space-y-1">
+          <Button
+            variant="outline"
+            className="h-12 w-full text-base max-lg:h-12"
+            disabled={busy}
+            onClick={() => chargeTheRest(toCharge)}
+          >
+            {online.isLeaving
+              ? "در حال رفتن به درگاه…"
+              : `شارژ کیف پول با ${formatMoney(toCharge)}`}
+          </Button>
+          <p className="text-center text-xs leading-6 text-muted-foreground">
+            {toCharge > missing && "این کمترین شارژ باشگاه است و بقیه‌اش در کیف پولتان می‌ماند. "}
+            بعد از شارژ به همین خرید برمی‌گردید و از کیف پول پرداخت می‌کنید.
+          </p>
+        </div>
       )}
 
       {walletHoldsIt &&
@@ -291,6 +300,7 @@ function PlanPicker({
             disabled={busy}
             onConfirm={() => {
               start.reset();
+              online.reset();
               wallet.buy({ sessionCount: sessions, amount: price, startDate: offer.startDate });
             }}
           />
@@ -356,13 +366,31 @@ function Step({
   );
 }
 
+/** The number the page opens on: the one the member had picked before they charged for it, or the usual. */
+function firstSessions(offer: PlanOffer, asked: string | null): number {
+  const sessions = Number(asked);
+
+  return asked !== null &&
+    Number.isInteger(sessions) &&
+    sessions >= Number(offer.minSessions) &&
+    sessions <= Number(offer.maxSessions)
+    ? sessions
+    : Number(offer.suggestedSessions);
+}
+
 /**
  * A wallet that holds too little for the plan picked: a purchase is never paid half from it and half at
- * the bank (§18). It is charged at the desk, while the wallet is open; the bank has its own button.
+ * the bank (§18). It is charged at the desk, or in more than one go from «کیف پول من» when one charge
+ * here is not enough; the bank has its own button.
  */
 function whatToDoAboutTheRest(offer: PlanOffer): string {
+  const online = offer.wallet?.onlineCharge ?? null;
   const ways = [
-    ...(offer.wallet?.canBeCharged === true ? ["برای شارژ به پذیرش باشگاه بیایید"] : []),
+    ...(offer.wallet?.canBeCharged !== true || (online !== null && isFull(online))
+      ? []
+      : online === null
+        ? ["برای شارژ به پذیرش باشگاه بیایید"]
+        : ["کیف پول را در چند بار از «کیف پول من» یا در پذیرش شارژ کنید"]),
     ...(offer.canPayOnline ? [] : ["جلسه‌های کمتری انتخاب کنید"]),
   ];
 

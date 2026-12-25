@@ -7,7 +7,7 @@ import type { components } from "@/lib/api/schema";
 import { isPositiveMoney } from "@/lib/money";
 
 export type WalletSettings = components["schemas"]["WalletSettingsResponse"];
-/** What the settings card sends: the switch, the three limits and the `version` it was filled from. */
+/** What the settings card sends: the two switches, the three limits and the `version` it was filled from. */
 export type WalletSettingsInput = components["schemas"]["UpdateWalletSettingsCommand"];
 export type WalletMovement = components["schemas"]["WalletMovementResponse"];
 export type WalletMovementKind = components["schemas"]["WalletMovementKind"];
@@ -92,7 +92,7 @@ export function useMemberWallet(
       if (error !== undefined) {
         throw error;
       }
-      return { balance: String(data.balance) };
+      return { balance: String(data.balance), wasChargedOnline: data.wasChargedOnline };
     },
   });
 }
@@ -182,6 +182,8 @@ export function useChargeWallet() {
 
 export interface WithdrawFromWalletInput extends ChargeWalletInput {
   reason: string;
+  /** A charge the desk entered by mistake, put right the way its money came (§18 *Money back*). */
+  isDeskMistake: boolean;
 }
 
 /** Owner only (§18 *Money back*). */
