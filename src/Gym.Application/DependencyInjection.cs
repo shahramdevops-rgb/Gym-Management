@@ -77,6 +77,7 @@ using Gym.Application.Coaching.GetMyTrainer;
 using Gym.Application.Coaching.GetStudentNews;
 using Gym.Application.Coaching.GetStudents;
 using Gym.Application.Coaching.GetTopStudents;
+using Gym.Application.Coaching.GetPublicTrainers;
 using Gym.Application.Coaching.GetTrainerCard;
 using Gym.Application.Coaching.ListTrainerChoices;
 using Gym.Application.Coaching.MoveStudentToPast;
@@ -320,6 +321,7 @@ public static class DependencyInjection
         // A member and their trainer on the site (BUSINESS_RULES.md §15, task 15.4).
         services.AddScoped<ListTrainerChoicesHandler>();
         services.AddScoped<GetTrainerCardHandler>();
+        services.AddScoped<GetPublicTrainersHandler>();
         services.AddScoped<GetMyTrainerHandler>();
         services.AddScoped<RequestTrainerHandler>();
         services.AddScoped<CancelTrainerRequestHandler>();

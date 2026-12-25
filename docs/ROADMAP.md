@@ -4359,8 +4359,8 @@ the open work is 14.1 onwards.
     between two shots of the old page)
 
 ### 14.1 Trainers (مربیان)
-The stage is built (14.0, section ۰۵). Two of its three cards are the gym's own; card 03 still has
-its placeholder photo and «به‌زودی».
+The stage is built (14.0, section ۰۵). Since 1405/10/04 its cards are the trainers of «مربیان» (the last
+item below), not released yet.
 - [x] The first trainer, علی شریفی پور: photo, specialty, 12 years, certificates, hours (2026-11-05,
       released); «انتخاب این مربی» opens the app's trainers since 15.4d
 - [x] The second, کیاوش رادور زنگنه, 1405/10/03 (2026-12-24), branch `task/14.1-trainer-cards`,
@@ -4394,8 +4394,9 @@ its placeholder photo and «به‌زودی».
         two photos right after it: while a photo is being saved (`useTrainerPhotoSaving`) neither
         button works and the dialog does not close, by the ✕ or Escape either; the photo waits while
         the form is saved. Walked in the panel with a slowed upload, at 390 and 1280 px
-- [ ] The review's three small ones, left for later by the developer (1405/10/03, "write it in the
-      plan, we will fix it later"):
+- [x] The review's three small ones, left for later by the developer (1405/10/03, "write it in the
+      plan, we will fix it later"); done 1405/10/04 on `fix/14.1-trainer-card-review`, no migration and
+      nothing new on any screen:
       - With the same trainer's form open in two places, changing the photo in the older one lets its
         old texts and phone overwrite the newer ones. Fix: take the new version from the photo's
         answer only if the trainer's other values are still the form's
@@ -4403,8 +4404,29 @@ its placeholder photo and «به‌زودی».
         `useTrainerCard`). Fix: no retry only for a 4xx, as `features/members/api.ts` does
       - Two API tests to add: a member who is a trainer is refused a card (422), and a student with no
         coaching period counts as active
-- [ ] Later, if the developer wants it: the public page's cards read from «مربیان» too, so nothing is
-      typed twice
+      - Built as written. The photo itself is still saved and shown in the older form; only «ذخیره» is
+        refused, with «این مربی هم‌زمان تغییر کرد». A 5xx is asked again too, as a dropped request is
+- [x] The public page's cards read from «مربیان» too, so nothing is typed twice. Built 1405/10/04
+      (2026-12-25) on `task/14.1c-public-trainer-cards`, plan approved that day (BUSINESS_RULES.md §15
+      *A trainer's card*); **no migration**, so a rollback is harmless
+      - `GET /api/site/trainers`, anonymous, 600 a minute per IP: whoever is a trainer now and has a
+        photo. Caddy opens it and the photos' folder on the main domain, and sends
+        `/app/trainers/{id}` to that trainer's page in the app
+      - The page keeps two cards of its own (name, photo, title) for when there is no answer; the
+        empty card ۰۳ and its Unsplash photo are gone. Days with the same hours share a line
+        («روزهای زوج: ۱۰ تا ۱۲ و ۱۷ تا ۲۰»); a text longer than the card scrolls above the button
+      - Asked by the developer with the approval: the number of active students beside each trainer's
+        name in «مربیان»; and it stays on the public page
+      - Reviewed with `code-reviewer`: nothing important in the code; its findings are fixed (an older
+        iPhone has no `Intl.ListFormat`, which would have stopped the whole page's script). Tests:
+        backend 4627 (1707 domain, 2920 integration), 1715 Vitest, the whole `npm run e2e` with
+        `publicTrainers.spec.ts` (39, and the hidden showcase's 2 skipped)
+      - **Before the release**: both trainers' photo and details are in «مربیان». With only one of
+        them there, the other is not on the page. What the page said until now, to type there:
+        علی شریفی پور, «مربی بادی‌کراس», 12 years, «حجم، تفکیک و کاهش وزن» and on a second line
+        «بادی‌کراس: تلفیق بدنسازی + کراس‌فیت + اصلاحی سلامتی», «مربیگری بدنسازی و پرورش اندام، تغذیه‌ی
+        ورزشی، حرکات اصلاحی»; کیاوش رادور زنگنه, «مربی کلیستنیکس و کمک‌مربی بادی‌کراس», 5 years
+      - **On the day of the release**: set `trainerCardNewUntil` to a week later again
 
 ### 14.2 Finding the gym (مسیریابی و اینستاگرام)
 - [x] Waiting for the gym: its location link for Neshan and Balad
@@ -6218,6 +6240,10 @@ Brought forward from the end (the developer, 1405/08/20), so the eNamad is appli
       pages. Expect conflicts where later work touched the same lines (the Caddyfile, those four
       pages): keep both the plans and the shop. This file is not in that commit, so the ticks stay.
       Supplements are settled first (§17 *What the eNamad sees*)
+- [ ] A product's page does not try again after a dropped request (`retry: false` in
+      `useShowcaseProduct`, `web/src/site/shop/api.ts`), found 1405/10/04 with the same fault of the
+      trainer's page (14.1). Harms nobody while the shop is hidden. Fix: no retry only for a 4xx, as
+      `useTrainerCard` does since then, with its two tests
 - [ ] **The shop opens**: a test purchase on the server, then buying is opened and the public page
       links the shop
 

@@ -1891,6 +1891,8 @@ main > section[id] {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* A tall photo loses more of its foot than of its top, where the head is */
+  object-position: 50% 25%;
   filter: saturate(0.6) sepia(0.18) contrast(1.08) brightness(0.95);
 }
 
@@ -1918,6 +1920,16 @@ main > section[id] {
   font-size: 0.9rem;
 }
 
+/* The specialty can be long: its first line, cut at two, so the photo keeps its room. All of it
+   is on the back. */
+.coach__role--short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .coach__stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1927,6 +1939,11 @@ main > section[id] {
 
 .coach__stats > div {
   padding-block-start: 0.6rem;
+}
+
+/* A trainer with no active student, or whose years are not written */
+.coach__stats > div:only-child {
+  grid-column: 1 / -1;
 }
 
 .coach__stats > div + div {
@@ -1945,27 +1962,34 @@ main > section[id] {
   font-weight: 800;
 }
 
+/* What the panel holds may be longer than the card: it scrolls, and the button stays below it */
 .coach__about {
   display: grid;
+  flex: 0 1 auto;
   gap: 1.1rem;
-  margin-block-start: 0.5rem;
+  min-height: 0;
+  margin-block: 0.5rem 0.75rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(200 155 87 / 0.5) transparent;
 }
 
+/* The lines as the Owner typed them */
 .coach__about dd {
+  color: var(--muted);
+  white-space: pre-line;
+}
+
+.coach__note {
+  margin-block-start: 0.5rem;
   color: var(--muted);
 }
 
-/* A trainer who can be picked in the app (15.4d): the whole width of the card's back. */
+/* Picked in the app (15.4d): the whole width of the card's back, at its foot */
 .coach__choose {
+  flex: none;
   width: 100%;
-}
-
-.coach__pick {
-  padding: 0.75rem;
-  border: 1px dashed rgb(200 155 87 / 0.5);
-  color: var(--bronze);
-  font-size: 0.9rem;
-  text-align: center;
+  margin-block-start: auto;
 }
 
 /* The light on the metal: follows the pointer over the card in front */
@@ -1995,6 +2019,11 @@ main > section[id] {
   justify-content: center;
   gap: 1rem;
   margin-block-start: 1.5rem;
+}
+
+/* One trainer: there is no one to go on to */
+.coaches__nav [hidden] {
+  display: none;
 }
 
 .coaches__hint {

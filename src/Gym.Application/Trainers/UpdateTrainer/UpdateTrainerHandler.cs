@@ -20,7 +20,8 @@ namespace Gym.Application.Trainers.UpdateTrainer;
 /// their session and loses the trainer's area at the next refresh. The trainer signs in again with
 /// the new number.
 /// </remarks>
-public sealed class UpdateTrainerHandler(IAppDbContext db, IPhoneNormalizer phones, TimeProvider timeProvider)
+public sealed class UpdateTrainerHandler(
+    IAppDbContext db, IPhoneNormalizer phones, TimeProvider timeProvider, IGymCalendar calendar)
 {
     public async Task<Result<TrainerResponse>> Handle(Guid id, UpdateTrainerCommand command, CancellationToken cancellationToken)
     {
@@ -92,7 +93,7 @@ public sealed class UpdateTrainerHandler(IAppDbContext db, IPhoneNormalizer phon
             await transaction.CommitAsync(cancellationToken);
         }
 
-        return await TrainerResponse.ForAsync(db, trainer, cancellationToken);
+        return await TrainerResponse.ForAsync(db, trainer, calendar.Today(), cancellationToken);
     }
 
     /// <summary>Clears the account's trainer link, and ends its sessions if nothing else is left on it.</summary>

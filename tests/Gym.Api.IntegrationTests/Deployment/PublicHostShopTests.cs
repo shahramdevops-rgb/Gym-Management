@@ -6,8 +6,8 @@ using Gym.Api.IntegrationTests.Infrastructure;
 namespace Gym.Api.IntegrationTests.Deployment;
 
 /// <summary>
-/// The gym's public address and the shop (roadmap 16.4, 17.1 and 17.3): the public host hands the API
-/// the price of a session and the return from the bank and nothing else, and the shop's showcase is
+/// The gym's public address and the shop (roadmap 16.4, 17.1, 17.3 and 14.1): the public host hands the
+/// API the price of a session, the trainers' cards and photos and the return from the bank and nothing else, and the shop's showcase is
 /// hidden from it until there is a shop (the developer, 1405/10/03, BUSINESS_RULES.md §17).
 /// </summary>
 /// <remarks>
@@ -22,13 +22,14 @@ public sealed partial class PublicHostShopTests
     private const string AppBlockOpening = "{$SITE_DOMAIN:no-site-app} {";
 
     [Fact]
-    public void PublicHost_OfTheApi_ProxiesThePriceAndTheReturnFromTheBankOnly()
+    public void PublicHost_OfTheApi_ProxiesThePriceTheTrainersAndTheReturnFromTheBankOnly()
     {
         var block = SiteBlock(PublicBlockOpening);
 
         var proxied = ProxiedPath().Matches(block).Select(match => match.Groups["path"].Value).ToList();
 
-        proxied.ShouldBe(["/api/site/prices", "/pay/return"]);
+        proxied.ShouldBe(
+            ["/api/site/prices", "/api/site/trainers", "/api/site/coaching/trainers/photos/*", "/pay/return"]);
         ReverseProxy().Count(block).ShouldBe(proxied.Count, "every proxy rule on the public host names its path.");
     }
 
@@ -46,6 +47,17 @@ public sealed partial class PublicHostShopTests
 
         block.ShouldContain("@failed status 429 5xx\n\t\t\thandle_response @failed {\n\t\t\t\terror 503\n");
         block.ShouldContain("handle_errors 502 503 504 {\n\t\troot * /srv-public\n\t\trewrite * /pay/index.html\n");
+    }
+
+    [Fact]
+    public void PublicHost_ATrainersAddress_LeadsToThatTrainersPageAndNowhereElse()
+    {
+        // Only an id goes on to the app's address: whatever else follows /app/trainers/ is no address.
+        SiteBlock(PublicBlockOpening).ShouldContain(
+            "@trainer path_regexp trainer ^/app/trainers/([0-9a-f-]{36})$\n"
+            + "\tredir @trainer https://{$SITE_DOMAIN:no-site-app}/trainers/{re.trainer.1} 302\n");
+        // The page's script makes that address (site.js, trainerCard).
+        RepositoryFiles.ReadAllText("web/public-site/site.js").ShouldContain("`/app/trainers/${encodeURIComponent(trainer.trainerId)}`");
     }
 
     [Fact]

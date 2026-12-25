@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Gym.Api.Configuration;
 using Gym.Api.IntegrationTests.Auth;
 using Gym.Api.IntegrationTests.Infrastructure;
 using Gym.Api.IntegrationTests.SiteAuth;
@@ -28,13 +29,15 @@ namespace Gym.Api.IntegrationTests.Trainers;
 /// <summary>
 /// A trainer's card (BUSINESS_RULES.md §15 <i>A trainer's card</i>, task 14.1): the Owner writes it and
 /// gives the photo in the panel; a member reads it in the app, with the hours of the trainer's weekly
-/// pattern and the count of their active students, which nobody types.
+/// pattern and the count of their active students, which nobody types. The gym's public page shows the
+/// same to anyone, for the trainers who have a photo.
 /// </summary>
 [Collection(DatabaseCollectionDefinition.Name)]
 public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase(fixture)
 {
     private const string PanelPath = "/api/trainers";
     private const string SitePath = "/api/site/coaching/trainers";
+    private const string PublicPath = "/api/site/trainers";
     private const string TrainerPhone = "+989351234567";
     private const string MemberPhone = "+989121234567";
 
@@ -266,6 +269,38 @@ public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase
     }
 
     [Fact]
+    public async Task Card_AStudentWithNoCoachingPeriod_CountsAsActive()
+    {
+        // A link from before 15.7h whose trainer has not typed the days left yet has no period at all.
+        // Accepted long ago, so a period of its own would be over by now and the student not counted.
+        var trainer = await AddTrainerAsync();
+        await AddStudentAsync(trainer.Id, "+989131110001", acceptedDaysAgo: 80);
+        await RemovePeriodsAsync();
+        var (client, member) = await MemberAsync();
+
+        using var response = await SendAsync(client, member, HttpMethod.Get, $"{SitePath}/{trainer.Id}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.ReadJsonAsync()).GetProperty("activeStudents").GetInt32().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Card_AsAMemberWhoIsATrainerNow_Returns422()
+    {
+        // Task 15.7r: a trainer picks no trainer, so they read no card, another trainer's or their own.
+        var other = await AddTrainerAsync();
+        var self = await AddTrainerAsync(phone: MemberPhone);
+        var (client, member) = await MemberAsync();
+
+        using var others = await SendAsync(client, member, HttpMethod.Get, $"{SitePath}/{other.Id}");
+        using var own = await SendAsync(client, member, HttpMethod.Get, $"{SitePath}/{self.Id}");
+
+        others.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await others.ReadErrorCodeAsync()).ShouldBe(CoachingErrors.TrainerCannotPick.Code);
+        own.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
     public async Task Card_WithoutSigningIn_Returns401()
     {
         var trainer = await AddTrainerAsync();
@@ -303,6 +338,139 @@ public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase
         choice.GetProperty("experienceYears").GetInt32().ShouldBe(5);
     }
 
+    // ---- The panel: how many students each trainer has ----
+
+    [Fact]
+    public async Task ListTrainers_AsOwner_CountsEachTrainersActiveStudents()
+    {
+        var (client, owner) = await OwnerAsync();
+        var busy = await AddTrainerAsync();
+        var free = await AddTrainerAsync(phone: "+989351234568");
+        await AddStudentAsync(busy.Id, "+989131110001", acceptedDaysAgo: 5);
+        await AddStudentAsync(busy.Id, "+989131110002", acceptedDaysAgo: 1);
+        await AddStudentAsync(busy.Id, "+989131110003", acceptedDaysAgo: 80);
+
+        using var response = await SendAsync(client, owner, HttpMethod.Get, PanelPath);
+
+        var trainers = (await response.Content.ReadFromJsonAsync<List<TrainerResponse>>(TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        trainers.Single(row => row.Id == busy.Id).ActiveStudents.ShouldBe(2, "the one whose period is over is not active.");
+        trainers.Single(row => row.Id == free.Id).ActiveStudents.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task StopTrainer_WithStudents_AnswersWithNone()
+    {
+        var (client, owner) = await OwnerAsync();
+        var trainer = await AddTrainerAsync();
+        await AddStudentAsync(trainer.Id, "+989131110001", acceptedDaysAgo: 5);
+
+        using var edited = await SendAsync(client, owner, HttpMethod.Put, $"{PanelPath}/{trainer.Id}",
+            new { fullName = trainer.FullName, phoneNumber = trainer.PhoneNumber, version = trainer.Version });
+        using var stopped = await SendAsync(client, owner, HttpMethod.Post, $"{PanelPath}/{trainer.Id}/stop");
+
+        (await TrainerAsync(edited)).ActiveStudents.ShouldBe(1);
+        (await TrainerAsync(stopped)).ActiveStudents.ShouldBe(0, "their students' links end with them.");
+    }
+
+    // ---- The gym's public page ----
+
+    [Fact]
+    public async Task PublicTrainers_WithoutSigningIn_ShowWhatTheCardSaysAndNothingElse()
+    {
+        var (panel, owner) = await OwnerAsync();
+        var trainer = await AddTrainerAsync(row => row.Describe(new TrainerProfile("مربی کلیستنیکس", "بارفیکس", 5, null)));
+        var photo = await PhotoOfAsync(panel, owner, trainer.Id);
+        await AddPatternAsync(trainer.Id, startsIn: -3, Session(DayOfWeek.Tuesday, 16, 19), Session(DayOfWeek.Tuesday, 19, 22));
+        await AddStudentAsync(trainer.Id, "+989131110001", acceptedDaysAgo: 5);
+
+        var card = (await PublicTrainersAsync()).ShouldHaveSingleItem();
+
+        // The whole answer, by name: the phone and the rest of the panel's never reach a stranger.
+        card.EnumerateObject().Select(property => property.Name).ShouldBe(
+        [
+            "trainerId", "fullName", "title", "specialty", "experienceYears", "certificates", "photo", "hours", "activeStudents",
+        ]);
+        card.GetProperty("trainerId").GetGuid().ShouldBe(trainer.Id);
+        card.GetProperty("fullName").GetString().ShouldBe("کیاوش رادور");
+        card.GetProperty("title").GetString().ShouldBe("مربی کلیستنیکس");
+        card.GetProperty("specialty").GetString().ShouldBe("بارفیکس");
+        card.GetProperty("experienceYears").GetInt32().ShouldBe(5);
+        card.GetProperty("certificates").ValueKind.ShouldBe(JsonValueKind.Null);
+        card.GetProperty("photo").GetProperty("id").GetGuid().ShouldBe(photo.Id);
+        card.GetProperty("activeStudents").GetInt32().ShouldBe(1);
+        var day = card.GetProperty("hours").EnumerateArray().ShouldHaveSingleItem();
+        day.GetProperty("day").GetString().ShouldBe("Tuesday");
+        var stretch = day.GetProperty("stretches").EnumerateArray().ShouldHaveSingleItem();
+        stretch.GetProperty("start").GetString().ShouldBe("16:00:00");
+        stretch.GetProperty("end").GetString().ShouldBe("22:00:00");
+    }
+
+    [Fact]
+    public async Task PublicTrainers_WithoutAPhotoOrStopped_AreNotShown()
+    {
+        var (panel, owner) = await OwnerAsync();
+        var shown = await AddTrainerAsync();
+        await PhotoOfAsync(panel, owner, shown.Id);
+        await AddTrainerAsync(phone: "+989351234568");
+        var stopped = await AddTrainerAsync(phone: "+989351234569");
+        await PhotoOfAsync(panel, owner, stopped.Id);
+        using var stop = await SendAsync(panel, owner, HttpMethod.Post, $"{PanelPath}/{stopped.Id}/stop");
+        stop.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await PublicTrainersAsync()).ShouldHaveSingleItem().GetProperty("trainerId").GetGuid().ShouldBe(shown.Id);
+    }
+
+    [Fact]
+    public async Task PublicTrainers_Several_AreByNameEachWithTheirOwnStudents()
+    {
+        // Added last to first, so neither the order they were added in nor their ids give the answer.
+        var (panel, owner) = await OwnerAsync();
+        foreach (var (name, phone, students) in new[]
+        {
+            ("پویا", "+989351234561", 0), ("بهرام", "+989351234562", 2), ("آرش", "+989351234563", 1),
+        })
+        {
+            var trainer = await AddTrainerAsync(row => row.Update(name, phone).IsSuccess.ShouldBeTrue());
+            await PhotoOfAsync(panel, owner, trainer.Id);
+            for (var i = 0; i < students; i++)
+            {
+                await AddStudentAsync(trainer.Id, $"+98913{phone[^1]}11000{i}", acceptedDaysAgo: 5);
+            }
+        }
+
+        (await PublicTrainersAsync())
+            .Select(card => (card.GetProperty("fullName").GetString(), card.GetProperty("activeStudents").GetInt32()))
+            .ShouldBe([("آرش", 1), ("بهرام", 2), ("پویا", 0)]);
+    }
+
+    [Fact]
+    public async Task PublicTrainers_AfterAChangeInThePanel_AreTheNewOnes()
+    {
+        var (panel, owner) = await OwnerAsync();
+        var trainer = await AddTrainerAsync();
+        await PhotoOfAsync(panel, owner, trainer.Id);
+        (await PublicTrainersAsync()).ShouldHaveSingleItem();
+
+        using var removed = await SendAsync(panel, owner, HttpMethod.Delete, $"{PanelPath}/{trainer.Id}/photo");
+
+        removed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await PublicTrainersAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task PublicTrainers_MoreThanTheLimitFromOneAddress_IsTurnedAway()
+    {
+        using var client = Fixture.CreateClient(new Dictionary<string, string?>
+        {
+            [$"{SiteTrainersRateLimitOptions.SectionName}:PermitLimit"] = "1",
+        });
+        await PublicTrainersAsync(client);
+
+        using var second = await client.GetAsync(new Uri(PublicPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+        second.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
     // ---- The database holds the rules too ----
 
     [Theory]
@@ -322,6 +490,16 @@ public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase
     }
 
     // ---- Helpers ----
+
+    /// <summary>What a visitor of the public page, signed in to nothing, reads.</summary>
+    private async Task<List<JsonElement>> PublicTrainersAsync(HttpClient? client = null)
+    {
+        using var response = await (client ?? Fixture.CreateClient())
+            .GetAsync(new Uri(PublicPath, UriKind.Relative), TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        return [.. (await response.ReadJsonAsync()).EnumerateArray()];
+    }
 
     private async Task<(HttpClient Client, string Token)> OwnerAsync()
     {
@@ -358,11 +536,11 @@ public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase
         return member;
     }
 
-    private async Task<Trainer> AddTrainerAsync(Action<Trainer>? change = null)
+    private async Task<Trainer> AddTrainerAsync(Action<Trainer>? change = null, string phone = TrainerPhone)
     {
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var trainer = Trainer.Create("کیاوش رادور", TrainerPhone, new DateOnly(2026, 10, 1)).Value;
+        var trainer = Trainer.Create("کیاوش رادور", phone, new DateOnly(2026, 10, 1)).Value;
         change?.Invoke(trainer);
         db.Trainers.Add(trainer);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -392,6 +570,14 @@ public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         db.TrainerLinks.Add(request.Accept(day).Value);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Leaves every link without a period, as the links made before 15.7h were.</summary>
+    private async Task RemovePeriodsAsync()
+    {
+        await using var scope = Fixture.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database
+            .ExecuteSqlAsync($"DELETE FROM coaching_periods", TestContext.Current.CancellationToken);
     }
 
     private static WeeklySession Session(DayOfWeek day, int from, int to) => new(day, new TimeOnly(from, 0), new TimeOnly(to, 0), Capacity: 5);

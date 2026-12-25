@@ -2701,10 +2701,10 @@ roadmap Phase 15. The panel stays for the staff only (§1). Each line says who d
     links `pasargadgymplus.ir/app`, redirected like `/qr`, so the page never names the app's host.
   - **A trainer's card on the public page has «انتخاب این مربی»** (15.4d, plan approved by the
     developer 1405/08/14): it links `pasargadgymplus.ir/app/trainers`, which opens the app's
-    «انتخاب مربی» list (not the one trainer: the public page's cards are typed by hand and do not
-    know which trainer of the app they are; the app's own pages are *A trainer's card*). A signed-out
-    visitor signs in or signs up first and is then taken there. Only the cards of real trainers
-    have it; the empty ones keep «به‌زودی».
+    «انتخاب مربی» list. Since 1405/10/04 the cards come from «مربیان» (*A trainer's card*), so the
+    button opens that very trainer's page in the app, `pasargadgymplus.ir/app/trainers/{id}`; the
+    list is where the page's own cards lead when it got no answer. A signed-out
+    visitor signs in or signs up first and is then taken there.
 - **A member's program can be seen and followed without internet**: the program last opened stays
   on the phone, and what the member marks done while offline is sent when the phone is online
   again. *Decided by the developer* (1405/08/03); *Open:* what "marking done" holds (15.11).
@@ -2874,13 +2874,25 @@ with the trainer in «مربیان», and the members see them in the app.
   everything, and «انتخاب این مربی». A trainer without a photo has a plain figure in its place.
 - **A member with no trainer sees all of the gym's trainers on the home itself**, in «مربی من»: each
   one's photo, name, title and years, before pressing «انتخاب مربی». A member with a trainer, or
-  with a request waiting, does not. *Decided by the developer* (1405/10/03). The number of active
-  students is only on the trainer's own page: side by side it would send everyone to the busier
-  one. *Proposed by Claude, accepted by the developer* (1405/10/03).
-- **Only members who can pick a trainer read a card, and only of someone who is a trainer now.** The
+  with a request waiting, does not. *Decided by the developer* (1405/10/03). In the app, the
+  number of active students is only on the trainer's own page: side by side it would send everyone to
+  the busier one. *Proposed by Claude, accepted by the developer* (1405/10/03).
+- **In the app, only members who can pick a trainer read a card, and only of someone who is a trainer
+  now.** The
   photo itself is read without signing in (a picture in a page cannot send a sign-in), by an id
   nobody can guess, and in the app only while the person is a trainer.
-- **The public page's cards stay typed by hand** for now; they do not follow «مربیان».
+- **The public page's «مربیان» is the same card, for anyone** (`pasargadgymplus.ir`; plan approved by
+  the developer 1405/10/04; typed by hand until then): the photo, name, title, specialty, years,
+  certificates, hours and active students, read when the page opens and again when its reader comes
+  back to it, so a change in the panel is there at once. The phone never is.
+  - **Only someone who is a trainer now and has a photo is there**, in the app's order (by name). So
+    the Owner can add a trainer first and show them to the public later, with the photo.
+  - **The number of active students stays on it.** Claude proposed taking it off, for the reason
+    above; *decided by the developer* (1405/10/04): it stays.
+  - **Without an answer** (the API is down, or nobody has a photo) the page keeps two cards of its
+    own, with the name, photo and title only: no hours and no numbers, which would be old one day.
+- **The Owner sees each trainer's number of active students beside their name** in «مربیان», or
+  «بدون شاگرد فعال»; a stopped trainer has none to count. *Asked by the developer* (1405/10/04).
 
 ### A member and their trainer
 - **Each member has at most one trainer at a time.** *Decided by the developer.* The database
@@ -3924,7 +3936,8 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
   second visit asks for none). It is there to stop a flood: a carrier puts many phones behind one
   address, and one first visit asks for a photo per product.
 - **Of the API, the main domain reaches only the showcase** (`/api/site/shop`, closed while the
-  shop is hidden) and the price of a session (`/api/site/prices`, §17): no sign-in of
+  shop is hidden), the price of a session (`/api/site/prices`, §17), the trainers' cards
+  (`/api/site/trainers`, §15) with their photos (`/api/site/coaching/trainers/photos/`), and the return from the bank (`/pay/return`, §17): no sign-in of
   either kind and nothing of the panel's is reachable from the gym's public address. A path with
   an encoded slash or backslash (`%2F`, `%5C`) is refused on every host, since Caddy and the API
   would read it as two different paths (found in 16.4's review).

@@ -107,6 +107,12 @@ function publicSitePreview(): Plugin {
           response.writeHead(302, { Location: "/trainers" }).end();
           return;
         }
+        // One trainer's own page (14.1), the same way.
+        const trainer = /^\/app\/trainers\/([0-9a-f-]{36})$/.exec(path)?.[1];
+        if (trainer !== undefined) {
+          response.writeHead(302, { Location: `/trainers/${trainer}` }).end();
+          return;
+        }
         // The buying page's address on the public host (17.3), the same way.
         if (path === "/app/buy") {
           response.writeHead(302, { Location: "/buy" }).end();

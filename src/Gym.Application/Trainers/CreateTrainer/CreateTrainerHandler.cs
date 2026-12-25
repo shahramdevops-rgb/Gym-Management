@@ -54,6 +54,6 @@ public sealed class CreateTrainerHandler(IAppDbContext db, IPhoneNormalizer phon
         }
 
         // A new trainer has never signed in: an account of theirs is made at their first sign-in.
-        return TrainerResponse.From(created.Value, lastSignedInAt: null);
+        return TrainerResponse.From(created.Value, lastSignedInAt: null, activeStudents: 0);
     }
 }

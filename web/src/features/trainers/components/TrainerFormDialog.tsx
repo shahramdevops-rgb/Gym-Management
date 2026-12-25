@@ -68,6 +68,24 @@ function lastTenDigits(phone: string): string {
   return normalizeDigits(phone).replace(/\D/g, "").slice(-10);
 }
 
+/**
+ * The form's trainer once a photo is saved. A photo needs no version, so its answer may carry what
+ * someone else changed since this form was opened. Its version is taken only when it does not:
+ * otherwise «ذخیره» would put the form's older name, phone and texts over theirs. With the version
+ * from before, the server refuses the save and says so.
+ */
+function withNewPhoto(known: Trainer, answer: Trainer): Trainer {
+  const unchanged =
+    answer.fullName === known.fullName &&
+    answer.phoneNumber === known.phoneNumber &&
+    answer.title === known.title &&
+    answer.specialty === known.specialty &&
+    answer.experienceYears === known.experienceYears &&
+    answer.certificates === known.certificates;
+
+  return unchanged ? answer : { ...known, photo: answer.photo };
+}
+
 interface TrainerFormDialogProps {
   open: boolean;
   /** The trainer being corrected; without one, a new trainer is made. */
@@ -191,12 +209,17 @@ function TrainerFormContent({ trainer: opened, onClose }: Omit<TrainerFormDialog
         </div>
 
         <fieldset className="space-y-4 border-t pt-4">
-          <legend className="sr-only">کارت مربی در اپ اعضا</legend>
+          <legend className="sr-only">کارت مربی در اپ و سایت</legend>
           <p className="text-sm text-muted-foreground">
-            اعضا این‌ها را در اپ، روی کارت مربی می‌بینند. هر کدام خالی بماند، نشان داده نمی‌شود.
+            اعضا این‌ها را در اپ، روی کارت مربی می‌بینند. مربی‌ای که عکس دارد، با همین مشخصات در
+            صفحهٔ عمومی سایت هم دیده می‌شود. هر کدام خالی بماند، نشان داده نمی‌شود.
           </p>
           {trainer !== undefined && (
-            <TrainerPhotoField trainer={trainer} disabled={isSubmitting} onSaved={setTrainer} />
+            <TrainerPhotoField
+              trainer={trainer}
+              disabled={isSubmitting}
+              onSaved={(answer) => setTrainer(withNewPhoto(trainer, answer))}
+            />
           )}
           <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
             <FormField
