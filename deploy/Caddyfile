@@ -5,9 +5,9 @@
 #
 #   {$DOMAIN}           panel.example.ir   the staff's application, and nothing else
 #   {$SITE_DOMAIN}      app.example.ir     the members' and trainers' app (roadmap 15.3, ADR 0010)
-#   {$PUBLIC_DOMAIN}    example.ir         the gym's public page (static files), with the two API
-#                                          paths it needs: the price of a session, and the return
-#                                          from the bank
+#   {$PUBLIC_DOMAIN}    example.ir         the gym's public page (static files), with the few API
+#                                          paths it needs: the price of a session, the trainers'
+#                                          cards and photos, and the return from the bank
 #   www.{$PUBLIC_DOMAIN}                   redirects to the public page
 #   {$REDIRECT_DOMAIN}  example.com        redirects to the public page
 #   www.{$REDIRECT_DOMAIN}                 redirects to the public page
@@ -159,8 +159,8 @@
 # The gym's public face. The page itself is static files (the page, its stylesheet, one script,
 # the font and the photos), served without touching the API, so a release or a database outage
 # never takes the gym's website down with it.
-# This is the domain the eNamad and the payment gateway are registered for. Its «قیمت‌ها» reads one
-# path of the API, /api/site/prices (17.1). A member paying online (17.3, ADR 0012) passes through it
+# This is the domain the eNamad and the payment gateway are registered for. Its «قیمت‌ها» reads
+# /api/site/prices (17.1) and its «مربیان» /api/site/trainers with their photos (14.1). A member paying online (17.3, ADR 0012) passes through it
 # both ways, since the gateway belongs to this domain: /pay/ is a static page that sends them on to
 # the bank, and /pay/return hands their return to the API. Nothing else of the API is reachable from
 # this host.
@@ -177,7 +177,7 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		# Only the site's own files may load. Its scripts are files (site.js),
 		# never inline, so script-src needs no 'unsafe-inline'. Nothing is fetched from another
-		# host: the prices come from this host's own /api/site/prices.
+		# host: the prices, the trainers and their photos come from this host's own /api/site.
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		-Server
@@ -192,12 +192,15 @@
 	# link works in development, web/vite.site.config.ts).
 	# Temporary redirects (302), on purpose: a permanent one is remembered by phones, and the
 	# destination could then never change for them.
-	# /app/trainers is a trainer card's «انتخاب این مربی» (15.4d): the app's «انتخاب مربی», reached
-	# after signing in or up when the visitor is signed out. /app/buy is the app's buying page (17.3),
+	# /app/trainers/{id} is a trainer card's «انتخاب این مربی» (15.4d, 14.1): that trainer's page in the
+	# app, reached after signing in or up when the visitor is signed out; /app/trainers, the app's
+	# «انتخاب مربی», is what the page's own cards use when the API gave it none. /app/buy is the app's buying page (17.3),
 	# reached the same way; no page links to it before buying opens (17.5).
 	redir /qr / 302
 	redir /app https://{$SITE_DOMAIN:no-site-app}/ 302
 	redir /app/trainers https://{$SITE_DOMAIN:no-site-app}/trainers 302
+	@trainer path_regexp trainer ^/app/trainers/([0-9a-f-]{36})$
+	redir @trainer https://{$SITE_DOMAIN:no-site-app}/trainers/{re.trainer.1} 302
 	redir /app/buy https://{$SITE_DOMAIN:no-site-app}/buy 302
 	# The shop is hidden until it has goods (the developer, 1405/10/03, BUSINESS_RULES.md §17 "What
 	# the eNamad sees"): its addresses lead to the page, and its path of the API is closed below with
@@ -205,13 +208,29 @@
 	@shop path /shop /shop/*
 	redir @shop / 302
 
-	# The price of a session (roadmap 17.1, BUSINESS_RULES.md §17), the one path of the API this host
-	# reaches: one address, not a folder, so nothing beside it becomes reachable with it. Anonymous
+	# The price of a session (roadmap 17.1, BUSINESS_RULES.md §17): one address, not a folder, so nothing beside it becomes reachable with it. Anonymous
 	# and read-only, with its own rate limit (SitePricesEndpoints). The API answers to the panel's
 	# and the app's hosts only (AllowedHosts, docker-compose.prod.yml), so the request goes on under
 	# the app's name, where every /api/site path already lives; the visitor's address still reaches
 	# the API for the rate limit (X-Forwarded-For, which Caddy sets itself).
 	handle /api/site/prices {
+		reverse_proxy api:8080 {
+			header_up Host {$SITE_DOMAIN:no-site-app}
+		}
+	}
+
+	# The trainers' cards (roadmap 14.1, BUSINESS_RULES.md §15 "A trainer's card"), as the price above:
+	# one address, anonymous and read-only (SiteTrainersEndpoints).
+	handle /api/site/trainers {
+		reverse_proxy api:8080 {
+			header_up Host {$SITE_DOMAIN:no-site-app}
+		}
+	}
+
+	# Their photos, at the app's own address for them. Under this folder the API has that one endpoint
+	# and nothing else (SiteCoachingEndpoints); a path that climbs out of it is cleaned before it is
+	# matched, so it is a 404 below.
+	handle /api/site/coaching/trainers/photos/* {
 		reverse_proxy api:8080 {
 			header_up Host {$SITE_DOMAIN:no-site-app}
 		}

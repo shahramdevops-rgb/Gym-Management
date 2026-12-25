@@ -100,6 +100,18 @@ public sealed class SitePricesRateLimitOptions : PerAddressRateLimitOptions
 }
 
 /// <summary>
+/// The <c>RateLimiting:SiteTrainers</c> configuration section: the trainers' cards on the gym's public
+/// page (BUSINESS_RULES.md §15 <i>A trainer's card</i>), 600 a minute per IP, as
+/// <see cref="SitePricesRateLimitOptions"/>, which the same opening of the page asks for.
+/// </summary>
+public sealed class SiteTrainersRateLimitOptions : PerAddressRateLimitOptions
+{
+    public const string SectionName = "RateLimiting:SiteTrainers";
+
+    public override int PermitLimit { get; set; } = 600;
+}
+
+/// <summary>
 /// The <c>RateLimiting:SitePurchase</c> configuration section: starting to buy a plan online
 /// (BUSINESS_RULES.md §17), 30 per 10 minutes per IP. Each one opens a payment at the gateway, which
 /// has a limit of its own for the whole gym.
@@ -129,8 +141,8 @@ public sealed class SitePaymentReturnRateLimitOptions : PerAddressRateLimitOptio
 /// attempts per minute, and 60 refreshes and logouts per minute; and the site's code requests, 20
 /// per 10 minutes, its sign-ins and sign-ups, 30 per 10 minutes, and its refreshes and logouts, 60 a
 /// minute (§15), each in a bucket of its own so the site's traffic never uses up the staff's; and
-/// the shop's showcase, 600 a minute (§16), and the public page's price, 600 a minute (§17), in
-/// buckets of their own too; and buying online (§17), 30 purchases started per 10 minutes and 60
+/// the shop's showcase, 600 a minute (§16), and the public page's price (§17) and trainers
+/// (§15), 600 a minute each, in buckets of their own too; and buying online (§17), 30 purchases started per 10 minutes and 60
 /// returns from the bank a minute.
 /// </summary>
 /// <remarks>
@@ -165,6 +177,8 @@ public static class RateLimitingConfiguration
 
     public const string SitePricesPolicy = "site-prices";
 
+    public const string SiteTrainersPolicy = "site-trainers";
+
     public const string SitePurchasePolicy = "site-purchase";
 
     public const string SitePaymentReturnPolicy = "site-payment-return";
@@ -188,6 +202,8 @@ public static class RateLimitingConfiguration
             .Bind(configuration.GetSection(SiteShopRateLimitOptions.SectionName));
         services.AddOptions<SitePricesRateLimitOptions>()
             .Bind(configuration.GetSection(SitePricesRateLimitOptions.SectionName));
+        services.AddOptions<SiteTrainersRateLimitOptions>()
+            .Bind(configuration.GetSection(SiteTrainersRateLimitOptions.SectionName));
         services.AddOptions<SitePurchaseRateLimitOptions>()
             .Bind(configuration.GetSection(SitePurchaseRateLimitOptions.SectionName));
         services.AddOptions<SitePaymentReturnRateLimitOptions>()
@@ -202,6 +218,7 @@ public static class RateLimitingConfiguration
             options.AddPolicy(SiteSessionPolicy, PerAddress<SiteSessionRateLimitOptions>);
             options.AddPolicy(SiteShopPolicy, PerAddress<SiteShopRateLimitOptions>);
             options.AddPolicy(SitePricesPolicy, PerAddress<SitePricesRateLimitOptions>);
+            options.AddPolicy(SiteTrainersPolicy, PerAddress<SiteTrainersRateLimitOptions>);
             options.AddPolicy(SitePurchasePolicy, PerAddress<SitePurchaseRateLimitOptions>);
             options.AddPolicy(SitePaymentReturnPolicy, PerAddress<SitePaymentReturnRateLimitOptions>);
 

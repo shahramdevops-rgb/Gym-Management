@@ -1,3 +1,4 @@
+using Gym.Application.Coaching;
 using Gym.Application.Common;
 using Gym.Domain.Trainers;
 
@@ -10,6 +11,7 @@ namespace Gym.Application.Trainers;
 /// <param name="LastSignedInAt">The trainer's last sign-in on the site; <c>null</c> before the first.</param>
 /// <param name="Version">Sent back with an edit, so a stale form is refused; a new photo changes it too.</param>
 /// <param name="Title">The card the members see (task 14.1), with the three after it and the photo; each may be <c>null</c>.</param>
+/// <param name="ActiveStudents">As «شاگردان من (n)» on the trainer's own home; zero for a stopped trainer.</param>
 public sealed record TrainerResponse(
     Guid Id,
     string FullName,
@@ -22,9 +24,10 @@ public sealed record TrainerResponse(
     string? Specialty,
     int? ExperienceYears,
     string? Certificates,
-    TrainerPhotoResponse? Photo)
+    TrainerPhotoResponse? Photo,
+    int ActiveStudents)
 {
-    public static TrainerResponse From(Trainer trainer, DateTimeOffset? lastSignedInAt)
+    public static TrainerResponse From(Trainer trainer, DateTimeOffset? lastSignedInAt, int activeStudents)
     {
         ArgumentNullException.ThrowIfNull(trainer);
 
@@ -40,11 +43,13 @@ public sealed record TrainerResponse(
             trainer.Specialty,
             trainer.ExperienceYears,
             trainer.Certificates,
-            TrainerPhotoResponse.From(trainer.Photo));
+            TrainerPhotoResponse.From(trainer.Photo),
+            activeStudents);
     }
 
-    /// <summary>The response for one trainer just saved, with their last sign-in read from their account.</summary>
-    public static async Task<TrainerResponse> ForAsync(IAppDbContext db, Trainer trainer, CancellationToken cancellationToken)
+    /// <summary>The response for one trainer just saved, with their last sign-in and their active students read again.</summary>
+    public static async Task<TrainerResponse> ForAsync(
+        IAppDbContext db, Trainer trainer, DateOnly today, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(trainer);
@@ -54,7 +59,7 @@ public sealed record TrainerResponse(
             .Select(account => (DateTimeOffset?)account.LastSignedInAt)
             .SingleOrDefaultAsync(cancellationToken);
 
-        return From(trainer, lastSignedInAt);
+        return From(trainer, lastSignedInAt, await ActiveStudentCounts.OfAsync(db, trainer.Id, today, cancellationToken));
     }
 }
 

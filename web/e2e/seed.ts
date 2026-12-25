@@ -164,6 +164,35 @@ export async function seedTrainer(
   await send(api, await ownerToken(api), "POST", "/api/trainers", trainer);
 }
 
+/** What a trainer's card holds in «مربیان» besides the photo (14.1); `null` for an empty box. */
+interface TrainerCard {
+  title: string | null;
+  specialty: string | null;
+  experienceYears: number | null;
+  certificates: string | null;
+}
+
+/** A trainer with their whole card, the photo included, so the public page shows them (14.1). */
+export async function seedTrainerWithCard(
+  api: APIRequestContext,
+  trainer: { fullName: string; phoneNumber: string } & TrainerCard,
+  photo: Buffer,
+): Promise<string> {
+  const token = await ownerToken(api);
+  const created = await send(api, token, "POST", "/api/trainers", trainer);
+  const uploaded = await api.post(`/api/trainers/${created!.id}/photo`, {
+    headers: { Authorization: `Bearer ${token}` },
+    multipart: { file: { name: "photo.webp", mimeType: "image/webp", buffer: photo } },
+  });
+  expect(uploaded.ok(), `trainer photo: ${uploaded.status()}`).toBe(true);
+  return created!.id;
+}
+
+/** «پایان مربی‌گری»: the app and the public page show them no more. */
+export async function stopTrainer(api: APIRequestContext, trainerId: string) {
+  await send(api, await ownerToken(api), "POST", `/api/trainers/${trainerId}/stop`, undefined);
+}
+
 /** A member the desk has just registered, with no plan yet (17.3). The phone as typed, `09…`. */
 export async function seedMember(
   api: APIRequestContext,

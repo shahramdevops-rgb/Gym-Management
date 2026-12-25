@@ -30,6 +30,7 @@ const hamid: Trainer = {
   experienceYears: 12,
   certificates: null,
   photo: { id: "ph1", width: 1086, height: 1448 },
+  activeStudents: 28,
 };
 
 const nazanin: Trainer = {
@@ -45,6 +46,7 @@ const nazanin: Trainer = {
   experienceYears: null,
   certificates: null,
   photo: null,
+  activeStudents: 0,
 };
 
 function ownerWith(extra: Record<string, Handler> = {}) {
@@ -108,6 +110,19 @@ describe("TrainersPage", () => {
 
     expect(await screen.findByText("اجازهٔ دسترسی به این بخش را ندارید.")).toBeInTheDocument();
     expect(api.requestsTo("GET", "/api/trainers")).toHaveLength(0);
+  });
+
+  it("TrainersPage_EachTrainer_SaysBesideTheNameHowManyActiveStudents", async () => {
+    const newcomer: Trainer = { ...hamid, id: "c3", fullName: "کیاوش رادور", activeStudents: 0 };
+    ownerWith({ "GET /api/trainers": () => json(200, [hamid, newcomer, nazanin]) });
+
+    renderApp("/trainers", { session: session() });
+
+    await screen.findByText("حمید رستمی");
+    expect(within(boxOf("حمید رستمی")).getByText("۲۸ شاگرد فعال")).toBeInTheDocument();
+    expect(within(boxOf("کیاوش رادور")).getByText("بدون شاگرد فعال")).toBeInTheDocument();
+    // Someone who is no longer a trainer has no students to count.
+    expect(within(boxOf("نازنین کاظمی")).queryByText(/شاگرد فعال/)).not.toBeInTheDocument();
   });
 
   it("TrainersPage_NoTrainers_SaysSo", async () => {

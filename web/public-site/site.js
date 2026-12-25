@@ -802,12 +802,15 @@ function tour() {
 // ---------- The trainers: a deck of cards on a stage ----------
 // The card in front is the chosen one; a tap on it turns it over, a tap on a card beside it
 // brings that one to the front. Arrows, the keyboard and a swipe go round the deck.
+// The cards in the page are what it shows without an answer; the panel's trainers take their place.
 
 function coaches() {
   const section = document.querySelector("[data-coaches]");
   if (!section) return;
   const deck = section.querySelector(".coaches__deck");
-  const cards = [...section.querySelectorAll("[data-coach]")];
+  const next = section.querySelector("[data-coach-next]");
+  const previous = section.querySelector("[data-coach-prev]");
+  let cards = [];
   let current = 0;
 
   function place() {
@@ -815,6 +818,8 @@ function coaches() {
     cards.forEach((card, i) => {
       let offset = (i - current + n) % n;
       if (offset > n / 2) offset -= n; // the short way round: one side or the other
+      // Two trainers are as far either way: the first stands on the right of the second.
+      if (offset === n / 2 && i < current) offset = -offset;
       card.style.setProperty("--o", offset);
       card.style.setProperty("--a", Math.abs(offset));
       card.classList.toggle("is-active", offset === 0);
@@ -828,11 +833,12 @@ function coaches() {
   }
 
   let swiped = false;
-  cards.forEach((card, i) => {
+  function wire(card) {
     card.addEventListener("click", (e) => {
       // The «انتخاب این مربی» link on the back leaves the page; the card does not flip under it.
       if (e.target.closest("a")) return;
       if (swiped) return;
+      const i = cards.indexOf(card);
       if (i === current) card.classList.toggle("is-flipped");
       else go(i);
     });
@@ -842,11 +848,41 @@ function coaches() {
       e.preventDefault();
       card.click();
     });
-  });
+    tilt(card);
+  }
+
+  // The card in front tilts toward the pointer and the light slides over its metal.
+  function tilt(card) {
+    if (reduceMotion || !window.matchMedia("(hover: hover)").matches) return;
+    card.addEventListener("pointermove", (e) => {
+      if (!card.classList.contains("is-active")) return;
+      const box = card.getBoundingClientRect();
+      const x = (e.clientX - box.left) / box.width;
+      const y = (e.clientY - box.top) / box.height;
+      card.style.setProperty("--ty", `${(x - 0.5) * 16}deg`);
+      card.style.setProperty("--tx", `${(0.5 - y) * 12}deg`);
+      card.style.setProperty("--sx", `${x * 100}%`);
+      card.style.setProperty("--sy", `${y * 100}%`);
+      card.classList.add("is-tilting");
+    });
+    card.addEventListener("pointerleave", () => {
+      card.style.setProperty("--ty", "0deg");
+      card.style.setProperty("--tx", "0deg");
+      card.classList.remove("is-tilting");
+    });
+  }
+
+  /** These cards are the deck now, the one numbered `front` before the others. */
+  function show(deckCards, front) {
+    cards = deckCards;
+    cards.forEach(wire);
+    next.hidden = previous.hidden = cards.length < 2;
+    go(front);
+  }
 
   // Right to left: the next trainer is on the left.
-  section.querySelector("[data-coach-next]").addEventListener("click", () => go(current + 1));
-  section.querySelector("[data-coach-prev]").addEventListener("click", () => go(current - 1));
+  next.addEventListener("click", () => go(current + 1));
+  previous.addEventListener("click", () => go(current - 1));
   section.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") go(current + 1);
     if (e.key === "ArrowRight") go(current - 1);
@@ -866,29 +902,162 @@ function coaches() {
     go(current + (dx > 0 ? 1 : -1));
   });
 
-  // The card in front tilts toward the pointer and the light slides over its metal.
-  if (!reduceMotion && window.matchMedia("(hover: hover)").matches) {
-    cards.forEach((card) => {
-      card.addEventListener("pointermove", (e) => {
-        if (!card.classList.contains("is-active")) return;
-        const box = card.getBoundingClientRect();
-        const x = (e.clientX - box.left) / box.width;
-        const y = (e.clientY - box.top) / box.height;
-        card.style.setProperty("--ty", `${(x - 0.5) * 16}deg`);
-        card.style.setProperty("--tx", `${(0.5 - y) * 12}deg`);
-        card.style.setProperty("--sx", `${x * 100}%`);
-        card.style.setProperty("--sy", `${y * 100}%`);
-        card.classList.add("is-tilting");
-      });
-      card.addEventListener("pointerleave", () => {
-        card.style.setProperty("--ty", "0deg");
-        card.style.setProperty("--tx", "0deg");
-        card.classList.remove("is-tilting");
-      });
-    });
-  }
+  show([...deck.querySelectorAll("[data-coach]")], 0);
 
-  place();
+  panelTrainers((trainers) => {
+    // Whoever the visitor was looking at stays in front.
+    const front = trainers.findIndex((t) => t.trainerId === cards[current].dataset.trainer);
+    const made = trainers.map(trainerCard);
+    deck.replaceChildren(...made);
+    show(made, Math.max(front, 0));
+  });
+}
+
+// ---------- The trainers: what the panel says of them ----------
+// «مربیان» of the panel through the API (roadmap 14.1), as the prices: asked at every opening and at
+// every return to the page. Without an answer, or with nobody to show, the page keeps its cards.
+
+function panelTrainers(show) {
+  if (!window.fetch) return;
+  let shown = "";
+
+  const ask = () =>
+    fetch("/api/site/trainers", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then((response) => (response.ok ? response.text() : ""))
+      .then((answer) => {
+        // The same answer again: a card someone is reading is not turned back.
+        if (answer === "" || answer === shown) return;
+        const trainers = JSON.parse(answer);
+        if (trainers.length === 0) return;
+        shown = answer;
+        show(trainers);
+      })
+      .catch(() => {});
+
+  ask();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") ask();
+  });
+}
+
+/** An element with a class and, as text and never as HTML, what the Owner typed. */
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** A `<dl>` of the rows that have something to say; `null` when none has. */
+function rows(className, entries) {
+  const filled = entries.filter(([, values]) => values.length > 0);
+  if (filled.length === 0) return null;
+
+  const list = make("dl", className);
+  for (const [label, values] of filled) {
+    const row = make("div");
+    row.append(make("dt", "", label), ...values.map((value) => make("dd", "", value)));
+    list.append(row);
+  }
+  return list;
+}
+
+/** One trainer's card, the same as those in the page; what is empty is left out (§15). */
+function trainerCard(trainer, index) {
+  const card = make("article", "coach");
+  card.tabIndex = 0;
+  card.setAttribute("aria-label", trainer.fullName);
+  card.dataset.coach = "";
+  card.dataset.trainer = trainer.trainerId;
+
+  const photo = make("figure", "coach__photo");
+  const img = make("img");
+  img.alt = "";
+  img.loading = "lazy";
+  img.width = trainer.photo.width;
+  img.height = trainer.photo.height;
+  img.src = `/api/site/coaching/trainers/photos/${encodeURIComponent(trainer.photo.id)}/large`;
+  photo.append(img);
+
+  const front = make("div", "coach__face coach__front");
+  front.append(
+    photo,
+    make("p", "coach__num", twoDigits(index + 1)),
+    make("h3", "coach__name", trainer.fullName),
+  );
+  if (trainer.title) front.append(make("p", "coach__role", trainer.title));
+  if (trainer.specialty) {
+    const firstLine = trainer.specialty.split("\n")[0];
+    front.append(make("p", "coach__role coach__role--short", `تخصص: ${firstLine}`));
+  }
+  const stats = rows("coach__stats", [
+    ["سال سابقه", trainer.experienceYears ? [toPersian(trainer.experienceYears)] : []],
+    ["شاگرد فعال", trainer.activeStudents > 0 ? [toPersian(trainer.activeStudents)] : []],
+  ]);
+  if (stats) front.append(stats);
+  const sheen = make("span", "coach__sheen");
+  sheen.setAttribute("aria-hidden", "true");
+  front.append(sheen);
+
+  const back = make("div", "coach__face coach__back");
+  const about = rows("coach__about", [
+    ["تخصص", trainer.specialty ? [trainer.specialty] : []],
+    ["مدرک‌ها", trainer.certificates ? [trainer.certificates] : []],
+    ["حضور در باشگاه", weekHours(trainer.hours)],
+  ]);
+  if (about) back.append(about);
+  // This trainer's own page in the app (Caddy's /app/trainers/{id}), signing in or up first.
+  const choose = make("a", "btn btn--bronze btn--small coach__choose", "انتخاب این مربی");
+  choose.href = `/app/trainers/${encodeURIComponent(trainer.trainerId)}`;
+  back.append(choose);
+
+  const both = make("div", "coach__card");
+  both.append(front, back);
+  card.append(both);
+  return card;
+}
+
+const dayNames = {
+  Saturday: "شنبه",
+  Sunday: "یکشنبه",
+  Monday: "دوشنبه",
+  Tuesday: "سه‌شنبه",
+  Wednesday: "چهارشنبه",
+  Thursday: "پنجشنبه",
+  Friday: "جمعه",
+};
+
+/** Days the gym speaks of by one name, in the week's order. */
+const daySets = {
+  "Saturday Monday Wednesday": "روزهای زوج",
+  "Sunday Tuesday Thursday": "روزهای فرد",
+  "Saturday Sunday Monday Tuesday Wednesday Thursday": "شنبه تا پنجشنبه",
+  "Saturday Sunday Monday Tuesday Wednesday Thursday Friday": "هر روز",
+};
+
+/** «شنبه، دوشنبه و پنجشنبه». By hand: an older iPhone has no Intl.ListFormat. */
+const listed = (words) =>
+  words.length < 2
+    ? words.join("")
+    : `${words.slice(0, -1).join("، ")} و ${words[words.length - 1]}`;
+
+/** «روزهای زوج: ۱۰ تا ۱۲ و ۱۷ تا ۲۰»: a line for the days that have the same hours. */
+function weekHours(hours) {
+  const daysOf = new Map();
+  for (const { day, stretches } of hours) {
+    const times = listed(stretches.map(({ start, end }) => `${clock(start)} تا ${clock(end)}`));
+    daysOf.set(times, [...(daysOf.get(times) ?? []), day]);
+  }
+  return [...daysOf].map(
+    ([times, days]) =>
+      `${daySets[days.join(" ")] ?? listed(days.map((day) => dayNames[day]))}: ${times}`,
+  );
+}
+
+/** "17:00:00" is «۱۷» and "21:30:00" is «۲۱:۳۰». */
+function clock(time) {
+  const [hour, minute] = time.split(":");
+  return toPersian(minute === "00" ? Number(hour) : `${Number(hour)}:${minute}`);
 }
 
 // ---------- Photo counter on the phone's swipeable gallery ----------
