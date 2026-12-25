@@ -323,6 +323,38 @@ describe("MemberProfilePage", () => {
     expect(screen.getAllByText(formatDate(cancelledRenewal.startDate))).toHaveLength(1);
   });
 
+  it("Subscription_Cancelled_OwesNothingSoItOffersNoPayment", async () => {
+    // A cancelled plan takes no more payments (BUSINESS_RULES.md §4 Cancel, roadmap 6.5.43): the
+    // API refuses one, so the row must not call it unpaid or offer to pay it.
+    mockApi({
+      ...signedInHandlers(owner),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      [`GET /api/members/${reza.id}/subscriptions`]: () =>
+        subscriptionsPage([{ ...cancelledRenewal, netPaid: 0, paymentStatus: "Unpaid" }]),
+    });
+    renderApp(`/members/${reza.id}`, { session: session() });
+
+    const row = (await screen.findByText("لغوشده")).closest("tr")!;
+    expect(within(row).queryByText("پرداخت‌نشده")).not.toBeInTheDocument();
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    expect(row.querySelector("[data-label='پرداخت']")).toHaveTextContent(/^—$/);
+  });
+
+  it("Subscription_CancelledBeforeCancelsGaveMoneyBack_StillShowsWhatWasPaid", async () => {
+    // Until 6.5.37 the refund was a step of its own, so an old cancelled plan may hold money.
+    mockApi({
+      ...signedInHandlers(owner),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      [`GET /api/members/${reza.id}/subscriptions`]: () =>
+        subscriptionsPage([{ ...cancelledRenewal, netPaid: 200000, paymentStatus: "Partial" }]),
+    });
+    renderApp(`/members/${reza.id}`, { session: session() });
+
+    const row = (await screen.findByText("لغوشده")).closest("tr")!;
+    expect(row.querySelector("[data-label='پرداخت']")).toHaveTextContent(/^۲۰۰٬۰۰۰ تومان$/);
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("Subscription_QueuedRenewal_ShowsItStartsAfterThePlanBeforeIt", async () => {
     // A queued plan's dates move if the plan before it runs out of sessions or is frozen
     // (BUSINESS_RULES.md §4), so its row says when it starts and how long it lasts, not a fixed

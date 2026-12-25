@@ -2694,6 +2694,12 @@ The question that started this was whether a gym that is entirely internal — I
 - **Make the bad order happen, do not hope for it.** The test takes the lock itself, waits until Postgres says a request is waiting for it (`pg_stat_activity`, on a connection of its own), makes the change and lets go. The race then happens every time, so the test is red without the fix and never red by luck.
 - **My notes:**
 
+## 6.5.43 — A cancelled plan is not unpaid (پلن لغوشده بدهکار نیست)
+
+- **A calculated value answers one question only.** `PaymentStatus` compares what was paid with the price, and for a cancelled plan that is correctly `Unpaid`. "Does somebody owe this?" is another question, and a cancelled plan's answer is no. The screen had used the first to answer the second.
+- **A button should be offered by the rule that will judge it.** The API refused the payment, so no money could go wrong, but the desk was invited to do something impossible. The condition on the screen now says what the entity says.
+- **My notes:**
+
 ## 15.7r — The trainer's app for coaching, and the member welcomed when they ask
 
 - **Refuse on the server what the screen hides.** Hiding «انتخاب مربی» from a trainer is only half the rule: a typed `/trainers` or a direct API call would still work. `CoachingAccess.PickingMemberAsync` refuses it in the two handlers (`Coaching.TrainerCannotPick`), so the page, the route and the API cannot disagree.

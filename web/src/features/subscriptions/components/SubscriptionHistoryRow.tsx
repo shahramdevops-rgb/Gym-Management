@@ -8,6 +8,7 @@ import { RegisterPaymentForm } from "@/features/payments/components/RegisterPaym
 import { stateEdge } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import {
+  emptyValue,
   formatDate,
   formatDateTime,
   formatMoney,
@@ -92,11 +93,13 @@ export function SubscriptionHistoryRow({
 
   // Only the actions that would actually be allowed, so a finished, settled subscription shows no
   // buttons at all instead of a row of disabled ones (task 4.7). Each condition is the rule the
-  // API would answer with: payment while anything is still owed, whatever the status
-  // (BUSINESS_RULES.md §5 Member debt); cancel only while nobody has used it (§4). There is no
-  // refund button: cancelling gives back what was paid (§4 Cancel, roadmap 6.5.37).
+  // API would answer with: payment while anything is still owed, an ended plan included
+  // (BUSINESS_RULES.md §5 Member debt), but never on a cancelled one, which owes nothing (§4 Cancel,
+  // roadmap 6.5.43); cancel only while nobody has used it (§4). There is no refund button:
+  // cancelling gives back what was paid (§4 Cancel, roadmap 6.5.37).
   const unused = subscription.usedSessions === 0;
-  const canPay = subscription.paymentStatus !== "Paid";
+  const cancelled = subscription.status === "Cancelled";
+  const canPay = !cancelled && subscription.paymentStatus !== "Paid";
   const canFreeze = isOwner && subscription.status === "Active";
   const canUnfreeze = isOwner && subscription.status === "Frozen";
   const canCancel =
@@ -143,6 +146,13 @@ export function SubscriptionHistoryRow({
         <TableCell label="پرداخت">
           {subscription.isFree ? (
             <FreePlanBadge />
+          ) : cancelled ? (
+            // Neither paid nor unpaid. One cancelled before 6.5.37 may still hold money: shown bare.
+            <span className="whitespace-nowrap text-muted-foreground">
+              {isPositiveMoney(subscription.netPaid)
+                ? formatMoney(subscription.netPaid)
+                : emptyValue}
+            </span>
           ) : (
             <div className="flex items-center gap-2">
               <PaymentStatusBadge status={subscription.paymentStatus} />
