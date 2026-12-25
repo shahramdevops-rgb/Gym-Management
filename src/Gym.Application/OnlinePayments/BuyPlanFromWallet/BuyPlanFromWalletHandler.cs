@@ -59,7 +59,7 @@ public sealed class BuyPlanFromWalletHandler(
 
         // Paid at the bank and never came back: that plan is written now, and this one would be a
         // second by mistake. Asked before the transaction, since the bank may take seconds.
-        if (await earlier.WasOnePaidAsync(memberId, cancellationToken))
+        if (await earlier.WasPlanPaidAsync(memberId, cancellationToken))
         {
             return Result.Failure<BoughtFromWalletResponse>(OnlinePaymentErrors.EarlierPaymentRecorded);
         }

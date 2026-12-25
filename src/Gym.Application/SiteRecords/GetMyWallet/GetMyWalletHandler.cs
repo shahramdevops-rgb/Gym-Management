@@ -2,6 +2,7 @@ using Gym.Application.Coaching;
 using Gym.Application.Common;
 using Gym.Application.Members;
 using Gym.Application.Payments;
+using Gym.Application.Pricing;
 using Gym.Application.Wallets;
 using Gym.Domain.Common;
 
@@ -13,7 +14,7 @@ namespace Gym.Application.SiteRecords.GetMyWallet;
 /// «کیف پول من»: the signed-in member's own balance (BUSINESS_RULES.md §18 <i>In the app</i>). A site user
 /// (§16) has no wallet, so they are told of none.
 /// </summary>
-public sealed class GetMyWalletHandler(IAppDbContext db)
+public sealed class GetMyWalletHandler(IAppDbContext db, IOnlinePaymentPolicy gateway)
 {
     public async Task<Result<MyWalletResponse>> Handle(Guid siteAccountId, CancellationToken cancellationToken)
     {
@@ -27,12 +28,17 @@ public sealed class GetMyWalletHandler(IAppDbContext db)
             .AnyAsync(row => row.Id == member.Value.Id, cancellationToken);
         if (!hasWallet)
         {
-            return new MyWalletResponse(IsShown: false, CanBeCharged: false, Balance: 0m);
+            return new MyWalletResponse(IsShown: false, CanBeCharged: false, Balance: 0m, OnlineCharge: null);
         }
 
         var settings = await WalletSettingsRow.CurrentAsync(db, cancellationToken);
         var balance = await WalletLedger.GetBalanceAsync(db, member.Value.Id, cancellationToken);
 
-        return new MyWalletResponse(settings.IsEnabled || balance > 0, settings.IsEnabled, balance);
+        var prices = await PriceLists.CurrentAsync(db, cancellationToken);
+        var onlineCharge = gateway.IsOpen
+            ? settings.OnlineRangeFor(balance, prices.LargestPlanPrice)
+            : null;
+
+        return new MyWalletResponse(settings.IsEnabled || balance > 0, settings.IsEnabled, balance, onlineCharge);
     }
 }

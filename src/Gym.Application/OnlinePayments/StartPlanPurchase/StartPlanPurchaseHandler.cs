@@ -1,6 +1,5 @@
 using Gym.Application.Coaching;
 using Gym.Application.Common;
-using Gym.Application.Common.Gateway;
 using Gym.Application.Pricing;
 using Gym.Domain.Common;
 using Gym.Domain.Notifications;
@@ -20,8 +19,8 @@ namespace Gym.Application.OnlinePayments.StartPlanPurchase;
 public sealed class StartPlanPurchaseHandler(
     IAppDbContext db,
     IOnlinePaymentPolicy policy,
-    IPaymentGateway gateway,
     EarlierPurchases earlier,
+    OnlinePaymentOpener opener,
     IGymCalendar calendar,
     TimeProvider time)
 {
@@ -42,7 +41,7 @@ public sealed class StartPlanPurchaseHandler(
         }
 
         var memberId = member.Value.Id;
-        if (await earlier.WasOnePaidAsync(memberId, cancellationToken))
+        if (await earlier.WasPlanPaidAsync(memberId, cancellationToken))
         {
             return Result.Failure<StartedPurchaseResponse>(OnlinePaymentErrors.EarlierPaymentRecorded);
         }
@@ -68,27 +67,14 @@ public sealed class StartPlanPurchaseHandler(
 
         var startDate = await PlanPurchaseRules.StartDateAsync(db, memberId, today, cancellationToken);
 
-        // Saved before the gateway hears of it, so there is no payment there the gym has no row for.
         var payment = started.Value;
-        db.OnlinePayments.Add(payment);
-        await db.SaveChangesAsync(cancellationToken);
+        var opened = await opener.OpenAsync(payment, Description(command.SessionCount), cancellationToken);
 
-        var opened = await gateway.StartAsync(
-            new GatewayPaymentRequest(payment.Id, payment.Amount, Description(payment.SessionCount)), cancellationToken);
-        if (opened is not { Authority: { } authority, PayUrl: { } payUrl })
-        {
-            payment.MarkFailed(time.GetUtcNow());
-            await db.SaveChangesAsync(cancellationToken);
-
-            return Result.Failure<StartedPurchaseResponse>(OnlinePaymentErrors.GatewayUnavailable);
-        }
-
-        payment.SendToBank(authority);
-        await db.SaveChangesAsync(cancellationToken);
-
-        return new StartedPurchaseResponse(payment.Id, payUrl, payment.Amount, startDate);
+        return opened.IsFailure
+            ? Result.Failure<StartedPurchaseResponse>(opened.Error)
+            : new StartedPurchaseResponse(payment.Id, opened.Value, payment.Amount, startDate);
     }
 
-    /// <summary>What the member reads on the gateway's page. Nothing about who they are goes with it.</summary>
+    /// <summary>What the member reads on the gateway's page.</summary>
     private static string Description(int sessionCount) => $"خرید پلن {SmsText.Number(sessionCount)} جلسه، باشگاه پاسارگاد";
 }

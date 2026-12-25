@@ -47,15 +47,23 @@ public sealed class GetPlanOfferHandler(IAppDbContext db, IOnlinePaymentPolicy p
         return new PlanOfferResponse(
             refusal?.Code,
             policy.IsOpen,
-            balance > 0
-                ? new PlanOfferWallet(balance, (await WalletSettingsRow.CurrentAsync(db, cancellationToken)).IsEnabled)
-                : null,
+            balance > 0 ? await WalletAsync(balance, prices, cancellationToken) : null,
             prices.SessionPrice,
             Subscription.MinSessionCount,
             Subscription.MaxSessionCount,
             Math.Clamp(latestSessions ?? SuggestedWithoutAPlan, Subscription.MinSessionCount, Subscription.MaxSessionCount),
             await PlanPurchaseRules.StartDateAsync(db, member.Value.Id, today, cancellationToken),
             Durations);
+    }
+
+    private async Task<PlanOfferWallet> WalletAsync(decimal balance, PriceList prices, CancellationToken cancellationToken)
+    {
+        var settings = await WalletSettingsRow.CurrentAsync(db, cancellationToken);
+
+        return new PlanOfferWallet(
+            balance,
+            settings.IsEnabled,
+            policy.IsOpen ? settings.OnlineRangeFor(balance, prices.LargestPlanPrice) : null);
     }
 
     /// <summary>

@@ -23,7 +23,7 @@ internal static class TestWallets
     /// </summary>
     internal static async Task ConfigureAsync(
         DatabaseFixture fixture, bool isEnabled = true, decimal minCharge = 1_000m, decimal maxCharge = 50_000_000m,
-        decimal maxBalance = 50_000_000m)
+        decimal maxBalance = 50_000_000m, bool isOnlineEnabled = false)
     {
         ArgumentNullException.ThrowIfNull(fixture);
 
@@ -32,7 +32,7 @@ internal static class TestWallets
         await db.Database.ExecuteSqlAsync(
             $"""
             UPDATE wallet_settings
-            SET is_enabled = {isEnabled}, min_charge = {minCharge}, max_charge = {maxCharge}, max_balance = {maxBalance}
+            SET is_enabled = {isEnabled}, is_online_enabled = {isOnlineEnabled}, min_charge = {minCharge}, max_charge = {maxCharge}, max_balance = {maxBalance}
             """,
             TestContext.Current.CancellationToken);
     }

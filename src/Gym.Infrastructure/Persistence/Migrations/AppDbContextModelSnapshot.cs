@@ -3452,11 +3452,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("refund_tracking_number");
 
-                    b.Property<int>("SessionCount")
+                    b.Property<int?>("SessionCount")
                         .HasColumnType("integer")
                         .HasColumnName("session_count");
 
-                    b.Property<decimal>("SessionPrice")
+                    b.Property<decimal?>("SessionPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("session_price");
@@ -3525,6 +3525,8 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_online_payments_paid_at_the_bank", "authority IS NOT NULL OR (status IN ('Open', 'Failed') AND accepted_at IS NULL)");
 
                             t.HasCheckConstraint("ck_online_payments_paid_with_payment", "(status = 'Paid') = (payment_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_online_payments_plan_or_charge", "(session_count IS NULL) = (session_price IS NULL) AND (session_count IS NOT NULL OR refund_payment_id IS NULL)");
 
                             t.HasCheckConstraint("ck_online_payments_refund_of_paid", "refund_payment_id IS NULL OR (status = 'Paid' AND refund_payment_id <> payment_id)");
 
@@ -3686,6 +3688,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_enabled");
 
+                    b.Property<bool>("IsOnlineEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_online_enabled");
+
                     b.Property<decimal?>("MaxBalance")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -3724,6 +3730,8 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_wallet_settings_on_needs_limits", "NOT is_enabled OR num_nulls(min_charge, max_charge, max_balance) = 0");
 
+                            t.HasCheckConstraint("ck_wallet_settings_online_needs_on", "NOT is_online_enabled OR is_enabled");
+
                             t.HasCheckConstraint("ck_wallet_settings_single_row", "id = '5d0a7e36-91c4-4b2f-a8d3-6e1f4c9b7205'");
                         });
 
@@ -3732,7 +3740,8 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("5d0a7e36-91c4-4b2f-a8d3-6e1f4c9b7205"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 24, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            IsEnabled = false
+                            IsEnabled = false,
+                            IsOnlineEnabled = false
                         });
                 });
 

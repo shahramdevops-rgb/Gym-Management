@@ -28,6 +28,25 @@ public sealed class WalletPaymentTests
         WalletRules.MovementOf(paid.Kind, paid.Method).ShouldBe(WalletMovementKind.Spent);
     }
 
+    // ---- Charging online ----
+
+    [Fact]
+    public void RegisterOnlineWalletCharge_VerifiedMoney_IsAChargeNobodyAtTheDeskTook()
+    {
+        var onlinePaymentId = Guid.CreateVersion7();
+
+        var paid = Payment.RegisterOnlineWalletCharge(MemberId, 500_000m, "1001", PaidAt, onlinePaymentId).Value;
+
+        paid.WalletMemberId.ShouldBe(MemberId);
+        paid.SubscriptionId.ShouldBeNull();
+        paid.Method.ShouldBe(PaymentMethod.Online);
+        paid.ReferenceNumber.ShouldBe("1001");
+        paid.ReceivedByUserId.ShouldBeNull();
+        // The unique index on it keeps the same money from being written twice.
+        paid.WalletRequestId.ShouldBe(onlinePaymentId);
+        WalletRules.MovementOf(paid.Kind, paid.Method).ShouldBe(WalletMovementKind.Charge);
+    }
+
     // ---- Charging ----
 
     [Fact]

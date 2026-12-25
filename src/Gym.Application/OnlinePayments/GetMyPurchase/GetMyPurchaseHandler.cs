@@ -1,5 +1,6 @@
 using Gym.Application.Coaching;
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Domain.Common;
 using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
@@ -9,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Gym.Application.OnlinePayments.GetMyPurchase;
 
 /// <summary>
-/// What became of one of the signed-in member's own purchases (BUSINESS_RULES.md §17). It reads the
+/// What became of one of the signed-in member's own purchases (BUSINESS_RULES.md §17), or of a charge of
+/// their wallet (§18): the bank sends the browser back to the same page for both. It reads the
 /// gym's record only: the return from the bank and the background job are what ask the gateway.
 /// </summary>
 public sealed class GetMyPurchaseHandler(IAppDbContext db)
@@ -30,23 +32,28 @@ public sealed class GetMyPurchaseHandler(IAppDbContext db)
             return Result.Failure<MyPurchaseResponse>(OnlinePaymentErrors.NotFound);
         }
 
-        var plan = purchase.PaymentId is null
+        var plan = purchase.PaymentId is null || purchase.IsWalletCharge
             ? null
             : await db.Subscriptions.AsNoTracking()
                 .Where(row => db.Payments.Any(payment => payment.Id == purchase.PaymentId && payment.SubscriptionId == row.Id))
                 .Select(row => new { row.StartDate, row.EndDate })
                 .SingleAsync(cancellationToken);
 
+        decimal? balance = purchase is { IsWalletCharge: true, Status: OnlinePaymentStatus.Paid }
+            ? await WalletLedger.GetBalanceAsync(db, purchase.MemberId, cancellationToken)
+            : null;
+
         return new MyPurchaseResponse(
             purchase.Id,
             purchase.Status,
             purchase is { Status: OnlinePaymentStatus.Open, AcceptedAt: not null },
             purchase.SessionCount,
-            Subscription.DurationDaysFor(purchase.SessionCount).Value,
+            purchase.SessionCount is { } sessions ? Subscription.DurationDaysFor(sessions).Value : null,
             purchase.Amount,
             purchase.StartedAt,
             purchase.ReferenceNumber,
             plan?.StartDate,
-            plan?.EndDate);
+            plan?.EndDate,
+            balance);
     }
 }

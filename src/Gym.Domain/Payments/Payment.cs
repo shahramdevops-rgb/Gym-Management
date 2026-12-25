@@ -55,7 +55,8 @@ public sealed class Payment : Entity
     /// <summary>
     /// The key the desk's form sent with a wallet's charge or giving back (BUSINESS_RULES.md §18): the
     /// same request sent twice, because its answer was lost, carries the same key and is written once.
-    /// <c>null</c> for all other money.
+    /// A charge paid online has the id of its <see cref="OnlinePayment"/> here. <c>null</c> for all other
+    /// money.
     /// </summary>
     public Guid? WalletRequestId { get; private set; }
 
@@ -171,6 +172,18 @@ public sealed class Payment : Entity
         method == PaymentMethod.Wallet
             ? Result.Failure<Payment>(PaymentErrors.MethodInvalid)
             : Create(Target.Wallet(memberId, requestId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
+
+    /// <summary>
+    /// Money a member put on their own wallet through the gateway (§18 <i>Charging it</i>), already
+    /// verified. No receiver, as every payment made online.
+    /// </summary>
+    /// <param name="onlinePaymentId">
+    /// The attempt it came from, kept as the row's <see cref="WalletRequestId"/>: the database then
+    /// refuses to write the same money twice, whatever the code does.
+    /// </param>
+    public static Result<Payment> RegisterOnlineWalletCharge(
+        Guid memberId, decimal amount, string? referenceNumber, DateTimeOffset paidAt, Guid onlinePaymentId) =>
+        Create(Target.Wallet(memberId, onlinePaymentId), PaymentKind.Payment, amount, PaymentMethod.Online, referenceNumber, receivedByUserId: null, paidAt, reason: null);
 
     /// <summary>
     /// Money of a wallet given back to its member (پس دادن موجودی, §18): a refund on no item, with

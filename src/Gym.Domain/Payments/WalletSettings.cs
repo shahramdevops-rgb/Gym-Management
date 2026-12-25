@@ -4,7 +4,7 @@ using Gym.Domain.Pricing;
 namespace Gym.Domain.Payments;
 
 /// <summary>
-/// The gym's wallet switch and its three limits (BUSINESS_RULES.md §18 <i>The limits</i>): the least
+/// The gym's two wallet switches and three limits (BUSINESS_RULES.md §18 <i>The limits</i>): the least
 /// and the most of one charge, and the most a wallet may hold. The Owner sets them on the settings
 /// screen.
 /// </summary>
@@ -19,8 +19,9 @@ namespace Gym.Domain.Payments;
 /// up here, and the switch cannot be turned on while one is missing.
 /// </para>
 /// <para>
-/// <b>The switch only stops charging.</b> What is already on a wallet is its member's money, so
-/// spending it and giving it back never ask this row anything.
+/// <b>The switches only stop charging.</b> What is already on a wallet is its member's money, so
+/// spending it and giving it back never ask this row anything. Neither does money that was already at
+/// the bank when one of them went off.
 /// </para>
 /// </remarks>
 public sealed class WalletSettings : Entity
@@ -35,6 +36,12 @@ public sealed class WalletSettings : Entity
 
     public bool IsEnabled { get; private set; }
 
+    /// <summary>
+    /// The second switch (§18 <i>Switching it on</i>): members charge their wallets in the app, through the
+    /// gateway. Never on while the wallet is off.
+    /// </summary>
+    public bool IsOnlineEnabled { get; private set; }
+
     /// <summary>The least one charge may be.</summary>
     public decimal? MinCharge { get; private set; }
 
@@ -48,15 +55,19 @@ public sealed class WalletSettings : Entity
     public uint Version { get; private set; }
 
     /// <summary>
-    /// Sets the switch and the limits together, as the settings form sends them. One bad value
+    /// Sets the switches and the limits together, as the settings form sends them. One bad value
     /// refuses the whole edit, so nothing is half saved.
     /// </summary>
+    /// <param name="isOnlineEnabled">
+    /// Goes off with the wallet, whatever is sent: switching the wallet on again months later must not
+    /// open the gateway for it unasked.
+    /// </param>
     /// <param name="limits">The three amounts; a <c>null</c> one is not chosen yet.</param>
     /// <param name="largestPlanPrice">
     /// <see cref="PriceList.LargestPlanPrice"/> as it is today; <c>null</c> while there is no session
     /// price.
     /// </param>
-    public Result Update(bool isEnabled, WalletLimits limits, decimal? largestPlanPrice)
+    public Result Update(bool isEnabled, bool isOnlineEnabled, WalletLimits limits, decimal? largestPlanPrice)
     {
         ArgumentNullException.ThrowIfNull(limits);
 
@@ -78,6 +89,7 @@ public sealed class WalletSettings : Entity
         }
 
         IsEnabled = isEnabled;
+        IsOnlineEnabled = isEnabled && isOnlineEnabled;
         MinCharge = limits.MinCharge;
         MaxCharge = limits.MaxCharge;
         MaxBalance = limits.MaxBalance;
@@ -121,6 +133,24 @@ public sealed class WalletSettings : Entity
     }
 
     /// <summary>
+    /// The least and the most the member may charge online now, for the app to say before anyone goes to
+    /// the bank: the Owner's limits, what still fits on the wallet, and what the gateway takes at once.
+    /// <see cref="CheckCharge"/> decides again when they start.
+    /// </summary>
+    /// <returns><c>null</c> while a wallet is not charged online.</returns>
+    public OnlineChargeRange? OnlineRangeFor(decimal balance, decimal? largestPlanPrice)
+    {
+        if (!IsOnlineEnabled || MinCharge is not { } min || MaxCharge is not { } max || MaxBalanceFor(largestPlanPrice) is not { } maxBalance)
+        {
+            return null;
+        }
+
+        return new OnlineChargeRange(
+            Math.Max(min, OnlinePayment.MinAmount),
+            Math.Max(0m, Math.Min(Math.Min(max, OnlinePayment.MaxAmount), maxBalance - balance)));
+    }
+
+    /// <summary>
     /// The rules the three amounts follow on their own: each a valid amount of money, and none past
     /// the next. A missing one is not compared.
     /// </summary>
@@ -142,6 +172,12 @@ public sealed class WalletSettings : Entity
         return limits.MaxCharge > limits.MaxBalance ? WalletErrors.MaxChargeAboveMaxBalance : null;
     }
 }
+
+/// <summary>
+/// What one online charge may be. When <paramref name="Max"/> is below <paramref name="Min"/> nothing fits:
+/// the wallet is full.
+/// </summary>
+public sealed record OnlineChargeRange(decimal Min, decimal Max);
 
 /// <summary>The three amounts of the settings form; <c>null</c> where none is chosen yet.</summary>
 public sealed record WalletLimits(decimal? MinCharge, decimal? MaxCharge, decimal? MaxBalance)

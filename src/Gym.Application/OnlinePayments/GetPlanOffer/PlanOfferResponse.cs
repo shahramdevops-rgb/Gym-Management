@@ -1,3 +1,5 @@
+using Gym.Domain.Payments;
+
 namespace Gym.Application.OnlinePayments.GetPlanOffer;
 
 /// <summary>What the buying page needs before the member presses «پرداخت» (BUSINESS_RULES.md §17).</summary>
@@ -27,7 +29,8 @@ public sealed record PlanOfferResponse(
     IReadOnlyList<PlanDurationResponse> Durations);
 
 /// <param name="CanBeCharged">The Owner's switch (§18): whether the desk takes a charge for what is missing.</param>
-public sealed record PlanOfferWallet(decimal Balance, bool CanBeCharged);
+/// <param name="OnlineCharge">What one charge in the app may be; <c>null</c> while that is closed.</param>
+public sealed record PlanOfferWallet(decimal Balance, bool CanBeCharged, OnlineChargeRange? OnlineCharge);
 
 /// <param name="MaxSessions">Up to this many sessions, from the row before it.</param>
 /// <param name="Days">What a plan of so many lasts.</param>

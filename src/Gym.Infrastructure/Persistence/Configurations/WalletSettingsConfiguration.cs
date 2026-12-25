@@ -24,6 +24,9 @@ public sealed class WalletSettingsConfiguration : IEntityTypeConfiguration<Walle
                 "ck_wallet_settings_on_needs_limits",
                 "NOT is_enabled OR num_nulls(min_charge, max_charge, max_balance) = 0");
 
+            // Charging online goes off with the wallet (§18 *Switching it on*).
+            table.HasCheckConstraint("ck_wallet_settings_online_needs_on", "NOT is_online_enabled OR is_enabled");
+
             // A comparison with an empty limit is null, which a check constraint lets through.
             table.HasCheckConstraint(
                 "ck_wallet_settings_limits",
@@ -45,6 +48,7 @@ public sealed class WalletSettingsConfiguration : IEntityTypeConfiguration<Walle
             Id = WalletSettings.TheId,
             CreatedAt = new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero),
             IsEnabled = false,
+            IsOnlineEnabled = false,
         });
     }
 }

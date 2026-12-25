@@ -15,6 +15,11 @@ namespace Gym.Application.Wallets.WithdrawFromWallet;
 /// <remarks>
 /// It asks neither the switch nor whether the member is active: the money is theirs, and a member who
 /// leaves the gym is the one most likely to want it back.
+/// <para>
+/// A wallet that was ever charged online is given back by bank transfer, with its tracking number: in
+/// cash, the gym would be a way to turn anyone's card into cash. A charge the desk entered by mistake
+/// goes back the way it came, and never more than the desk took that way.
+/// </para>
 /// </remarks>
 public sealed class WithdrawFromWalletHandler(IAppDbContext db, TimeProvider time, ICurrentUser currentUser)
 {
@@ -47,6 +52,12 @@ public sealed class WithdrawFromWalletHandler(IAppDbContext db, TimeProvider tim
             return Result.Failure<WalletChangeResponse>(WalletErrors.NotEnoughBalance);
         }
 
+        var mayLeave = await CheckWayOutAsync(memberId, command, cancellationToken);
+        if (mayLeave.IsFailure)
+        {
+            return Result.Failure<WalletChangeResponse>(mayLeave.Error);
+        }
+
         // The endpoint's policy requires an authenticated user, so this is a wiring bug if hit.
         var userId = currentUser.UserId
             ?? throw new InvalidOperationException("Withdraw from wallet was called without an authenticated user.");
@@ -65,5 +76,33 @@ public sealed class WithdrawFromWalletHandler(IAppDbContext db, TimeProvider tim
         await transaction.CommitAsync(cancellationToken);
 
         return WalletChangeResponse.From(registered.Value, balance - command.Amount);
+    }
+
+    /// <summary>By which way the money may go. Under the member's lock, so an online charge written now is seen.</summary>
+    private async Task<Result> CheckWayOutAsync(
+        Guid memberId, WithdrawFromWalletCommand command, CancellationToken cancellationToken)
+    {
+        if (!await WalletLedger.WasChargedOnlineAsync(db, memberId, cancellationToken))
+        {
+            return Result.Success();
+        }
+
+        if (command.IsDeskMistake)
+        {
+            var taken = await WalletLedger.GetTakenAtTheDeskAsync(db, memberId, command.Method, cancellationToken);
+
+            return command.Amount > taken
+                ? Result.Failure(WalletErrors.MoreThanTheDeskTook)
+                : Result.Success();
+        }
+
+        if (command.Method != PaymentMethod.BankTransfer)
+        {
+            return Result.Failure(WalletErrors.BankTransferOnly);
+        }
+
+        return string.IsNullOrWhiteSpace(command.ReferenceNumber)
+            ? Result.Failure(WalletErrors.TrackingNumberRequired)
+            : Result.Success();
     }
 }

@@ -665,7 +665,7 @@ public sealed class DemoSeeder
         }
 
         var command = new UpdateWalletSettingsCommand(
-            IsEnabled: true, MinCharge: 100_000m, MaxCharge: 3_000_000m, MaxBalance: 5_000_000m, version);
+            IsEnabled: true, IsOnlineEnabled: false, MinCharge: 100_000m, MaxCharge: 3_000_000m, MaxBalance: 5_000_000m, version);
         await MustAsync<UpdateWalletSettingsHandler, WalletSettingsResponse>(
             async h => await h.Handle(await ValidAsync(command), _cancellationToken));
         _walletOn = true;

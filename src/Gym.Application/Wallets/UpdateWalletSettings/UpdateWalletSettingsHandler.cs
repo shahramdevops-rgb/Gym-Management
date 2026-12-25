@@ -9,14 +9,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Gym.Application.Wallets.UpdateWalletSettings;
 
 /// <summary>
-/// The Owner sets the wallet's switch and limits (BUSINESS_RULES.md §18 <i>The limits</i>). The audit
+/// The Owner sets the wallet's switches and limits (BUSINESS_RULES.md §18 <i>The limits</i>). The audit
 /// log keeps what they were before.
 /// </summary>
 /// <remarks>
 /// Same two concurrency layers as the prices: the client's <c>Version</c> refuses an edit made on
 /// stale settings, and <c>xmin</c> refuses a save that races another one.
 /// </remarks>
-public sealed class UpdateWalletSettingsHandler(IAppDbContext db)
+public sealed class UpdateWalletSettingsHandler(IAppDbContext db, IOnlinePaymentPolicy gateway)
 {
     public async Task<Result<WalletSettingsResponse>> Handle(
         UpdateWalletSettingsCommand command, CancellationToken cancellationToken)
@@ -31,7 +31,7 @@ public sealed class UpdateWalletSettingsHandler(IAppDbContext db)
         }
 
         var prices = await PriceLists.CurrentAsync(db, cancellationToken);
-        var updated = settings.Update(command.IsEnabled, command.ToLimits(), prices.LargestPlanPrice);
+        var updated = settings.Update(command.IsEnabled, command.IsOnlineEnabled, command.ToLimits(), prices.LargestPlanPrice);
         if (updated.IsFailure)
         {
             return Result.Failure<WalletSettingsResponse>(updated.Error);
@@ -47,6 +47,6 @@ public sealed class UpdateWalletSettingsHandler(IAppDbContext db)
         }
 
         return WalletSettingsResponse.From(
-            settings, prices.LargestPlanPrice, await WalletLedger.IsUsedAsync(db, cancellationToken));
+            settings, gateway.IsOpen, prices.LargestPlanPrice, await WalletLedger.IsUsedAsync(db, cancellationToken));
     }
 }

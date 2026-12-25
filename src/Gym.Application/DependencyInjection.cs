@@ -161,6 +161,7 @@ using Gym.Application.OnlinePayments.RecordRefundSent;
 using Gym.Application.OnlinePayments.ReturnFromGateway;
 using Gym.Application.OnlinePayments.SettleOnlinePayments;
 using Gym.Application.OnlinePayments.StartPlanPurchase;
+using Gym.Application.OnlinePayments.StartWalletCharge;
 using Gym.Application.Payables.CancelPayable;
 using Gym.Application.Payables.GetPayable;
 using Gym.Application.Payables.ListPayables;
@@ -366,8 +367,10 @@ public static class DependencyInjection
         services.AddScoped<OnlinePaymentSettler>();
         services.AddScoped<GetPlanOfferHandler>();
         services.AddScoped<EarlierPurchases>();
+        services.AddScoped<OnlinePaymentOpener>();
         services.AddScoped<StartPlanPurchaseHandler>();
         services.AddScoped<BuyPlanFromWalletHandler>();
+        services.AddScoped<StartWalletChargeHandler>();
         services.AddScoped<GetMyPurchaseHandler>();
         services.AddScoped<ReturnFromGatewayHandler>();
         services.AddScoped<SettleOnlinePaymentsHandler>();

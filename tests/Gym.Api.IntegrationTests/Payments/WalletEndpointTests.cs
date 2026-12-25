@@ -81,10 +81,11 @@ public sealed class WalletEndpointTests(DatabaseFixture fixture) : DatabaseTestB
         var before = await GetSettingsAsync(owner, token);
 
         var updated = await ReadAsync<WalletSettingsResponse>(await UpdateSettingsAsync(
-            owner, token, new { isEnabled = true, minCharge = 100_000, maxCharge = 2_000_000, maxBalance = 5_000_000, version = before.Version }));
+            owner, token, new { isEnabled = true, isOnlineEnabled = true, minCharge = 100_000, maxCharge = 2_000_000, maxBalance = 5_000_000, version = before.Version }));
 
         updated.ShouldBe(await GetSettingsAsync(owner, token));
         updated.IsEnabled.ShouldBeTrue();
+        updated.IsOnlineEnabled.ShouldBeTrue();
         (updated.MinCharge, updated.MaxCharge, updated.MaxBalance).ShouldBe((100_000m, 2_000_000m, 5_000_000m));
 
         await using var scope = Fixture.CreateScope();

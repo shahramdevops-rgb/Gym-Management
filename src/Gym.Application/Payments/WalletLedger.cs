@@ -68,6 +68,36 @@ public static class WalletLedger
             .SumAsync(Movement, cancellationToken);
     }
 
+    /// <summary>
+    /// Whether this wallet was ever charged through the gateway, which decides how its money may be given
+    /// back (§18 <i>Money back</i>).
+    /// </summary>
+    public static Task<bool> WasChargedOnlineAsync(IAppDbContext db, Guid memberId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        return db.Payments.AnyAsync(
+            payment => payment.WalletMemberId == memberId
+                && payment.Kind == PaymentKind.Payment
+                && payment.Method == PaymentMethod.Online,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// What the desk took for this wallet by one method and has not given back by it: the most that a
+    /// charge entered by mistake can have been.
+    /// </summary>
+    public static Task<decimal> GetTakenAtTheDeskAsync(
+        IAppDbContext db, Guid memberId, PaymentMethod method, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        // The method Wallet is an item paid from it, which the desk took nothing for.
+        return db.Payments
+            .Where(payment => payment.WalletMemberId == memberId && payment.Method == method && payment.Method != PaymentMethod.Wallet)
+            .SumAsync(payment => payment.Kind == PaymentKind.Payment ? payment.Amount : -payment.Amount, cancellationToken);
+    }
+
     /// <summary>Whether any wallet has ever been charged. Money goes on one no other way.</summary>
     public static Task<bool> IsUsedAsync(IAppDbContext db, CancellationToken cancellationToken)
     {

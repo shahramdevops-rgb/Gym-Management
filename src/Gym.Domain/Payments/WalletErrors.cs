@@ -49,6 +49,48 @@ public static class WalletErrors
         "Wallet.RequestIdRequired",
         "Send a new id with each charge or withdrawal, and the same one when sending it again.");
 
+    // ---- Charging it online ----
+
+    /// <summary>
+    /// One of the three it needs is off: the wallet, charging it online, or the gateway itself (§18
+    /// <i>Switching it on</i>).
+    /// </summary>
+    public static readonly Error OnlineClosed = Error.BusinessRule(
+        "Wallet.OnlineClosed",
+        "Charging a wallet online is not open.");
+
+    /// <summary>
+    /// The bank, asked as this charge started, said an earlier one of the member's was paid. It is on the
+    /// wallet now, so this one would most likely be paid by mistake.
+    /// </summary>
+    public static readonly Error EarlierChargeRecorded = Error.BusinessRule(
+        "Wallet.EarlierChargeRecorded",
+        "An earlier online charge of this member was found paid and has just been put on the wallet, so another was not started.");
+
+    /// <summary>
+    /// The bank has the money of an earlier charge and its last word has not been heard yet: that charge
+    /// is still on its way to the wallet, so another would most likely be the same wish paid twice.
+    /// </summary>
+    public static readonly Error EarlierChargeUnsettled = Error.BusinessRule(
+        "Wallet.EarlierChargeUnsettled",
+        "An earlier online charge of this member is paid and still being verified, so another was not started.");
+
+    // ---- Giving back one that was charged online (§18 "Money back") ----
+
+    /// <summary>In cash it would be a way to turn anyone's card into cash.</summary>
+    public static readonly Error BankTransferOnly = Error.BusinessRule(
+        "Wallet.BankTransferOnly",
+        "A wallet that was ever charged online is given back by bank transfer only.");
+
+    public static readonly Error TrackingNumberRequired = Error.BusinessRule(
+        "Wallet.TrackingNumberRequired",
+        "The bank transfer that gives this wallet's money back needs its tracking number.");
+
+    /// <summary>Only what the desk itself took, and has not given back yet, can be put right this way.</summary>
+    public static readonly Error MoreThanTheDeskTook = Error.BusinessRule(
+        "Wallet.MoreThanTheDeskTook",
+        "The desk took less than this for the wallet by this method, so there is no such mistake to correct.");
+
     // ---- Paying from it ----
 
     /// <summary>فروشگاه, آنالیز and متفرقه: that money is someone else's.</summary>

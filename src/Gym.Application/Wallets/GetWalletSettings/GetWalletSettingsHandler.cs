@@ -5,10 +5,10 @@ using Gym.Application.Pricing;
 namespace Gym.Application.Wallets.GetWalletSettings;
 
 /// <summary>
-/// The wallet's switch and limits (BUSINESS_RULES.md §18). Owner and Staff: the settings screen shows
+/// The wallet's switches and limits (BUSINESS_RULES.md §18). Owner and Staff: the settings screen shows
 /// them to the Owner, and the desk needs to know whether it may charge, and how much.
 /// </summary>
-public sealed class GetWalletSettingsHandler(IAppDbContext db)
+public sealed class GetWalletSettingsHandler(IAppDbContext db, IOnlinePaymentPolicy gateway)
 {
     public async Task<WalletSettingsResponse> Handle(CancellationToken cancellationToken)
     {
@@ -16,6 +16,6 @@ public sealed class GetWalletSettingsHandler(IAppDbContext db)
         var prices = await PriceLists.CurrentAsync(db, cancellationToken);
 
         return WalletSettingsResponse.From(
-            settings, prices.LargestPlanPrice, await WalletLedger.IsUsedAsync(db, cancellationToken));
+            settings, gateway.IsOpen, prices.LargestPlanPrice, await WalletLedger.IsUsedAsync(db, cancellationToken));
     }
 }

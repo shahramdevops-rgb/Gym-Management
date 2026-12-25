@@ -2,7 +2,12 @@ using Gym.Domain.Payments;
 
 namespace Gym.Application.Wallets;
 
-/// <summary>The wallet's switch and limits (BUSINESS_RULES.md §18 <i>The limits</i>).</summary>
+/// <summary>The wallet's switches and limits (BUSINESS_RULES.md §18 <i>The limits</i>).</summary>
+/// <param name="IsOnlineEnabled">The Owner's second switch: members charge their wallets in the app.</param>
+/// <param name="IsGatewayOpen">
+/// Whether the gateway itself takes payments (§17, roadmap 17.5). While it does not, the second switch
+/// opens nothing, and the settings screen says so.
+/// </param>
 /// <param name="MinCharge">The least of one charge; <c>null</c> until the Owner sets it, as the other two.</param>
 /// <param name="MaxBalance">The most a wallet may hold, as the Owner set it.</param>
 /// <param name="LargestPlanPrice">
@@ -16,6 +21,8 @@ namespace Gym.Application.Wallets;
 /// <param name="Version">Sent back with an edit, so an edit made on stale settings is refused.</param>
 public sealed record WalletSettingsResponse(
     bool IsEnabled,
+    bool IsOnlineEnabled,
+    bool IsGatewayOpen,
     decimal? MinCharge,
     decimal? MaxCharge,
     decimal? MaxBalance,
@@ -23,12 +30,14 @@ public sealed record WalletSettingsResponse(
     bool IsUsed,
     uint Version)
 {
-    public static WalletSettingsResponse From(WalletSettings settings, decimal? largestPlanPrice, bool isUsed)
+    public static WalletSettingsResponse From(WalletSettings settings, bool isGatewayOpen, decimal? largestPlanPrice, bool isUsed)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
         return new WalletSettingsResponse(
             settings.IsEnabled,
+            settings.IsOnlineEnabled,
+            isGatewayOpen,
             settings.MinCharge,
             settings.MaxCharge,
             settings.MaxBalance,

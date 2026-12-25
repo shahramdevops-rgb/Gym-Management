@@ -14,7 +14,7 @@ namespace Gym.Application.OnlinePayments;
 /// <summary>
 /// Finds out what became of one online payment and records it (BUSINESS_RULES.md §17 <i>The
 /// payment</i>, ADR 0012). The member's return from the bank and the background job both come here,
-/// so there is one place that turns the gateway's word into a plan.
+/// so there is one place that turns the gateway's word into a plan, or into money on a wallet (§18).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -25,6 +25,11 @@ namespace Gym.Application.OnlinePayments;
 /// money is verified: money not verified goes back by itself, so that is the last moment the gym can
 /// say no without owing anyone a refund. Its yes is saved first (<see cref="OnlinePayment.Accept"/>);
 /// from there on the plan is written whatever has changed since.
+/// </para>
+/// <para>
+/// <b>A charge is always accepted.</b> There is nothing that can no longer be sold: the money goes on
+/// its member's own wallet, also when they were deactivated or the wallet filled up while they were at
+/// the bank (§18 <i>Charging it</i>).
 /// </para>
 /// <para>
 /// <b>Safe to repeat, and to do twice at once.</b> No lock is held while the gateway is asked, which
@@ -125,7 +130,7 @@ public sealed partial class OnlinePaymentSettler(
         }
 
         // Decided once: after a yes the verification may have reached the gateway, answer or not.
-        var allowed = isVerified || row.AcceptedAt is not null
+        var allowed = isVerified || row.AcceptedAt is not null || row.IsWalletCharge
             ? Result.Success()
             : await PlanPurchaseRules.CheckAsync(db, row.MemberId, calendar.Today(), purchaseId: row.Id, cancellationToken);
 
@@ -171,10 +176,10 @@ public sealed partial class OnlinePaymentSettler(
         await RecordAsync(payment, verification, CancellationToken.None);
     }
 
-    /// <summary>The plan, its payment and the attempt's outcome, all or nothing.</summary>
+    /// <summary>The plan with its payment, or the wallet's charge, and the attempt's outcome: all or nothing.</summary>
     private async Task RecordAsync(OnlinePayment payment, GatewayVerification verification, CancellationToken cancellationToken)
     {
-        Guid subscriptionId;
+        Guid? subscriptionId;
 
         await using (var transaction = await db.BeginTransactionAsync(cancellationToken))
         {
@@ -185,10 +190,13 @@ public sealed partial class OnlinePaymentSettler(
             }
 
             var now = time.GetUtcNow();
-            var subscription = await seller.AddPaidOnlineMembershipAsync(
-                row.MemberId, row.SessionCount, row.SessionPrice, calendar.Today(), cancellationToken);
+            subscriptionId = row is { SessionCount: { } sessions, SessionPrice: { } sessionPrice }
+                ? (await seller.AddPaidOnlineMembershipAsync(row.MemberId, sessions, sessionPrice, calendar.Today(), cancellationToken)).Id
+                : null;
 
-            var money = Payment.RegisterOnlineForSubscription(subscription.Id, row.Amount, verification.ReferenceNumber, now);
+            var money = subscriptionId is { } planId
+                ? Payment.RegisterOnlineForSubscription(planId, row.Amount, verification.ReferenceNumber, now)
+                : Payment.RegisterOnlineWalletCharge(row.MemberId, row.Amount, verification.ReferenceNumber, now, onlinePaymentId: row.Id);
             if (money.IsFailure)
             {
                 // The amount passed stricter limits when it started, and the reference is the gateway's number.
@@ -200,14 +208,16 @@ public sealed partial class OnlinePaymentSettler(
 
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-
-            subscriptionId = subscription.Id;
         }
 
         // After the commit, as at the desk (§10): the receipt of a plan now fully paid, and the
-        // welcome if it is the member's first.
-        await receipts.QueueIfEarnedAsync(subscriptionId, owedBefore: payment.Amount, amount: payment.Amount, cancellationToken);
-        await welcomes.QueueIfFirstPlanAsync(subscriptionId, cancellationToken);
+        // welcome if it is the member's first. A charge sends nothing: §18's SMS is the proof of cash
+        // handed over at the desk, and here the bank sends its own.
+        if (subscriptionId is { } sold)
+        {
+            await receipts.QueueIfEarnedAsync(sold, owedBefore: payment.Amount, amount: payment.Amount, cancellationToken);
+            await welcomes.QueueIfFirstPlanAsync(sold, cancellationToken);
+        }
     }
 
     /// <returns>Whether it was given up.</returns>
@@ -273,6 +283,6 @@ public sealed partial class OnlinePaymentSettler(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Online payment {OnlinePaymentId} could not be verified with the gateway; it will be asked about again")]
     private static partial void LogNotVerified(ILogger logger, Guid onlinePaymentId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The gateway holds verified money for online payment {OnlinePaymentId}, but did not confirm it again, so no plan is written yet; it will be asked about again")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The gateway holds verified money for online payment {OnlinePaymentId}, but did not confirm it again, so nothing is written yet; it will be asked about again")]
     private static partial void LogVerifiedNotRecorded(ILogger logger, Guid onlinePaymentId);
 }

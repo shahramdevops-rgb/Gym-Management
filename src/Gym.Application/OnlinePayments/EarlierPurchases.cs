@@ -7,9 +7,9 @@ using Microsoft.Extensions.Logging;
 namespace Gym.Application.OnlinePayments;
 
 /// <summary>
-/// Asks the bank about the purchases a member started before, as they start to buy again
-/// (BUSINESS_RULES.md §17 <i>The payment</i>). Someone who paid and closed the browser sees no plan
-/// until the gym has asked, and would buy a second one by mistake, at the bank or from their wallet.
+/// Asks the bank about the payments a member started before, as they start to buy or to charge again
+/// (BUSINESS_RULES.md §17 <i>The payment</i>, §18 <i>Charging it</i>). Someone who paid and closed the
+/// browser sees no plan and no new balance until the gym has asked, and would pay again by mistake.
 /// </summary>
 public sealed partial class EarlierPurchases(
     IAppDbContext db, OnlinePaymentSettler settler, TimeProvider time, ILogger<EarlierPurchases> logger)
@@ -25,18 +25,26 @@ public sealed partial class EarlierPurchases(
     public static readonly TimeSpan AskFor = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// Settles the member's open purchases as their return from the bank would. Called before a
-    /// transaction is opened: no lock is held while the bank is asked.
+    /// Settles the plans the member is still buying at the bank, as their return from it would. Called
+    /// before a transaction is opened: no lock is held while the bank is asked. An open charge of their
+    /// wallet is not asked about: it can never become a second plan.
     /// </summary>
     /// <returns>
     /// Whether one of them turned out to be paid. No answer is not a yes: one the bank never answers about
     /// must not stop the member for days. While the gateway is down it cannot open a new payment either
     /// (§17), and a purchase from the wallet goes on (§18 <i>In the app</i>).
     /// </returns>
-    public async Task<bool> WasOnePaidAsync(Guid memberId, CancellationToken cancellationToken)
+    public Task<bool> WasPlanPaidAsync(Guid memberId, CancellationToken cancellationToken) =>
+        WasOnePaidAsync(db.OnlinePayments.Where(row => row.MemberId == memberId && row.SessionCount != null), cancellationToken);
+
+    /// <summary>The same for the charges of their wallet that are still at the bank.</summary>
+    public Task<bool> WasChargePaidAsync(Guid memberId, CancellationToken cancellationToken) =>
+        WasOnePaidAsync(db.OnlinePayments.Where(row => row.MemberId == memberId && row.SessionCount == null), cancellationToken);
+
+    private async Task<bool> WasOnePaidAsync(IQueryable<OnlinePayment> payments, CancellationToken cancellationToken)
     {
-        var open = await db.OnlinePayments.AsNoTracking()
-            .Where(row => row.MemberId == memberId && row.Status == OnlinePaymentStatus.Open && row.Authority != null)
+        var open = await payments.AsNoTracking()
+            .Where(row => row.Status == OnlinePaymentStatus.Open && row.Authority != null)
             .OrderByDescending(row => row.AcceptedAt != null)
             .ThenByDescending(row => row.StartedAt)
             .Select(row => row.Id)

@@ -1,3 +1,5 @@
+using Gym.Domain.Payments;
+
 namespace Gym.Application.SiteRecords.GetMyWallet;
 
 /// <summary>What is on the signed-in member's wallet now (BUSINESS_RULES.md §18 <i>In the app</i>).</summary>
@@ -6,4 +8,5 @@ namespace Gym.Application.SiteRecords.GetMyWallet;
 /// off, only to one whose money is still on it.
 /// </param>
 /// <param name="CanBeCharged">The Owner's switch: whether the desk takes a charge now.</param>
-public sealed record MyWalletResponse(bool IsShown, bool CanBeCharged, decimal Balance);
+/// <param name="OnlineCharge">What one charge in the app may be now; <c>null</c> while that is closed.</param>
+public sealed record MyWalletResponse(bool IsShown, bool CanBeCharged, decimal Balance, OnlineChargeRange? OnlineCharge);

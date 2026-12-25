@@ -63,6 +63,41 @@ public sealed class OnlinePaymentTests
     }
 
     [Fact]
+    public void StartWalletCharge_AnAmount_IsOfNoPlan()
+    {
+        var charge = OnlinePayment.StartWalletCharge(MemberId, 500_000m, StartedAt).Value;
+
+        charge.IsWalletCharge.ShouldBeTrue();
+        charge.MemberId.ShouldBe(MemberId);
+        charge.Amount.ShouldBe(500_000m);
+        charge.SessionCount.ShouldBeNull();
+        charge.SessionPrice.ShouldBeNull();
+        charge.Status.ShouldBe(OnlinePaymentStatus.Open);
+        AtTheBank().IsWalletCharge.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("999.9")]
+    [InlineData("100000000.1")]
+    [InlineData("5000.01")]
+    public void StartWalletCharge_AmountTheGatewayCannotTake_FailsWithAmountNotPayable(string amount) =>
+        OnlinePayment.StartWalletCharge(MemberId, decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), StartedAt)
+            .Error.ShouldBe(OnlinePaymentErrors.AmountNotPayable);
+
+    [Fact]
+    public void OweRefund_AWalletCharge_Throws()
+    {
+        // No plan stands behind it to cancel: its money is given back from the wallet (§18).
+        var charge = OnlinePayment.StartWalletCharge(MemberId, 500_000m, StartedAt).Value;
+        charge.SendToBank(Authority);
+        charge.MarkPaid(Guid.CreateVersion7(), "201", null, Later);
+
+        Should.Throw<InvalidOperationException>(() => charge.OweRefund(Guid.CreateVersion7()));
+    }
+
+    [Fact]
     public void SendToBank_ASecondTime_Throws()
     {
         var payment = AtTheBank();

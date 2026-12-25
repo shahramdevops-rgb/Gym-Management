@@ -4,7 +4,7 @@
     "Subscription": "اشتراک",
     "Attendance": "ورود",
     "Payment": "پرداخت",
-    "OnlinePayment": "خرید آنلاین",
+    "OnlinePayment": "پرداخت آنلاین",
     "ServiceCharge": "خدمت",
     "CafeOrder": "سفارش بوفه",
     "CafeOrderItem": "قلم سفارش بوفه",
@@ -286,7 +286,7 @@
     "OnlinePayment": {
       "SessionCount": { "label": "تعداد جلسه" },
       "Status": { "label": "وضعیت", "format": "onlinePaymentStatus" },
-      "StartedAt": { "label": "زمان شروع خرید" },
+      "StartedAt": { "label": "زمان شروع پرداخت" },
       "Authority": { "label": "شناسهٔ درگاه" },
       "AcceptedAt": { "label": "زمان پذیرفتن پول" },
       "CardNumber": { "label": "شمارهٔ کارت" },
@@ -450,6 +450,7 @@
     },
     "WalletSettings": {
       "IsEnabled": { "label": "کیف پول روشن" },
+      "IsOnlineEnabled": { "label": "شارژ آنلاین روشن" },
       "MinCharge": { "label": "کمترین مبلغ شارژ", "format": "money" },
       "MaxCharge": { "label": "بیشترین مبلغ شارژ", "format": "money" },
       "MaxBalance": { "label": "سقف موجودی", "format": "money" }
