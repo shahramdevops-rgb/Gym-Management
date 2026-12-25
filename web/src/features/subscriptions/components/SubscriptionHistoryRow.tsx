@@ -250,6 +250,7 @@ export function SubscriptionHistoryRow({
             {error !== null && <Alert variant="destructive">{error}</Alert>}
             {action === "payment" && (
               <RegisterPaymentForm
+                memberId={subscription.memberId}
                 subscriptionId={subscription.id}
                 onDone={() => done("پرداخت ثبت شد.")}
                 onCancel={() => setAction(null)}
@@ -258,6 +259,7 @@ export function SubscriptionHistoryRow({
             {action === "cancel" && (
               <CancelSubscriptionForm
                 subscriptionId={subscription.id}
+                memberId={subscription.memberId}
                 netPaid={subscription.netPaid}
                 boughtOnline={subscription.boughtOnline}
                 onDone={() => done(cancelledMessage(subscription))}

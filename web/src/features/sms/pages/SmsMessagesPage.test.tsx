@@ -18,6 +18,7 @@ import {
   type Handler,
 } from "@/test/mockApi";
 import { renderApp } from "@/test/renderApp";
+import { walletOffAgain } from "@/test/wallets";
 
 import type { SignInCodeSms, SmsCredit, SmsMessage } from "../api";
 
@@ -205,6 +206,21 @@ describe("SmsMessagesPage", () => {
       expect(url.searchParams.get("From")).toBe(thisMonth().from);
     });
     expect(screen.getByText("هزینهٔ پیامک‌های این فیلتر")).toBeInTheDocument();
+  });
+
+  it("SmsMessagesPage_WalletNeverUsed_DoesNotOfferItsKind", async () => {
+    ownerWith();
+    renderApp("/sms", { session: session() });
+
+    const kinds = await screen.findByLabelText("نوع");
+    expect(within(kinds).queryByRole("option", { name: "شارژ کیف پول" })).not.toBeInTheDocument();
+  });
+
+  it("SmsMessagesPage_WalletInUse_OffersItsKind", async () => {
+    ownerWith({ "GET /api/wallet-settings": () => json(200, walletOffAgain) });
+    renderApp("/sms", { session: session() });
+
+    expect(await screen.findByRole("option", { name: "شارژ کیف پول" })).toBeInTheDocument();
   });
 
   it("SmsMessagesPage_NothingInTheRange_SaysSo", async () => {

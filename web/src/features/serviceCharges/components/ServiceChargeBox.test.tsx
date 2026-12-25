@@ -22,6 +22,7 @@ import {
 import { memberDebt, reza } from "@/test/members";
 import { confirmMoneyReceived, pickMethod } from "@/test/payments";
 import { renderApp } from "@/test/renderApp";
+import { walletHandlers } from "@/test/wallets";
 import { nothingChanged, saveRowOf } from "@/test/saveRow";
 import { subscriptionsPage } from "@/test/subscriptions";
 import type { Attendance } from "@/features/attendance/api";
@@ -84,6 +85,43 @@ describe("ServiceChargeBox", () => {
   async function openChargeDialog() {
     fireEvent.click(await screen.findByRole("button", { name: /^هوازی:/ }));
   }
+
+  it("Box_CardioOfAMemberWithABalance_MayBePaidFromTheirWallet", async () => {
+    const visit = onLocker(openVisit(reza.id));
+    await renderLocker(() => withCharge(visit), walletHandlers(reza.id, 500000));
+
+    await openChargeDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "ثبت پرداخت" }));
+
+    expect(
+      await screen.findByRole("option", { name: "کیف پول (۵۰۰٬۰۰۰ تومان)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("Box_VoidingAPaidCardio_SaysThatWalletMoneyGoesBackByItself", async () => {
+    // Or the desk hands over in cash what the wallet has already got back (§18 *Money back*).
+    const visit = onLocker(openVisit(reza.id));
+    await renderLocker(
+      () => withCharge(visit, { netPaid: 10000 }),
+      walletHandlers(reza.id, 500000),
+    );
+
+    await openChargeDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "ابطال" }));
+
+    expect(await screen.findByText(/خودکار به همان کیف پول برمی‌گردد/)).toBeInTheDocument();
+  });
+
+  it("Box_VoidingAPaidCardioInAGymWithoutWallets_SaysNothingOfOne", async () => {
+    const visit = onLocker(openVisit(reza.id));
+    await renderLocker(() => withCharge(visit, { netPaid: 10000 }));
+
+    await openChargeDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "ابطال" }));
+
+    expect(await screen.findByText(/با همین دلیل به عضو بازگردانده می‌شود/)).toBeInTheDocument();
+    expect(screen.queryByText(/کیف پول/)).not.toBeInTheDocument();
+  });
 
   it("Box_OpenVisitWithNoCharge_OffersToAddOne", async () => {
     const visit = onLocker(openVisit(reza.id));

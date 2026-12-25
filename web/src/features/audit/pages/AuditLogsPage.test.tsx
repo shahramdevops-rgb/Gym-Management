@@ -11,6 +11,7 @@ import {
   type Handler,
 } from "@/test/mockApi";
 import { renderApp } from "@/test/renderApp";
+import { walletOffAgain } from "@/test/wallets";
 
 import type { AuditLog, AuditUser } from "../api";
 
@@ -215,6 +216,21 @@ describe("AuditLogsPage", () => {
 
     expect(await screen.findByRole("option", { name: "نشست ورود" })).toBeInTheDocument();
     await waitFor(() => expect(lastQuery(api).get("IncludeSignIns")).toBe("true"));
+  });
+
+  it("AuditLogsPage_WalletNeverUsed_DoesNotOfferItsSettings", async () => {
+    ownerWith();
+    renderApp("/audit-logs", { session: session() });
+
+    const kinds = await screen.findByLabelText("نوع رکورد");
+    expect(within(kinds).queryByRole("option", { name: /کیف پول/ })).not.toBeInTheDocument();
+  });
+
+  it("AuditLogsPage_WalletInUse_OffersItsSettings", async () => {
+    ownerWith({ "GET /api/wallet-settings": () => json(200, walletOffAgain) });
+    renderApp("/audit-logs", { session: session() });
+
+    expect(await screen.findByRole("option", { name: "تنظیمات کیف پول" })).toBeInTheDocument();
   });
 
   it("AuditLogsPage_KindAndAction_AreSent", async () => {

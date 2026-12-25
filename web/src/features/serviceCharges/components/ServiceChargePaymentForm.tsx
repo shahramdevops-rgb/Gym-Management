@@ -7,10 +7,16 @@ import { Button } from "@/components/ui/button";
 import { ConfirmPaymentDialog } from "@/features/payments/components/ConfirmPaymentDialog";
 import { PaymentMethodField } from "@/features/payments/components/PaymentMethodField";
 import {
+  paymentMethodWidth,
+  walletCodeFields,
+  walletProblem,
+} from "@/features/payments/fromWallet";
+import {
   emptyRegisterPaymentValues,
   registerPaymentSchema,
   type RegisterPaymentValues,
 } from "@/features/payments/schemas";
+import { usePaymentWallet } from "@/features/wallets/api";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
 import { normalizeMoney } from "@/lib/money";
 
@@ -23,10 +29,16 @@ const codeFields = {
   "Payments.MethodInvalid": "method",
   "Payments.ReferenceNumberTooLong": "referenceNumber",
   "Payments.Overpayment": "amount",
+  ...walletCodeFields,
 } as const;
 
 interface ServiceChargePaymentFormProps {
   serviceChargeId: string;
+  /**
+   * The member whose wallet may pay for it (§18): a member's هوازی only. Null for a guest's, and for
+   * فروشگاه, آنالیز and متفرقه, which no wallet pays for.
+   */
+  walletMemberId: string | null;
   onDone: () => void;
   onCancel: () => void;
 }
@@ -38,10 +50,12 @@ interface ServiceChargePaymentFormProps {
  */
 export function ServiceChargePaymentForm({
   serviceChargeId,
+  walletMemberId,
   onDone,
   onCancel,
 }: ServiceChargePaymentFormProps) {
   const registerPayment = useRegisterServiceChargePayment();
+  const wallet = usePaymentWallet(walletMemberId);
   // The checked values waiting for "was the money received?"; nothing is sent before the answer.
   const [toConfirm, setToConfirm] = useState<RegisterPaymentValues | null>(null);
 
@@ -50,7 +64,14 @@ export function ServiceChargePaymentForm({
     defaultValues: emptyRegisterPaymentValues,
   });
 
-  const onSubmit = form.handleSubmit((values) => setToConfirm(values));
+  const onSubmit = form.handleSubmit((values) => {
+    const problem = walletProblem(values.method, values.amount, wallet);
+    if (problem !== null) {
+      form.setError("amount", { type: "manual", message: problem });
+      return;
+    }
+    setToConfirm(values);
+  });
 
   async function send(values: RegisterPaymentValues) {
     try {
@@ -94,8 +115,12 @@ export function ServiceChargePaymentForm({
             )}
           />
         </div>
-        <div className="w-36">
-          <PaymentMethodField error={errors.method?.message} {...form.register("method")} />
+        <div className={paymentMethodWidth(wallet)}>
+          <PaymentMethodField
+            walletBalance={wallet}
+            error={errors.method?.message}
+            {...form.register("method")}
+          />
         </div>
         <div className="min-w-40 flex-1">
           <FormField
@@ -120,6 +145,7 @@ export function ServiceChargePaymentForm({
             ? null
             : { amount: normalizeMoney(toConfirm.amount), method: toConfirm.method }
         }
+        walletBalance={wallet}
         pending={registerPayment.isPending}
         onConfirm={() => {
           if (toConfirm !== null) {

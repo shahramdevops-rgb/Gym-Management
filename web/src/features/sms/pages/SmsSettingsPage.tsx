@@ -10,6 +10,7 @@ import { SaveRow, StaleAlert, type SaveNotice } from "@/components/SaveRow";
 import { LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { walletNewUntil } from "@/features/wallets/api";
 import { errorMessage } from "@/lib/errors";
 import { toPersianDigits } from "@/lib/format";
 import { applyServerErrors, useUnchanged, withPersianDigits, zodResolver } from "@/lib/forms";
@@ -871,6 +872,7 @@ function WalletChargeFieldset({ form, morningSendTime }: WalletChargeFieldsetPro
   return (
     <KindCard
       title="شارژ کیف پول"
+      badge={<NewBadge until={walletNewUntil} />}
       description={`وقتی کیف پول عضو در پذیرش شارژ شد، به خود عضو: مبلغ شارژ و موجودی پس از آن. همان لحظه فرستاده می‌شود؛ شارژی که بعد از ساعت ۲۲ ثبت شود، صبح روز بعد ساعت ${morning}. برای هر شارژ یک پیامک؛ خرج‌کردن از کیف پول و پس‌دادن موجودی پیامک ندارد.`}
       preview={<SamplePreview kind="walletCharge" />}
       toggle={<OnSwitch {...form.register("walletCharge.enabled")} />}

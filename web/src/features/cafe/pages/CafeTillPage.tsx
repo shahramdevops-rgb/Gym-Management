@@ -15,7 +15,9 @@ import { useMember } from "@/features/members/api";
 import type { PaymentMethod } from "@/features/payments/api";
 import { ConfirmPaymentDialog } from "@/features/payments/components/ConfirmPaymentDialog";
 import { PaymentMethodField } from "@/features/payments/components/PaymentMethodField";
+import { walletProblem } from "@/features/payments/fromWallet";
 import { amountProblem } from "@/features/payments/schemas";
+import { usePaymentWallet } from "@/features/wallets/api";
 import { toneAction, toneButton } from "@/lib/edges";
 import { errorMessage, errorMessages, fieldErrors } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
@@ -58,7 +60,8 @@ function problemText(problem: unknown): string {
  *
  * Whenever money is taken, the desk picks the method (none is chosen in advance) and answers "was
  * the money received?" before the order is sent (§5). An order left wholly on a member's account
- * takes no money, so it asks neither.
+ * takes no money, so it asks neither. A member with money on their wallet may pay from it (§18),
+ * and is then asked about the wallet instead.
  */
 export function CafeTillPage() {
   const [params, setParams] = useSearchParams();
@@ -88,6 +91,7 @@ export function CafeTillPage() {
   const customer = memberId === "" ? null : (member.data ?? null);
   const isGuest = guestVisitId !== "";
   const isWalkIn = memberId === "" && !isGuest;
+  const wallet = usePaymentWallet(customer?.id ?? null);
   // Who an unpaid balance goes under: the member's account, or the guest's visit.
   const buyerName = isGuest ? (guest?.guestName ?? "مهمان") : (customer?.fullName ?? "عضو");
   const total = cartTotal(cart);
@@ -96,14 +100,19 @@ export function CafeTillPage() {
 
   function chooseMember(id: string | null) {
     setParams(id === null ? {} : { member: id }, { replace: true });
-    setAmountText(null);
-    setAmountError(undefined);
+    forgetAmount();
   }
 
   function chooseGuest(attendanceId: string | null) {
     setParams(attendanceId === null ? {} : { guest: attendanceId }, { replace: true });
+    forgetAmount();
+  }
+
+  /** The next buyer: their own amount, and never the wallet of the one before. */
+  function forgetAmount() {
     setAmountText(null);
     setAmountError(undefined);
+    setMethod((current) => (current === "Wallet" ? "" : current));
   }
 
   /** The payment to send, null for "all of it on the account", or a reason to stop and its box. */
@@ -129,6 +138,11 @@ export function CafeTillPage() {
 
     if (method === "") {
       return { problem: "روش پرداخت را انتخاب کنید.", field: "method" };
+    }
+
+    const notEnough = walletProblem(method, amount, wallet);
+    if (notEnough !== null) {
+      return { problem: notEnough, field: "amount" };
     }
 
     return { payment: { amount, method, referenceNumber: reference } };
@@ -318,6 +332,7 @@ export function CafeTillPage() {
                 )}
 
                 <PaymentMethodField
+                  walletBalance={wallet}
                   value={method}
                   error={methodError}
                   onChange={(event) => {
@@ -354,6 +369,7 @@ export function CafeTillPage() {
 
       <ConfirmPaymentDialog
         payment={toConfirm}
+        walletBalance={wallet}
         pending={createOrder.isPending}
         onConfirm={() => {
           if (toConfirm !== null) {

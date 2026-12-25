@@ -26,8 +26,8 @@ import {
 } from "lucide-react";
 
 import { gymRoles, type Role } from "@/features/auth/api";
-import { lastEntryNewUntil } from "@/features/settings/lastEntry";
 import { trainerCardNewUntil } from "@/features/trainers/trainerCard";
+import { walletNewUntil } from "@/features/wallets/api";
 import type { Tone } from "@/lib/tone";
 
 import { paths } from "./paths";
@@ -128,7 +128,7 @@ export const navigation: NavigationGroup[] = [
         label: "تنظیمات",
         icon: Settings,
         roles: ["Owner"],
-        newUntil: lastEntryNewUntil,
+        newUntil: walletNewUntil,
       },
       {
         to: paths.smsMessages,

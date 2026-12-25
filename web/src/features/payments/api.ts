@@ -20,10 +20,17 @@ export const paymentsPageSize = 10;
 export const paymentMethods: PaymentMethod[] = ["Card", "BankTransfer", "Cash"];
 
 /**
- * The methods money can be looked back at by (§12 *History*): the desk's three, and «درگاه» for what
- * members paid on the site and what a cancel gave back of it.
+ * The methods money can be looked back at by (§12 *History*): the desk's three, «درگاه» for what
+ * members paid on the site and what a cancel gave back of it, and «کیف پول» for what was paid from
+ * the members' wallets, listed only while the wallet is in use (§18).
  */
-export const recordedPaymentMethods: PaymentMethod[] = ["Card", "BankTransfer", "Online", "Cash"];
+export const recordedPaymentMethods: PaymentMethod[] = [
+  "Card",
+  "BankTransfer",
+  "Online",
+  "Cash",
+  "Wallet",
+];
 
 /** «ثبت توسط» of a plan a member bought on the site and of its payment: no staff member did (§17). */
 export const onlinePurchaseLabel = "خرید آنلاین";
@@ -81,6 +88,11 @@ function usePaymentMutation<TArgs>(request: (args: TArgs) => Promise<Payment>) {
         queryClient.invalidateQueries({ queryKey: subscriptionKeys.all }),
         queryClient.invalidateQueries({ queryKey: memberKeys.all }),
       ]);
+    },
+    // «کیف پول» may have been spent on another computer: the balance it is offered with is asked again.
+    // Not waited for, so the reason shows at once whatever the network does.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: memberKeys.wallets });
     },
   });
 }

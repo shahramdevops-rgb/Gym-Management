@@ -334,6 +334,11 @@ function useOrderMutation<TArgs, TResult>(request: (args: TArgs) => Promise<TRes
         queryClient.invalidateQueries({ queryKey: lockerKeys.all }),
       ]);
     },
+    // «کیف پول» may have been spent on another computer: the balance it is offered with is asked again.
+    // Not waited for, so the reason shows at once whatever the network does.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: memberKeys.wallets });
+    },
   });
 }
 

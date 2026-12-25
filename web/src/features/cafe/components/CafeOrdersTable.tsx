@@ -200,6 +200,7 @@ function CafeOrderRow({ order, showCustomer, columns, onDone }: CafeOrderRowProp
             {action === "payment" && (
               <CafeOrderPaymentForm
                 orderId={order.id}
+                memberId={order.memberId}
                 outstanding={order.outstanding}
                 onDone={() => done("پرداخت ثبت شد.")}
                 onCancel={() => setAction(null)}
@@ -208,6 +209,7 @@ function CafeOrderRow({ order, showCustomer, columns, onDone }: CafeOrderRowProp
             {action === "cancel" && (
               <CancelCafeOrderForm
                 orderId={order.id}
+                memberId={order.memberId}
                 netPaid={order.netPaid}
                 refundWarning={isPositiveMoney(order.netPaid)}
                 onDone={() =>

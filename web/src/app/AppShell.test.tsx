@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { sessionStore } from "@/features/auth/session";
 import { trainerCardNewUntil } from "@/features/trainers/trainerCard";
+import { walletNewUntil } from "@/features/wallets/api";
 import { mockApi, owner, session, signedInHandlers, staffUser } from "@/test/mockApi";
 import { pretendPhone } from "@/test/phone";
 import { renderApp } from "@/test/renderApp";
@@ -148,7 +149,7 @@ describe("AppShell", () => {
     expect(within(navigation).getByRole("link", { name: "کاربران سایت" })).toBeInTheDocument();
   });
 
-  it("AppShell_WeekOfTheTrainerCardRelease_MarksOnlyTrainersJadid", async () => {
+  it("AppShell_WeekOfTheTrainerCardRelease_MarksTheTrainersAndTheWalletsSettings", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     // The last day of the badge's week: the older badges are long gone by then.
     vi.setSystemTime(new Date(Date.parse(`${trainerCardNewUntil}T08:00:00Z`) - 86_400_000));
@@ -161,13 +162,14 @@ describe("AppShell", () => {
     const marked = within(navigation)
       .getAllByText("جدید")
       .map((badge) => badge.closest("a")?.textContent?.replace("جدید", ""));
-    expect(marked).toEqual(["مربیان"]);
+    // «تنظیمات» for the wallet (18.4), whose week is set again on the night it is released.
+    expect(marked).toEqual(["مربیان", "تنظیمات"]);
   });
 
-  it("AppShell_AWeekAfterTheTrainerCardRelease_MarksNothing", async () => {
+  it("AppShell_AWeekAfterTheWalletRelease_MarksNothing", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    // The first day the newest badge (the trainers', 14.1) is gone.
-    vi.setSystemTime(new Date(`${trainerCardNewUntil}T08:00:00Z`));
+    // The first day the newest badge (the wallet's, 18.4) is gone.
+    vi.setSystemTime(new Date(`${walletNewUntil}T08:00:00Z`));
     mockApi(signedInHandlers(owner));
 
     renderApp("/", { session: session() });

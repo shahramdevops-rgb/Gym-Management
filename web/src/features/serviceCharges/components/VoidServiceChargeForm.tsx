@@ -4,6 +4,7 @@ import { FormField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { dialogActionsClassName } from "@/components/ui/dialogActions";
+import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,8 @@ interface VoidServiceChargeFormProps {
   serviceChargeId: string;
   /** True when money has been taken against this charge, so the void will give it back. */
   refundWarning: boolean;
+  /** Whose wallet may have paid for it; null for a guest's, and for what no wallet pays for (§18). */
+  walletMemberId: string | null;
   onDone: () => void;
   onCancel: () => void;
 }
@@ -31,6 +34,7 @@ interface VoidServiceChargeFormProps {
 export function VoidServiceChargeForm({
   serviceChargeId,
   refundWarning,
+  walletMemberId,
   onDone,
   onCancel,
 }: VoidServiceChargeFormProps) {
@@ -59,7 +63,10 @@ export function VoidServiceChargeForm({
       )}
 
       {refundWarning && (
-        <Alert>مبلغی که برای این مورد پرداخت شده است، با همین دلیل به عضو بازگردانده می‌شود.</Alert>
+        <Alert>
+          مبلغی که برای این مورد پرداخت شده است، با همین دلیل به عضو بازگردانده می‌شود.
+          <WalletReturnNote memberId={walletMemberId} />
+        </Alert>
       )}
 
       <FormField label="دلیل ابطال" error={errors.reason?.message} {...form.register("reason")} />

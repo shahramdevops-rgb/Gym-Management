@@ -29,7 +29,7 @@ export const paymentSourceLabels: Record<PaymentSource, string> = {
  * them apart and `paymentSourceQuery` turns the choice back into the API's two parameters.
  */
 export type PaymentSourceFilter =
-  "Subscription" | "Cardio" | "Miscellaneous" | "Analysis" | "Other" | "CafeOrder";
+  "Subscription" | "Cardio" | "Miscellaneous" | "Analysis" | "Other" | "CafeOrder" | "Wallet";
 
 export const paymentSourceFilters: PaymentSourceFilter[] = [
   "Subscription",
@@ -38,6 +38,8 @@ export const paymentSourceFilters: PaymentSourceFilter[] = [
   "Analysis",
   "Other",
   "CafeOrder",
+  // Listed only while the wallet is in use (§18), or when a link already names it.
+  "Wallet",
 ];
 
 export const paymentSourceFilterLabels: Record<PaymentSourceFilter, string> = {
@@ -47,6 +49,7 @@ export const paymentSourceFilterLabels: Record<PaymentSourceFilter, string> = {
   Analysis: "آنالیز",
   Other: "متفرقه",
   CafeOrder: "بوفه",
+  Wallet: "شارژ کیف پول",
 };
 
 export function paymentSourceQuery(source: PaymentSourceFilter | undefined): {

@@ -107,15 +107,28 @@ export function tokenWithRoles(...roles: string[]): string {
   return `${encode({ alg: "none" })}.${encode({ sub: "user", role })}.signature`;
 }
 
+/** The members' wallets as they are until the Owner switches them on (BUSINESS_RULES.md §18). */
+export const walletSettingsOff = {
+  isEnabled: false,
+  minCharge: null,
+  maxCharge: null,
+  maxBalance: null,
+  largestPlanPrice: 4500000,
+  isUsed: false,
+  version: 1,
+};
+
 /**
  * The calls every signed-in page makes: who am I, and is the server healthy. The Owner's header
  * also asks for the cheques and instalments coming due (none) and the SMS credit (test mode, so
- * nothing shows), unless a test says otherwise.
+ * nothing shows), unless a test says otherwise. Many pages ask whether the gym uses wallets: off and
+ * never used, as in a gym that has not opened them.
  */
 export function signedInHandlers(user: CurrentUser): Record<string, Handler> {
   return {
     "GET /api/auth/me": () => json(200, user),
     "GET /health": () => new Response("Healthy"),
+    "GET /api/wallet-settings": () => json(200, walletSettingsOff),
     ...(user.roles.includes("Owner")
       ? {
           "GET /api/payables/due-soon": () => json(200, { today: "2026-09-18", items: [] }),

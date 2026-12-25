@@ -7,6 +7,7 @@ import { JalaliCalendarField, SelectField } from "@/components/FormField";
 import { Pager } from "@/components/Pager";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useIsWalletInUse } from "@/features/wallets/api";
 import { errorMessage, errorMessages } from "@/lib/errors";
 import {
   formatMoney,
@@ -66,6 +67,11 @@ export function SmsMessagesPage() {
   const thisMonth = chosenFrom === undefined && to === undefined && broadcastId === undefined;
   const from = thisMonth ? month.from : chosenFrom;
   const kind = oneOf<SmsMessageKind>(params.get("kind"), smsKindLabels);
+  const walletInUse = useIsWalletInUse();
+  // The wallet's SMS once the gym has a wallet (§18 *In the panel*), or while it is already chosen.
+  const kindOptions = Object.entries(smsKindLabels).filter(
+    ([value]) => walletInUse || value === kind || value !== "WalletCharge",
+  );
   const status = oneOf<SmsMessageStatus>(params.get("status"), smsStatusLabels);
   const page = pageFromParams(params);
   const [notice, setNotice] = useState<string | null>(null);
@@ -142,7 +148,7 @@ export function SmsMessagesPage() {
               onChange={(event) => setFilter({ kind: event.target.value })}
             >
               <option value="">همه</option>
-              {Object.entries(smsKindLabels).map(([value, label]) => (
+              {kindOptions.map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>

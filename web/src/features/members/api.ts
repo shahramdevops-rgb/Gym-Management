@@ -18,6 +18,11 @@ export const memberKeys = {
   list: (filter: MemberListFilter) => [...memberKeys.all, "list", filter] as const,
   detail: (id: string) => [...memberKeys.all, "detail", id] as const,
   debt: (id: string) => [...memberKeys.all, "debt", id] as const,
+  /** Under "members" like the debt: whatever refreshes one after money moved refreshes the other. */
+  wallets: ["members", "wallet"] as const,
+  wallet: (id: string) => [...memberKeys.wallets, id] as const,
+  walletMovements: (id: string, page: number) =>
+    [...memberKeys.wallet(id), "movements", page] as const,
 };
 
 export interface MemberListFilter {
