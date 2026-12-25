@@ -14,6 +14,7 @@ namespace Gym.Domain.Notifications;
 /// <param name="Cash">The cash part of <paramref name="Received"/>.</param>
 /// <param name="Card">The card part of <paramref name="Received"/>.</param>
 /// <param name="BankTransfer">The bank transfer part of <paramref name="Received"/>.</param>
+/// <param name="Online">The part of <paramref name="Received"/> members paid online (§17).</param>
 public sealed record DailyReportFigures(
     DateOnly Day,
     int CheckIns,
@@ -22,7 +23,8 @@ public sealed record DailyReportFigures(
     decimal Received,
     decimal Cash,
     decimal Card,
-    decimal BankTransfer)
+    decimal BankTransfer,
+    decimal Online)
 {
     /// <summary>
     /// Every figure is zero: no check-in, nothing sold, no money in or out. Such a day is not sent
@@ -30,5 +32,5 @@ public sealed record DailyReportFigures(
     /// </summary>
     public bool IsEmpty() =>
         CheckIns == 0 && PlansSold == 0 && SingleVisitsSold == 0
-        && Received == 0m && Cash == 0m && Card == 0m && BankTransfer == 0m;
+        && Received == 0m && Cash == 0m && Card == 0m && BankTransfer == 0m && Online == 0m;
 }

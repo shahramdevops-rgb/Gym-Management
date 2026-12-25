@@ -202,7 +202,7 @@ public sealed class SmsTextTests
     {
         var figures = new DailyReportFigures(
             new DateOnly(2026, 10, 19), CheckIns: 85, PlansSold: 3, SingleVisitsSold: 5,
-            Received: 12_345_600m, Cash: 2_000_000m, Card: 8_000_000m, BankTransfer: 2_345_600m);
+            Received: 12_345_600m, Cash: 2_000_000m, Card: 8_000_000m, BankTransfer: 2_345_600m, Online: 0m);
 
         SmsText.ForDailyReport(figures).ShouldBe(
             "گزارش باشگاه پاسارگاد ۰۷/۲۷\n" +
@@ -219,12 +219,34 @@ public sealed class SmsTextTests
     {
         var figures = new DailyReportFigures(
             new DateOnly(2026, 10, 19), CheckIns: 4, PlansSold: 0, SingleVisitsSold: 0,
-            Received: 900_000m, Cash: 0m, Card: 900_000m, BankTransfer: 0m);
+            Received: 900_000m, Cash: 0m, Card: 900_000m, BankTransfer: 0m, Online: 0m);
 
         var text = SmsText.ForDailyReport(figures);
 
         text.ShouldNotContain("نقد");
+        text.ShouldNotContain("درگاه");
         text.ShouldContain("کارت: ۹۰۰\nانتقال: ۰" + OptOutLine);
+    }
+
+    [Fact]
+    public void ForDailyReport_DayWithMoneyPaidOnline_HasItsLineAfterTheOthers()
+    {
+        var figures = new DailyReportFigures(
+            new DateOnly(2026, 10, 19), CheckIns: 4, PlansSold: 1, SingleVisitsSold: 0,
+            Received: 2_700_000m, Cash: 0m, Card: 900_000m, BankTransfer: 0m, Online: 1_800_000m);
+
+        SmsText.ForDailyReport(figures).ShouldContain("کارت: ۹۰۰\nانتقال: ۰\nدرگاه: ۱٬۸۰۰" + OptOutLine);
+    }
+
+    [Fact]
+    public void ForDailyReport_DayWithMoneyPaidOnline_FitsInThreeParts()
+    {
+        // The fourth line may take a busy day past two parts (§10): one more part, once a day.
+        var figures = new DailyReportFigures(
+            new DateOnly(2026, 10, 19), CheckIns: 250, PlansSold: 20, SingleVisitsSold: 30,
+            Received: 180_000_000m, Cash: 20_000_000m, Card: 100_000_000m, BankTransfer: 30_000_000m, Online: 30_000_000m);
+
+        SmsText.ForDailyReport(figures).Length.ShouldBeLessThanOrEqualTo(3 * 67);
     }
 
     [Fact]
@@ -233,7 +255,7 @@ public sealed class SmsTextTests
         // Two parts hold 2 × 67 characters (§10 Sending): the reason the amounts are in thousands.
         var figures = new DailyReportFigures(
             new DateOnly(2026, 10, 19), CheckIns: 250, PlansSold: 20, SingleVisitsSold: 30,
-            Received: 150_000_000m, Cash: 20_000_000m, Card: 100_000_000m, BankTransfer: 30_000_000m);
+            Received: 150_000_000m, Cash: 20_000_000m, Card: 100_000_000m, BankTransfer: 30_000_000m, Online: 0m);
 
         SmsText.ForDailyReport(figures).Length.ShouldBeLessThanOrEqualTo(2 * 67);
     }
@@ -241,7 +263,7 @@ public sealed class SmsTextTests
     [Fact]
     public void IsEmpty_NothingHappened_IsTrue()
     {
-        new DailyReportFigures(Day, 0, 0, 0, 0m, 0m, 0m, 0m).IsEmpty().ShouldBeTrue();
+        new DailyReportFigures(Day, 0, 0, 0, 0m, 0m, 0m, 0m, 0m).IsEmpty().ShouldBeTrue();
     }
 
     [Theory]
@@ -253,7 +275,7 @@ public sealed class SmsTextTests
     {
         var amount = decimal.Parse(received, System.Globalization.CultureInfo.InvariantCulture);
 
-        new DailyReportFigures(Day, checkIns, plans, singleVisits, amount, amount, 0m, 0m).IsEmpty().ShouldBeFalse();
+        new DailyReportFigures(Day, checkIns, plans, singleVisits, amount, amount, 0m, 0m, 0m).IsEmpty().ShouldBeFalse();
     }
 
     // ---- The subscription receipt (task 10.9) ----

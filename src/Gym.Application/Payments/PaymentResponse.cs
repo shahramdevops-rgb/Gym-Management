@@ -18,7 +18,7 @@ public sealed record PaymentResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentMethod>))] PaymentMethod Method,
     string? ReferenceNumber,
     DateTimeOffset PaidAt,
-    Guid ReceivedByUserId,
+    Guid? ReceivedByUserId,
     string? Reason,
     decimal TargetNetPaid,
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentStatus>))] PaymentStatus TargetPaymentStatus,

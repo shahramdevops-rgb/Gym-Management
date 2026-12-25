@@ -38,6 +38,6 @@ public sealed class CheckWeekPatternHandler(IAppDbContext db, IGymCalendar calen
         IReadOnlyList<PlannedSession> After(DateOnly date) =>
             timetable.Changed.ContainsKey(date) ? timetable.SessionsOn(date) : pattern.Value.SessionsOn(date.DayOfWeek).ToList();
 
-        return await TimetableImpactResponse.ForAsync(db, trainerId, command.StartsOn, lastDay, timetable, After, cancellationToken);
+        return await TimetableImpactResponse.ForAsync(db, trainerId, command.StartsOn, lastDay, timetable, After, today, calendar.TimeOfDay(), cancellationToken);
     }
 }

@@ -107,6 +107,11 @@ function publicSitePreview(): Plugin {
           response.writeHead(302, { Location: "/trainers" }).end();
           return;
         }
+        // The buying page's address on the public host (17.3), the same way.
+        if (path === "/app/buy") {
+          response.writeHead(302, { Location: "/buy" }).end();
+          return;
+        }
         if (path === publicSitePrefix.slice(0, -1)) {
           response.writeHead(302, { Location: publicSitePrefix }).end();
           return;

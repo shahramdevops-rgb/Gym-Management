@@ -34,19 +34,20 @@ public static class PaymentRules
             .WithErrorCode(PaymentErrors.AmountTooManyDecimals.Code).WithMessage(PaymentErrors.AmountTooManyDecimals.Description);
 
     /// <summary>
-    /// How an item of a member may be paid: any method, their wallet included. The handler asks
-    /// <see cref="WalletSpending"/> whether the wallet may pay for it and holds enough (§18).
+    /// How the desk may take the money of a member's item: its three methods, or the member's wallet.
+    /// The handler asks <see cref="WalletSpending"/> whether the wallet may pay for it and holds enough
+    /// (§18). «درگاه» is not one of them: only the gateway's verified payment is written with it (§17).
     /// </summary>
     public static IRuleBuilderOptions<T, PaymentMethod> ValidMethod<T>(this IRuleBuilderInitial<T, PaymentMethod> rule) =>
-        rule.Must(method => Enum.IsDefined(method))
+        rule.Must(method => Enum.IsDefined(method) && method != PaymentMethod.Online)
             .WithErrorCode(PaymentErrors.MethodInvalid.Code).WithMessage(PaymentErrors.MethodInvalid.Description);
 
     /// <summary>
-    /// The methods by which money itself arrives or leaves, so never the wallet: what a guest pays,
-    /// who has none, and what is put on a wallet or given back from it.
+    /// The three methods by which money itself arrives at the desk or leaves it, so neither «درگاه» nor
+    /// the wallet: what a guest pays, who has none, and what is put on a wallet or given back from it.
     /// </summary>
     public static IRuleBuilderOptions<T, PaymentMethod> ValidMoneyMethod<T>(this IRuleBuilderInitial<T, PaymentMethod> rule) =>
-        rule.Must(method => Enum.IsDefined(method) && method != PaymentMethod.Wallet)
+        rule.Must(method => Enum.IsDefined(method) && method is not (PaymentMethod.Wallet or PaymentMethod.Online))
             .WithErrorCode(PaymentErrors.MethodInvalid.Code).WithMessage(PaymentErrors.MethodInvalid.Description);
 
     public static IRuleBuilderOptions<T, string?> ValidReferenceNumber<T>(this IRuleBuilderInitial<T, string?> rule) =>

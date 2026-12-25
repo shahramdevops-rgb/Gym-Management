@@ -15,6 +15,6 @@ public sealed class GetTimetableHandler(IAppDbContext db, IGymCalendar calendar)
             return Result.Failure<TimetableResponse>(trainer.Error);
         }
 
-        return await TimetableResponse.ForAsync(db, trainer.Value.Id, calendar.Today(), cancellationToken);
+        return await TimetableResponse.ForAsync(db, trainer.Value.Id, calendar.Today(), calendar.TimeOfDay(), cancellationToken);
     }
 }

@@ -47,7 +47,7 @@ const todaysSessions = {
 };
 
 /** A change's check that touches no student: saved without asking. */
-const noImpact = () => json(200, { students: 0, sessions: [], toReschedule: [] });
+const noImpact = () => json(200, { students: 0, waiting: 0, sessions: [], toReschedule: [] });
 
 /** A date's «شاگردان سانس» with no session. */
 const noStudents = (date: string) => () => json(200, { date, sessions: [] });
@@ -678,6 +678,7 @@ describe("students in the trainer's sessions", () => {
           removed: false,
           started: false,
           students,
+          waiting: [],
         },
         {
           start: "16:00:00",
@@ -688,6 +689,7 @@ describe("students in the trainer's sessions", () => {
           students: [
             { ...sara, memberId: "0199a000-0000-7000-8000-000000000302", fullName: "مینا رضایی" },
           ],
+          waiting: [],
         },
       ],
     });
@@ -737,6 +739,74 @@ describe("students in the trainer's sessions", () => {
       start: "13:00:00",
       end: "14:00:00",
     });
+  });
+
+  it("Day_APickWaitingInASession_IsCountedApartWithTheWayToAnswerIt", async () => {
+    const mina = {
+      memberId: "0199a000-0000-7000-8000-000000000302",
+      fullName: "مینا رضایی",
+      phoneNumber: "+989121112244",
+    };
+    const session = { start: "13:00:00", end: "14:00:00", capacity: 5 };
+    mockApi({
+      "GET /api/site/me": () => json(200, trainerOnly),
+      "GET /api/site/timetable": () =>
+        json(
+          200,
+          timetableWith(saturdayPattern, {
+            [date]: { changedByHand: false, sessions: [{ ...session, students: 3, waiting: 1 }] },
+          }),
+        ),
+      [`GET /api/site/timetable/days/${date}/students`]: () =>
+        json(200, {
+          date,
+          sessions: [{ ...session, removed: false, started: false, students: [], waiting: [mina] }],
+        }),
+    });
+    renderSite("/timetable", { access: siteAccess(trainerOnly) });
+
+    const day = await screen.findByRole("button", { name: /دوشنبه ۱۱ آبان/ });
+    expect(day).toHaveTextContent("۱۳:۰۰ تا ۱۴:۰۰ · ۳ از ۵ نفر، ۱ در انتظار تأیید");
+    fireEvent.click(day);
+
+    const dialog = within(await screen.findByRole("dialog"));
+    const waiting = within(
+      await dialog.findByRole("list", { name: "در انتظار تأیید ۱۳:۰۰ تا ۱۴:۰۰" }),
+    );
+    expect(waiting.getByText("مینا رضایی")).toBeInTheDocument();
+    expect(waiting.getByRole("link", { name: "دیدن درخواست" })).toHaveAttribute(
+      "href",
+      `/students/${mina.memberId}`,
+    );
+    // Not in the session yet: there is nothing to take them out of.
+    expect(waiting.queryByRole("button", { name: "حذف از این روز" })).not.toBeInTheDocument();
+  });
+
+  it("Day_CloseItUnderAPickWaiting_WarnsThoughNoStudentIsInIt", async () => {
+    const api = mockApi({
+      "GET /api/site/me": () => json(200, trainerOnly),
+      "GET /api/site/timetable": () => json(200, timetableWith(saturdayPattern)),
+      [`GET /api/site/timetable/days/${date}/students`]: noStudents(date),
+      [`POST /api/site/timetable/days/${date}/check`]: () =>
+        json(200, {
+          students: 0,
+          waiting: 1,
+          sessions: [{ ...touched.sessions[0], students: 0, waiting: 1 }],
+          toReschedule: [],
+        }),
+    });
+    renderSite("/timetable", { access: siteAccess(trainerOnly) });
+
+    fireEvent.click(await screen.findByRole("button", { name: /دوشنبه ۱۱ آبان/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "تغییر سانس‌های این روز" }));
+    fireEvent.click(dialog.getByRole("button", { name: "تعطیل کردن این روز" }));
+
+    const warning = await dialog.findByRole("alert");
+    expect(warning).toHaveTextContent("این تغییر به ۱ نفر در انتظار تأیید می‌رسد");
+    expect(warning).toHaveTextContent("درخواستش می‌ماند تا به آن پاسخ دهید");
+    expect(warning).not.toHaveTextContent("شاگرد");
+    expect(api.requestsTo("PUT", `/api/site/timetable/days/${date}`)).toHaveLength(0);
   });
 
   it("Day_CloseItUnderStudents_WarnsFirst", async () => {

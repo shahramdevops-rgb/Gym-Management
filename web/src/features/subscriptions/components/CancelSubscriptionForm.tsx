@@ -22,6 +22,8 @@ interface CancelSubscriptionFormProps {
   subscriptionId: string;
   /** What has been paid on it, all of which the cancel gives back. */
   netPaid: number | string;
+  /** Bought on the site (§17): the money goes back by a transfer the Owner makes, not by the gateway. */
+  boughtOnline: boolean;
   onDone: () => void;
   onCancel: () => void;
 }
@@ -34,6 +36,7 @@ interface CancelSubscriptionFormProps {
 export function CancelSubscriptionForm({
   subscriptionId,
   netPaid,
+  boughtOnline,
   onDone,
   onCancel,
 }: CancelSubscriptionFormProps) {
@@ -70,8 +73,18 @@ export function CancelSubscriptionForm({
 
       {isPositiveMoney(netPaid) && (
         <Alert className="basis-full">
-          {formatMoney(netPaid)} پرداخت‌شده برای این اشتراک، به همان روشی که پرداخت شده بود
-          بازگردانده می‌شود.
+          {boughtOnline ? (
+            <>
+              این اشتراک آنلاین خریده شده است. با لغو، {formatMoney(netPaid)} همین حالا از درآمد
+              امروز کم می‌شود، ولی درگاه پول را خودش برنمی‌گرداند: آن را حداکثر تا ۷ روز کاری خودتان
+              به کارت عضو واریز کنید و شماره پیگیری‌اش را در «نیاز به اقدام» داشبورد بنویسید.
+            </>
+          ) : (
+            <>
+              {formatMoney(netPaid)} پرداخت‌شده برای این اشتراک، به همان روشی که پرداخت شده بود
+              بازگردانده می‌شود.
+            </>
+          )}
         </Alert>
       )}
 

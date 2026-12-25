@@ -63,7 +63,12 @@ public sealed class Payment : Entity
     /// <summary>A moment (UTC): when the payment was received, not a business date.</summary>
     public DateTimeOffset PaidAt { get; private set; }
 
-    public Guid ReceivedByUserId { get; private set; }
+    /// <summary>
+    /// The staff user who took the money or gave it back. <c>null</c> for exactly one kind of row: a
+    /// payment a member made online (BUSINESS_RULES.md §17), which nobody at the desk received. Giving
+    /// that money back is a staff user's work and names them.
+    /// </summary>
+    public Guid? ReceivedByUserId { get; private set; }
 
     /// <summary>Required for a refund; always null for a payment.</summary>
     public string? Reason { get; private set; }
@@ -79,6 +84,16 @@ public sealed class Payment : Entity
         Guid subscriptionId, decimal amount, PaymentMethod method, string? referenceNumber,
         Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         Create(Target.Subscription(subscriptionId, walletMemberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
+
+    /// <summary>
+    /// Money a member paid online for a plan (BUSINESS_RULES.md §17), already verified with the
+    /// gateway. The one payment with no receiver, and the one way to write the method
+    /// <see cref="PaymentMethod.Online"/>.
+    /// </summary>
+    /// <param name="referenceNumber">The gateway's reference for the transaction, when it gave one.</param>
+    public static Result<Payment> RegisterOnlineForSubscription(
+        Guid subscriptionId, decimal amount, string? referenceNumber, DateTimeOffset paidAt) =>
+        Create(Target.Subscription(subscriptionId, walletMemberId: null), PaymentKind.Payment, amount, PaymentMethod.Online, referenceNumber, receivedByUserId: null, paidAt, reason: null);
 
     /// <summary>
     /// A refund, or a "void" when it happens to be the full amount of a mistaken payment
@@ -142,12 +157,12 @@ public sealed class Payment : Entity
     /// <summary>
     /// Money of a wallet given back to its member (پس دادن موجودی, §18): a refund on no item, with
     /// its reason. Whether the balance covers it is checked by the caller, which is the only place
-    /// that knows the balance.
+    /// that knows the balance. The gateway gives nothing back by itself, so «درگاه» is not a way out (§17).
     /// </summary>
     public static Result<Payment> RegisterWalletWithdrawal(
         Guid memberId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
         Guid receivedByUserId, DateTimeOffset paidAt) =>
-        method == PaymentMethod.Wallet
+        method is PaymentMethod.Wallet or PaymentMethod.Online
             ? Result.Failure<Payment>(PaymentErrors.MethodInvalid)
             : CreateRefund(Target.Wallet(memberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
 
@@ -223,8 +238,14 @@ public sealed class Payment : Entity
 
     private static Result<Payment> Create(
         Target target, PaymentKind kind, decimal amount, PaymentMethod method, string? referenceNumber,
-        Guid receivedByUserId, DateTimeOffset paidAt, string? reason)
+        Guid? receivedByUserId, DateTimeOffset paidAt, string? reason)
     {
+        // §17: the desk never takes money «از درگاه»; only the gateway's verified payment is written so.
+        if (kind == PaymentKind.Payment && method == PaymentMethod.Online && receivedByUserId is not null)
+        {
+            return Result.Failure<Payment>(PaymentErrors.MethodInvalid);
+        }
+
         // An item paid from a wallet names the wallet, and one paid any other way names none. The
         // caller decides both together, so a mismatch is a bug, not something a user can cause.
         if (!target.IsWallet && (method == PaymentMethod.Wallet) != (target.WalletMemberId is not null))

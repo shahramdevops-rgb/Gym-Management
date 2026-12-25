@@ -105,6 +105,10 @@ public sealed class ListPaymentsHandler(
                 payment.Reason,
                 payment.PaidAt,
                 payment.ReceivedByUserId,
+                OnlineRefund = db.OnlinePayments
+                    .Where(online => online.RefundPaymentId == payment.Id)
+                    .Select(online => new OnlineRefundSummary(online.RefundTrackingNumber, online.RefundSentAt))
+                    .FirstOrDefault(),
                 payment.SettlementId,
                 // The whole handover's figures, whatever the filters let through. A CASE, so a
                 // payment taken on its own never runs the subqueries.
@@ -133,7 +137,7 @@ public sealed class ListPaymentsHandler(
             .ToDictionaryAsync(member => member.Id, member => member.FullName, cancellationToken);
 
         var userNames = await users.FullNamesAsync(
-            rows.Select(row => row.Payment.ReceivedByUserId).Distinct().ToList(), cancellationToken);
+            rows.Select(row => row.Payment.ReceivedByUserId).OfType<Guid>().Distinct().ToList(), cancellationToken);
 
         var items = rows
             .Select(row => new HistoryPaymentResponse(
@@ -153,7 +157,8 @@ public sealed class ListPaymentsHandler(
                 row.Payment.Reason,
                 row.Payment.PaidAt,
                 row.Payment.TargetUndone,
-                userNames.GetValueOrDefault(row.Payment.ReceivedByUserId),
+                row.Payment.ReceivedByUserId is { } userId ? userNames.GetValueOrDefault(userId) : null,
+                row.Payment.OnlineRefund,
                 row.Payment.SettlementId is { } settlementId
                     ? new SettlementSummary(
                         settlementId, row.Payment.SettlementTotal!.Value, row.Payment.SettlementItemCount!.Value)

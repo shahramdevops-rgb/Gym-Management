@@ -7,6 +7,7 @@ import {
   type ChangeEvent,
   type ComponentProps,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
@@ -40,6 +41,8 @@ export { FormField } from "./InputField";
 interface SelectFieldProps extends ComponentProps<"select"> {
   label: string;
   error?: string;
+  /** Beside the label but not part of its name, such as a `NewBadge`. */
+  badge?: ReactNode;
 }
 
 /**
@@ -50,6 +53,7 @@ interface SelectFieldProps extends ComponentProps<"select"> {
 export function SelectField({
   label,
   error,
+  badge,
   id,
   className,
   children,
@@ -61,7 +65,14 @@ export function SelectField({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={selectId}>{label}</Label>
+      {badge === undefined ? (
+        <Label htmlFor={selectId}>{label}</Label>
+      ) : (
+        <div className="flex items-center gap-1.5">
+          <Label htmlFor={selectId}>{label}</Label>
+          {badge}
+        </div>
+      )}
       <select
         id={selectId}
         aria-invalid={error !== undefined}

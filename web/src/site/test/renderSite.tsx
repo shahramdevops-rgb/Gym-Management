@@ -125,8 +125,28 @@ export const emptyCoaching = {
 
 const emptyPage = { items: [], page: 1, pageSize: 10, totalCount: 0 };
 
-/** The member's records with nothing in them (15.5), for a test about something else. */
+/** What the buying page opens with (17.3); `refusal` is why the member cannot buy, or null. */
+export function planOffer(changes: Record<string, unknown> = {}) {
+  return {
+    refusal: null,
+    sessionPrice: 90_000,
+    minSessions: 5,
+    maxSessions: 30,
+    suggestedSessions: 12,
+    startDate: "2026-10-31",
+    durations: [
+      { maxSessions: 10, days: 30 },
+      { maxSessions: 20, days: 45 },
+      { maxSessions: 30, days: 70 },
+    ],
+    ...changes,
+  };
+}
+
+/** The member's records with nothing in them (15.5) and buying closed, for a test about something else. */
 export const emptyRecords = {
+  "GET /api/site/me/purchases/offer": () =>
+    json(200, planOffer({ refusal: "OnlinePayments.Closed" })),
   "GET /api/site/me/details": () =>
     json(200, {
       fullName: activeMember.fullName,
@@ -137,6 +157,7 @@ export const emptyRecords = {
     }),
   "GET /api/site/me/plan": () => json(200, { current: null, next: null }),
   "GET /api/site/me/debt": () => json(200, { total: 0, items: [] }),
+  "GET /api/site/me/spending": () => json(200, { total: 0, parts: [] }),
   "GET /api/site/me/visits": () => json(200, emptyPage),
   "GET /api/site/me/plans": () => json(200, emptyPage),
   "GET /api/site/me/payments": () => json(200, emptyPage),

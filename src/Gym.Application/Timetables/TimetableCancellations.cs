@@ -33,7 +33,8 @@ internal static class TimetableCancellations
         var after = await TrainerTimetable.DatesAsync(db, trainerId, from, to, cancellationToken);
         var places = await BookedPlaces.OfTrainerAsync(db, trainerId, from, to, cancellationToken);
 
-        var removed = BookingRules.Impact(places.ToList(), before.SessionsOn, after.SessionsOn)
+        // No picks waiting (15.6g): their students are not in the session yet, so it is not cancelled for them.
+        var removed = BookingRules.Impact(places.ToList(), waiting: [], before.SessionsOn, after.SessionsOn)
             .Where(session => session.Removed)
             .ToList();
         if (removed.Count == 0)

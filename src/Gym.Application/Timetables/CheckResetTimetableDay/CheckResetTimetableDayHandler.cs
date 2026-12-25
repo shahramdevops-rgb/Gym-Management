@@ -28,12 +28,14 @@ public sealed class CheckResetTimetableDayHandler(IAppDbContext db, IGymCalendar
         }
 
         var patternSessions = TimetableRules.SessionsOn(date, timetable.Patterns, changedDay: null);
-        var allowed = day.CheckReset(patternSessions.ToList(), calendar.Today(), calendar.TimeOfDay());
+        var today = calendar.Today();
+        var timeOfDay = calendar.TimeOfDay();
+        var allowed = day.CheckReset(patternSessions.ToList(), today, timeOfDay);
         if (allowed.IsFailure)
         {
             return Result.Failure<TimetableImpactResponse>(allowed.Error);
         }
 
-        return await TimetableImpactResponse.ForAsync(db, trainerId, date, date, timetable, _ => patternSessions, cancellationToken);
+        return await TimetableImpactResponse.ForAsync(db, trainerId, date, date, timetable, _ => patternSessions, today, timeOfDay, cancellationToken);
     }
 }

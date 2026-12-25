@@ -48,7 +48,8 @@ export function TimetableCard() {
                 key={session.start + session.end}
                 className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-sm"
               >
-                {formatSessionTimes(session)} · {formatTaken(session.students, session.capacity)}
+                {formatSessionTimes(session)} ·{" "}
+                {formatTaken(session.students, session.capacity, session.waiting)}
                 {session.isVip && <VipBadge />}
               </li>
             ))}

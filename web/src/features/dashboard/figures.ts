@@ -1,5 +1,9 @@
 import { jalaliMonthNames, jalaliPartsOf, toPersianDigits } from "@/lib/format";
 
+import type { FinancialPeriod } from "./api";
+
+type MethodMoney = FinancialPeriod["byMethod"][number];
+
 /**
  * How much a figure moved since the range before, in percent: 120 after 100 is 20. Null when the
  * range before had nothing or less than nothing (a loss), where a percent says nothing true: from
@@ -17,8 +21,20 @@ export function percentChange(current: number | string, previous: number | strin
 }
 
 /**
- * The three methods' net added up: a «دریافتی» card's figure is the sum of the lines it lists, so
- * the two can never disagree.
+ * The methods a split by method lists. «درگاه» is one only when money came or went back by it in the
+ * range (§12 *Financial report*, roadmap 17.4): the desk's three are always there, but the gateway
+ * holds plans alone, and a line that is nothing but zero says nothing.
+ */
+export function methodsListed(rows: MethodMoney[]): MethodMoney[] {
+  return rows.filter(
+    ({ method, money }) =>
+      method !== "Online" || Number(money.received) !== 0 || Number(money.refunded) !== 0,
+  );
+}
+
+/**
+ * Every method's net added up: a «دریافتی» card's figure is the sum of the lines it lists, so the
+ * two can never disagree.
  */
 export function methodsTotal(rows: readonly { money: { net: number | string } }[]): number {
   return rows.reduce((sum, row) => sum + Number(row.money.net), 0);

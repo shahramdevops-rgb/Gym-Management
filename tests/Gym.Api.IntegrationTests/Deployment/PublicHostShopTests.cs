@@ -1,13 +1,14 @@
 using System.Text.RegularExpressions;
 
+using Gym.Api.Endpoints;
 using Gym.Api.IntegrationTests.Infrastructure;
 
 namespace Gym.Api.IntegrationTests.Deployment;
 
 /// <summary>
-/// The gym's public address and the shop (roadmap 16.4 and 17.1): the public host hands the API the
-/// price of a session and nothing else, and the shop's showcase is hidden from it until there is a
-/// shop (the developer, 1405/10/03, BUSINESS_RULES.md §17).
+/// The gym's public address and the shop (roadmap 16.4, 17.1 and 17.3): the public host hands the API
+/// the price of a session and the return from the bank and nothing else, and the shop's showcase is
+/// hidden from it until there is a shop (the developer, 1405/10/03, BUSINESS_RULES.md §17).
 /// </summary>
 /// <remarks>
 /// Only production reads deploy/Caddyfile, so a slip shows nowhere before the server: a wider
@@ -21,14 +22,30 @@ public sealed partial class PublicHostShopTests
     private const string AppBlockOpening = "{$SITE_DOMAIN:no-site-app} {";
 
     [Fact]
-    public void PublicHost_OfTheApi_ProxiesThePriceOnly()
+    public void PublicHost_OfTheApi_ProxiesThePriceAndTheReturnFromTheBankOnly()
     {
         var block = SiteBlock(PublicBlockOpening);
 
         var proxied = ProxiedPath().Matches(block).Select(match => match.Groups["path"].Value).ToList();
 
-        proxied.ShouldBe(["/api/site/prices"]);
+        proxied.ShouldBe(["/api/site/prices", "/pay/return"]);
         ReverseProxy().Count(block).ShouldBe(proxied.Count, "every proxy rule on the public host names its path.");
+    }
+
+    [Fact]
+    public void PublicHost_TheReturnFromTheBank_ReachesItsOneEndpointWithItsQuery() =>
+        // A rewrite that names only a path keeps the query, which carries the payment's authority.
+        SiteBlock(PublicBlockOpening)
+            .ShouldContain($"handle /pay/return {{\n\t\trewrite * {SitePurchaseEndpoints.ReturnPath}\n\t\treverse_proxy api:8080 {{");
+
+    [Fact]
+    public void PublicHost_AnErrorOnTheReturnFromTheBank_IsTheGymsOwnPage()
+    {
+        // Someone who has just paid must not read the API's JSON, nor an empty 502.
+        var block = SiteBlock(PublicBlockOpening);
+
+        block.ShouldContain("@failed status 429 5xx\n\t\t\thandle_response @failed {\n\t\t\t\terror 503\n");
+        block.ShouldContain("handle_errors 502 503 504 {\n\t\troot * /srv-public\n\t\trewrite * /pay/index.html\n");
     }
 
     [Fact]
@@ -97,8 +114,8 @@ public sealed partial class PublicHostShopTests
         return end.Success ? caddyfile[start..end.Index] : caddyfile[start..];
     }
 
-    /// <summary>A <c>handle</c> block whose first directive is a reverse proxy, with its path.</summary>
-    [GeneratedRegex(@"handle (?<path>\S+) \{\s*reverse_proxy ")]
+    /// <summary>A <c>handle</c> block that is a reverse proxy, rewritten first or not, with its path.</summary>
+    [GeneratedRegex(@"handle (?<path>\S+) \{\s*(?:rewrite [^\n]*\n\s*)?reverse_proxy ")]
     private static partial Regex ProxiedPath();
 
     [GeneratedRegex(@"^\s*reverse_proxy ", RegexOptions.Multiline)]

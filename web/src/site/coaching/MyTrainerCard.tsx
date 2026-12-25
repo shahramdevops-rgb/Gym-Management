@@ -18,6 +18,7 @@ import {
   useRequestRenewal,
   type MyTrainer,
 } from "./api";
+import { GymTrainers } from "./GymTrainers";
 import { periodLine, periodState } from "./period";
 import { TrainerPhoto } from "./TrainerPhoto";
 
@@ -40,7 +41,8 @@ import { TrainerPhoto } from "./TrainerPhoto";
  * asked while the request waits: the member sends them the fee's receipt. Both waiting boxes say
  * so, as the member's SMS does (BUSINESS_RULES.md §15, the developer, 1405/09/25).
  *
- * Since 14.1 the trainer's photo and title show too, and their name opens their page.
+ * Since 14.1 the trainer's photo and title show too, and their name opens their page. A member with
+ * no trainer and no request waiting sees the gym's trainers there instead (`GymTrainers`).
  */
 export function MyTrainerCard() {
   const myTrainer = useMyTrainer();
@@ -68,7 +70,10 @@ export function MyTrainerCard() {
         ) : (
           <>
             {myTrainer.data.trainer === null ? (
-              <p className="text-sm text-muted-foreground">هنوز مربی ندارید.</p>
+              <>
+                <p className="text-sm text-muted-foreground">هنوز مربی ندارید.</p>
+                {myTrainer.data.request === null && <GymTrainers />}
+              </>
             ) : (
               <div className="flex gap-3">
                 {myTrainer.data.trainer.photoId !== null && (

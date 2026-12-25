@@ -30,6 +30,9 @@ namespace Gym.Application.History.ListSales;
 /// Who sold the subscription (whoever was logged in when it was created), placed the cafe order or
 /// recorded the charge. <c>null</c> when nobody was logged in, e.g. a row written by a migration.
 /// </param>
+/// <param name="BoughtOnline">
+/// A plan its member bought online (§17): no staff user sold it, and «ثبت توسط» says «خرید آنلاین».
+/// </param>
 /// <param name="UndoneAt">When it was cancelled (a subscription or cafe order) or voided (a charge).</param>
 /// <param name="UndoReason">Why it was cancelled or voided.</param>
 /// <param name="NetPaid">Payments minus refunds against it.</param>
@@ -48,6 +51,7 @@ public sealed record HistorySaleResponse(
     decimal Amount,
     DateTimeOffset SoldAt,
     string? RecordedByFullName,
+    bool BoughtOnline,
     DateTimeOffset? UndoneAt,
     string? UndoReason,
     decimal NetPaid,

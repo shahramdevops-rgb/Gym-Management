@@ -67,7 +67,11 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   while it is reviewed
 - **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
   eNamad applied for beside it; 17.0 (ADR 0012, §17) and 17.1 (the prices on the site) merged on
-  1405/10/03 and waiting for their release with 14.1; then 17.2, the payment core
+  1405/10/03 and released that evening with 14.1 (`20261224-1947-ca917168`); 17.2, the payment core,
+  built the same day on `task/17.2-payment-core`, 17.3, buying in the app, on
+  `task/17.3-buy-in-app` on top of it, and 17.4, online plans in the panel, on
+  `task/17.4-online-in-panel` on top of that; the three merged on 1405/10/04, with buying closed, not
+  released; then 17.5, which waits for the eNamad and the gateway
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
   merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments), 18.2 (the
   figures) and 18.3 (the desk's API) done, next 18.4
@@ -2219,6 +2223,26 @@ and «دریافتی با بدهی قبلی» equals the money that came in that
 
 Release needs no migration.
 
+### 6.5.42 A payment that waited for a void (پرداخت هم‌زمان با ابطال)
+Found by the review of the wallet's 18.3 (1405/10/03, 2026-12-24), older than it; the developer asked
+for it to be fixed on `main` too («کاری نباید بذاریم که بمونه»). On `fix/pay-voided-charge` from `main`;
+released 1405/10/03 as `20261224-1947-ca917168` (17.1). No migration, nothing on a screen.
+- [x] `RegisterServiceChargePaymentHandler` read the هوازی or desk sale, waited for the member's (or
+      the guest's visit's) lock, and trusted what it had read: a void that finished meanwhile was not
+      seen, so the money stayed on a voided charge, and a corrected amount was still compared with the
+      old one. Both are read again under the lock, as a plan's and a cafe order's payment already did
+- [x] Tests (integration): a void and a corrected amount while the payment waits, each seen to fail
+      without the fix. The test holds the lock itself and lets go once the payment is waiting
+
+### 6.5.43 A cancelled plan is not unpaid (پلن لغوشده بدهکار نیست)
+Seen while walking 17.4's screens (1405/10/04, 2026-12-25), older than it; the developer asked for it.
+On `fix/6.5.43-cancelled-plan-payment` from `main`, so it need not wait for Phase 17; not released. No
+migration, nothing on the server's side: the API already refused the payment.
+- [x] The profile's plan history: no «ثبت پرداخت» and no «پرداخت‌نشده» on a cancelled plan; money left on
+      one cancelled before 6.5.37 is still shown, without a status
+- [x] The member's app, «سوابق من» › «اشتراک‌ها»: the same
+- [x] Tests, each seen to fail without the fix
+
 #### Housekeeping before Phase 9 (2026-10-04)
 Phase 6.5 closed with a check of the whole repository, so the next task starts clean:
 - [x] Full suite on `6b3159e`: 1509 backend and 785 frontend tests green, `dotnet build` with zero
@@ -4340,7 +4364,7 @@ its placeholder photo and «به‌زودی».
 - [x] The first trainer, علی شریفی پور: photo, specialty, 12 years, certificates, hours (2026-11-05,
       released); «انتخاب این مربی» opens the app's trainers since 15.4d
 - [x] The second, کیاوش رادور زنگنه, 1405/10/03 (2026-12-24), branch `task/14.1-trainer-cards`,
-      merged, **not released**: photo, «مربی کلیستنیکس», «کمک‌مربی بادی‌کراس», 8 years. Same day
+      merged, released the same evening (17.1): photo, «مربی کلیستنیکس», «کمک‌مربی بادی‌کراس», 8 years (5 since later that day, corrected by the developer). Same day
       علی شریفی پور's card says «مربی بادی‌کراس» and what it is, and his hours are corrected
       - Both trainers' hours and «شاگرد فعال» (the active ones of «شاگردان من») were read from the
         server that day, read-only, and typed in: the page does not follow the app. Read them again
@@ -4350,12 +4374,16 @@ its placeholder photo and «به‌زودی».
       trainers' list shows each trainer's photo too, and pressing one opens that trainer's own page
       with everything about them (specialty, experience, certificates); the details then live with
       the trainer (the Owner enters them in «مربیان»), not only on the public page
-      - Built 1405/10/03 (2026-12-24), branch `task/14.1b-trainer-profiles`, **not released**
-        (BUSINESS_RULES.md §15 *A trainer's card*). The form in «مربیان» takes a photo, title,
+      - Built 1405/10/03 (2026-12-24), branch `task/14.1b-trainer-profiles`, released the same evening
+        (17.1) (BUSINESS_RULES.md §15 *A trainer's card*). The form in «مربیان» takes a photo, title,
         specialty, years and certificates; the photo shows on the panel's own boxes too (asked that
         day). In the app: the photo and title in «انتخاب مربی» and «مربی من», and `/trainers/{id}`
         with everything. The hours come from the weekly pattern and «شاگرد فعال» from «شاگردان من»
       - Migration `AddTrainerCards` adds only empty columns to `trainers`
+      - A member with no trainer sees the gym's trainers on the home itself, in «مربی من»
+        (`GymTrainers`), asked by the developer the same day after seeing it in pictures; branch
+        `task/14.1-trainers-on-home`. Their years show under the name, not their number of students,
+        which side by side would send everyone to the busier one
       - On the day of the release: set `trainerCardNewUntil` (`features/trainers/trainerCard.ts`) to
         a week later. After it, the Owner enters the two trainers' details and photos once
 - [x] Found by the code review of the trainers' cards, and a real fault: **«ذخیره» and closing worked
@@ -4821,6 +4849,24 @@ desk's «یادداشت» and the staff's names and reasons on cancelled rows ar
       - Still open: the first real code SMS ends with `@app.pasargadgymplus.ir #<code>`; the
         poster printed when the trial is over
 
+#### 15.5c What the member paid this month (هزینه‌های من)
+Asked by the developer on 1405/10/03 (2026-12-24): a member should see in the app what the month has
+cost them in all, the gym, the cafe and the rest together. Today «سوابق من» lists each payment and
+each cafe purchase one by one, ten a page, and nowhere is there a sum.
+- [x] Asked first; Claude's proposals, accepted by the developer the same day:
+  - The sum is of **what was paid** in the Jalali month, less what was given back, by the day the
+    money came in. What is still owed stays in «بدهی من», so nothing is counted twice
+  - One total, then its parts: the plans and single visits, هوازی, the cafe, آنالیز, فروشگاه and
+    متفرقه; a part with nothing in it is not shown
+  - This month first, and the earlier months one step at a time, as «حضور من» does
+  - The trainer's fee is not in it: the student pays the trainer directly and the gym does not
+    record it. The card says so, or the total would look like everything they spent
+- [x] Read from the payments there already are: no new table, no migration; only the member's own
+      (`GET /api/site/me/spending`; branch `task/15.5c-my-spending`)
+- [x] The card on the member's home, under «بدهی من», right at phone width (walked at 390 and 320);
+      tests for a refund, a month with nothing and a payment at the month's edge in the gym's time zone
+- [x] Released 1405/10/03 as `20261224-1947-ca917168` (17.1)
+
 #### After Release 1: logos, a name, a colour (no hurry)
 Asked by the developer on 1405/08/08 (2026-10-30), after Release 1, for later ("much later is
 fine"), to go out with the next release:
@@ -5105,11 +5151,34 @@ through magenta (about 335 at 60%). A cardio door turned greenish the same way.
       - Tests added: domain `WithDatesLeft` 3; integration `ScheduleRequestTests` +7 (the last
         week, no day left, no list, another trainer's pick and student, the link ended by either
         side); Vitest `SelfPick.test.tsx` +2
-  - [ ] **15.6g, a pick holds its places while it waits** (decided by the developer, 1405/09/26,
-        to build after the release; BUSINESS_RULES.md §15 *The student picks their sessions*): the
-        places of a pick sent are held so nobody else fills them; «رد», «لغو درخواست» and every
-        other close free them; «تأیید» only makes them the fixed program, so a late «تأیید» never
-        finds a date full and `WithDatesLeft` may go. Plan first
+  - [x] **15.6g, a pick holds its places while it waits** (decided by the developer, 1405/09/26;
+        plan approved and built 1405/10/04, 2026-12-25, on `task/15.6g-pick-holds-places` from
+        `main`, beside 17.4, and merged after it; not released). BUSINESS_RULES.md §15 *The student picks
+        their sessions*. **No migration**: the places held are worked out from the waiting picks on
+        each read (`BookingRules.WaitingPlaces`, read by `WaitingPlaces.OfTrainerAsync`), so a
+        rollback is harmless
+    - **Counted wherever room is**: `Fit` (the trainer's save, its check, «تأیید»), `CheckJoin`
+      («جابه‌جایی», «می‌آیم», the openings) and `SelfPickChoices` (the grid and the send) each take
+      them as an argument of their own, a `WaitingPlace`, never a `BookedPlace`: attendance, the
+      top students and the cancelled sessions cannot take one for a student who is in. The
+      student's own never counts against them
+    - **«تأیید»** counts only the picks sent before it, or two over the room would block each other
+    - **Whoever is in a session already** keeps their place before a pick that waits (decided by the
+      developer after the review, 1405/10/04): `Fit` takes the student's places from before the
+      save, and `SelfPickChoices` passes over the picks of others where the student is
+    - **What the trainer sees**: `waiting` on the timetable's sessions, the date's students, the
+      full dates (`FullSessionResponse`) and the warning before a change; `FullSessionsAlert` shared
+      by «ذخیره برنامه» and «تأیید»
+    - **What the first note expected and is not so**: `WithDatesLeft` stays (a day gone by has no
+      place to hold), and «تأیید» can still find a date full once something changes after the pick
+      was sent (§15 lists the four ways)
+    - **Tests**: domain +17, integration +20 (each way of closing frees the places; a pick against a
+      move for the last place, with the trainer's lock held by the test), Vitest +2,
+      `siteSelfPick.spec.ts` sees the place held on the trainer's phone
+    - **Reviewed** 1405/10/04 with `code-reviewer`: nothing important; its four small findings are
+      fixed. The whole `npm run e2e` passed before those fixes (26, and the hidden showcase's 2
+      skipped). After them: backend 4411 (1676 domain, 2735 integration) and the self pick,
+      bookings and timetable end-to-end files again
 
 #### 15.7 Attendance for the trainer (پیگیری حضور)
 Decided 1405/08/13 (§15 *Attendance for the trainer*): on time up to 15 minutes after the start,
@@ -6167,7 +6236,7 @@ How it is built:
 - **The eNamad runs beside the work** (the developer, 1405/10/03), so what its review looks at comes
   first: 17.1 is released on its own and the application goes in with it. 17.2 to 17.4 are built
   against Zarinpal's test environment meanwhile, with buying closed on the server.
-- 15.6g waits behind this phase.
+- 15.6g waited behind this phase until 1405/10/04, when the developer had it built beside 17.4.
 
 ### 17.0 The decision (docs only)
 - [x] ADR 0012, BUSINESS_RULES.md §17 and this phase written, branch `docs/17-online-plans`
@@ -6206,48 +6275,125 @@ in the next session, not pushed, not released:
         LEARNING.md kept, `schema.d.ts` generated again from the merged API. The page looked at again
         at 390 and 1440 px: prices first (۰۱), trainers ۰۵, nothing wider than the screen.
         On the merged code: 4353 backend, 1648 frontend and the end-to-end suite, all green
-- [ ] The way the eNamad proves the domain (a file or a meta tag), if the application asks for it
-      in time; otherwise a small release of its own
-- [ ] **Released with 14.1**, the trainers' cards and profiles (the developer, 1405/10/03), late at
-      night, `./backup.sh run` first; then the gym's manager applies for the eNamad. **The wallet
-      (Phase 18) is not in it**, nor in any release until the developer says so: all of its work
-      stays on `task/18-wallet`
-      - That day: the trainers' hours and «شاگرد فعال» read again from the server (14.1), and
-        `trainerCardNewUntil` set to a week later
+- [x] The way the eNamad proves the domain: an empty file, `web/public-site/44048360.txt`, at the root
+      of the site. The developer made it by hand on the server on 1405/10/03, after the release, so it
+      is kept here for the next one. It stays until the gateway is there (the developer, 17.5)
+- [x] **Released 1405/10/03 (2026-12-24), 19:49, as `20261224-1947-ca917168`** (previous
+      `20261218-0012-3d4df8e`), in the evening at the developer's choice, so the eNamad could be
+      applied for: 17.1, 14.1 (cards, profiles, the trainers on the home), 15.5c and 6.5.42. **The
+      wallet (Phase 18) is not in it**, nor in any release until the developer says so: all of its
+      work stays on `task/18-wallet`. 17.2 is not in it either: it goes with the buying page
+      - The trainers' hours and «شاگرد فعال» read again from the server that evening (14.1): the same
+        as on the page
+      - Before: backend 4374 on `12789cb5`; on `ca917168` (the «جدید» date of «مربیان», shown until
+        2027-01-01) Vitest 1659 and the format green; `npm run e2e` 26 green, 2 skipped (the hidden
+        shop's showcase)
+      - Migration `AddTrainerCards`, empty columns only: a rollback is harmless
+      - Server: `./backup.sh run` → `gym-20261224-194522.dump` (7,460,435 bytes), copied to
+        `D:\gymbackups`, sha256 the same; every service healthy, no error in the API's log
+      - Seen on the live site: `/plans/` with the panel's price, `/shop/` sent to the page, no word of
+        the shop's goods left, nothing else of the API reachable from the main domain
+- [x] The gym's manager applies for the eNamad: registered 1405/10/03 with the gym's licence («تأسیس و
+      فعالیت باشگاه ورزشی», valid until 1406/06/17)
+- [ ] The eNamad's answer, waited for since 1405/10/03
 
 ### 17.2 The payment core (هستهٔ درگاه)
-- [ ] Asked first: a verified payment whose plan can no longer be sold (§17)
-- [ ] `IPaymentGateway` in Application, Zarinpal in Infrastructure with `HttpClient`, sandbox and
-      real chosen by settings; a fake one for tests and e2e, as the SMS sender has
-- [ ] `online_payments`: one row per attempt, authority and reference unique, the amount fixed at
-      the start; `PaymentMethod.Online`, `ReceivedByUserId` nullable with its check constraint
-- [ ] Start, return and verify; the plan and its payment in one transaction; verifying twice, and
+Built 1405/10/03 on `task/17.2-payment-core`. Buying is closed by its setting, and no page leads to
+it yet.
+- [x] Asked first: a verified payment whose plan can no longer be sold (§17 *The payment*): checked
+      again before verifying; not verified if it can no longer be sold; always written once verified
+- [x] `IPaymentGateway` in Application, Zarinpal in Infrastructure with `HttpClient`, sandbox and
+      real chosen by settings; a fake one for tests, as the SMS sender has
+- [x] `online_payments`: one row per attempt, the authority and the resulting payment unique, the
+      amount fixed at the start; `PaymentMethod.Online`, `ReceivedByUserId` nullable with its check
+      constraint. The bank's reference is *not* unique (ADR 0012, *Settled while building*)
+- [x] Start, return and verify; the plan and its payment in one transaction; verifying twice, and
       two returns at once, record once
-- [ ] The job that settles attempts that never came back; how long Zarinpal waits for a verify is
-      not in its guide, so it is asked of its support
+- [x] The job that settles attempts that never came back: every 2 minutes in their first hour, every
+      15 minutes after it, at most 45 seconds a run so a hanging gateway cannot hold up the other jobs
+- [x] Reviewed (`code-reviewer`, 1405/10/03): no way to two plans for one payment; three narrow ways to
+      money without a plan closed, by saving the gym's yes before the verify (`accepted_at`)
+- [x] «درگاه» where a payment's method is read, and the messages of the five new errors in Persian
+- [x] The developer decided: no second purchase while an accepted one is still being verified (§17 *The
+      payment*, 1405/10/03; built in 17.3)
+- [ ] The developer asks Zarinpal's support (before 17.5): does money that was not verified go back
+      to the card by itself, and when; how many minutes after paying is a verify still accepted.
+      The job looks every 2 minutes, so any window of 5 minutes or more is enough
+- For 17.5's release notes: once a member has paid online, an image older than 17.2 cannot read the
+  payments (it expects a receiver and does not know `Online`), so there is no `rollback` past it
 - [ ] The shop's 16.6 uses this core
 
 ### 17.3 Buying in the app (خرید در اپ)
-- [ ] The buying page (sessions 5 to 30, days and price as they are picked, «تمدید»), the pay page
+Built 1405/10/03 on `task/17.3-buy-in-app`, which starts from `task/17.2-payment-core`: the two merge
+and release together. No migration of its own (17.2 has one). Buying stays closed on the server.
+- [x] The buying page (sessions 5 to 30, days and price as they are picked, «تمدید»), the pay page
       on the main domain, the result page; the texts for a site user, a plan already waiting, a
       cancelled or failed payment
-- [ ] Coming back to the buying page after signing in (`returnTo.ts`)
-- [ ] Walked at 390 px, and on a real phone with the installed app and with Samsung Internet: out to
-      the gateway and back into the app
-- [ ] e2e with the fake gateway: buy, cancel, return twice
+- [x] A gap of 17.2 closed: the server did not refuse a site user (§17 *What is sold, to whom*)
+- [x] Coming back to the buying page after signing in (`returnTo.ts`); `/app/buy` on the main domain
+      leads there, with no link to it before 17.5
+- [x] The two paths in the `Caddyfile`, and a page of the gym's own when the API does not answer the
+      return; the settings in `docker-compose.prod.yml` and `deploy/env.example`, closed when left out
+- [x] A pretend bank's page for the developer's machine and the e2e stack, mapped nowhere in
+      Production. The e2e stack therefore runs as `EndToEnd`, not Production: the lock against selling
+      for no money is untouched
+- [x] Zarinpal's sandbox asked by hand (1405/10/03): `PAID`, verify (100) and `VERIFIED` as its guide says;
+      **a cancelled payment stays `IN_BANK`**, so the result page takes «not paid» from the return's `Status`,
+      for its words only
+- [x] Walked at 390 px, light and dark
+- [x] After the review: a result page that asks again when the first answer does not come, the home's word
+      for money being verified, the gym's own page for an error of the API's on the return, and no
+      paying of a price the button did not show
+- [ ] On a real phone with the installed app and with Samsung Internet: out to the bank and back into
+      the app (the developer)
+- [x] e2e with the pretend bank: buy, cancel, return twice; and the real pay page up to Zarinpal's
+      door, with the referrer it wants
+- [x] Starting a purchase first asks the bank about the member's earlier open ones, so paying twice in
+      the first minutes does not give two plans (asked of the developer, yes on 1405/10/04)
+- Checked 1405/10/04 on the final code: 4554 backend tests (1682 domain, 2872 integration), 1693 frontend
+  tests, 33 end-to-end tests (2 of the hidden shop skipped)
+- What 17.2 left for this task, all done:
+  - The app calls `POST /api/site/me/purchases` and gets an `authority`. The pay page on the main
+    domain sends the member to `https://payment.zarinpal.com/pg/StartPay/{authority}`, or to
+    `sandbox.zarinpal.com` when the authority starts with `S`
+  - The bank returns to `OnlinePayments:ReturnUrl`, a page on the main domain that Caddy sends on to
+    `GET /api/site/payments/return`; that settles the payment and redirects to
+    `OnlinePayments:ResultUrl`/{purchase id} in the app, which reads
+    `GET /api/site/me/purchases/{id}` and asks again while it is `Open`
+  - Not done in 17.2: those two paths in the `Caddyfile` (and `PublicHostShopTests`), the `OnlinePayments`
+    settings in the production compose file and `deploy/env.example`
+  - The e2e stack runs as Production, where the fake gateway may not sell: it needs a way of its
+    own, decided in this task's plan
 
 ### 17.4 Online plans in the panel (خرید آنلاین در پنل)
-- [ ] Asked first: when the refund's tracking number is written, and by whom (§17)
-- [ ] «درگاه» in the history, the reports, the dashboard and the daily report; on no list the desk
-      chooses from; «ثبت توسط» «خرید آنلاین»
-- [ ] Cancelling an online plan and recording the money sent back
-- [ ] The «جدید» badge on what is new
+Built 1405/10/04 on `task/17.4-online-in-panel`, which starts from `task/17.3-buy-in-app`: the three
+merge and release together. One migration (`AddOnlineRefunds`): empty columns only, every row carried on.
+- [x] Asked first: when the refund's tracking number is written, and by whom. After the cancel, by the
+      Owner alone, once (§17)
+- [x] «درگاه» in the split by method, «دریافتی», today's summary and the daily report, shown only when
+      there is any; in the history's «روش پرداخت» filter; on no list the desk chooses from; «ثبت توسط»
+      «خرید آنلاین» on the payment and the sale. A gap closed: until here «دریافتی», the summary and the
+      SMS did not count an online payment, though the revenue did
+- [x] How much of «دریافتی با بدهی قبلی» came by «درگاه», so the drawer check is not off by it
+- [x] Cancelling an online plan: the form says who sends the money; «پول برگشتی خرید آنلاین» in «نیاز به
+      اقدام», with its tracking number; the member reads it in the app
+- [x] A gap of 17.2 closed: the audit screen shows and filters a purchase by its member
+- [x] The «جدید» badge on what is new (`onlinePlansNewUntil`): set again on the night buying opens (17.5)
+- [x] After the review: the oldest cancel first and the purchase's own payment never taken for its refund,
+      each held by a test, and the bank's number of the purchase on the list
+- [x] Walked at 390 px, light and dark; e2e with the pretend bank: bought, cancelled, sent back, read in the app
 
 ### 17.5 Buying opens (باز شدن خرید)
 - [ ] Outside the code: the eNamad arrived and its mark is on the site's foot; the Zarinpal gateway
       for `pasargadgymplus.ir`, in the manager's name
 - [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
       and its refund, then buying is opened
+- [ ] «خرید پلن» on the public page and `/plans/`, to `/app/buy`; the line «خرید آنلاین به‌زودی» goes
+- [ ] `onlinePlansNewUntil` (17.4) set to one week after that night
+- [ ] The privacy page says what buying online keeps (the bank's reference, the card's number with its
+      middle hidden) and that the payment is Zarinpal's; the Owner approves the text
+- [ ] Once the gateway is there, the eNamad's proof file `web/public-site/44048360.txt` may go (the
+      developer, 1405/10/03)
 
 Later, not in this phase: paying a debt online; the shop's own payment (16.6).
 

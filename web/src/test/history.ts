@@ -76,6 +76,7 @@ export const planPayment: HistoryPayment = {
   paidAt: "2026-10-02T06:10:00Z",
   targetUndone: true,
   receivedByFullName: "سارا رضایی",
+  onlineRefund: null,
   settlement: null,
 };
 
@@ -86,6 +87,27 @@ export const planRefund: HistoryPayment = {
   reason: "انصراف عضو",
   paidAt: "2026-10-02T08:00:00Z",
   receivedByFullName: "مدیر باشگاه",
+};
+
+/** What a member paid on the site for a plan (BUSINESS_RULES.md §17): no staff member took it. */
+export const onlinePlanPayment: HistoryPayment = {
+  ...planPayment,
+  id: "0199a000-0000-7000-8000-0000000000e7",
+  method: "Online",
+  referenceNumber: "201",
+  receivedByFullName: null,
+};
+
+/** Given back by the Owner's cancel; the money itself is not sent to the card yet. */
+export const onlinePlanRefund: HistoryPayment = {
+  ...onlinePlanPayment,
+  id: "0199a000-0000-7000-8000-0000000000e8",
+  kind: "Refund",
+  referenceNumber: null,
+  reason: "پشیمان شد",
+  paidAt: "2026-10-02T08:30:00Z",
+  receivedByFullName: "مدیر باشگاه",
+  onlineRefund: { trackingNumber: null, sentAt: null },
 };
 
 export const walkInCafePayment: HistoryPayment = {
@@ -200,6 +222,7 @@ export const planSale: HistorySale = {
   amount: 1200000,
   soldAt: "2026-10-02T06:00:00Z",
   recordedByFullName: "مریم کاظمی",
+  boughtOnline: false,
   undoneAt: null,
   undoReason: null,
   netPaid: 200000,

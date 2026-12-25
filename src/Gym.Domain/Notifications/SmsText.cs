@@ -113,7 +113,8 @@ public static class SmsText
     /// <summary>
     /// To the Owner: the day's check-ins, plans and single visits sold, and «دریافتی» with its
     /// methods, in thousands of Toman (decided with the developer, 1405/07/27, task 10.7). The cash
-    /// line is left out on a day with no cash; card and transfer are always there.
+    /// line is left out on a day with no cash, and «درگاه» on a day nobody paid online (§17, task 17.4);
+    /// card and transfer are always there.
     /// </summary>
     public static string ForDailyReport(DailyReportFigures figures)
     {
@@ -134,6 +135,11 @@ public static class SmsText
 
         lines.Add($"کارت: {Thousands(figures.Card)}");
         lines.Add($"انتقال: {Thousands(figures.BankTransfer)}");
+
+        if (figures.Online != 0m)
+        {
+            lines.Add($"درگاه: {Thousands(figures.Online)}");
+        }
 
         return WithOptOut(string.Join('\n', lines));
     }

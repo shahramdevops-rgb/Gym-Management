@@ -216,6 +216,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
             Remaining: 0m,
             PriorDebtPaid: 100_000m,
             NetPaidWithPriorDebt: 100_000m,
+            NetPaidWithPriorDebtOnline: 0m,
             FromWallet: 1_500_000m));
         payments.ShouldBe(new PaymentTotalsResponse(Received: 100_000m, Refunded: 0m, Net: 100_000m, FromWallet: 1_500_000m));
         // Why «از کیف پول» is there: with it the day's sales still explain the drawer.
@@ -232,7 +233,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
         var member = await AddMemberAsync("علی رضایی");
         await SaveAsync(Charge(member.Id, 1_000_000m, PaymentMethod.Cash, userId));
 
-        (await SalesTotalsOkAsync(owner, token, TodayRange())).ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 0m, 0m, 0m));
+        (await SalesTotalsOkAsync(owner, token, TodayRange())).ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 0m, 0m, 0m, 0m));
         (await PaymentTotalsOkAsync(owner, token, TodayRange()))
             .ShouldBe(new PaymentTotalsResponse(1_000_000m, 0m, 1_000_000m, 0m));
     }
@@ -250,9 +251,9 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
         var today = await SalesTotalsOkAsync(owner, token, TodayRange());
         var yesterday = await SalesTotalsOkAsync(owner, token, Range(Today().AddDays(-1), Today().AddDays(-1)));
 
-        today.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 0m, 0m, 0m));
+        today.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 0m, 0m, 0m, 0m));
         // The debt is paid, and on the day of the sale it says from where.
-        yesterday.ShouldBe(new SalesTotalsResponse(800_000m, 800_000m, 0m, 0m, 0m, 800_000m));
+        yesterday.ShouldBe(new SalesTotalsResponse(800_000m, 800_000m, 0m, 0m, 0m, 0m, 800_000m));
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -14,6 +14,7 @@ export type TopCafeProduct = components["schemas"]["TopCafeProductResponse"];
 export type Receivables = components["schemas"]["ReceivablesResponse"];
 export type SubscriptionsSnapshot = components["schemas"]["SubscriptionsSnapshotResponse"];
 export type NeedsAttention = components["schemas"]["NeedsAttentionResponse"];
+export type RefundToSend = components["schemas"]["RefundToSendResponse"];
 export type AbsenceSmsEffect = components["schemas"]["AbsenceSmsEffectResponse"];
 export type AbsenceSmsMessage = components["schemas"]["AbsenceSmsMessageResponse"];
 export type AbsenceSmsOutcome = components["schemas"]["AbsenceSmsOutcome"];
@@ -79,7 +80,8 @@ export const revenueSourceLabels: Record<RevenueSource, string> = {
 /**
  * Query keys. Reports change whenever money or a visit is recorded anywhere, so nothing here is
  * invalidated by hand: each one is fetched again when the dashboard opens (the default
- * `staleTime` of 0).
+ * `staleTime` of 0). The one exception is written from the dashboard itself
+ * (`useRecordRefundSent`).
  */
 export const reportKeys = {
   all: ["reports"] as const,
@@ -241,6 +243,27 @@ export function useAbsenceSmsEffect() {
       }
       return data;
     },
+  });
+}
+
+/**
+ * The Owner writes the tracking number of the money sent back to a member's card (§17 *Cancelling*).
+ * Written from the dashboard, so its list is asked again; the other pages ask when they open.
+ */
+export function useRecordRefundSent() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, trackingNumber }: { id: string; trackingNumber: string }) => {
+      const { error } = await api.POST("/api/online-payments/{id}/refund-sent", {
+        params: { path: { id } },
+        body: { trackingNumber },
+      });
+      if (error !== undefined) {
+        throw error;
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: reportKeys.needsAttention() }),
   });
 }
 

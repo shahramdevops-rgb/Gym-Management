@@ -100,12 +100,38 @@ public sealed class SitePricesRateLimitOptions : PerAddressRateLimitOptions
 }
 
 /// <summary>
+/// The <c>RateLimiting:SitePurchase</c> configuration section: starting to buy a plan online
+/// (BUSINESS_RULES.md §17), 30 per 10 minutes per IP. Each one opens a payment at the gateway, which
+/// has a limit of its own for the whole gym.
+/// </summary>
+public sealed class SitePurchaseRateLimitOptions : PerAddressRateLimitOptions
+{
+    public const string SectionName = "RateLimiting:SitePurchase";
+
+    public override int PermitLimit { get; set; } = 30;
+
+    public SitePurchaseRateLimitOptions() => Window = TimeSpan.FromMinutes(10);
+}
+
+/// <summary>
+/// The <c>RateLimiting:SitePaymentReturn</c> configuration section: coming back from the bank (§17),
+/// 60 a minute per IP. Anonymous, and each one may ask the gateway a question.
+/// </summary>
+public sealed class SitePaymentReturnRateLimitOptions : PerAddressRateLimitOptions
+{
+    public const string SectionName = "RateLimiting:SitePaymentReturn";
+
+    public override int PermitLimit { get; set; } = 60;
+}
+
+/// <summary>
 /// Per-IP rate limiting for the endpoints a stranger can reach (BUSINESS_RULES.md §1): 10 login
 /// attempts per minute, and 60 refreshes and logouts per minute; and the site's code requests, 20
 /// per 10 minutes, its sign-ins and sign-ups, 30 per 10 minutes, and its refreshes and logouts, 60 a
 /// minute (§15), each in a bucket of its own so the site's traffic never uses up the staff's; and
 /// the shop's showcase, 600 a minute (§16), and the public page's price, 600 a minute (§17), in
-/// buckets of their own too.
+/// buckets of their own too; and buying online (§17), 30 purchases started per 10 minutes and 60
+/// returns from the bank a minute.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -139,6 +165,10 @@ public static class RateLimitingConfiguration
 
     public const string SitePricesPolicy = "site-prices";
 
+    public const string SitePurchasePolicy = "site-purchase";
+
+    public const string SitePaymentReturnPolicy = "site-payment-return";
+
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -158,6 +188,10 @@ public static class RateLimitingConfiguration
             .Bind(configuration.GetSection(SiteShopRateLimitOptions.SectionName));
         services.AddOptions<SitePricesRateLimitOptions>()
             .Bind(configuration.GetSection(SitePricesRateLimitOptions.SectionName));
+        services.AddOptions<SitePurchaseRateLimitOptions>()
+            .Bind(configuration.GetSection(SitePurchaseRateLimitOptions.SectionName));
+        services.AddOptions<SitePaymentReturnRateLimitOptions>()
+            .Bind(configuration.GetSection(SitePaymentReturnRateLimitOptions.SectionName));
 
         services.AddRateLimiter(options =>
         {
@@ -168,6 +202,8 @@ public static class RateLimitingConfiguration
             options.AddPolicy(SiteSessionPolicy, PerAddress<SiteSessionRateLimitOptions>);
             options.AddPolicy(SiteShopPolicy, PerAddress<SiteShopRateLimitOptions>);
             options.AddPolicy(SitePricesPolicy, PerAddress<SitePricesRateLimitOptions>);
+            options.AddPolicy(SitePurchasePolicy, PerAddress<SitePurchaseRateLimitOptions>);
+            options.AddPolicy(SitePaymentReturnPolicy, PerAddress<SitePaymentReturnRateLimitOptions>);
 
             options.OnRejected = WriteTooManyRequestsAsync;
         });

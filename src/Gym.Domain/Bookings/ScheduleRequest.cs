@@ -16,8 +16,9 @@ namespace Gym.Domain.Bookings;
 /// a VIP one) and whether they have room is read by the caller from the timetable.
 /// </para>
 /// <para>
-/// <b>It holds no place while it waits</b> (proposed by Claude, accepted, 1405/09/25): the room is
-/// counted when it is sent and again when the trainer confirms it.
+/// <b>It holds its places while it waits</b> (decided by the developer, 1405/09/26, task 15.6g):
+/// <see cref="BookingRules.WaitingPlaces"/> works them out from the waiting picks on each read, so
+/// closing it, however it closes, frees them.
 /// </para>
 /// <para>
 /// <b>One waiting per link</b>, held by a partial unique index too: a new pick replaces it. A request

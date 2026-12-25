@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 
 import { LoadingState } from "@/components/States";
@@ -12,9 +12,10 @@ import { UnreachableNotice } from "./UnreachableNotice";
 /**
  * Anyone not signed in goes to the sign-in screen; a reload waits for the cookie first, and a
  * server that cannot be reached is tried again rather than taken for a session that ended. The page
- * they were opening is remembered and opened once they are signed in (roadmap 15.4d).
+ * they were opening is remembered and opened once they are signed in (roadmap 15.4d). `signedOut` is
+ * shown in place of the sign-in screen where that alone would mislead (the return from the bank, 17.3).
  */
-export function RequireSiteSession() {
+export function RequireSiteSession({ signedOut }: { signedOut?: ReactNode }) {
   const state = useSiteSessionState();
   const location = useLocation();
   const signedIn = state.status === "signedIn";
@@ -39,7 +40,7 @@ export function RequireSiteSession() {
 
   if (!signedIn) {
     returnToStore.remember(location.pathname + location.search);
-    return <Navigate to={sitePaths.signIn} replace />;
+    return signedOut ?? <Navigate to={sitePaths.signIn} replace />;
   }
 
   return <Outlet />;

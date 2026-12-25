@@ -95,7 +95,8 @@ public static class BookingRules
     /// in the period's last week, may hold a day that no longer comes before the end (picked on a
     /// Saturday, confirmed on the Sunday of a period ending that Wednesday): it has nothing left to
     /// save, so it is left out rather than refusing the rest as a session the trainer does not have
-    /// (decided by the developer, 1405/09/26, until a pick holds its places while it waits).
+    /// (decided by the developer, 1405/09/26). Holding its places while it waits (15.6g) does not
+    /// change this: a day that has gone by has no place to hold.
     /// </summary>
     public static IReadOnlyList<WeeklySlot> WithDatesLeft(IEnumerable<WeeklySlot> slots, DateOnly today, DateOnly endsOn)
     {
@@ -115,16 +116,20 @@ public static class BookingRules
     /// whether it is full: a session with no room for <paramref name="memberId"/> on one of its dates
     /// from <paramref name="today"/> to <paramref name="to"/> would keep the program from being saved
     /// whole, so it shows «پر». The student's own places do not count, since the program replaces
-    /// theirs. A date without that session, and today's session that has started, are passed over, as
-    /// a fixed schedule's are; a session with no date left to come to is not offered at all.
+    /// theirs, nor do those their own pick holds, nor those another's pick holds where the student is
+    /// already (<see cref="Fit"/>). A date without that session, and today's session that has started,
+    /// are passed over, as a fixed schedule's are; a session with no date left to come to is not
+    /// offered at all.
     /// </summary>
     /// <param name="offered">The weekly pattern's sessions that are not VIP.</param>
     /// <param name="places">Every place of the trainer's over those dates.</param>
+    /// <param name="waiting">The places the picks waiting for the trainer hold over those dates (15.6g).</param>
     /// <param name="sessionsOn">The trainer's sessions of a date, from the timetable.</param>
     public static IReadOnlyList<SelfPickChoice> SelfPickChoices(
         IEnumerable<WeeklySlot> offered,
         Guid memberId,
-        IEnumerable<BookedPlace> places,
+        IReadOnlyCollection<BookedPlace> places,
+        IEnumerable<WaitingPlace> waiting,
         Func<DateOnly, IReadOnlyList<PlannedSession>> sessionsOn,
         DateOnly today,
         DateOnly to,
@@ -132,11 +137,21 @@ public static class BookingRules
     {
         ArgumentNullException.ThrowIfNull(offered);
         ArgumentNullException.ThrowIfNull(places);
+        ArgumentNullException.ThrowIfNull(waiting);
         ArgumentNullException.ThrowIfNull(sessionsOn);
 
+        var alreadyIn = places
+            .Where(place => place.MemberId == memberId)
+            .Select(place => (place.Date, place.Start, place.End))
+            .ToHashSet();
         var taken = places
             .Where(place => place.MemberId != memberId)
-            .CountBy(place => (place.Date, place.Start, place.End))
+            .Select(place => (place.Date, place.Start, place.End))
+            .Concat(waiting
+                .Where(place => place.MemberId != memberId)
+                .Select(place => (place.Date, place.Start, place.End))
+                .Where(session => !alreadyIn.Contains(session)))
+            .CountBy(session => session)
             .ToDictionary(pair => pair.Key, pair => pair.Value);
         var choices = new List<SelfPickChoice>();
 
@@ -237,6 +252,58 @@ public static class BookingRules
         return places.Where(place => place.Date == date && place.Start == session.Start && place.End == session.End);
     }
 
+    /// <summary>
+    /// The places the picks waiting for the trainer hold from <paramref name="from"/> to
+    /// <paramref name="to"/> (15.6g, decided by the developer, 1405/09/26): each pick's weekly
+    /// sessions on the dates «تأیید» would save now, from today to <see cref="SelfPickEndsOn"/>, less
+    /// today's sessions that have started. They count against the room as a student's place does, but
+    /// are none: no attendance, no «لغو شد».
+    /// </summary>
+    /// <param name="places">Every place of the trainer's over those dates: a pick holds nothing where its student already is.</param>
+    /// <remarks>
+    /// Worked out on each read, as the places are, so a pick that closes, however it closes, frees them
+    /// at once and there is nothing to clean up.
+    /// </remarks>
+    public static IReadOnlyList<WaitingPlace> WaitingPlaces(
+        DateOnly from,
+        DateOnly to,
+        IEnumerable<WaitingPick> picks,
+        IEnumerable<BookedPlace> places,
+        DateOnly today,
+        TimeOnly timeOfDay)
+    {
+        ArgumentNullException.ThrowIfNull(picks);
+        ArgumentNullException.ThrowIfNull(places);
+
+        var alreadyIn = places.Select(place => (place.MemberId, place.Date, place.Start, place.End)).ToHashSet();
+        var waiting = new List<WaitingPlace>();
+
+        foreach (var pick in picks)
+        {
+            var endsOn = SelfPickEndsOn(pick.PeriodEndsOn, today);
+            var last = endsOn < to ? endsOn : to;
+            for (var date = from < today ? today : from; date <= last; date = date.AddDays(1))
+            {
+                waiting.AddRange(pick.Slots
+                    .Where(slot => slot.Day == date.DayOfWeek
+                        && !HasStarted(date, slot.Start, today, timeOfDay)
+                        && !alreadyIn.Contains((pick.MemberId, date, slot.Start, slot.End)))
+                    .Select(slot => new WaitingPlace(pick.MemberId, date, slot.Start, slot.End)));
+            }
+        }
+
+        return waiting;
+    }
+
+    /// <summary>The places held in <paramref name="session"/> of <paramref name="date"/> by the picks waiting for the trainer.</summary>
+    public static IEnumerable<WaitingPlace> WaitingIn(IEnumerable<WaitingPlace> waiting, DateOnly date, PlannedSession session)
+    {
+        ArgumentNullException.ThrowIfNull(waiting);
+        ArgumentNullException.ThrowIfNull(session);
+
+        return waiting.Where(place => place.Date == date && place.Start == session.Start && place.End == session.End);
+    }
+
     /// <summary>The session of the date's <paramref name="sessions"/> that <paramref name="place"/> is in; <c>null</c> once it is gone.</summary>
     public static PlannedSession? SessionOf(BookedPlace place, IEnumerable<PlannedSession> sessions)
     {
@@ -254,17 +321,20 @@ public static class BookingRules
     /// </summary>
     /// <param name="target">The session of that date with the times asked for; <c>null</c> when the date has none.</param>
     /// <param name="places">Every place of that date.</param>
+    /// <param name="waiting">The places the picks waiting for the trainer hold that date (15.6g); the member's own takes no room from them.</param>
     /// <param name="lastDate">The last date of the member's fixed schedule.</param>
     public static Result CheckJoin(
         Guid memberId,
         DateOnly date,
         PlannedSession? target,
         IReadOnlyCollection<BookedPlace> places,
+        IReadOnlyCollection<WaitingPlace> waiting,
         DateOnly lastDate,
         DateOnly today,
         TimeOnly timeOfDay)
     {
         ArgumentNullException.ThrowIfNull(places);
+        ArgumentNullException.ThrowIfNull(waiting);
 
         if (date < today || date > lastDate)
         {
@@ -287,7 +357,9 @@ public static class BookingRules
             return Result.Failure(BookingErrors.AlreadyInSession);
         }
 
-        return inIt.Count < target.Capacity ? Result.Success() : Result.Failure(BookingErrors.SessionFull);
+        var held = WaitingIn(waiting, date, target).Count(place => place.MemberId != memberId);
+
+        return inIt.Count + held < target.Capacity ? Result.Success() : Result.Failure(BookingErrors.SessionFull);
     }
 
     /// <summary>
@@ -298,22 +370,36 @@ public static class BookingRules
     /// is not one of the trainer's.
     /// </summary>
     /// <param name="places">Every place over the schedule's dates, its own among them.</param>
+    /// <param name="waiting">
+    /// The places picks waiting for the trainer hold over those dates (15.6g); the student's own takes
+    /// no room from them. When a pick is being confirmed, only those of the picks sent before it: with
+    /// more picks than room, the first sent has the place.
+    /// </param>
+    /// <param name="before">
+    /// The student's places over those dates before this schedule: whoever is in a session already
+    /// keeps their place there before a pick that waits (decided by the developer, 1405/10/04), which
+    /// matters once the trainer has lowered the capacity below both.
+    /// </param>
     /// <param name="sessionsOn">The trainer's sessions of a date, from the timetable.</param>
     /// <param name="today">The gym's today.</param>
     /// <param name="timeOfDay">The time of day now, in the gym's time zone.</param>
     public static Result<ScheduleFit> Fit(
         FixedSchedule schedule,
         IReadOnlyCollection<BookedPlace> places,
+        IReadOnlyCollection<WaitingPlace> waiting,
+        IReadOnlyCollection<BookedPlace> before,
         Func<DateOnly, IReadOnlyList<PlannedSession>> sessionsOn,
         DateOnly today,
         TimeOnly timeOfDay)
     {
         ArgumentNullException.ThrowIfNull(schedule);
         ArgumentNullException.ThrowIfNull(places);
+        ArgumentNullException.ThrowIfNull(waiting);
+        ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(sessionsOn);
 
         var held = new List<BookedPlace>();
-        var full = new List<BookedPlace>();
+        var full = new List<FullSession>();
         var passedOver = new List<BookedPlace>();
         var slotsFound = new HashSet<WeeklySlot>();
 
@@ -337,9 +423,11 @@ public static class BookingRules
             held.Add(place);
 
             var others = In(places, place.Date, session).Count(other => other.MemberId != schedule.MemberId);
-            if (others >= session.Capacity)
+            var alreadyIn = In(before, place.Date, session).Any(own => own.MemberId == schedule.MemberId);
+            var waitingOthers = alreadyIn ? 0 : WaitingIn(waiting, place.Date, session).Count(other => other.MemberId != schedule.MemberId);
+            if (others + waitingOthers >= session.Capacity)
             {
-                full.Add(place);
+                full.Add(new FullSession(place.Date, place.Start, place.End, waitingOthers));
             }
         }
 
@@ -390,34 +478,39 @@ public static class BookingRules
     /// <summary>
     /// What a change of the timetable does to its students (decided by the developer, 1405/08/09:
     /// the trainer is warned, then may save): each session with students that the change removes or
-    /// moves, or whose new capacity is below its students.
+    /// moves, or whose new capacity is below its students, those whose pick holds a place in it among
+    /// them (15.6g).
     /// </summary>
     /// <param name="places">The places over the dates the change reaches.</param>
+    /// <param name="waiting">The places picks waiting for the trainer hold over those dates; none for what a change cancels, since they are not in the session yet.</param>
     /// <param name="before">A date's sessions now.</param>
     /// <param name="after">A date's sessions after the change.</param>
     public static IReadOnlyList<TouchedSession> Impact(
         IReadOnlyCollection<BookedPlace> places,
+        IReadOnlyCollection<WaitingPlace> waiting,
         Func<DateOnly, IReadOnlyList<PlannedSession>> before,
         Func<DateOnly, IReadOnlyList<PlannedSession>> after)
     {
         ArgumentNullException.ThrowIfNull(places);
+        ArgumentNullException.ThrowIfNull(waiting);
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
 
         var touched = new List<TouchedSession>();
-        foreach (var date in places.Select(place => place.Date).Distinct().Order())
+        foreach (var date in places.Select(place => place.Date).Concat(waiting.Select(place => place.Date)).Distinct().Order())
         {
             var next = after(date);
             foreach (var session in before(date))
             {
                 var inIt = In(places, date, session).ToList();
-                if (inIt.Count == 0)
+                var waitingIn = WaitingIn(waiting, date, session).Select(place => place.MemberId).ToList();
+                if (inIt.Count + waitingIn.Count == 0)
                 {
                     continue;
                 }
 
                 var kept = next.FirstOrDefault(other => other.Start == session.Start && other.End == session.End);
-                if (kept is null || kept.Capacity < inIt.Count)
+                if (kept is null || kept.Capacity < inIt.Count + waitingIn.Count)
                 {
                     touched.Add(new TouchedSession(
                         date,
@@ -425,6 +518,7 @@ public static class BookingRules
                         session.End,
                         inIt.Select(place => place.MemberId).ToList(),
                         inIt.Where(place => place.ScheduleId is not null).Select(place => place.MemberId).ToList(),
+                        waitingIn,
                         Removed: kept is null));
                 }
             }
@@ -444,6 +538,20 @@ public sealed record BookedPlace(Guid TrainerId, Guid MemberId, DateOnly Date, T
     public bool IsMoved => BookingId is not null && By == BookedBy.Member;
 }
 
+/// <summary>A student's pick waiting for the trainer (15.6d), as far as the places it holds (15.6g) go.</summary>
+/// <param name="PeriodEndsOn">The last day of the student's coaching period: nothing is held after it.</param>
+public sealed record WaitingPick(Guid MemberId, DateOnly PeriodEndsOn, IReadOnlyList<WeeklySlot> Slots);
+
+/// <summary>
+/// A place a waiting pick holds in a session of a date (15.6g). Not a <see cref="BookedPlace"/>, so
+/// that nothing but the room and what the trainer is told can take it for a student who is in.
+/// </summary>
+public sealed record WaitingPlace(Guid MemberId, DateOnly Date, TimeOnly Start, TimeOnly End);
+
+/// <summary>A date's session with no room for one more.</summary>
+/// <param name="Waiting">How many of its places are only held by picks waiting for the trainer (15.6g).</param>
+public sealed record FullSession(DateOnly Date, TimeOnly Start, TimeOnly End, int Waiting);
+
 /// <summary>A weekly session a student may pick (15.6d), and whether one of its dates has no room for them.</summary>
 public sealed record SelfPickChoice(WeeklySlot Slot, bool Full);
 
@@ -453,7 +561,7 @@ public sealed record SelfPickChoice(WeeklySlot Slot, bool Full);
 /// The dates with no such session, or whose session has started. Saved as taken out
 /// (<see cref="SessionSkip.PassOver"/>), so they read as never in the schedule, not as «لغو شد».
 /// </param>
-public sealed record ScheduleFit(IReadOnlyList<BookedPlace> Held, IReadOnlyList<BookedPlace> Full, IReadOnlyList<BookedPlace> PassedOver);
+public sealed record ScheduleFit(IReadOnlyList<BookedPlace> Held, IReadOnlyList<FullSession> Full, IReadOnlyList<BookedPlace> PassedOver);
 
 /// <param name="PassOver">The new schedule's dates to take out (<see cref="SessionSkip.PassOver"/>).</param>
 /// <param name="Keep">Today's started sessions to keep as single bookings (<see cref="SessionBooking.Keep"/>).</param>
@@ -461,5 +569,13 @@ public sealed record ScheduleHandOver(IReadOnlyList<BookedPlace> PassOver, IRead
 
 /// <param name="Students">The members in it.</param>
 /// <param name="OnSchedule">Those of them in it by their fixed schedule, not by a single booking.</param>
-/// <param name="Removed">The change removes the session or moves its times; else it lowers its capacity below its students.</param>
-public sealed record TouchedSession(DateOnly Date, TimeOnly Start, TimeOnly End, IReadOnlyList<Guid> Students, IReadOnlyList<Guid> OnSchedule, bool Removed);
+/// <param name="Waiting">The members whose pick waiting for the trainer holds a place in it (15.6g), not among <paramref name="Students"/>.</param>
+/// <param name="Removed">The change removes the session or moves its times; else it lowers its capacity below its students and those waiting.</param>
+public sealed record TouchedSession(
+    DateOnly Date,
+    TimeOnly Start,
+    TimeOnly End,
+    IReadOnlyList<Guid> Students,
+    IReadOnlyList<Guid> OnSchedule,
+    IReadOnlyList<Guid> Waiting,
+    bool Removed);

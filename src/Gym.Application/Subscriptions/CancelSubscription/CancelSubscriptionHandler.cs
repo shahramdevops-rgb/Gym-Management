@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Domain.Common;
 using Gym.Domain.Subscriptions;
 
@@ -61,7 +62,9 @@ public sealed class CancelSubscriptionHandler(
             return Result.Failure<SubscriptionResponse>(SubscriptionErrors.ChangedConcurrently);
         }
 
-        // Net paid is zero by construction: whatever had been collected was just refunded.
-        return SubscriptionResponse.From(subscription, today, netPaid: 0);
+        // Net paid is zero by now: whatever had been collected was just refunded.
+        var money = await PaymentLedger.GetSubscriptionMoneyAsync(db, subscription.Id, cancellationToken);
+
+        return SubscriptionResponse.From(subscription, today, money);
     }
 }

@@ -37,6 +37,16 @@ public sealed class WalletPaymentTests
     }
 
     [Fact]
+    public void RegisterWalletMovement_OnlineByAStaffUser_FailsWithMethodInvalid()
+    {
+        // §17: only the gateway writes «درگاه», and it gives nothing back by itself.
+        Payment.RegisterWalletCharge(MemberId, 1_000m, PaymentMethod.Online, null, UserId, PaidAt)
+            .Error.ShouldBe(PaymentErrors.MethodInvalid);
+        Payment.RegisterWalletWithdrawal(MemberId, 1_000m, PaymentMethod.Online, null, "دلیل", UserId, PaidAt)
+            .Error.ShouldBe(PaymentErrors.MethodInvalid);
+    }
+
+    [Fact]
     public void RegisterWalletCharge_ZeroAmount_FailsWithAmountNotPositive()
     {
         Payment.RegisterWalletCharge(MemberId, 0m, PaymentMethod.Cash, null, UserId, PaidAt)

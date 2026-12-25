@@ -152,6 +152,13 @@ using Gym.Application.Notifications.SendTopStudentSms;
 using Gym.Application.Notifications.SendWelcomeBack;
 using Gym.Application.Notifications.SendDailySms;
 using Gym.Application.Notifications.UpdateSmsSettings;
+using Gym.Application.OnlinePayments;
+using Gym.Application.OnlinePayments.GetMyPurchase;
+using Gym.Application.OnlinePayments.GetPlanOffer;
+using Gym.Application.OnlinePayments.RecordRefundSent;
+using Gym.Application.OnlinePayments.ReturnFromGateway;
+using Gym.Application.OnlinePayments.SettleOnlinePayments;
+using Gym.Application.OnlinePayments.StartPlanPurchase;
 using Gym.Application.Payables.CancelPayable;
 using Gym.Application.Payables.GetPayable;
 using Gym.Application.Payables.ListPayables;
@@ -201,6 +208,7 @@ using Gym.Application.SiteUsers.FindSiteUserByPhone;
 using Gym.Application.SiteUsers.ListSiteUsers;
 using Gym.Application.SiteUsers.RegisterSiteUser;
 using Gym.Application.SiteRecords.GetMyPlan;
+using Gym.Application.SiteRecords.GetMySpending;
 using Gym.Application.SiteRecords.ListMyCafeOrders;
 using Gym.Application.SiteRecords.ListMyPayments;
 using Gym.Application.SiteRecords.ListMyPlans;
@@ -341,10 +349,20 @@ public static class DependencyInjection
         services.AddScoped<GetMyDetailsHandler>();
         services.AddScoped<GetMyPlanHandler>();
         services.AddScoped<GetMyDebtHandler>();
+        services.AddScoped<GetMySpendingHandler>();
         services.AddScoped<ListMyVisitsHandler>();
         services.AddScoped<ListMyPlansHandler>();
         services.AddScoped<ListMyPaymentsHandler>();
         services.AddScoped<ListMyCafeOrdersHandler>();
+
+        // Buying a plan online (BUSINESS_RULES.md §17, ADR 0012, task 17.2).
+        services.AddScoped<OnlinePaymentSettler>();
+        services.AddScoped<GetPlanOfferHandler>();
+        services.AddScoped<StartPlanPurchaseHandler>();
+        services.AddScoped<GetMyPurchaseHandler>();
+        services.AddScoped<ReturnFromGatewayHandler>();
+        services.AddScoped<SettleOnlinePaymentsHandler>();
+        services.AddScoped<RecordRefundSentHandler>();
 
         // The trainer's timetable on the site (BUSINESS_RULES.md §15, task 15.6a).
         services.AddScoped<GetTimetableHandler>();

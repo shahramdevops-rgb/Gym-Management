@@ -343,6 +343,32 @@ export const errorMessages: Record<string, string> = {
   "Subscriptions.FreeReasonTooLong": "دلیل پلن رایگان بیش از حد طولانی است.",
   "Subscriptions.FreeOwnerOnly": "فقط مدیر باشگاه می‌تواند پلن رایگان بدهد.",
 
+  // Buying a plan on the site (17.2)
+  "OnlinePayments.Closed": "خرید آنلاین هنوز باز نشده است. برای خرید پلن به باشگاه مراجعه کنید.",
+  "OnlinePayments.MembersOnly":
+    "برای اولین خرید به پذیرش باشگاه بیایید. بعد از آن پلن‌های بعدی را همین‌جا می‌خرید.",
+  "OnlinePayments.EarlierPaymentUnsettled":
+    "پرداخت قبلی شما به باشگاه رسیده و در حال تأیید بانک است. تا روشن شدن آن دوباره نخرید.",
+  "OnlinePayments.PlanAlreadyWaiting":
+    "یک پلن دیگر منتظر شروع است. تا شروع نشود، پلن تازه‌ای نمی‌توانید بخرید.",
+  "OnlinePayments.AmountNotPayable":
+    "این مبلغ را نمی‌شود آنلاین پرداخت کرد. با باشگاه تماس بگیرید.",
+  "OnlinePayments.GatewayUnavailable":
+    "درگاه پرداخت پاسخ نداد و پولی کم نشد. چند دقیقهٔ دیگر دوباره تلاش کنید.",
+  "OnlinePayments.NotFound": "این خرید پیدا نشد.",
+  "OnlinePayments.EarlierPaymentRecorded":
+    "پرداخت قبلی شما رسیده بود و پلن آن همین حالا ثبت شد. آن را در «اشتراک من» ببینید؛ لازم نیست دوباره بخرید.",
+  // Money of a cancelled online plan, sent back to the member's card by the Owner (17.4)
+  "OnlinePayments.NoRefundOwed": "برای این خرید پولی نیست که باید برگردد.",
+  "OnlinePayments.RefundAlreadySent": "واریز این پول قبلاً ثبت شده است. صفحه را تازه کنید.",
+  "OnlinePayments.RefundTrackingNumberRequired": "شماره پیگیری واریز را وارد کنید.",
+  "OnlinePayments.RefundTrackingNumberTooLong": "شماره پیگیری واریز بیش از حد طولانی است.",
+  "OnlinePayments.ChangedConcurrently":
+    "این خرید همین حالا تغییر کرد. صفحه را تازه کنید و دوباره ببینید.",
+  // Raised by the buying page itself (web/src/site/purchases/api.ts), not by the API.
+  "OnlinePayments.OfferChanged":
+    "شرایط این خرید همین حالا عوض شد و برای این خرید چیزی پرداخت نکرده‌اید. مبلغ و روز شروع تازه را ببینید و اگر می‌خواهید، دوباره پرداخت را بزنید.",
+
   // Payments
   "Payments.AmountNotPositive": "مبلغ باید بزرگ‌تر از صفر باشد.",
   "Payments.AmountTooLarge": "مبلغ بیش از حد بزرگ است.",

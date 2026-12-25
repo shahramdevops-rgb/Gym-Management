@@ -13,15 +13,26 @@ export const paymentsPageSize = 10;
 
 /**
  * The order every "روش پرداخت" list shows: card, bank transfer, cash (BUSINESS_RULES.md §5). No
- * method is chosen in advance; the list starts on an empty "انتخاب کنید…". The wallet is not on it
- * yet: the API refuses it until the desk can pay from one (§18, roadmap 18.3 and 18.4).
+ * method is chosen in advance; the list starts on an empty "انتخاب کنید…". «درگاه» is not in it: the
+ * desk never takes money that way, a member pays it on the site (§17). «کیف پول» is offered beside
+ * them only where a member with a balance pays (§18, `PaymentMethodField`).
  */
 export const paymentMethods: PaymentMethod[] = ["Card", "BankTransfer", "Cash"];
+
+/**
+ * The methods money can be looked back at by (§12 *History*): the desk's three, and «درگاه» for what
+ * members paid on the site and what a cancel gave back of it.
+ */
+export const recordedPaymentMethods: PaymentMethod[] = ["Card", "BankTransfer", "Online", "Cash"];
+
+/** «ثبت توسط» of a plan a member bought on the site and of its payment: no staff member did (§17). */
+export const onlinePurchaseLabel = "خرید آنلاین";
 
 export const paymentMethodLabels: Record<PaymentMethod, string> = {
   Cash: "نقدی",
   Card: "کارت",
   BankTransfer: "انتقال بانکی",
+  Online: "درگاه",
   Wallet: "کیف پول",
 };
 

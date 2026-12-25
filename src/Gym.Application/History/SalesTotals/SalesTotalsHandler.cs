@@ -41,7 +41,7 @@ public sealed class SalesTotalsHandler(SaleRows saleRows, IAppDbContext db, IGym
         // «پرداخت بدهی قبلی»: the money of the range on sales of the days before it. With no start,
         // every sale is inside the range and none is before it.
         var priorDebtPaid = query.From is { } from
-            ? await TakenInRangeAsync(query with { From = null, To = from.AddDays(-1) }, query, cancellationToken)
+            ? (await TakenInRangeAsync(query with { From = null, To = from.AddDays(-1) }, query, cancellationToken)).Net
             : 0m;
 
         // «دریافتی با بدهی قبلی»: the money of the range on the range's own sales and the older ones
@@ -59,8 +59,9 @@ public sealed class SalesTotalsHandler(SaleRows saleRows, IAppDbContext db, IGym
             totals?.NetPaid ?? 0m,
             totals?.Remaining ?? 0m,
             priorDebtPaid,
-            takenInRange,
-            fromWallet);
+            takenInRange.Net,
+            takenInRange.Online,
+            fromWallet.Net);
     }
 
     /// <summary>
@@ -69,9 +70,10 @@ public sealed class SalesTotalsHandler(SaleRows saleRows, IAppDbContext db, IGym
     /// through (§12 <i>Totals in the history</i>, roadmap 6.5.41). The sales go through the section's
     /// own filters (kind, member, «وضعیت پرداخت»); a cancelled or voided one counts toward nothing.
     /// Neither does a wallet: what is paid from one came in with its charge, and a charge is on no
-    /// sale (§18 <i>In the reports</i>, decided by the developer, 1405/10/03).
+    /// sale (§18 <i>In the reports</i>, decided by the developer, 1405/10/03). With it, how much of that
+    /// came online (§17), which is in neither the drawer nor the card reader.
     /// </summary>
-    private async Task<decimal> TakenInRangeAsync(
+    private async Task<Taken> TakenInRangeAsync(
         SalesTotalsQuery sales, SalesTotalsQuery range, CancellationToken cancellationToken)
     {
         var payments = db.Payments.AsNoTracking().Where(payment => payment.Method != PaymentMethod.Wallet);
@@ -93,9 +95,9 @@ public sealed class SalesTotalsHandler(SaleRows saleRows, IAppDbContext db, IGym
 
     /// <summary>
     /// Payments minus refunds among <paramref name="payments"/> on the live sales
-    /// <paramref name="sales"/> lets through.
+    /// <paramref name="sales"/> lets through, and the part of it paid online.
     /// </summary>
-    private async Task<decimal> NetPaidOnAsync(
+    private async Task<Taken> NetPaidOnAsync(
         SalesTotalsQuery sales, IQueryable<Payment> payments, CancellationToken cancellationToken)
     {
         var saleIds = saleRows.Matching(sales)
@@ -104,11 +106,21 @@ public sealed class SalesTotalsHandler(SaleRows saleRows, IAppDbContext db, IGym
 
         // A payment points at no more than one sale, and the three tables' ids are UUIDs that never
         // meet, so matching any of its three links finds the sale it belongs to.
-        return await payments
+        // Two groups at most, online or not, so both figures are one query.
+        var sums = await payments
             .Where(payment => saleIds.Any(id =>
                 id == payment.SubscriptionId || id == payment.ServiceChargeId || id == payment.CafeOrderId))
-            .SumAsync(
-                payment => payment.Kind == PaymentKind.Payment ? payment.Amount : -payment.Amount,
-                cancellationToken);
+            .GroupBy(payment => payment.Method == PaymentMethod.Online)
+            .Select(group => new
+            {
+                IsOnline = group.Key,
+                Net = group.Sum(payment => payment.Kind == PaymentKind.Payment ? payment.Amount : -payment.Amount),
+            })
+            .ToListAsync(cancellationToken);
+
+        return new Taken(sums.Sum(sum => sum.Net), sums.Where(sum => sum.IsOnline).Sum(sum => sum.Net));
     }
+
+    /// <summary>Money taken, and the part of it paid online.</summary>
+    private sealed record Taken(decimal Net, decimal Online);
 }

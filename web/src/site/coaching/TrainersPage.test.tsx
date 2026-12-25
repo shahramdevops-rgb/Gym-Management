@@ -5,7 +5,7 @@ import { json, mockApi, problem } from "@/test/mockApi";
 import { activeMember, emptyHome, renderSite, siteAccess, trainer } from "../test/renderSite";
 
 /** Without a title or a photo, as a trainer whose card the Owner has not filled in yet. */
-const noCard = { title: null, photoId: null };
+const noCard = { title: null, experienceYears: null, photoId: null };
 const reza = {
   trainerId: "0199a000-0000-7000-8000-000000000201",
   fullName: "رضا کریمی",

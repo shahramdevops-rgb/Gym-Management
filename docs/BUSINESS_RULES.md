@@ -21,8 +21,8 @@ Decided values:
   has one currency, amounts are `decimal`/`numeric(18,2)` everywhere, and the frontend appends
   "تومان" when it formats money (`web/src/lib/format.ts`).
 - Payment methods = Cash, Card, BankTransfer (decided with the developer in task 4.4). A fourth,
-  Online, comes with buying a plan online and is never chosen at the desk (§17, not built yet), and
-  a fifth, Wallet, with the wallet (§18, not built yet).
+  Online («درگاه»), is written only by buying a plan online and never chosen at the desk (§17, task 17.2).
+  A fifth, Wallet («کیف پول»), comes with the wallet (§18, not on the server yet).
 - `Gym:CancelCheckInWindowMinutes` = 30
 - `Gym:PhoneDefaultRegion` = `IR` (Iran: a local `09…` number becomes `+989…`)
 - `Gym:TimeZone` = `Asia/Tehran`. Defines "today" for every business date (decided in task 4.1).
@@ -157,6 +157,7 @@ Decided with the developer, 1405/07/04, task 11.6 (ADR 0004). A plain per-accoun
 | Freeze, unfreeze, cancel subscriptions (a check-in by either role still ends a freeze, §4 *Freeze*) | ✅ | ❌ |
 | Give a free plan (پلن رایگان, §4 *Free plan*) | ✅ | ❌ |
 | Voids (outside the cafe), and the refunds they write (§5) | ✅ | ❌ |
+| Record that the money of a cancelled online plan was sent to the member's card (§17) | ✅ | ❌ |
 | Gym service charges: record, change the amount, void (§7 *Gym services*) | ✅ | ✅ |
 | Cafe: products, categories, orders, and cancelling an order (§8) | ✅ | ✅ |
 | The gym's history (تاریخچه): check-ins and هوازی of any day (§12 *History*) | ✅ | ✅ |
@@ -479,11 +480,18 @@ still be a member: someone who checks in on their own sessions and can be a trai
   cancelled cafe order (§8) and a voided charge (§7): one refund per payment method still in
   credit, so cash comes back as cash and a card payment is reversed on the card, each carrying the
   cancel reason. Nothing paid, nothing refunded: it is simply cancelled.
+  - **A plan bought online is the one whose money does not move with the cancel**: its refund is
+    written in the same step, and the Owner sends the money to the member's card afterwards (§17
+    *Cancelling and giving the money back*). The cancel form says so.
   - There is no other refund of a subscription. A payment taken wrong is fixed by cancelling the
     whole subscription, which gives all of it back, and selling a new one at the right figures.
   - A cancelled subscription takes no more payments (`Subscriptions.Cancelled`), as a cancelled
     cafe order takes none (§8): with no refund of its own, money paid onto it could never come
     back. *Decided by Claude during task 6.5.37; pending review.*
+  - So the member's profile and the member's app never call it «پرداخت‌نشده», and the profile offers no
+    «ثبت پرداخت» on it, as the history's sales already did (§12). One cancelled before 6.5.37 may still
+    hold money: then the amount is shown, without a status. *Suggested by Claude, asked for by the
+    developer* (1405/10/04, roadmap 6.5.43).
 - Details (decided with the developer in task 4.1):
   - Only a subscription nobody has used yet can be cancelled: `UsedSessions = 0` **and** the status is `Upcoming`, `Active` or `Frozen` (decided with the developer, 1405/06/31 — it replaces the earlier task 4.1 rule that any status could be cancelled). A service that has been consumed is not un-sold, and an `Expired` or `Exhausted` subscription is history, not something still to decide about.
     - `Subscriptions.AlreadyUsed` when a session has been consumed, `Subscriptions.Expired` when it has ended, `Subscriptions.Cancelled` when it was cancelled before.
@@ -504,6 +512,7 @@ still be a member: someone who checks in on their own sessions and can be a trai
 
 - A payment belongs to exactly one of: a Subscription, a CafeOrder or a ServiceCharge (§7 *Gym services*), enforced by a check constraint. The service charge target arrived in task 5.7 and the cafe order target in task 7.2.
 - Fields: `Kind` (Payment or Refund), `Amount` (> 0), `Method`, `ReferenceNumber` (optional), `PaidAt` (UTC), `ReceivedByUserId`, `Reason` (required for refunds).
+  - `ReceivedByUserId` is empty for a payment made online, and only for that: no one at the desk took it (§17, task 17.2). A refund always names the staff user who gave it, that of an online plan too. The database enforces both.
 - A subscription cannot be overpaid.
 - Payments are never edited or deleted. A mistaken entry is fixed by undoing what it paid for, which refunds it: cancelling the subscription (§4 *Cancel*) or the cafe order (§8), voiding the charge (§7).
 - A refund cannot exceed the current net paid amount.
@@ -1593,6 +1602,9 @@ the four above (roadmap 10.7 to 10.13).
     متفرقه**. Then cash, card and bank transfer, each on its own line; **the cash line is left out on
     a day with no cash**, card and transfer are always there. A method can come out below zero (more
     refunded than taken); it is written with a minus sign.
+  - **درگاه**, a line of its own after the transfer's, **only on a day whose online money is not
+    zero** (§17, roadmap 17.4; *proposed by Claude, accepted by the developer*, 1405/10/04), like the
+    cash line. A busy day that has it too may run to three SMS parts instead of two.
   - **In thousands of Toman** (the developer, 1405/07/27): every amount is **rounded to the nearest
     thousand Toman**, 500 rounded up, and the total says «هزار تومان». Each figure is rounded on its
     own, so the three lines may add up to one more or one less than the total; the exact figures are
@@ -2102,8 +2114,9 @@ Decided with the developer on 1405/07/18 (2026-10-10), task 11.1.
   They are left out unless the Owner turns on «نمایش ورودها و دستگاه‌ها», or chooses one of those
   kinds of record as the filter.
 - **The member's name beside the row** wherever the record belongs to a member: the member itself,
-  a subscription, a visit, a service charge, a cafe order and its lines, an SMS, and a payment
-  through the subscription, charge or order it pays for. The member filter finds the same rows.
+  a subscription, a visit, a service charge, a cafe order and its lines, an SMS, a payment
+  through the subscription, charge or order it pays for, and a purchase on the site (§17, since
+  17.4). The member filter finds the same rows.
 - **The changes in Persian:** each field under a Persian label, money with `formatMoney`, dates in
   Jalali, yes/no and the kinds (payment method, charge kind, …) in Persian. A field with no label
   yet shows its English name, so a new field never breaks the page. Not shown, because they say
@@ -2143,8 +2156,9 @@ dashboard (9.3).
     is money of the range, not a sale of it. A cafe order is one sale, however many items it holds.
     A free plan (§4 *Free plan*) is not counted among the membership plans sold (decided by the
     developer, 1405/08/28); its amount is 0, so no figure of money changes.
-  - **By method**: card, bank transfer, cash. The cash net is what the drawer should hold for the
-    range (صندوق).
+  - **By method**: card, bank transfer, «درگاه» (§17, since 17.4), cash. The cash net is what the
+    drawer should hold for the range (صندوق). The page shows «درگاه» only when money came or went
+    back by it in the range, here and in «دریافتی» below; the desk's three are always there.
   - **By staff member**: who took the payment or gave the refund (`ReceivedByUserId`), with
     received, refunded and net. The Owner sees who handled how much money, which the developer wants
     as the gym takes on more staff.
@@ -2165,10 +2179,11 @@ dashboard (9.3).
     figure. A sale on credit is in «فروش» but not in the drawer, and the Owner checking the drawer
     at night must not be sent looking for it.
 - **Received («دریافتی»)** (decided with the developer, 1405/07/14): the revenue by method, card,
-  bank transfer and cash, **without فروشگاه, آنالیز and متفرقه**, refunds taken off, by `PaidAt` like all
+  bank transfer, «درگاه» (§17, since 17.4) and cash, **without فروشگاه, آنالیز and متفرقه**, refunds
+  taken off, by `PaidAt` like all
   revenue: old debts paid in the range count, a sale on credit does not. It is what the gym's
   drawer, card reader and account should show for the range, so the nightly check compares with
-  it. **فروشگاه, آنالیز and متفرقه are someone else's business**, run at the gym's desk: the money
+  it, «درگاه» apart: that money is in none of the three, it is settled by the gateway. **فروشگاه, آنالیز and متفرقه are someone else's business**, run at the gym's desk: the money
   of فروشگاه and آنالیز is its own card, «دریافتی آنالیز و فروشگاه», by method too, and متفرقه's
   another, «دریافتی متفرقه», by method as well (decided by the developer, 1405/07/15: a card of
   its own rather than joining theirs). None of it is in «دریافتی» or the net profit.
@@ -2276,6 +2291,13 @@ are left out of every figure above, and shown here on their own.
 Decided with the developer, 1405/07/12 (2026-10-04). Roadmap 9.2. Who the Owner should call today;
 no range. One member can be on more than one list.
 
+- **Money of cancelled online plans** («پول برگشتی خرید آنلاین», §17 *Cancelling and giving the money
+  back*, roadmap 17.4; *proposed by Claude, accepted by the developer*, 1405/10/04): every plan bought
+  on the site and cancelled whose money the Owner has not yet recorded as sent. Each row has the
+  member and their mobile, the amount, the card it was paid with (its middle hidden), the bank's
+  tracking number of the purchase, to find it in the gateway's own panel, and the days since the cancel, the oldest cancel first, a deactivated member's too. The tracking number is
+  written here. **First of the lists, and shown only while there is a row**: a forgotten one is a
+  member without their money.
 - **The plan lists leave out deactivated members** (the gym has already let them go) and single
   visits. The debt list does not leave anyone out: money owed is owed. *Including deactivated
   members in the debt list is Claude's default, 1405/07/12; pending review.*
@@ -2475,7 +2497,11 @@ It is a list of rows, not totals or charts: those are the reports above.
   has no limit.
 - **Check-ins and هوازی:** no date limit for either role.
 - **Filters:** a Jalali date range and one member, in every section. Payments also filter by method
-  and by source (subscription, هوازی, فروشگاه, آنالیز, متفرقه, cafe).
+  («درگاه» too, since 17.4) and by source (subscription, هوازی, فروشگاه, آنالیز, متفرقه, cafe).
+- **A plan bought on the site** (§17, roadmap 17.4): «ثبت توسط» reads «خرید آنلاین», on its payment and
+  on its sale. Its refund names who cancelled it, and says whether the money has been sent to the
+  member's card, with the day it was recorded and the tracking number. The member's profile says the
+  same beside the refund.
 - **Which day a row belongs to:** a check-in by the moment it began, a payment by the moment it was
   taken (`PaidAt`), a هوازی by its business date (`ChargedOn`), all in the gym's time zone. Each
   section lists newest first.
@@ -2560,6 +2586,9 @@ without adding up the rows.
       another day.
     - In «همهٔ فروش‌ها», with no member or «وضعیت پرداخت» chosen and no money of the range on a
       cancelled or voided sale, it equals the payments' «خالص» for the range.
+    - **How much of it came by «درگاه»** is written under it when there is any (§17, roadmap 17.4;
+      *proposed by Claude, accepted by the developer*, 1405/10/04): that part is in neither the drawer
+      nor the card reader, and the Owner must not be sent looking for it.
   - With no «از تاریخ» no sale is before the range, so the two tiles are not shown. A range with no
     sale of its own but an old debt paid still shows the totals.
 - **«پرداخت‌ها»** shows «دریافتی» (the payments), «بازگشت» (the refunds) and «خالص» (payments −
@@ -2831,6 +2860,11 @@ with the trainer in «مربیان», and the members see them in the app.
 - **Where it shows**: the photo and title on the trainer's box in the panel; in the app on «انتخاب
   مربی» and in «مربی من», where pressing the name or the photo opens the trainer's own page with
   everything, and «انتخاب این مربی». A trainer without a photo has a plain figure in its place.
+- **A member with no trainer sees all of the gym's trainers on the home itself**, in «مربی من»: each
+  one's photo, name, title and years, before pressing «انتخاب مربی». A member with a trainer, or
+  with a request waiting, does not. *Decided by the developer* (1405/10/03). The number of active
+  students is only on the trainer's own page: side by side it would send everyone to the busier
+  one. *Proposed by Claude, accepted by the developer* (1405/10/03).
 - **Only members who can pick a trainer read a card, and only of someone who is a trainer now.** The
   photo itself is read without signing in (a picture in a page cannot send a sign-in), by an id
   nobody can guess, and in the app only while the person is a trainer.
@@ -3087,11 +3121,26 @@ with the trainer in «مربیان», and the members see them in the app.
   profile, which the staff write for themselves; and on a cancelled or voided row, who did it and
   the reason written: the member sees the row marked cancelled, refunded or voided, not the staff's
   words.
+- **The refund of a plan bought online says where its money is** (§17, roadmap 17.4; *proposed by
+  Claude, accepted by the developer*, 1405/10/04): that the gym sends it to their card within 7
+  working days at the most, and once it is sent, when that was recorded and the tracking number.
 - **A free plan (§4 *Free plan*) reads «رایگان»** where a plan shows what is paid of it, and the
   Owner's reason for it is left out like the staff's words above. *Proposed by Claude with
   6.5.39 (1405/08/28), following the rule above.*
 - **A member deactivated at the desk sees only the notice** (*Signing up and signing in*), not
   these records.
+
+#### What the month cost (هزینه‌های من, 15.5c)
+*Asked by the developer; the details proposed by Claude and accepted by the developer* (1405/10/03).
+- **The sum of what the member paid the gym in a Jalali month, less what was given back**, each by
+  the day the money moved, in the gym's time zone. A plan paid in Azar and cancelled in Dey is a
+  cost of Azar and a refund of Dey, so a month can come out below zero: it reads «… برگشت».
+- **What is still owed is not in it**: it stays in «بدهی من» and is counted here the day it is paid.
+- **One total, then its parts** by what they were for: اشتراک، تک‌جلسه‌ای، هوازی، فروشگاه، آنالیز،
+  متفرقه، بوفه. A part that comes to nothing is not shown.
+- **This month first, then back month by month**, as «حضور من» does.
+- **The trainer's fee is not in it**, and the card says so: the member pays the trainer directly and
+  the gym does not record it (*A member and their trainer*).
 
 ### Timetable and attendance
 - **Every visit is a check-in at the desk and uses a session of the member's plan** (§7, unchanged).
@@ -3396,33 +3445,61 @@ accepted with the plan.
   - **VIP sessions are not offered.**
   - **At most one session a day**, and at most the trainer's number a week (*proposed*).
   - A session with any date full shows «پر» and cannot be picked. A date counts as full when other
-    students fill it, between today and the program's last day.
+    students, those whose pick waits among them (15.6g), fill it, between today and the program's
+    last day.
   - The grid starts from the pick waiting. With none, it starts from the student's program, as far
     as the grid still offers it.
   - The student picks no dates: «ارسال برای مربی» sends the weekly sessions.
-- **A pick holds no place while it waits** (*proposed*): the room is counted when it is sent and
-  again when the trainer confirms it.
-  - **To change** (*decided by the developer*, 1405/09/26, to build after the release, task
-    15.6g): a pick sent holds its places while it waits, so no other student or trainer fills
-    them; «رد» (or any other close) frees them, and «تأیید» only makes them the fixed program. A
-    late «تأیید» then never finds a date full.
+- **A pick holds its places while it waits** (*decided by the developer*, 1405/09/26; built
+  1405/10/04 as 15.6g, in place of "holds no place"): from the moment it is sent, no one else
+  fills them. They count as taken in another student's grid and «جابه‌جایی», when a student takes
+  back their «نمی‌آیم», and when the trainer saves a program for someone else.
+  - They are the picked sessions of every date the program would have if it were confirmed now, to
+    the period's last day and within the timetable's 12 weeks. A «تمدید» lengthens them. The
+    student's program now stays theirs beside them.
+  - Every close frees them at once: «رد», «لغو درخواست», a new pick, the permission taken back, the
+    trainer's own save for that student, the coaching's end.
+  - **They are held with no time limit**, until the trainer answers or the period ends
+    (*proposed*, accepted 1405/10/04). A trainer who does not answer keeps them closed.
+  - **A deactivated member's pick holds nothing** while they are deactivated (*proposed*, accepted
+    1405/10/04): the trainer does not see it, so could not free its places.
+  - **The trainer sees them** (*proposed*, accepted 1405/10/04): «۳ از ۵ نفر، ۱ در انتظار تأیید» on
+    the session, on the home and in «تمام سانس‌های من»; the student's name under the date's
+    students, with «دیدن درخواست»; how many of a full date's places are only held, when their own
+    save is refused; and counted apart in the warning before a change of the sessions.
+  - Whoever waits is not in the session yet: no attendance, and when the trainer cancels it no
+    «لغو شد» and no SMS. Their pick stays for the trainer to answer.
+  - **There can still be more students than room**, when something changes after a pick is sent:
+    - the trainer lowers a session's capacity;
+    - the pick's dates grow onto dates others had filled: a «تمدید», or «ویرایش دوره» to a later day;
+    - the desk deactivates the member, whose pick then holds nothing, and makes them active again
+      after someone else took the place;
+    - a closed date is opened again: the pick's student and one who had moved to it are both on it.
+  - **Whoever is in a session already keeps their place before a pick that waits** (*decided by the
+    developer*, 1405/10/04). On the dates they are in now, the trainer's save for them and their own
+    grid do not count the picks of others; on any other date they do.
+  - **Among the picks, the first sent has the place.** *Decided by Claude during task 15.6g; pending
+    review.*
 - **The trainer confirms or declines** with «تأیید» and «رد», neither asking first. The buttons
   are in «درخواست‌ها» on the home, counted in its title, and on the student's «برنامهٔ ثابت».
   - **«تأیید» saves it exactly as the trainer's own «ذخیره برنامه»**. It applies from now:
     today's started sessions stay as they were. It runs to the period's last day, never past the
     timetable's 12 weeks. It is saved whole or not at all.
-  - **If a date has filled since the pick was sent**, nothing is saved and the pick keeps waiting.
-    The trainer sees the full dates, to raise the capacity or decline.
+  - **If a date is full after all**, nothing is saved and the pick keeps waiting. The trainer sees
+    the full dates, to raise the capacity or decline. A pick holds its places, so this takes one of
+    the changes listed above.
   - **A picked day with no date left before the period's last day is left out** (*decided by the
-    developer*, 1405/09/26, until a pick holds its places, below): a pick confirmed in the period's
-    last week is saved with the days still to come. If none of its days comes again, nothing is
-    saved and the pick keeps waiting, as for a period that is over.
+    developer*, 1405/09/26; it stays with 15.6g, since a day that has gone by has no place to
+    hold): a pick confirmed in the period's last week is saved with the days still to come. If none
+    of its days comes again, nothing is saved and the pick keeps waiting, as for a period that is
+    over.
   - **Accepted as it was sent** (*decided by the developer*, 1405/09/26): if the trainer lowers
     «حداکثر سانس در هفته» or makes a picked session VIP after the pick was sent, «تأیید» still
     saves it as sent, since it was within the limits when the student made it.
   - A period that is over takes no «تأیید» until «تمدید».
 - **What the student sees:**
-  - While the pick waits: «در انتظار تأیید مربی», with «تغییر انتخاب» and «لغو درخواست».
+  - While the pick waits: «در انتظار تأیید مربی» and «جایتان در این سانس‌ها تا پاسخ مربی نگه داشته
+    می‌شود.», with «تغییر انتخاب» and «لغو درخواست».
   - Once accepted, the pick is their program («برنامهٔ ثابت» and the dates).
   - Once declined: «مربی برنامه‌تان را تأیید نکرد؛ می‌توانید دوباره بچینید.». The note stays until
     they pick again or the trainer saves a program.
@@ -3937,8 +4014,9 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
 ## 17. Buying a plan online (خرید آنلاین پلن)
 
 Decided with the developer on 1405/10/03 (2026-12-24), with ADR 0012, roadmap Phase 17. Each line
-says who decided it, as in §15 and §16. Only the prices on the main domain are
-built (17.1), and nothing is on the server yet.
+says who decided it, as in §15 and §16. The prices on the main domain (17.1) are on the server; the
+payment core (17.2), the app's own pages (17.3) and the panel's side (17.4) are built and not
+released, with buying closed.
 
 ### Where a plan is bought
 - **A member chooses and buys their plan themselves, in the site app**
@@ -3955,6 +4033,31 @@ built (17.1), and nothing is on the server yet.
   kept, so a price changed in the panel is the page's at once (asked by the developer, 1405/10/03).
   If they cannot be read, or `SessionPrice` is unset, the section keeps
   its explanation and its button, without numbers. *Proposed by Claude, accepted by the developer.*
+
+### In the app
+Proposed by Claude and accepted by the developer with 17.3's plan (1405/10/03).
+- **«اشتراک من» on the home leads to buying**: «خرید پلن», or «تمدید» for a member who has had a plan.
+  The button is there only when they can buy now: not while buying is closed or a plan is waiting. A
+  site user reads where the first plan is bought in its place, and a member whose money has come and
+  is still being verified reads that.
+- **The buying page shows the days, the first day and the price as the sessions are picked.** Someone
+  who cannot buy now reads why instead of a button.
+- **The result page says one of five things**: the plan is recorded, with its days and the bank's
+  reference; not known yet, asked again by itself; paid and being verified; not paid; or paid and not
+  accepted, the money going back. A browser nobody is signed in to says «نتیجه را در اپ ببینید» rather than a bare sign-in
+  screen, since the person has just paid.
+- Details. *Decided by Claude during task 17.3; pending review.*
+  - A member who never had a plan starts from 12 sessions; the number is theirs to change.
+  - A member who cancelled at the bank reads «پرداخت انجام نشد» at once, though Zarinpal may still
+    call the payment «in bank» (seen in its test environment). Only the words follow what the bank's
+    return says; the payment itself stays open until the gateway closes it, and one paid after all
+    becomes a plan.
+  - While the server is not answering, as during a release, or answers with an error of its own, the
+    return from the bank shows a page of the gym's own that says to look in the app and not to pay
+    again. The result page in the app keeps asking by itself.
+  - When the price or the first day is no longer what the open buying page shows (the Owner changed
+    the price, or another plan of theirs was recorded meanwhile), nobody is sent to pay: the page
+    shows the new ones and the member presses «پرداخت» again.
 
 ### What is sold, to whom
 All proposed by Claude and accepted by the developer (1405/10/03).
@@ -3980,18 +4083,74 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   cancelled, failed or never finished leaves no plan and no debt. *Proposed by Claude, accepted by
   the developer.*
 - **The amount is fixed when the payment starts**: a price changed while the member is at the bank
-  does not reach that payment. *Proposed by Claude* (1405/10/03), confirmed with 17.2's plan.
-- *Open (17.2):* what happens when a payment is verified but its plan can no longer be sold, for
-  example the desk deactivated the member or sold them a plan in the meantime. Claude proposes: the
-  plan is queued after the other one where §4 allows it; otherwise the payment is not verified, so
-  the bank returns the money by itself, and the member is told so.
+  does not reach that payment. *Proposed by Claude, accepted by the developer* (1405/10/03, with
+  17.2's plan).
+- **The member's right to buy is checked twice**: when the payment starts, and again when the bank
+  says it is paid, just before the gym accepts it. If the member was deactivated or got a waiting
+  plan in between (from the desk, or from a second purchase of their own), the payment is **not
+  verified**: no plan, no debt, and the member is told that the money goes back to their card.
+  *Proposed by Claude, accepted by the developer* (1405/10/03, with 17.2's plan).
+- **Once a payment is verified, its plan is always written**, even for a member deactivated in that
+  very moment: the money is the gym's by then, and money with no plan behind it would be seen by
+  nobody. The desk cancels it and gives the money back (*Cancelling* below). *Proposed by Claude,
+  accepted by the developer* (1405/10/03).
+- **The bank's reference number is kept but not unique**: if the bank ever gave one number twice, a
+  unique index would refuse to record money that has really come. What stops the same money from
+  being recorded twice is the gateway's authority and the link from a purchase to its one payment,
+  both unique. *Proposed by Claude, accepted by the developer* (1405/10/03).
+- **The card's number is kept as the bank gives it, with its middle hidden** (`502229******5995`),
+  so the desk can tell which card to pay back (17.4). *Proposed by Claude, accepted by the
+  developer* (1405/10/03).
+- Details. *Decided by Claude during task 17.2; pending review.*
+  - A purchase is `Open` until the bank's answer is known, then `Paid`, `Failed` or `NotAccepted`
+    (paid at the bank, not accepted by the gym). A failed one that is paid after all, on a second
+    try in the same bank page, becomes `Paid`.
+  - A member may have several purchases open at once, as after closing the bank's page and starting
+    again. If two are paid, the first gives the plan; the second passes the check above or is not
+    accepted. Two plans are still possible for a member with no plan who had two bank pages open
+    before paying either, and paid both.
+  - The gym's yes to a payment is saved before the gateway is asked to verify it. From then on
+    nothing but the bank's own «no» closes it: not a lost answer, nor a plan the desk sells or a
+    member it deactivates in those seconds.
+  - A payment nobody came back from is asked about every 2 minutes in its first hour, from its
+    second minute on, and every 15 minutes after that. One still unfinished at the bank after 24
+    hours counts as failed; one the gateway gives no answer about, or does not verify, after 7
+    days, with an error in the log, since its money may have come. Money the gateway calls verified
+    is never given up.
+  - Neither the member's name nor their phone is sent to Zarinpal: only the amount, «خرید پلن ۱۲
+    جلسه، باشگاه پاسارگاد» and the purchase's own id.
+  - The gateway takes 1,000 to 100,000,000 Toman for one payment.
+  - Limits per address: 30 purchases started in 10 minutes, 60 returns from the bank in a minute.
+  - Buying is closed until the setting `OnlinePayments:Enabled` opens it (17.5). Closing it stops
+    new purchases only: one already at the bank is still settled.
+- **No second purchase while an accepted one is still being verified**: the bank says the first is
+  paid, the gym said yes, and the bank's last word was not heard. Buying again then could end in two
+  plans. It is checked when a purchase starts and again before a payment is accepted, so one paid
+  while another is being verified is not verified, and its money goes back. The price:
+  if the first is never verified, that member cannot buy online for up to 7 days, though still at
+  the desk. *Proposed by Claude, accepted by the developer* (1405/10/03, with 17.3's plan).
+- **The bank is asked about the member's earlier open purchases before another one starts.** Someone
+  who paid and closed the browser before coming back sees no plan until the gym has asked, and would
+  buy again. If an earlier one turns out to be paid, its plan is recorded there and then and the new
+  purchase does not start; the member reads that they have that plan, and may still buy the next one
+  afterwards on purpose. *Proposed by Claude, accepted by the developer* (1405/10/04).
+  - Details, *decided by Claude; pending review*: at most five are asked about, those the gym said
+    yes to and then the newest, and for ten seconds at most, since the member is waiting. When the
+    gateway gives no answer the purchase goes on: a gateway that is down cannot open the new payment
+    either, and a payment it never answers about would otherwise stop the member for a week.
+- *Open, asked of Zarinpal's support before 17.5:* that money not verified really goes back to the
+  card by itself, and after how long; and how many minutes after paying a verification is still
+  accepted. Its guide says the first and not the second. If the first is not so for the gym's
+  account, `NotAccepted` needs a refund of its own.
 
 ### In the panel
 All proposed by Claude and accepted by the developer (1405/10/03).
 - **A fourth payment method, «درگاه» (`Online`)**, beside those of §5. The desk never chooses it: it
   is on no list, and the API refuses it on a payment a staff user registers.
 - **It is income like any other**: in the member's history, the dashboard, the financial report and
-  the daily report SMS. (The shop's sales are not, §16.)
+  the daily report SMS. (The shop's sales are not, §16.) In the splits by method it is a line of its
+  own, shown only when there is any (§10 *The daily report*, §12 *Financial report*, *History*,
+  *Totals in the history*; built in 17.4).
 - **«ثبت توسط» reads «خرید آنلاین»**: no staff user sold it or received it.
 - **The receipt SMS** (§10 *The subscription receipt*) goes out for it with the same switch, text and
   hours.
@@ -4004,8 +4163,20 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   allows it. *Proposed by Claude, accepted by the developer.*
 - **The money is back within 7 working days of the cancel, at the latest**, however the plan was
   paid; the returns page says so. *Proposed by Claude, accepted by the developer* (1405/10/03).
-- *Open (17.4):* whether the tracking number is asked for in the cancel itself or added once the
-  money has been sent, and who sends it.
+- **First the cancel, then the money, then its number.** The cancel writes the refund at once, so it
+  comes off the income of the day of the cancel, not of the day the money is sent. The Owner then
+  sends the money to the member's card, outside the panel, and writes the transfer's tracking number
+  in «نیاز به اقدام» (§12), where the plan waits until then. *Proposed by Claude, accepted by the
+  developer* (1405/10/04, with 17.4's plan).
+- **The Owner alone sends and records it**, as the Owner alone cancels a plan (§1). *Proposed by
+  Claude, accepted by the developer* (1405/10/04).
+- **It is recorded once, after one more question, and never changed**: the member reads the number in
+  the app (§15 *The member's own records*). A number is required, at most 100 characters
+  (`OnlinePayments.RefundTrackingNumberRequired`, `…TooLong`); a second one is refused
+  (`OnlinePayments.RefundAlreadySent`), and one for a purchase that owes nothing back
+  (`OnlinePayments.NoRefundOwed`). *Proposed by Claude, accepted by the developer* (1405/10/04).
+- **The panel knows the card only with its middle hidden**, which is what the gateway gives, so the
+  Owner asks the member for the full number; it is not kept.
 
 ### What the eNamad sees
 - **The eNamad is applied for with the plans** as well as the shop, or before it: an application

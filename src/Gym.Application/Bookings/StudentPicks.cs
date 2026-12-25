@@ -18,7 +18,7 @@ namespace Gym.Application.Bookings;
 /// timetable's 12 weeks; <c>null</c> while the period is over.
 /// </param>
 /// <param name="Choices">The weekly sessions to pick from, never a VIP one; empty while the period is over.</param>
-/// <param name="Waiting">The pick waiting for the trainer; its sessions are not held for the student.</param>
+/// <param name="Waiting">The pick waiting for the trainer; its places are held for the student until it closes (15.6g).</param>
 /// <param name="Declined">The trainer declined the last pick, and no program was saved since: the student may pick again.</param>
 public sealed record SelfPickResponse(
     int PerWeek,
@@ -70,8 +70,9 @@ internal static class StudentPicks
             .Where(session => !session.IsVip)
             .Select(session => new WeeklySlot(session.Day, session.Start, session.End));
         var places = await BookedPlaces.OfTrainerAsync(db, link.TrainerId, today, endsOn, cancellationToken);
+        var waiting = await WaitingPlaces.OfTrainerAsync(db, link.TrainerId, today, endsOn, places, today, timeOfDay, cancellationToken);
 
-        return BookingRules.SelfPickChoices(offered, link.MemberId, places, timetable.SessionsOn, today, endsOn, timeOfDay);
+        return BookingRules.SelfPickChoices(offered, link.MemberId, places, waiting, timetable.SessionsOn, today, endsOn, timeOfDay);
     }
 
     /// <summary>

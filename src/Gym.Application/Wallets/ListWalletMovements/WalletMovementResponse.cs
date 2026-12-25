@@ -15,6 +15,7 @@ namespace Gym.Application.Wallets.ListWalletMovements;
 /// <param name="SubscriptionPlan">What the subscription sold, which the frontend labels; <c>null</c> unless a subscription.</param>
 /// <param name="ServiceKind"><c>null</c> unless a service charge.</param>
 /// <param name="Method">How a charge came in or a withdrawal left; the wallet for everything on an item.</param>
+/// <param name="ReceivedByUserId">Who took or gave the money; <c>null</c> when nobody at the desk did, as for a payment made online.</param>
 /// <param name="Reason">Why the money went back; <c>null</c> for a charge and a payment.</param>
 public sealed record WalletMovementResponse(
     Guid Id,
@@ -28,5 +29,5 @@ public sealed record WalletMovementResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentMethod>))] PaymentMethod Method,
     string? ReferenceNumber,
     DateTimeOffset PaidAt,
-    Guid ReceivedByUserId,
+    Guid? ReceivedByUserId,
     string? Reason);

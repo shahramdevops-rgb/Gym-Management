@@ -9,6 +9,7 @@ import {
   formatTime,
   toPersianDigits,
 } from "@/lib/format";
+import { isPositiveMoney } from "@/lib/money";
 
 import type { MyCafeOrder, MyPayment, MyVisit, SitePlan } from "./api";
 import {
@@ -119,20 +120,34 @@ export function PlanRow({ plan }: { plan: SitePlan }) {
           {Number(plan.totalFrozenDays) > 0 && (
             <p>{toPersianDigits(plan.totalFrozenDays)} روز فریز</p>
           )}
-          {/* A free plan (§4 Free plan) owed nothing and was never paid for: «رایگان», not «۰ از ۰». */}
-          <p className="mt-1 flex flex-wrap items-center gap-1.5">
-            {plan.isFree ? (
-              <Badge variant="secondary">رایگان</Badge>
-            ) : (
-              <>
-                <PaymentStatusTag status={plan.paymentStatus} />
-                {formatMoney(plan.netPaid)} از {formatMoney(plan.price)}
-              </>
-            )}
-          </p>
+          <PlanPaid plan={plan} />
         </>
       }
     />
+  );
+}
+
+/**
+ * What is paid of a plan. A free one (§4 *Free plan*) owed nothing and was never paid for: «رایگان»,
+ * not «۰ از ۰». A cancelled one owes nothing either and takes no payment (§4 *Cancel*, 6.5.43), so it
+ * is never «پرداخت‌نشده»; one cancelled before 6.5.37 may still hold money, and says how much.
+ */
+function PlanPaid({ plan }: { plan: SitePlan }) {
+  if (plan.status === "Cancelled" && !plan.isFree) {
+    return isPositiveMoney(plan.netPaid) ? <p>{formatMoney(plan.netPaid)} پرداخت شده</p> : null;
+  }
+
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-1.5">
+      {plan.isFree ? (
+        <Badge variant="secondary">رایگان</Badge>
+      ) : (
+        <>
+          <PaymentStatusTag status={plan.paymentStatus} />
+          {formatMoney(plan.netPaid)} از {formatMoney(plan.price)}
+        </>
+      )}
+    </p>
   );
 }
 
@@ -174,11 +189,22 @@ export function PaymentRow({ payment }: { payment: MyPayment }) {
           {payment.settlement !== null && (
             <p>بخشی از پرداخت یکجای {formatMoney(payment.settlement.total)}</p>
           )}
+          {payment.onlineRefund !== null && <p>{moneyBackLabel(payment.onlineRefund)}</p>}
         </>
       }
       end={refund ? `−${formatMoney(payment.amount)}` : formatMoney(payment.amount)}
     />
   );
+}
+
+/**
+ * Where the money of a cancelled online plan is (§17 *Cancelling*): the gym sends it to the member's
+ * card by hand, so until it has, the row says by when, and then the transfer's tracking number.
+ */
+function moneyBackLabel(refund: NonNullable<MyPayment["onlineRefund"]>): string {
+  return refund.sentAt === null
+    ? "این پول را باشگاه حداکثر تا ۷ روز کاری به کارت شما واریز می‌کند."
+    : `به کارت شما واریز شد · ${formatDateTime(refund.sentAt)} · پیگیری ${toPersianDigits(refund.trackingNumber ?? "")}`;
 }
 
 /** A cafe purchase: its lines, and what is paid of it unless it was cancelled. */

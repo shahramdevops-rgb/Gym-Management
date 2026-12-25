@@ -29,10 +29,15 @@ namespace Gym.Application.History.SalesTotals;
 /// returned to them. That money came in with the wallet's charge, so it is in neither
 /// <paramref name="PriorDebtPaid"/> nor <paramref name="NetPaidWithPriorDebt"/> (§18).
 /// </param>
+/// <param name="NetPaidWithPriorDebtOnline">
+/// How much of <paramref name="NetPaidWithPriorDebt"/> members paid online (§17): neither the drawer
+/// nor the card reader has it, so the Owner holding a day against them has to know it.
+/// </param>
 public sealed record SalesTotalsResponse(
     decimal Amount,
     decimal NetPaid,
     decimal Remaining,
     decimal PriorDebtPaid,
     decimal NetPaidWithPriorDebt,
+    decimal NetPaidWithPriorDebtOnline,
     decimal FromWallet);

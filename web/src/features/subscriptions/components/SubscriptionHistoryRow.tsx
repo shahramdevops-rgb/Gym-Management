@@ -8,6 +8,7 @@ import { RegisterPaymentForm } from "@/features/payments/components/RegisterPaym
 import { stateEdge } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import {
+  emptyValue,
   formatDate,
   formatDateTime,
   formatMoney,
@@ -25,6 +26,19 @@ import { FreePlanBadge } from "./FreePlanBadge";
 import { SubscriptionStatusBadge } from "./SubscriptionStatusBadge";
 
 type RowAction = "payment" | "cancel" | null;
+
+/**
+ * What a cancel did with the money (§4 Cancel). A plan bought on the site has none back yet: the
+ * Owner sends it to the member's card, so the message says what is left to do (§17).
+ */
+function cancelledMessage({ netPaid, boughtOnline }: Subscription): string {
+  if (!isPositiveMoney(netPaid)) {
+    return "اشتراک لغو شد.";
+  }
+  return boughtOnline
+    ? `اشتراک لغو شد. ${formatMoney(netPaid)} را به کارت عضو واریز کنید و شماره پیگیری‌اش را در «نیاز به اقدام» داشبورد بنویسید.`
+    : `اشتراک لغو شد و ${formatMoney(netPaid)} بازگردانده شد.`;
+}
 
 interface SubscriptionHistoryRowProps {
   subscription: Subscription;
@@ -92,11 +106,13 @@ export function SubscriptionHistoryRow({
 
   // Only the actions that would actually be allowed, so a finished, settled subscription shows no
   // buttons at all instead of a row of disabled ones (task 4.7). Each condition is the rule the
-  // API would answer with: payment while anything is still owed, whatever the status
-  // (BUSINESS_RULES.md §5 Member debt); cancel only while nobody has used it (§4). There is no
-  // refund button: cancelling gives back what was paid (§4 Cancel, roadmap 6.5.37).
+  // API would answer with: payment while anything is still owed, an ended plan included
+  // (BUSINESS_RULES.md §5 Member debt), but never on a cancelled one, which owes nothing (§4 Cancel,
+  // roadmap 6.5.43); cancel only while nobody has used it (§4). There is no refund button:
+  // cancelling gives back what was paid (§4 Cancel, roadmap 6.5.37).
   const unused = subscription.usedSessions === 0;
-  const canPay = subscription.paymentStatus !== "Paid";
+  const cancelled = subscription.status === "Cancelled";
+  const canPay = !cancelled && subscription.paymentStatus !== "Paid";
   const canFreeze = isOwner && subscription.status === "Active";
   const canUnfreeze = isOwner && subscription.status === "Frozen";
   const canCancel =
@@ -143,6 +159,13 @@ export function SubscriptionHistoryRow({
         <TableCell label="پرداخت">
           {subscription.isFree ? (
             <FreePlanBadge />
+          ) : cancelled ? (
+            // Neither paid nor unpaid. One cancelled before 6.5.37 may still hold money: shown bare.
+            <span className="whitespace-nowrap text-muted-foreground">
+              {isPositiveMoney(subscription.netPaid)
+                ? formatMoney(subscription.netPaid)
+                : emptyValue}
+            </span>
           ) : (
             <div className="flex items-center gap-2">
               <PaymentStatusBadge status={subscription.paymentStatus} />
@@ -236,13 +259,8 @@ export function SubscriptionHistoryRow({
               <CancelSubscriptionForm
                 subscriptionId={subscription.id}
                 netPaid={subscription.netPaid}
-                onDone={() =>
-                  done(
-                    isPositiveMoney(subscription.netPaid)
-                      ? `اشتراک لغو شد و ${formatMoney(subscription.netPaid)} بازگردانده شد.`
-                      : "اشتراک لغو شد.",
-                  )
-                }
+                boughtOnline={subscription.boughtOnline}
+                onDone={() => done(cancelledMessage(subscription))}
                 onCancel={() => setAction(null)}
               />
             )}

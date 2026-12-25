@@ -3,6 +3,8 @@ using Gym.Application.Payments;
 using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
 
+using Microsoft.EntityFrameworkCore;
+
 namespace Gym.Application.Subscriptions;
 
 /// <summary>
@@ -13,7 +15,8 @@ namespace Gym.Application.Subscriptions;
 /// <remarks>
 /// <b>Money goes back the way it came</b>: one refund per payment method still in credit, so cash
 /// comes back as cash, a card payment is reversed on the card and what the member's wallet paid is on
-/// it again (§18), and no caller has to ask which method to use.
+/// it again (§18), and no caller has to ask which method to use. Money paid online goes back to the
+/// card it came from, by a transfer the Owner makes after the cancel and then records (§17).
 /// </remarks>
 public static class SubscriptionRefunder
 {
@@ -49,8 +52,29 @@ public static class SubscriptionRefunder
 
             db.Payments.Add(refund.Value);
             refunded += row.NetPaid;
+
+            if (row.Method == PaymentMethod.Online)
+            {
+                await OweOnlineRefundAsync(db, subscription.Id, refund.Value.Id, cancellationToken);
+            }
         }
 
         return refunded;
+    }
+
+    /// <summary>
+    /// Nobody at the desk can hand back what was paid at the bank: the Owner sends it to the member's
+    /// card afterwards (BUSINESS_RULES.md §17 <i>Cancelling and giving the money back</i>). The purchase
+    /// keeps the refund until then, which is what «نیاز به اقدام» lists.
+    /// </summary>
+    private static async Task OweOnlineRefundAsync(
+        IAppDbContext db, Guid subscriptionId, Guid refundId, CancellationToken cancellationToken)
+    {
+        // Exactly one: a plan bought online is paid whole by its one purchase (§17).
+        var purchase = await db.OnlinePayments.SingleAsync(
+            online => db.Payments.Any(payment => payment.Id == online.PaymentId && payment.SubscriptionId == subscriptionId),
+            cancellationToken);
+
+        purchase.OweRefund(refundId);
     }
 }

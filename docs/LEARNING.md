@@ -2688,6 +2688,18 @@ The question that started this was whether a gym that is entirely internal — I
 - **Testing Library reads an element's own text.** `getByText("پرداخت بدهی قبلی")` matches the `<dt>` even with the «جدید» badge inside it, because the matcher reads only the element's own text nodes, not its children's. So the existing `getByText(label).nextSibling` checks kept working after `StatTile` got a `badge`.
 - **My notes:**
 
+## 6.5.42 — A payment that waited for a void (پرداخت هم‌زمان با ابطال)
+
+- **What was read before a lock is a rumour.** The handler read the هوازی, waited for the lock, and then trusted what it had read. A void that finished during the wait was not seen. After a lock, read again whatever the decision stands on.
+- **Make the bad order happen, do not hope for it.** The test takes the lock itself, waits until Postgres says a request is waiting for it (`pg_stat_activity`, on a connection of its own), makes the change and lets go. The race then happens every time, so the test is red without the fix and never red by luck.
+- **My notes:**
+
+## 6.5.43 — A cancelled plan is not unpaid (پلن لغوشده بدهکار نیست)
+
+- **A calculated value answers one question only.** `PaymentStatus` compares what was paid with the price, and for a cancelled plan that is correctly `Unpaid`. "Does somebody owe this?" is another question, and a cancelled plan's answer is no. The screen had used the first to answer the second.
+- **A button should be offered by the rule that will judge it.** The API refused the payment, so no money could go wrong, but the desk was invited to do something impossible. The condition on the screen now says what the entity says.
+- **My notes:**
+
 ## 15.7r — The trainer's app for coaching, and the member welcomed when they ask
 
 - **Refuse on the server what the screen hides.** Hiding «انتخاب مربی» from a trainer is only half the rule: a typed `/trainers` or a direct API call would still work. `CoachingAccess.PickingMemberAsync` refuses it in the two handlers (`Coaching.TrainerCannotPick`), so the page, the route and the API cannot disagree.
@@ -2758,6 +2770,7 @@ The question that started this was whether a gym that is entirely internal — I
 - **Concurrency tokens move with every write.** Saving a photo changes the row's `xmin`, so the open form's version would be refused as "changed by someone else". The photo's answer carries the new version, and the form keeps the trainer *as last saved*.
 - **Do not repeat a question whose answer cannot change.** React Query retries a failed read once. For a 404 that only delays «پیدا نشد» by a second, so the card's query has `retry: false`.
 - **A mutation's state can be read outside the component that runs it.** The photo field uploads, but the buttons that must wait are its parent's. A `mutationKey` names the upload and `useIsMutating` counts those under way anywhere, so the form knows without a callback passed up for "started" and "finished".
+- **An extra may fail quietly; the main thing may not.** The trainers' photos on the member's home are an extra beside «انتخاب مربی». When their list cannot be read, the card shows nothing in their place and keeps the button, and the page behind it reports the error. An alert about something the member did not ask for would only worry them.
 - **Normalise for searching, not for showing.** `normalizePersianText` turns a half-space into a space so names can be found. Used on the title it turned «کمک‌مربی» into «کمک مربی», seen only by walking the screen.
 - **My notes:**
 
@@ -2771,6 +2784,74 @@ The question that started this was whether a gym that is entirely internal — I
 - **Open Graph tags are read by other programs, not by the page.** Telegram and WhatsApp fetch the page once, read `og:title`, `og:description` and `og:image`, and keep the card for days. So the picture's address must be absolute, and a wrong tag shows nowhere on the site; `LinkPreviewTests` compares each tag with the title, description and address the page already has.
 - **My notes:**
 
+## 15.5c What the month cost the member (هزینه‌های من)
+
+- **Cash basis or sales basis.** "What did this month cost me" can count what was sold or what was paid. The card counts what was paid, on the day it was paid, because the debt already has its own card; counting sales would show the same plan twice, once owed and once spent.
+- **Add the total up from the parts.** The handler sums each part and then sums the parts. Two queries, one for the total and one for the parts, could disagree when a payment lands between them.
+- **Extract a rule the second time it is needed.** "Whose payment is it" lived inside the history's handler and "what was it for" inside the Owner's report. Both now have one home (`PaymentsOfMember`, `RevenueSources.Of`), since a copy would one day miss a new kind of charge and the member's sum would stop matching their history.
+- **Half-open ranges.** `paid_at >= start AND paid_at < midnight after the last day` has no gap and no overlap between two months. "Until 23:59:59" loses the last second, and a month that ends where the next begins needs no special case.
+- **Test the edge, not the middle.** Four payments, one second either side of each midnight in Tehran, prove the time zone; a payment in the middle of the month passes even with the wrong zone.
+- **My notes:**
+
+## 17.2 The payment core (هستهٔ درگاه)
+
+- **An outside system cannot be in your transaction.** The database and the bank cannot commit together, so there is always a moment when one has happened and the other has not. The design picks the moment that can be repaired: the bank's "verified" comes first, the row stays `Open` until the plan is written, and whoever looks next finds "verified before, not recorded" and finishes it.
+- **Reconciliation: do not wait to be told, ask.** A member may pay and close the browser. Instead of depending on their return, a job asks the bank about every open payment. The return page then only makes the answer come sooner.
+- **Idempotency by re-reading under a lock.** Two returns and the job may all verify the same payment. Each takes the member's lock and reads the row *again* before writing, so the second finds `Paid` and stops. Reading before the lock and trusting it is the classic bug.
+- **Write down the decision before acting on it.** "Verify this payment" can reach the bank and its answer be lost. If the row says nothing yet, a later look could close it as "failed" while the gym holds the money. Saving "we said yes" (`accepted_at`) first makes the unknown visible, so nothing but the bank's own "no" closes it. The review found this gap; the first version checked, verified and only then wrote.
+- **EF Core remembers what it has read.** Querying a tracked row again returns the same object with its *old* values, even after another request changed the row and even inside a lock. Re-reading under a lock therefore needs a fresh tracker (`ChangeTracker.Clear()`) or a new context.
+- **A slow neighbour can take all the workers.** Hangfire has two workers here for every job. A run that waits 15 seconds for each of 20 questions would still be running when the next one starts, and midnight's auto-checkout would wait behind both. So a run has a time budget (45 seconds) and stops by itself.
+- **Never hold a lock across a network call.** The bank may take 15 seconds, and every sale to that member at the desk would wait. So the calls are made without a lock, and the lock covers only the milliseconds of writing.
+- **Check at the last moment you can still say no.** Money that is not verified goes back; money that is verified must be refunded by hand. Checking the member's right to buy just before the verify turns an accounting problem into a refused payment.
+- **Never trust the browser with money.** The return address carries `Status=OK`, which anyone can type. The endpoint reads only the authority and asks the bank itself, so a forged return does nothing, and it redirects only to an address from the settings, so it cannot send anyone elsewhere (an *open redirect*).
+- **A unique index can also do harm.** Unique is right for what *we* guarantee (one attempt, one payment). The bank's reference is *its* number: if it ever repeated one, the index would refuse to record real money. Put constraints on your own promises, not on someone else's.
+- **"I do not know" is a value.** The gateway's answers include `Unknown`, apart from `Failed`. Treating a timeout as a failure would tell a member who has paid that they have not.
+- **Fail at startup, not at the first sale.** The options validator refuses Production with the fake gateway or the sandbox while buying is open. A wrong setting stops the release instead of giving plans away.
+- **A nullable column needs a rule about when.** `ReceivedByUserId` may now be empty, and a check constraint says exactly when: `(received_by_user_id IS NULL) = (kind = 'Payment' AND method = 'Online')`. One equality covers both directions, and the compiler's nullable warnings then showed every place that had assumed a name.
+- **Port and adapter.** `IPaymentGateway` speaks the gym's language (start, ask, verify; Toman), and only `ZarinpalGateway` knows about Rials, codes 100 and 101 and the odd JSON where `data` is sometimes an empty array. The shop will use the same port.
+- **My notes:**
+
+## 17.3 Buying in the app (خرید در اپ)
+
+- **The referrer is part of the contract.** Zarinpal checks which domain the browser arrives from. An HTTP redirect keeps the *first* page's address as the referrer, so the app cannot simply redirect through the main domain; a real page there has to load and navigate by itself. The end-to-end test reads the header that reaches the bank's door.
+- **Open redirect, seen from the page's side.** A page that sends people on to an address found in its own URL can be used by anyone to send people anywhere under the gym's name. `pay.js` takes only a code of a fixed shape and joins it to one of two hosts written in the file.
+- **What is after `#` stays in the browser.** The query (`?a=1`) goes to the server and into its logs; the fragment (`#a=1`) does not. It is a good place for something only the page's own script needs.
+- **Tell the page, do not decide by it.** The bank's return says `NOK`, and anyone could type that. It is good enough to choose a sentence and never good enough to close a payment: the row stays `Open`, and money that came after all still becomes a plan.
+- **Try the real thing early.** The guide does not say what a cancelled payment looks like; ten minutes in the sandbox did: still `IN_BANK`. Without it, everyone who pressed «انصراف» would have read «not known yet» for a day.
+- **Ask "can I?" before offering the button.** The offer endpoint runs the same rule as the purchase itself (`PlanPurchaseRules`) and returns its error *code*, so the page can say why, and the two can never disagree. It is still asked again on the purchase: an answer is only true when it was given.
+- **Ask at the moment it matters.** The job asks the bank every two minutes, which is fine for a report and too late for someone about to pay twice. The purchase itself now asks first. A background job gives *eventual* truth; a decision that costs money should fetch its own.
+- **Compare with what the person saw.** The page sends nobody to pay for an amount or a first day it did not show. It is optimistic concurrency again, like `xmin`, with a person's eyes as the version.
+- **Decide what silence means, each time.** For «was the earlier one paid?» no answer means *go on*; for «was this one verified?» no answer means *keep waiting*. Same gateway, same silence, opposite choices, because the cost of being wrong is different.
+- **A dangerous test helper is guarded by not existing.** The pretend bank sells plans for nothing. A setting like `AllowFake=true` can be switched on by mistake; an endpoint that is never mapped in Production cannot. The test stack changed its environment name instead of the lock.
+- **The back/forward cache.** A phone keeps the page you left alive, exactly as it was. «Back» from the bank would show «در حال رفتن به درگاه…» for ever, so the page listens for `pageshow` and `visibilitychange` and moves on to the result.
+- **`handle_errors` in Caddy.** When the API is down for a release, the proxy's own answer is an empty 502. The one person who must not see that is the one who has just paid, so that error has a page. Its status is still 502: a script that reads it knows it got no answer. An API that *answers* with a 500 is not an error to Caddy, which passes it on; `handle_response` in the proxy turns that answer into one.
+- **"No answer" is a state of its own.** The result page polled only while the answer said `Open`, so a first request that failed was the last one: no data, no polling, for the person who had just paid. Polling now stops on what is known to be final, and goes on for everything else.
+- **A new rule can break an old test honestly.** One test of 17.2 started four purchases after an accepted one, which is now refused. Its *setup* changed (accept last), not what it proves.
+- **My notes:**
+
+## 17.4 Online plans in the panel (خرید آنلاین در پنل)
+
+- **Two facts, two moments.** "The plan is cancelled" and "the money reached the card" happen days apart. One field for both would be wrong in between, and the time in between is exactly when somebody asks. So the refund is written with the cancel, and the transfer is recorded later on its own columns.
+- **A state that only a person can finish needs a place where it is seen.** No job can send the money, so a refund that waits is a row at the top of «نیاز به اقدام». Without that list the system would be correct and the member would still be without their money.
+- **Keep an unchanging record unchanging.** A payment is never edited, so the tracking number that comes later could not go on the refund. It went on the purchase, which is a *process* with states, not a financial entry.
+- **A list of cases is a rule in disguise.** `MethodOrder` listed card, transfer and cash, and three figures were sums over that list. A fourth method made them quietly smaller, with no error anywhere. When an enum grows, search for the places that *enumerate* it, not only those that `switch` on it (there the compiler helps).
+- **Send always, show when it matters.** The API returns all four methods every time, so its shape is stable and easy to test; the page decides that a line of zero says nothing.
+- **A `CHECK` can say "all or none".** The transfer's number, moment and user are either all empty or all filled: `num_nonnulls(a, b, c) IN (0, 3)` says it in one line, and no code path can leave a half-recorded transfer.
+- **A list that knows its data can explain an empty place.** «ثبت توسط» was «—» for an online plan. The empty value was right in the database (nobody at the desk did it) and wrong on the screen; the screen now says why it is empty.
+- **One formatter per kind of value.** `formatDate` takes a business date and shows «—» for a moment; the test caught a refund whose transfer day was a dash. Business dates and moments look alike in TypeScript, both being strings, so the tests are what tells them apart.
+- **My notes:**
+
+## 15.6g A pick holds its places while it waits (نگه داشتن جای سانس)
+
+- **Derive a hold, do not store it.** A reservation is often a row with an expiry and a job that cleans up after it. Here the waiting pick already says everything, so its places are worked out on each read. Closing the pick, in any of its six ways, frees them with no extra code, and there is no migration. The trade-off is that every count of room has to ask for them.
+- **A type of its own stops the wrong reader.** A held place looks just like a `BookedPlace`, but putting it in the same list would have shown the student in the attendance and sent them a «لغو شد» SMS. As a `WaitingPlace`, only the code that asks for it sees it.
+- **Make the new argument required, and the compiler lists the callers.** `Fit`, `CheckJoin`, `SelfPickChoices` and `Impact` take the held places with no default. Every place that counts room failed to build until it had decided, which is safer than searching for them.
+- **Two holds can deadlock each other.** With one place and two waiting picks, "count everyone else's hold" refuses both, forever. An order breaks the tie: when a pick is confirmed, only those sent before it count.
+- **A hold is weaker than a place.** Saving a program again stops the old one first, so for a moment its student is in no session, and someone's waiting pick could take the place they already had. `Fit` is told where the student was before, and a pick takes no room from them there.
+- **A lock makes "count, then write" safe.** A pick and another student's «جابه‌جایی» for the last place at the same moment both read "one free". The trainer's row lock makes the second wait and count again.
+- **A race test must hold the lock itself.** My first test sent two picks at once, and would have passed without the trainer's lock: two sends already queue on the coaching lock. The review found it. The new tests take the trainer's lock, wait until Postgres shows the request waiting for it, fill the place, and let go, so nothing depends on timing.
+- **Break the rule to test the test.** Each new test was run once against code with its rule removed, and had to fail. A test never seen red proves little.
+- **A plan's guess is checked while building.** The roadmap said `WithDatesLeft` could go once places were held. It could not: a Saturday that has gone by has no place to hold. The note was corrected instead of the code being bent to fit it.
 ## 18.1 — The wallet in the payments (پایهٔ کیف پول)
 
 - **A balance is a question, not a column.** The wallet has no table and no stored number: it is the sum of the payments that carry `wallet_member_id` (`WalletLedger`). A stored balance is quicker to read, but it can disagree with the rows, and then nobody knows which one is right. The price is that the database cannot check "never below zero" on a sum, so 18.3 takes the member's lock for it.

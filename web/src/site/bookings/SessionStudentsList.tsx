@@ -1,10 +1,14 @@
+import { Link } from "react-router";
+
 import { LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Person } from "../components/Person";
+import { sitePaths } from "../paths";
 import { formatDayLabel, formatSessionTimes, formatTaken } from "../timetable/labels";
 import { SessionNotes } from "../timetable/SessionNotes";
 import { VipBadge } from "../timetable/VipBadge";
@@ -15,7 +19,8 @@ import { DateNoteEditor } from "./DateNoteEditor";
  * «شاگردان سانس» of one date (BUSINESS_RULES.md §15 *Students in sessions*, roadmap 15.6b): each
  * session with its notes (15.7e) and its students, then the sessions removed since their students
  * were put in them. The trainer writes the date's note here, and takes a student out of the date
- * until the session starts, asked first.
+ * until the session starts, asked first. Under the students come those whose pick holds a place in
+ * it until the trainer answers (15.6g), each with the way to that answer.
  */
 export function SessionStudentsList({ date }: { date: string }) {
   const roster = useSessionStudents(date);
@@ -82,6 +87,26 @@ export function SessionStudentsList({ date }: { date: string }) {
                 ))}
               </ul>
             )}
+            {session.waiting.length > 0 && (
+              <div className="space-y-2 border-t pt-2">
+                <p className="text-xs text-muted-foreground">
+                  در انتظار تأیید شما؛ جایشان تا پاسخ شما نگه داشته می‌شود:
+                </p>
+                <ul aria-label={`در انتظار تأیید ${times}`} className="divide-y">
+                  {session.waiting.map((student) => (
+                    <li
+                      key={student.memberId}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                    >
+                      <Person fullName={student.fullName} phoneNumber={student.phoneNumber} />
+                      <Button asChild variant="outline" size="sm">
+                        <Link to={sitePaths.student(student.memberId)}>دیدن درخواست</Link>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
         );
       })}
@@ -89,7 +114,7 @@ export function SessionStudentsList({ date }: { date: string }) {
   );
 }
 
-/** «۳ از ۸ نفر», or why the session is not as its students were put in it. */
+/** «۳ از ۸ نفر، ۱ در انتظار تأیید», or why the session is not as its students were put in it. */
 function SessionState({ session }: { session: SessionStudentsItem }) {
   if (session.removed) {
     return <Badge variant="destructive">لغو شد</Badge>;
@@ -98,7 +123,7 @@ function SessionState({ session }: { session: SessionStudentsItem }) {
   return (
     <>
       <span className="font-normal text-muted-foreground">
-        {formatTaken(session.students.length, session.capacity ?? 0)}
+        {formatTaken(session.students.length, session.capacity ?? 0, session.waiting.length)}
       </span>
       {session.started && <Badge variant="secondary">شروع شده</Badge>}
     </>

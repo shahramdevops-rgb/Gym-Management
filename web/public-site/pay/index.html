@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>پرداخت | باشگاه پاسارگاد پلاس</title>
+    <!-- A step on the way to the bank, with nothing to find in a search. -->
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0d0e11" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="../img/favicon.png" type="image/png" />
+    <!--
+      The way to the bank (roadmap 17.3, BUSINESS_RULES.md §17, ADR 0012). The gateway belongs to this
+      domain and wants the member to arrive from it, so the app sends them here first and pay.js sends
+      them on. A page and not a redirect: a redirect would keep the app's address as the referrer.
+      Caddy also shows it, at /pay/return, while the API is not answering (deploy/Caddyfile).
+      One of the three parts below is shown; pay.js says which.
+    -->
+    <link
+      rel="preload"
+      href="../fonts/Vazirmatn-Variable.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="../site.css" />
+    <script src="./pay.js" defer></script>
+  </head>
+  <body>
+    <main class="page wrap">
+      <section data-pay="going" hidden>
+        <h1 class="page__title">در حال رفتن به درگاه پرداخت</h1>
+        <p class="page__lead">
+          پرداخت در درگاه زرین‌پال انجام می‌شود. بعد از آن خودتان به اپ باشگاه برمی‌گردید.
+        </p>
+        <div class="prices__actions">
+          <a class="btn btn--bronze" data-pay-link>رفتن به درگاه</a>
+        </div>
+      </section>
+
+      <section data-pay="late" hidden>
+        <h1 class="page__title">نتیجهٔ پرداخت را در اپ ببینید</h1>
+        <p class="page__lead">
+          الان نتوانستیم نتیجه را از بانک بپرسیم و تا چند دقیقهٔ دیگر خودمان دوباره می‌پرسیم. اگر
+          پرداخت کرده‌اید، دوباره نخرید: پلن در اپ دیده می‌شود.
+        </p>
+        <div class="prices__actions">
+          <a class="btn btn--bronze" href="/app">رفتن به اپ</a>
+          <a class="btn btn--ghost" href="../contact/">تماس با پذیرش</a>
+        </div>
+      </section>
+
+      <section data-pay="empty">
+        <h1 class="page__title">خرید پلن در اپ باشگاه است</h1>
+        <p class="page__lead">این صفحه فقط سر راه پرداخت است و خودش چیزی برای خرید ندارد.</p>
+        <div class="prices__actions">
+          <a class="btn btn--bronze" href="/app">رفتن به اپ</a>
+          <a class="btn btn--ghost" href="../plans/">قیمت‌ها</a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

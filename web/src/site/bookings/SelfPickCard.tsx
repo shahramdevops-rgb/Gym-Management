@@ -30,7 +30,7 @@ const slotKey = (slot: WeeklySlot) => `${slot.day}-${timesKey(slot)}`;
  * roadmap 15.6d): shown only once the trainer has allowed it. A grid of the trainer's weekly sessions,
  * rows the times and columns only the days that have one; up to `perWeek` picked, one a day, a full
  * one («پر») never. «ارسال برای مربی» sends them to the trainer, who confirms or declines; until then
- * the pick holds no place, and «لغو درخواست» takes it back.
+ * the pick holds its places (15.6g), and «لغو درخواست» takes it back.
  */
 export function SelfPickCard({ mine, selfPick }: { mine: MySessions; selfPick: SelfPick }) {
   const cancel = useCancelMyScheduleRequest();
@@ -72,6 +72,11 @@ export function SelfPickCard({ mine, selfPick }: { mine: MySessions; selfPick: S
                 </li>
               ))}
             </ul>
+            {!selfPick.periodOver && (
+              <p className="text-sm text-muted-foreground">
+                جایتان در این سانس‌ها تا پاسخ مربی نگه داشته می‌شود.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               {!selfPick.periodOver && selfPick.choices.length > 0 && (
                 <Button

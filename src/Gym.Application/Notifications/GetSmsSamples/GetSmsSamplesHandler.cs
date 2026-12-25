@@ -48,7 +48,8 @@ public sealed class GetSmsSamplesHandler(IGymCalendar calendar)
                 Received: 7_850_000m,
                 Cash: 1_200_000m,
                 Card: 5_150_000m,
-                BankTransfer: 1_500_000m))),
+                BankTransfer: 1_500_000m,
+                Online: 0m))),
             SubscriptionReceipt: Sample(SmsText.ForSubscriptionReceipt(SampleMemberName, sessions: 12, today, today.AddDays(30), 1_800_000m)),
             Welcome: Sample(SmsText.ForWelcome(SampleMemberName)),
             WelcomeBack: [.. Enumerable.Range(0, SmsText.WelcomeBackTexts.Count)

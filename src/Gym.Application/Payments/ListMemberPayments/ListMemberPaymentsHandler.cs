@@ -27,21 +27,11 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
             return Result.Failure<PagedResponse<PaymentHistoryResponse>>(MemberErrors.NotFound);
         }
 
-        // Filtered by "belongs to one of this member's items" rather than joined to them, because
-        // a payment has three possible parents and a join would have to become a union. The
-        // labels below are correlated subqueries for the same reason; at most one of them fires
-        // per row, since a payment belongs to exactly one thing (BUSINESS_RULES.md §5). A cafe
-        // order needs no label: its lines are on the order, and the kind says "cafe". A wallet's
-        // charge is on none of the three and names the member itself (§18).
-        var payments = db.Payments.AsNoTracking()
-            .Where(payment =>
-                payment.WalletMemberId == memberId ||
-                db.Subscriptions.Any(subscription =>
-                    subscription.Id == payment.SubscriptionId && subscription.MemberId == memberId) ||
-                db.ServiceCharges.Any(charge =>
-                    charge.Id == payment.ServiceChargeId && charge.MemberId == memberId) ||
-                db.CafeOrders.Any(order =>
-                    order.Id == payment.CafeOrderId && order.MemberId == memberId));
+        // The labels below are correlated subqueries rather than joins, as MemberPayments' filter
+        // is; at most one of them fires per row, since a payment belongs to exactly one thing
+        // (BUSINESS_RULES.md §5). A cafe order needs no label: its lines are on the order, and the
+        // kind says "cafe"; neither does a wallet's charge, which is on none of the three (§18).
+        var payments = db.PaymentsOfMember(memberId);
 
         var totalCount = await payments.CountAsync(cancellationToken);
 
@@ -84,6 +74,10 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
                 payment.ReceivedByUserId,
                 payment.Reason,
                 payment.CreatedAt,
+                OnlineRefund = db.OnlinePayments
+                    .Where(online => online.RefundPaymentId == payment.Id)
+                    .Select(online => new OnlineRefundSummary(online.RefundTrackingNumber, online.RefundSentAt))
+                    .FirstOrDefault(),
                 payment.SettlementId,
                 // The whole handover's figures, as in the gym's history. A CASE, so a payment taken
                 // on its own never runs the subqueries.
@@ -112,6 +106,7 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
                 row.ReceivedByUserId,
                 row.Reason,
                 row.CreatedAt,
+                row.OnlineRefund,
                 row.SettlementId is { } settlementId
                     ? new SettlementSummary(settlementId, row.SettlementTotal!.Value, row.SettlementItemCount!.Value)
                     : null))

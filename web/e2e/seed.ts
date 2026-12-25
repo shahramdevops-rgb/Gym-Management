@@ -164,6 +164,20 @@ export async function seedTrainer(
   await send(api, await ownerToken(api), "POST", "/api/trainers", trainer);
 }
 
+/** A member the desk has just registered, with no plan yet (17.3). The phone as typed, `09…`. */
+export async function seedMember(
+  api: APIRequestContext,
+  member: { fullName: string; phoneNumber: string; birthDate: string },
+) {
+  const { fullName, phoneNumber, birthDate } = member;
+  await send(api, await ownerToken(api), "POST", "/api/members", {
+    fullName,
+    phoneNumber,
+    birthDate,
+    notes: null,
+  });
+}
+
 /**
  * A member as the desk leaves them after a few days (15.5b): a 12-session plan with part of it
  * paid by card, and one visit with locker 7, checked out. The phone as typed, `09…`.

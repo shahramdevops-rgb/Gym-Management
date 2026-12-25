@@ -28,6 +28,7 @@ const nothing = {
 const noMethods: FinancialPeriod["byMethod"] = [
   { method: "Card", money: zero },
   { method: "BankTransfer", money: zero },
+  { method: "Online", money: zero },
   { method: "Cash", money: zero },
 ];
 
@@ -115,23 +116,27 @@ export const financialReport: FinancialReport = {
     byMethod: [
       { method: "Card", money: { received: 9000000, refunded: 0, net: 9000000 } },
       { method: "BankTransfer", money: zero },
+      { method: "Online", money: zero },
       { method: "Cash", money: { received: 4000000, refunded: 1000000, net: 3000000 } },
     ],
     // The shop's 1,200,000 came by card: the gym's own card money is the rest.
     receivedByMethod: [
       { method: "Card", money: { received: 7800000, refunded: 0, net: 7800000 } },
       { method: "BankTransfer", money: zero },
+      { method: "Online", money: zero },
       { method: "Cash", money: { received: 4000000, refunded: 1000000, net: 3000000 } },
     ],
     shopAndAnalysisByMethod: [
       { method: "Card", money: { received: 1200000, refunded: 0, net: 1200000 } },
       { method: "BankTransfer", money: zero },
+      { method: "Online", money: zero },
       { method: "Cash", money: zero },
     ],
     // متفرقه's 300,000 came in cash, on a card of its own (task 6.5.36).
     otherByMethod: [
       { method: "Card", money: zero },
       { method: "BankTransfer", money: zero },
+      { method: "Online", money: zero },
       { method: "Cash", money: { received: 300000, refunded: 0, net: 300000 } },
     ],
     byStaff: [
@@ -236,6 +241,7 @@ export const needsAttention: NeedsAttention = {
   oldDebts: [{ ...ali, owed: 2000000, oldestSaleOn: "2026-08-20" }],
   oldDebtWithoutMember: 0,
   payablesDue: [],
+  refundsToSend: [],
   signInCodeLimitReached: false,
 };
 

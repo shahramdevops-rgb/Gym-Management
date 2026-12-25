@@ -12,6 +12,13 @@ services:
           create_host_path: false
   api:
     environment:
+      # Buying online is open here, at the pretend bank's page (roadmap 17.3). Production refuses to
+      # start like that, which is what keeps the server from selling plans for nothing, so this
+      # throwaway stack runs under another name. Everything else about it stays the server's: the
+      # code asks whether it is Production in three other places only, the demo data, the list of
+      # phones an SMS may go to and the choice of the real SMS sender, and none is used here.
+      ASPNETCORE_ENVIRONMENT: EndToEnd
+      OnlinePayments__Enabled: "true"
       # The login allows 10 tries a minute from one address, and the specs, which run one after
       # another from this one machine, sign in more often than that since 16.2's shop admin spec
       # (four sign-ins on the screen). Raised for this throwaway stack only, as the integration

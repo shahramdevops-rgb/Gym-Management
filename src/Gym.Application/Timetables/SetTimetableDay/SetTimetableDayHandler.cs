@@ -73,6 +73,6 @@ public sealed class SetTimetableDayHandler(IAppDbContext db, IGymCalendar calend
 
         await sessionCancelledSms.QueueAsync(cancelled, cancellationToken);
 
-        return await TimetableResponse.ForAsync(db, trainerId, today, cancellationToken);
+        return await TimetableResponse.ForAsync(db, trainerId, today, timeOfDay, cancellationToken);
     }
 }

@@ -22,6 +22,7 @@ public sealed class DeskPaymentMethodTests
     [InlineData(PaymentMethod.BankTransfer, true, true)]
     [InlineData(PaymentMethod.Cash, true, true)]
     [InlineData(PaymentMethod.Wallet, true, false)]
+    [InlineData(PaymentMethod.Online, false, false)]
     [InlineData((PaymentMethod)99, false, false)]
     public void Validate_EveryRequestThatMovesMoney_AcceptsOnlyItsMethods(
         PaymentMethod method, bool forAMembersItem, bool asMoney)

@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 using Gym.Application.Common;
 using Gym.Application.History.ListSales;
 using Gym.Domain.Payments;
@@ -35,9 +33,13 @@ namespace Gym.Application.Reports.GetFinancialReport;
 public sealed class GetFinancialReportHandler(
     IAppDbContext db, IGymCalendar calendar, SaleRows saleRows, IUserNames users)
 {
-    /// <summary>The order the desk sees the methods in (§5 <i>Confirming money at the desk</i>).</summary>
+    /// <summary>
+    /// The order the desk sees its methods in (§5 <i>Confirming money at the desk</i>), with «درگاه» (§17)
+    /// after the two that reach the account as it does. Every method is here: one left out would be
+    /// missing from «دریافتی» and the daily report without a word.
+    /// </summary>
     private static readonly PaymentMethod[] MethodOrder =
-        [PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Cash];
+        [PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Online, PaymentMethod.Cash];
 
     public async Task<FinancialReportResponse> Handle(GetFinancialReportQuery query, CancellationToken cancellationToken)
     {
@@ -54,7 +56,7 @@ public sealed class GetFinancialReportHandler(
         var previous = await LoadAsync(previousFrom, previousTo, cancellationToken);
 
         var staffNames = await users.FullNamesAsync(
-            current.Payments.Concat(previous.Payments).Select(payment => payment.ReceivedByUserId).Distinct().ToList(),
+            current.Payments.Concat(previous.Payments).Select(payment => payment.ReceivedByUserId).OfType<Guid>().Distinct().ToList(),
             cancellationToken);
         var categoryNames = await CategoryNamesAsync(
             current.Expenses.Concat(previous.Expenses).Select(expense => expense.CategoryId).Distinct().ToList(),
@@ -184,7 +186,7 @@ public sealed class GetFinancialReportHandler(
                 payment.Kind == PaymentKind.Refund ? payment.Amount : 0m,
                 payment.Method,
                 payment.ReceivedByUserId,
-                SourceOf(payment.IsSingleSession, payment.ServiceKind, payment.IsCafeOrder)))
+                RevenueSources.Of(payment.IsSingleSession, payment.ServiceKind, payment.IsCafeOrder)))
             .ToLookup(payment => payment.Method == PaymentMethod.Wallet);
 
         return new RangeData(
@@ -233,7 +235,7 @@ public sealed class GetFinancialReportHandler(
         var byStaff = data.Payments
             .GroupBy(payment => payment.ReceivedByUserId)
             .Select(group => new RevenueByStaffResponse(
-                group.Key, staffNames.GetValueOrDefault(group.Key) ?? string.Empty, Flow(group)))
+                group.Key, group.Key is { } userId ? staffNames.GetValueOrDefault(userId) ?? string.Empty : string.Empty, Flow(group)))
             .OrderByDescending(row => row.Money.Net)
             .ThenBy(row => row.FullName, StringComparer.Ordinal)
             .ToList();
@@ -274,7 +276,7 @@ public sealed class GetFinancialReportHandler(
             ownRevenue - expenses);
     }
 
-    /// <summary>The three methods in the desk's order, each with what came in and went back out.</summary>
+    /// <summary>Every method in <see cref="MethodOrder"/>, each with what came in and went back out.</summary>
     private static List<RevenueByMethodResponse> ByMethod(IEnumerable<PaymentFact> payments)
     {
         var list = payments.ToList();
@@ -319,24 +321,6 @@ public sealed class GetFinancialReportHandler(
         return new MoneyFlowResponse(received, refunded, received - refunded);
     }
 
-    /// <summary>
-    /// A payment points at exactly one of a subscription, a service charge or a cafe order (§5, a
-    /// check constraint): a single-session flag means the first, a kind the second. One that points
-    /// at none of the three is a wallet's charge (§18), which must not be read as the cafe's.
-    /// </summary>
-    private static RevenueSource SourceOf(bool? isSingleSession, ServiceChargeKind? serviceKind, bool isCafeOrder) =>
-        (isSingleSession, serviceKind) switch
-        {
-            (true, _) => RevenueSource.SingleSession,
-            (false, _) => RevenueSource.Membership,
-            (null, ServiceChargeKind.Cardio) => RevenueSource.Cardio,
-            (null, ServiceChargeKind.Miscellaneous) => RevenueSource.Miscellaneous,
-            (null, ServiceChargeKind.Analysis) => RevenueSource.Analysis,
-            (null, ServiceChargeKind.Other) => RevenueSource.Other,
-            (null, null) => isCafeOrder ? RevenueSource.Cafe : RevenueSource.WalletCharge,
-            _ => throw new UnreachableException($"Service charge kind {serviceKind} has no revenue source."),
-        };
-
     private async Task<IReadOnlyDictionary<Guid, string>> CategoryNamesAsync(
         List<Guid> categoryIds, CancellationToken cancellationToken) =>
             await db.ExpenseCategories
@@ -350,7 +334,7 @@ public sealed class GetFinancialReportHandler(
         decimal Received,
         decimal Refunded,
         PaymentMethod Method,
-        Guid ReceivedByUserId,
+        Guid? ReceivedByUserId,
         RevenueSource Source);
 
     private sealed record ExpenseSum(DateOnly Date, Guid CategoryId, decimal Amount);
