@@ -51,6 +51,10 @@ balance is their sum.**
 - **A check constraint keeps the shape**: a row is either on exactly one item, and then it names a
   wallet exactly when its method is `Wallet`; or it is on no item, and then it names a wallet and its
   method is not `Wallet`. Every row that exists today already obeys it.
+- **A second new column, `wallet_request_id`** (added with 18.4), on the two kinds of row that are
+  on no item. A charge sent twice looks exactly like two real charges, and there is no item whose
+  debt would refuse the second. So the form names each try with a key of its own, and a unique index
+  lets it in once.
 - **The balance is calculated, never stored**, under the member's lock when it is about to be spent.
 - **Money is counted once, on the day it arrives.** Figures that say what came in count charges and
   leave out the method `Wallet`; figures that say what is paid of a sale count the method `Wallet`

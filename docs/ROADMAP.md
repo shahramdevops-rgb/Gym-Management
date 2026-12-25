@@ -74,7 +74,7 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   released; then 17.5, which waits for the eNamad and the gateway
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
   merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments), 18.2 (the
-  figures) and 18.3 (the desk's API) done, next 18.4
+  figures), 18.3 (the desk's API) and 18.4 (the panel) done, next 18.5
 
 ---
 
@@ -6475,7 +6475,7 @@ Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's, but for t
 - [x] Found by the review, older than the wallet: a payment that waited for the lock could land on a
       هوازی or a sale voided meanwhile, or whose amount was corrected, and wallet money on a voided
       one could never come back. `RegisterServiceChargePaymentHandler` reads both again under the
-      lock. **`main` still has it, for cash and card: to be fixed there on its own**
+      lock. `main` had it for cash and card: fixed there on its own as 6.5.42, released 1405/10/03
 - [x] The Persian messages of the new errors and the audit log's names (`errors.ts`,
       `auditFields.json`), and the API types
 - [x] The SMS for a charge at the desk, its switch off at first: `WalletCharge` (§18 *The SMS for a
@@ -6485,22 +6485,29 @@ Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's, but for t
       `docs/sms-texts.md`
 
 ### 18.4 The panel (پنل)
-- [ ] First `main` merged in. 15.5c conflicts in `ListMemberPaymentsHandler` and
-      `GetFinancialReportHandler`: its `MemberPayments.PaymentsOfMember` knows no wallet row, so the
-      member's payments must keep theirs, and «هزینه‌های من» must leave them out, or a charge counts
-      twice, when charged and when spent
-- [ ] A charge sent twice (the answer lost, the button pressed again) is written twice today: the
-      second is refused, by a key the form sends (§18 *Charging it*, accepted by the developer
-      1405/10/03)
-- [ ] The balance beside the debt on the profile and in the locker box; charging; «کیف پول» among
-      the methods of every payment form; giving back (Owner); the settings
-- [ ] The dashboard's and the histories' new figures, all answered by the API since 18.2: «از کیف پول»
-      on «دریافتی بوفه» and «دریافتی هوازی» and in both kinds of totals, each only when it is not
-      zero, and the card «موجودی کیف پول اعضا»
-- [ ] «شارژ کیف پول» in the history's «بابت» (`paymentSourceFilters`, which the compiler does not
-      check) and «کیف پول» in its «روش پرداخت»: once the switch is on, so nothing shows before it
-- [ ] The «جدید» badge, on the card «شارژ کیف پول» of «تنظیمات پیامک» too (built in 18.3 without
-      one); demo data (its wallet charges need the demo's SMS queue, `DemoSmsJobs`)
+Built 1405/10/04 (2026-12-25) on `task/18.4-wallet-panel`, on top of `task/18-wallet`.
+- [x] First `main` merged in, with 15.5c, 17.2 to 17.4 and 15.6g: a member's payments keep their
+      wallet's rows, and «هزینه‌های من» leaves the charges out, or one would count twice, when charged
+      and when spent
+- [x] A charge sent twice is entered once: the form sends the same key with every try;
+      `payments.wallet_request_id`, unique (`AddWalletRequestId`: a column, its index and a check, no
+      row touched), answers the second with `Wallet.AlreadyEntered`. The same key protects giving back
+- [x] Found by the review: the outage that loses an answer also takes the form away, and the key with
+      it. A try without an answer is now kept for the tab (`useWalletRequest`), the form's own checks
+      give way to the server's after one, and a changed amount gets an answer of its own
+      (`Wallet.AlreadyEnteredDifferently`)
+- [x] The balance beside the debt on the profile (card «کیف پول») and in the locker box; charging;
+      «کیف پول» among the methods of every form that may use it, with a question of its own; giving
+      back (Owner, on the profile); the card «کیف پول» on «تنظیمات»
+- [x] The dashboard's and the histories' figures: «از کیف پول» on «دریافتی بوفه» and «دریافتی هوازی»
+      and in both kinds of totals, each only when it is not zero, and the card «موجودی کیف پول اعضا»
+- [x] «شارژ کیف پول» in the history's «بابت» and «کیف پول» in its «روش پرداخت», once the wallet is on
+      or was ever used (`isUsed` in `GET /api/wallet-settings`); §18 *In the panel* says what shows when
+- [x] The «جدید» badge, on the card of its SMS too; demo data: the wallet switched on two thirds of the
+      way through, charges, payments from it and one balance given back
+- [x] e2e: `wallet.spec.ts`, on the computer and on a phone
+- [ ] For the developer to decide: a cafe order sent twice after a lost answer is written twice, as it
+      always was; paid from a wallet, nothing in the drawer shows it
 
 ### 18.5 «کیف پول من» in the app
 - [ ] The balance and its movements, right at phone width

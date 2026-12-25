@@ -4210,8 +4210,9 @@ who decided it:
 - *Accepted*: proposed by Claude and accepted by the developer the same day.
 - *Open*: asked at the start of its task; nothing is built on it before then.
 
-Its base (18.1), its figures (18.2) and the desk's API (18.3) are built; the only screen that shows it
-yet is the card of its SMS on «تنظیمات پیامک»; and nothing of it is on the server. Until it is, §5's "there is no wallet" is the rule.
+Its base (18.1), its figures (18.2), the desk's API (18.3) and the panel's screens (18.4) are built;
+the app has nothing of it yet, and nothing of it is on the server. Until it is, §5's "there is no
+wallet" is the rule.
 
 ### What it is
 - **A member keeps money ready with the gym and pays from it later.** *Decided by the developer*,
@@ -4244,8 +4245,12 @@ All accepted:
 - **A deactivated member cannot charge.** One whose payment was already at the bank still gets it in
   their wallet, since the money is theirs. *Accepted.*
 - **The same charge sent twice is entered once**: when the answer is lost and the desk presses the
-  button again, the second is refused. Two real charges of the same amount, one after the other, are
-  still two. *Accepted* (1405/10/03); built with the form, in 18.4.
+  button again, the second is refused, and the desk is told the first one was entered; if the amount
+  or the method was changed in between, it is told that too, since what is entered is the first. The
+  panel remembers a try with no answer until one comes, also when the page is closed or reloaded in
+  that tab, and says so on the form. Two real charges of the same amount, one after the other, are
+  still two: on that form the desk says that this one is another. *Accepted* (1405/10/03). Giving a
+  balance back is protected the same way (accepted with 18.4's plan, 1405/10/04).
 
 ### The limits
 All accepted (1405/10/03), built in 18.3.
@@ -4290,7 +4295,8 @@ All accepted.
 All accepted.
 - **Cancelling or voiding something paid from the wallet returns the money to the wallet**, in the
   same step, and what was paid another way goes back that way: §5's one refund per method, unchanged.
-  Money that was not paid from a wallet is never sent to one.
+  Money that was not paid from a wallet is never sent to one. The question before a cancel or a void
+  says so, or the desk would also hand over in cash what the wallet has already got back.
 - **A member may have their balance back, all or part of it** («پس دادن موجودی»). **Only the Owner
   does it**, with a reason and the method the money leaves by, and never more than the balance. A
   deactivated member gets theirs back too.
@@ -4301,7 +4307,7 @@ All accepted.
   reason, by the method it was entered with, so the drawer comes right the same day.
 
 ### In the reports
-All accepted, and built in 18.2 except the screens (18.4). Money is counted once, on the day it
+All accepted, built in 18.2 and shown since 18.4. Money is counted once, on the day it
 arrives; the kinds of figure below are never mixed.
 
 | | Charge | Paying from it | Return to it | Giving back |
@@ -4326,6 +4332,9 @@ arrives; the kinds of figure below are never mixed.
   - under the totals of «پرداخت‌ها» (*decided by the developer*, 1405/10/03): the listed rows paid
     from a wallet, which are in none of its other figures. With «روش پرداخت» on «کیف پول» it is the
     only one that is not zero.
+
+  In the sales' totals it is a small line under «دریافتی», of which it is a part; in the totals of
+  «پرداخت‌ها» a figure of its own, since it is a part of none (accepted with 18.4's plan).
 - **An example** (the one the figures were approved on): yesterday a member charged 2,000,000; today
   they buy a plan of 1,500,000 from the wallet and pay an old cafe debt of 100,000 in cash. Today
   says «دریافتی» 1,500,000, «از کیف پول» 1,500,000, «پرداخت بدهی قبلی» 100,000 and «دریافتی با بدهی
@@ -4354,6 +4363,25 @@ All accepted.
   wallet that they did not spend.
 - **An SMS tells the member that their wallet was charged at the desk**, with a switch that starts off:
   it is their only proof that the cash they handed over was entered. *Accepted* (1405/10/03).
+
+### In the panel
+All accepted with 18.4's plan (1405/10/04, 2026-12-25).
+- **Until the Owner switches the wallet on, the panel says nothing of it**, but for its card on
+  «تنظیمات» and the card of its SMS on «تنظیمات پیامک»: no filter names it either.
+- **Once it has been used, switching it off does not hide the books**: the dashboard's card, the
+  figures and the filters of the histories stay, since the money is still held. The wallet of a member
+  is then shown only while there is money on it, without «شارژ».
+- **On the member's profile**, a card «کیف پول» under the debt: the balance, «شارژ», «گردش» (every
+  movement, the newest first, each with what was left after it) and, for the Owner, «پس دادن موجودی».
+- **In the locker's box**, one line under the debt: the balance and «شارژ». Giving back is on the
+  profile only.
+- **«کیف پول» as a way to pay** stands with its balance beside it in the forms that take money for a
+  plan, هوازی, a cafe order, the till and «تسویه یکجا», only for a member who has a balance. A
+  settlement of nothing but فروشگاه, آنالیز or متفرقه does not list it.
+- **More than the balance is refused before the question is asked**, and again by the API, since
+  another computer may have spent it meanwhile.
+- **When the till's buyer changes, the choice of «کیف پول» is dropped**: the next buyer has another
+  wallet, or none.
 
 ### The SMS for a charge (پیامک شارژ)
 Accepted by the developer with 18.3's plan (1405/10/03, 2026-12-24).
