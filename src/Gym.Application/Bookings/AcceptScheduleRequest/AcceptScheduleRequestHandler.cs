@@ -17,10 +17,12 @@ namespace Gym.Application.Bookings.AcceptScheduleRequest;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Answers like the check before a save.</b> A pick holds no place while it waits, so a date may
-/// have filled since it was sent: then nothing is kept, the pick still waits, and the answer names
-/// those dates (<see cref="ScheduleCheckResponse.Full"/>), for the trainer to raise the capacity or
-/// decline it. An empty list means it was confirmed.
+/// <b>Answers like the check before a save.</b> A pick holds its places while it waits (15.6g), so a
+/// late «تأیید» finds them. A date can still be full when something changed after it was sent, such
+/// as a capacity lowered or a period made longer onto dates others had filled (BUSINESS_RULES.md
+/// lists them): then nothing is kept, the pick still waits, and the answer names those dates
+/// (<see cref="ScheduleCheckResponse.Full"/>), for the trainer to raise the capacity or decline it. An
+/// empty list means it was confirmed.
 /// </para>
 /// <para>Under the coaching lock and the trainer's, in that order.</para>
 /// </remarks>
@@ -69,25 +71,25 @@ public sealed class AcceptScheduleRequestHandler(IAppDbContext db, IGymCalendar 
         }
 
         var program = new SetStudentScheduleCommand(today, endsOn, slots);
-        var applied = await FixedScheduleChange.ApplyAsync(db, trainer.Value.Id, request.MemberId, program, today, calendar.TimeOfDay(), cancellationToken);
+        var applied = await FixedScheduleChange.ApplyAsync(
+            db, trainer.Value.Id, request.MemberId, program, today, calendar.TimeOfDay(), cancellationToken, confirming: request);
         if (applied.IsFailure)
         {
             return Result.Failure<ScheduleCheckResponse>(applied.Error);
         }
 
         var fit = applied.Value.Fit;
-        var full = fit.Full.Select(place => new SessionDateResponse(place.Date, place.Start, place.End)).ToList();
 
         // Not committed: the transaction rolls the program back as it closes, and the pick still waits.
-        if (full.Count > 0)
+        if (fit.Full.Count > 0)
         {
-            return new ScheduleCheckResponse(fit.Held.Count, full);
+            return ScheduleCheckResponse.From(fit);
         }
 
         request.Accept(today);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return new ScheduleCheckResponse(fit.Held.Count, []);
+        return ScheduleCheckResponse.From(fit);
     }
 }

@@ -434,7 +434,8 @@ function DaySessions({ day }: { day: TimetableDay }) {
           key={session.start + session.end}
           className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs"
         >
-          {formatSessionTimes(session)} · {formatTaken(session.students, session.capacity)}
+          {formatSessionTimes(session)} ·{" "}
+          {formatTaken(session.students, session.capacity, session.waiting)}
           {session.isVip && <VipBadge />}
           {(session.note || session.dateNote) && (
             <NotebookPen aria-label="یادداشت دارد" className="size-3 text-primary" />

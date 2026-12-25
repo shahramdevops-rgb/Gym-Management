@@ -45,6 +45,7 @@ function roster(extra: Record<string, unknown> = {}) {
         started: false,
         ended: false,
         students: [],
+        waiting: [],
         ...extra,
       },
     ],
@@ -67,7 +68,7 @@ describe("the trainer's notes on sessions (15.7e)", () => {
       "GET /api/site/me": () => json(200, trainerOnly),
       "GET /api/site/timetable": () => json(200, timetableWith(null)),
       "POST /api/site/timetable/pattern/check": () =>
-        json(200, { students: 0, sessions: [], toReschedule: [] }),
+        json(200, { students: 0, waiting: 0, sessions: [], toReschedule: [] }),
       "PUT /api/site/timetable/pattern": () =>
         json(200, timetableWith({ startsOn: tomorrow, sessions: [noted] })),
     });

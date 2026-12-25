@@ -55,6 +55,7 @@ public sealed record MySessionsResponse(
         var lastDay = TimetableRules.LastDay(today);
         var timetable = await TrainerTimetable.DatesAsync(db, link.TrainerId, today, lastDay, cancellationToken);
         var trainerPlaces = await BookedPlaces.OfTrainerAsync(db, link.TrainerId, today, lastDay, cancellationToken);
+        var waiting = await WaitingPlaces.OfTrainerAsync(db, link.TrainerId, today, lastDay, trainerPlaces, today, timeOfDay, cancellationToken);
 
         var mine = trainerPlaces.Where(place => place.MemberId == memberId).ToList();
         var left = await LeftAsync(db, schedules, mine, timetable, today, timeOfDay, cancellationToken);
@@ -69,7 +70,7 @@ public sealed record MySessionsResponse(
             .OrderBy(place => place.Date).ThenBy(place => place.Start).ThenBy(place => place.End)
             .ToList();
 
-        List<OpeningResponse> openings = latest is null ? [] : OpeningsUntil(link, schedules.Max(schedule => schedule.EndsOn), timetable, trainerPlaces, today, timeOfDay);
+        List<OpeningResponse> openings = latest is null ? [] : OpeningsUntil(link, schedules.Max(schedule => schedule.EndsOn), timetable, trainerPlaces, waiting, today, timeOfDay);
         var selfPick = await StudentPicks.ForMemberAsync(db, link, schedules, today, timeOfDay, cancellationToken);
 
         return new MySessionsResponse(today, trainerName, latest is null ? null : FixedScheduleResponse.From(latest), sessions, openings, selfPick);
@@ -134,19 +135,27 @@ public sealed record MySessionsResponse(
     }
 
     private static List<OpeningResponse> OpeningsUntil(
-        TrainerLink link, DateOnly lastDate, TimetableDates timetable, IReadOnlyList<BookedPlace> places, DateOnly today, TimeOnly timeOfDay)
+        TrainerLink link,
+        DateOnly lastDate,
+        TimetableDates timetable,
+        IReadOnlyList<BookedPlace> places,
+        IReadOnlyList<WaitingPlace> waiting,
+        DateOnly today,
+        TimeOnly timeOfDay)
     {
         var openings = new List<OpeningResponse>();
         for (var date = today; date <= lastDate; date = date.AddDays(1))
         {
+            var placesOn = places.Where(place => place.Date == date).ToList();
+            var waitingOn = waiting.Where(place => place.Date == date && place.MemberId != link.MemberId).ToList();
             foreach (var session in timetable.SessionsOn(date))
             {
-                if (BookingRules.CheckJoin(link.MemberId, date, session, places.Where(place => place.Date == date).ToList(), lastDate, today, timeOfDay).IsFailure)
+                if (BookingRules.CheckJoin(link.MemberId, date, session, placesOn, waitingOn, lastDate, today, timeOfDay).IsFailure)
                 {
                     continue;
                 }
 
-                var taken = BookingRules.In(places, date, session).Count();
+                var taken = BookingRules.In(placesOn, date, session).Count() + BookingRules.WaitingIn(waitingOn, date, session).Count();
                 openings.Add(new OpeningResponse(date, session.Start, session.End, session.IsVip, session.Capacity - taken));
             }
         }
@@ -156,5 +165,5 @@ public sealed record MySessionsResponse(
 }
 
 /// <param name="IsVip">Marked VIP by the trainer (15.6e).</param>
-/// <param name="Free">The places left in it.</param>
+/// <param name="Free">The places left in it, less those other students' picks hold (15.6g).</param>
 public sealed record OpeningResponse(DateOnly Date, TimeOnly Start, TimeOnly End, bool IsVip, int Free);

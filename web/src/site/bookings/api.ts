@@ -15,6 +15,7 @@ export type SessionStudentsItem = components["schemas"]["SessionStudentsItem"];
 export type MySessions = components["schemas"]["MySessionsResponse"];
 export type Opening = components["schemas"]["OpeningResponse"];
 export type SessionDate = components["schemas"]["SessionDateResponse"];
+export type FullSession = components["schemas"]["FullSessionResponse"];
 export type MyCancellations = components["schemas"]["MyCancellationsResponse"];
 export type LeaveRequests = components["schemas"]["LeaveRequestsResponse"];
 export type LeaveRequestItem = components["schemas"]["LeaveRequestItem"];
@@ -232,8 +233,8 @@ export function useSetSelfPick(memberId: string) {
 }
 
 /**
- * «تأیید» of a student's pick: saved as the trainer's own «ذخیره برنامه», or, when a date has filled
- * since it was sent, nothing is kept and the answer's `full` names those dates. Either way the
+ * «تأیید» of a student's pick: saved as the trainer's own «ذخیره برنامه», or, when a date has lost the
+ * room it held (15.6g), nothing is kept and the answer's `full` names those dates. Either way the
  * student's program, «درخواست‌ها» and the timetable's counts are read again.
  */
 export function useAcceptScheduleRequest() {

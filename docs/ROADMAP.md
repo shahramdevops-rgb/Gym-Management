@@ -5148,11 +5148,34 @@ through magenta (about 335 at 60%). A cardio door turned greenish the same way.
       - Tests added: domain `WithDatesLeft` 3; integration `ScheduleRequestTests` +7 (the last
         week, no day left, no list, another trainer's pick and student, the link ended by either
         side); Vitest `SelfPick.test.tsx` +2
-  - [ ] **15.6g, a pick holds its places while it waits** (decided by the developer, 1405/09/26,
-        to build after the release; BUSINESS_RULES.md §15 *The student picks their sessions*): the
-        places of a pick sent are held so nobody else fills them; «رد», «لغو درخواست» and every
-        other close free them; «تأیید» only makes them the fixed program, so a late «تأیید» never
-        finds a date full and `WithDatesLeft` may go. Plan first
+  - [x] **15.6g, a pick holds its places while it waits** (decided by the developer, 1405/09/26;
+        plan approved and built 1405/10/04, 2026-12-25, on `task/15.6g-pick-holds-places` from
+        `main`, beside 17.4, and merged after it; not released). BUSINESS_RULES.md §15 *The student picks
+        their sessions*. **No migration**: the places held are worked out from the waiting picks on
+        each read (`BookingRules.WaitingPlaces`, read by `WaitingPlaces.OfTrainerAsync`), so a
+        rollback is harmless
+    - **Counted wherever room is**: `Fit` (the trainer's save, its check, «تأیید»), `CheckJoin`
+      («جابه‌جایی», «می‌آیم», the openings) and `SelfPickChoices` (the grid and the send) each take
+      them as an argument of their own, a `WaitingPlace`, never a `BookedPlace`: attendance, the
+      top students and the cancelled sessions cannot take one for a student who is in. The
+      student's own never counts against them
+    - **«تأیید»** counts only the picks sent before it, or two over the room would block each other
+    - **Whoever is in a session already** keeps their place before a pick that waits (decided by the
+      developer after the review, 1405/10/04): `Fit` takes the student's places from before the
+      save, and `SelfPickChoices` passes over the picks of others where the student is
+    - **What the trainer sees**: `waiting` on the timetable's sessions, the date's students, the
+      full dates (`FullSessionResponse`) and the warning before a change; `FullSessionsAlert` shared
+      by «ذخیره برنامه» and «تأیید»
+    - **What the first note expected and is not so**: `WithDatesLeft` stays (a day gone by has no
+      place to hold), and «تأیید» can still find a date full once something changes after the pick
+      was sent (§15 lists the four ways)
+    - **Tests**: domain +17, integration +20 (each way of closing frees the places; a pick against a
+      move for the last place, with the trainer's lock held by the test), Vitest +2,
+      `siteSelfPick.spec.ts` sees the place held on the trainer's phone
+    - **Reviewed** 1405/10/04 with `code-reviewer`: nothing important; its four small findings are
+      fixed. The whole `npm run e2e` passed before those fixes (26, and the hidden showcase's 2
+      skipped). After them: backend 4411 (1676 domain, 2735 integration) and the self pick,
+      bookings and timetable end-to-end files again
 
 #### 15.7 Attendance for the trainer (پیگیری حضور)
 Decided 1405/08/13 (§15 *Attendance for the trainer*): on time up to 15 minutes after the start,
@@ -6210,7 +6233,7 @@ How it is built:
 - **The eNamad runs beside the work** (the developer, 1405/10/03), so what its review looks at comes
   first: 17.1 is released on its own and the application goes in with it. 17.2 to 17.4 are built
   against Zarinpal's test environment meanwhile, with buying closed on the server.
-- 15.6g waits behind this phase.
+- 15.6g waited behind this phase until 1405/10/04, when the developer had it built beside 17.4.
 
 ### 17.0 The decision (docs only)
 - [x] ADR 0012, BUSINESS_RULES.md §17 and this phase written, branch `docs/17-online-plans`

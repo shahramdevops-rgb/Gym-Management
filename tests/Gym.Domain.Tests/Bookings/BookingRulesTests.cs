@@ -154,7 +154,7 @@ public sealed class BookingRulesTests
         var schedule = Schedule(Today, Today.AddDays(13), Slot(DayOfWeek.Saturday, 13));
         var places = BookingRules.Places(Today, Today.AddDays(13), [schedule], NoLinkEnded, [], []);
 
-        var fit = BookingRules.Fit(schedule, places.ToList(), _ => [Session(13, 2)], Today, Noon).Value;
+        var fit = BookingRules.Fit(schedule, places.ToList(), [], [], _ => [Session(13, 2)], Today, Noon).Value;
 
         fit.Held.Count.ShouldBe(2);
         fit.Full.ShouldBeEmpty();
@@ -167,7 +167,7 @@ public sealed class BookingRulesTests
         var other = OtherSchedule(Today.AddDays(7), Today.AddDays(7), Slot(DayOfWeek.Saturday, 13));
         var places = BookingRules.Places(Today, Today.AddDays(13), [schedule, other], NoLinkEnded, [], []);
 
-        var fit = BookingRules.Fit(schedule, places.ToList(), _ => [Session(13, 1)], Today, Noon).Value;
+        var fit = BookingRules.Fit(schedule, places.ToList(), [], [], _ => [Session(13, 1)], Today, Noon).Value;
 
         fit.Full.ShouldHaveSingleItem().Date.ShouldBe(Today.AddDays(7));
     }
@@ -178,7 +178,7 @@ public sealed class BookingRulesTests
         var schedule = Schedule(Today, Today.AddDays(13), Slot(DayOfWeek.Saturday, 13));
         var places = BookingRules.Places(Today, Today.AddDays(13), [schedule], NoLinkEnded, [], []);
 
-        var fit = BookingRules.Fit(schedule, places.ToList(), date => date == Today ? [] : [Session(13, 5)], Today, Noon).Value;
+        var fit = BookingRules.Fit(schedule, places.ToList(), [], [], date => date == Today ? [] : [Session(13, 5)], Today, Noon).Value;
 
         fit.Held.ShouldHaveSingleItem().Date.ShouldBe(Today.AddDays(7));
         fit.PassedOver.ShouldHaveSingleItem().Date.ShouldBe(Today);
@@ -191,7 +191,7 @@ public sealed class BookingRulesTests
         var other = OtherSchedule(Today, Today, Slot(DayOfWeek.Saturday, 11));
         var places = BookingRules.Places(Today, Today.AddDays(13), [schedule, other], NoLinkEnded, [], []);
 
-        var fit = BookingRules.Fit(schedule, places.ToList(), _ => [Session(11, 1)], Today, Noon).Value;
+        var fit = BookingRules.Fit(schedule, places.ToList(), [], [], _ => [Session(11, 1)], Today, Noon).Value;
 
         fit.PassedOver.ShouldHaveSingleItem().Date.ShouldBe(Today);
         fit.Full.ShouldBeEmpty();
@@ -204,7 +204,7 @@ public sealed class BookingRulesTests
         var schedule = Schedule(Today, Today, Slot(DayOfWeek.Saturday, 11));
         var places = BookingRules.Places(Today, Today, [schedule], NoLinkEnded, [], []);
 
-        var fit = BookingRules.Fit(schedule, places.ToList(), _ => [Session(11, 5)], Today, Noon);
+        var fit = BookingRules.Fit(schedule, places.ToList(), [], [], _ => [Session(11, 5)], Today, Noon);
 
         fit.IsSuccess.ShouldBeTrue();
         fit.Value.Held.ShouldBeEmpty();
@@ -216,7 +216,7 @@ public sealed class BookingRulesTests
         var schedule = Schedule(Today, Today.AddDays(13), Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Saturday, 17));
         var places = BookingRules.Places(Today, Today.AddDays(13), [schedule], NoLinkEnded, [], []);
 
-        BookingRules.Fit(schedule, places.ToList(), _ => [Session(13, 5)], Today, Noon).Error.ShouldBe(BookingErrors.NoSuchSession);
+        BookingRules.Fit(schedule, places.ToList(), [], [], _ => [Session(13, 5)], Today, Noon).Error.ShouldBe(BookingErrors.NoSuchSession);
     }
 
     // ---- A change of the schedule, from now ----
@@ -283,7 +283,7 @@ public sealed class BookingRulesTests
     [Fact]
     public void CheckJoin_ASessionWithRoom_Succeeds()
     {
-        BookingRules.CheckJoin(MemberId, Today.AddDays(1), Session(13, 1), [], Today.AddDays(7), Today, Noon).IsSuccess.ShouldBeTrue();
+        BookingRules.CheckJoin(MemberId, Today.AddDays(1), Session(13, 1), [], [], Today.AddDays(7), Today, Noon).IsSuccess.ShouldBeTrue();
     }
 
     [Theory]
@@ -291,20 +291,20 @@ public sealed class BookingRulesTests
     [InlineData(8)]
     public void CheckJoin_BeforeTodayOrAfterTheScheduleEnds_FailsWithMoveOutOfSchedule(int daysFromToday)
     {
-        BookingRules.CheckJoin(MemberId, Today.AddDays(daysFromToday), Session(13, 5), [], Today.AddDays(7), Today, Noon)
+        BookingRules.CheckJoin(MemberId, Today.AddDays(daysFromToday), Session(13, 5), [], [], Today.AddDays(7), Today, Noon)
             .Error.ShouldBe(BookingErrors.MoveOutOfSchedule);
     }
 
     [Fact]
     public void CheckJoin_NoSuchSession_FailsWithNoSuchSession()
     {
-        BookingRules.CheckJoin(MemberId, Today.AddDays(1), target: null, [], Today.AddDays(7), Today, Noon).Error.ShouldBe(BookingErrors.NoSuchSession);
+        BookingRules.CheckJoin(MemberId, Today.AddDays(1), target: null, [], [], Today.AddDays(7), Today, Noon).Error.ShouldBe(BookingErrors.NoSuchSession);
     }
 
     [Fact]
     public void CheckJoin_StartedToday_FailsWithSessionStarted()
     {
-        BookingRules.CheckJoin(MemberId, Today, Session(11, 5), [], Today.AddDays(7), Today, Noon).Error.ShouldBe(BookingErrors.SessionStarted);
+        BookingRules.CheckJoin(MemberId, Today, Session(11, 5), [], [], Today.AddDays(7), Today, Noon).Error.ShouldBe(BookingErrors.SessionStarted);
     }
 
     [Fact]
@@ -312,7 +312,7 @@ public sealed class BookingRulesTests
     {
         var places = BookingRules.Places(Today, Today, [Schedule(Today, Today, Slot(DayOfWeek.Saturday, 13))], NoLinkEnded, [], []);
 
-        BookingRules.CheckJoin(MemberId, Today, Session(13, 5), places.ToList(), Today.AddDays(7), Today, Noon).Error.ShouldBe(BookingErrors.AlreadyInSession);
+        BookingRules.CheckJoin(MemberId, Today, Session(13, 5), places.ToList(), [], Today.AddDays(7), Today, Noon).Error.ShouldBe(BookingErrors.AlreadyInSession);
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public sealed class BookingRulesTests
         var other = OtherSchedule(Today, Today, Slot(DayOfWeek.Saturday, 13));
         var places = BookingRules.Places(Today, Today, [other], NoLinkEnded, [], []);
 
-        BookingRules.CheckJoin(MemberId, Today, Session(13, 1), places.ToList(), Today.AddDays(7), Today, Noon).Error.ShouldBe(BookingErrors.SessionFull);
+        BookingRules.CheckJoin(MemberId, Today, Session(13, 1), places.ToList(), [], Today.AddDays(7), Today, Noon).Error.ShouldBe(BookingErrors.SessionFull);
     }
 
     // ---- A change of the timetable ----
@@ -331,7 +331,7 @@ public sealed class BookingRulesTests
     {
         var places = BookingRules.Places(Today, Today.AddDays(7), [Schedule(Today, Today.AddDays(7), Slot(DayOfWeek.Saturday, 13))], NoLinkEnded, [], []);
 
-        var touched = BookingRules.Impact(places.ToList(), _ => [Session(13, 5), Session(17, 5)], date => date == Today ? [Session(17, 5)] : [Session(13, 5)]);
+        var touched = BookingRules.Impact(places.ToList(), [], _ => [Session(13, 5), Session(17, 5)], date => date == Today ? [Session(17, 5)] : [Session(13, 5)]);
 
         var session = touched.ShouldHaveSingleItem();
         session.Date.ShouldBe(Today);
@@ -345,7 +345,7 @@ public sealed class BookingRulesTests
         var other = OtherSchedule(Today, Today, Slot(DayOfWeek.Saturday, 13));
         var places = BookingRules.Places(Today, Today, [other], NoLinkEnded, [], [Booking(Today, 13)]);
 
-        var touched = BookingRules.Impact(places.ToList(), _ => [Session(13, 5)], _ => []);
+        var touched = BookingRules.Impact(places.ToList(), [], _ => [Session(13, 5)], _ => []);
 
         var session = touched.ShouldHaveSingleItem();
         session.Students.ShouldBe([other.MemberId, MemberId], ignoreOrder: true);
@@ -360,7 +360,7 @@ public sealed class BookingRulesTests
             OtherSchedule(Today, Today, Slot(DayOfWeek.Saturday, 13)),
         ], NoLinkEnded, [], []);
 
-        var touched = BookingRules.Impact(places.ToList(), _ => [Session(13, 5)], _ => [Session(13, 1)]);
+        var touched = BookingRules.Impact(places.ToList(), [], _ => [Session(13, 5)], _ => [Session(13, 1)]);
 
         var session = touched.ShouldHaveSingleItem();
         session.Removed.ShouldBeFalse();
@@ -372,7 +372,7 @@ public sealed class BookingRulesTests
     {
         var places = BookingRules.Places(Today, Today, [Schedule(Today, Today, Slot(DayOfWeek.Saturday, 13))], NoLinkEnded, [], []);
 
-        BookingRules.Impact(places.ToList(), _ => [Session(13, 5), Session(17, 5)], _ => [Session(13, 1)]).ShouldBeEmpty();
+        BookingRules.Impact(places.ToList(), [], _ => [Session(13, 5), Session(17, 5)], _ => [Session(13, 1)]).ShouldBeEmpty();
     }
 
     [Fact]
@@ -380,7 +380,7 @@ public sealed class BookingRulesTests
     {
         var places = BookingRules.Places(Today, Today, [Schedule(Today, Today, Slot(DayOfWeek.Saturday, 13))], NoLinkEnded, [], []);
 
-        BookingRules.Impact(places.ToList(), _ => [Session(13, 5)], _ => [Session(13, 5) with { IsVip = true }]).ShouldBeEmpty();
+        BookingRules.Impact(places.ToList(), [], _ => [Session(13, 5)], _ => [Session(13, 5) with { IsVip = true }]).ShouldBeEmpty();
     }
 
     // ---- The student picks their sessions (15.6d) ----
@@ -472,6 +472,7 @@ public sealed class BookingRulesTests
             [Slot(DayOfWeek.Monday, 13), Slot(DayOfWeek.Saturday, 17), Slot(DayOfWeek.Saturday, 13)],
             MemberId,
             [],
+            [],
             _ => [Session(13, 5), Session(17, 5)],
             Today,
             Today.AddDays(13),
@@ -495,6 +496,7 @@ public sealed class BookingRulesTests
             [Slot(DayOfWeek.Monday, 13)],
             MemberId,
             [Place(other, Today.AddDays(9), 13)],
+            [],
             date => [Session(13, date == Today.AddDays(9) ? 1 : 5)],
             Today,
             Today.AddDays(13),
@@ -511,6 +513,7 @@ public sealed class BookingRulesTests
             [Slot(DayOfWeek.Monday, 13)],
             MemberId,
             [Place(own, Today.AddDays(2), 13)],
+            [],
             _ => [Session(13, 1)],
             Today,
             Today.AddDays(13),
@@ -528,6 +531,7 @@ public sealed class BookingRulesTests
             [Slot(DayOfWeek.Saturday, 9)],
             MemberId,
             [Place(other, Today, 9)],
+            [],
             _ => [Session(9, 1)],
             Today,
             Today.AddDays(13),
@@ -544,6 +548,7 @@ public sealed class BookingRulesTests
             [Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Monday, 13)],
             MemberId,
             [],
+            [],
             date => date.DayOfWeek == DayOfWeek.Monday ? [] : [Session(13, 5)],
             Today,
             Today.AddDays(13),
@@ -552,7 +557,166 @@ public sealed class BookingRulesTests
         choices.ShouldBe([new SelfPickChoice(Slot(DayOfWeek.Saturday, 13), Full: false)]);
     }
 
+    // ---- A pick holds its places while it waits (15.6g) ----
+
+    [Fact]
+    public void WaitingPlaces_APick_HoldsItsSessionsFromTodayToThePeriodsLastDay()
+    {
+        var waiting = BookingRules.WaitingPlaces(
+            Today, Today.AddDays(27), [Pick(MemberId, Today.AddDays(9), Slot(DayOfWeek.Saturday, 13), Slot(DayOfWeek.Monday, 13))], [], Today, Noon);
+
+        // Saturday 13:00 today is still to come at noon; Monday the 9th day is the period's last.
+        waiting.Select(place => place.Date).ShouldBe([Today, Today.AddDays(2), Today.AddDays(7), Today.AddDays(9)]);
+        waiting.ShouldAllBe(place => place.MemberId == MemberId && place.Start == new TimeOnly(13, 0));
+    }
+
+    [Fact]
+    public void WaitingPlaces_PeriodPastTheTimetable_HoldsNothingAfterItsLastDay()
+    {
+        var lastDay = TimetableRules.LastDay(Today);
+
+        BookingRules.WaitingPlaces(Today, lastDay.AddDays(30), [Pick(MemberId, Today.AddDays(400), Slot(DayOfWeek.Saturday, 13))], [], Today, Noon)
+            .Max(place => place.Date).ShouldBeLessThanOrEqualTo(lastDay);
+    }
+
+    [Fact]
+    public void WaitingPlaces_TodaysStartedSession_IsNotHeld()
+    {
+        BookingRules.WaitingPlaces(Today, Today, [Pick(MemberId, Today.AddDays(9), Slot(DayOfWeek.Saturday, 11))], [], Today, Noon).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void WaitingPlaces_PeriodOver_HoldsNothing()
+    {
+        BookingRules.WaitingPlaces(Today, Today.AddDays(27), [Pick(MemberId, Today.AddDays(-1), Slot(DayOfWeek.Saturday, 13))], [], Today, Noon).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void WaitingPlaces_WhereTheStudentAlreadyIs_AreNotHeldTwice()
+    {
+        var program = Schedule(Today, Today.AddDays(6), Slot(DayOfWeek.Saturday, 13));
+
+        BookingRules.WaitingPlaces(
+                Today, Today.AddDays(13), [Pick(MemberId, Today.AddDays(13), Slot(DayOfWeek.Saturday, 13))], [Place(program, Today, 13)], Today, Noon)
+            .ShouldHaveSingleItem().Date.ShouldBe(Today.AddDays(7));
+    }
+
+    [Fact]
+    public void Fit_ADateAnothersPickHolds_IsFullAndSaysHowManyWait()
+    {
+        var schedule = Schedule(Today, Today.AddDays(13), Slot(DayOfWeek.Saturday, 13));
+        var places = BookingRules.Places(Today, Today.AddDays(13), [schedule], NoLinkEnded, [], []);
+
+        var fit = BookingRules.Fit(schedule, places.ToList(), [Held(Guid.CreateVersion7(), Today.AddDays(7), 13)], [], _ => [Session(13, 1)], Today, Noon).Value;
+
+        fit.Full.ShouldBe([new FullSession(Today.AddDays(7), new TimeOnly(13, 0), new TimeOnly(14, 0), Waiting: 1)]);
+    }
+
+    [Fact]
+    public void Fit_TheStudentsOwnPick_TakesNoRoomFromThem()
+    {
+        var schedule = Schedule(Today, Today, Slot(DayOfWeek.Saturday, 13));
+        var places = BookingRules.Places(Today, Today, [schedule], NoLinkEnded, [], []);
+
+        BookingRules.Fit(schedule, places.ToList(), [Held(MemberId, Today, 13)], [], _ => [Session(13, 1)], Today, Noon).Value.Full.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Fit_ADateTheStudentWasInAlready_IsNotFullForAnothersPick()
+    {
+        // Room for one, and a pick holds both Saturdays: the student was in the first one before.
+        var schedule = Schedule(Today, Today.AddDays(13), Slot(DayOfWeek.Saturday, 13));
+        var places = BookingRules.Places(Today, Today.AddDays(13), [schedule], NoLinkEnded, [], []);
+        var before = Schedule(Today, Today, Slot(DayOfWeek.Saturday, 13));
+        var other = Guid.CreateVersion7();
+
+        var fit = BookingRules.Fit(
+            schedule, places.ToList(), [Held(other, Today, 13), Held(other, Today.AddDays(7), 13)], [Place(before, Today, 13)], _ => [Session(13, 1)], Today, Noon).Value;
+
+        fit.Full.ShouldHaveSingleItem().Date.ShouldBe(Today.AddDays(7));
+    }
+
+    [Fact]
+    public void CheckJoin_TheLastPlaceHeldByAnothersPick_FailsWithSessionFull()
+    {
+        BookingRules.CheckJoin(MemberId, Today, Session(13, 1), [], [Held(Guid.CreateVersion7(), Today, 13)], Today.AddDays(7), Today, Noon)
+            .Error.ShouldBe(BookingErrors.SessionFull);
+    }
+
+    [Fact]
+    public void CheckJoin_TheLastPlaceHeldByTheirOwnPick_Succeeds()
+    {
+        BookingRules.CheckJoin(MemberId, Today, Session(13, 1), [], [Held(MemberId, Today, 13)], Today.AddDays(7), Today, Noon)
+            .IsSuccess.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void SelfPickChoices_OneDateHeldByAPick_IsFullForTheOthersOnly(bool own, bool full)
+    {
+        var choices = BookingRules.SelfPickChoices(
+            [Slot(DayOfWeek.Monday, 13)],
+            MemberId,
+            [],
+            [Held(own ? MemberId : Guid.CreateVersion7(), Today.AddDays(9), 13)],
+            _ => [Session(13, 1)],
+            Today,
+            Today.AddDays(13),
+            Noon);
+
+        choices.ShouldBe([new SelfPickChoice(Slot(DayOfWeek.Monday, 13), full)]);
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(9, true)]
+    public void SelfPickChoices_AnothersPick_FillsOnlyADateTheStudentIsNotInAlready(int heldAfterDays, bool full)
+    {
+        // The student is in the first Monday, two days from now, and not in the second.
+        var own = Schedule(Today, Today.AddDays(6), Slot(DayOfWeek.Monday, 13));
+        var choices = BookingRules.SelfPickChoices(
+            [Slot(DayOfWeek.Monday, 13)],
+            MemberId,
+            [Place(own, Today.AddDays(2), 13)],
+            [Held(Guid.CreateVersion7(), Today.AddDays(heldAfterDays), 13)],
+            _ => [Session(13, 1)],
+            Today,
+            Today.AddDays(13),
+            Noon);
+
+        choices.ShouldBe([new SelfPickChoice(Slot(DayOfWeek.Monday, 13), full)]);
+    }
+
+    [Fact]
+    public void Impact_ASessionOnlyAPickHolds_IsTouchedWithNoStudents()
+    {
+        var waiting = Guid.CreateVersion7();
+
+        var touched = BookingRules.Impact([], [Held(waiting, Today, 13)], _ => [Session(13, 5)], _ => []);
+
+        var session = touched.ShouldHaveSingleItem();
+        session.Removed.ShouldBeTrue();
+        session.Students.ShouldBeEmpty();
+        session.Waiting.ShouldBe([waiting]);
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public void Impact_ACapacityForTheStudentsAndThoseWaiting_IsTouchedOnlyBelowBoth(int capacity, bool touched)
+    {
+        var places = BookingRules.Places(Today, Today, [Schedule(Today, Today, Slot(DayOfWeek.Saturday, 13))], NoLinkEnded, [], []);
+
+        BookingRules.Impact(places.ToList(), [Held(Guid.CreateVersion7(), Today, 13)], _ => [Session(13, 5)], _ => [Session(13, capacity)])
+            .Any().ShouldBe(touched);
+    }
+
     // ---- Helpers ----
+
+    private static WaitingPick Pick(Guid memberId, DateOnly periodEndsOn, params WeeklySlot[] slots) => new(memberId, periodEndsOn, slots);
+
+    private static WaitingPlace Held(Guid memberId, DateOnly date, int hour) => new(memberId, date, new TimeOnly(hour, 0), new TimeOnly(hour + 1, 0));
 
     internal static WeeklySlot Slot(DayOfWeek day, int hour) => new(day, new TimeOnly(hour, 0), new TimeOnly(hour + 1, 0));
 

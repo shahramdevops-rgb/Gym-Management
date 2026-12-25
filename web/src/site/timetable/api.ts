@@ -132,8 +132,12 @@ export function useResetTimetableDay() {
 export type TimetableImpact = components["schemas"]["TimetableImpactResponse"];
 export type StudentToReschedule = components["schemas"]["StudentToRescheduleResponse"];
 
-/** Whether a checked change touches no student and can be saved without asking. */
-export const touchesNoOne = (impact: TimetableImpact) => Number(impact.students) === 0;
+/**
+ * Whether a checked change touches no student, nor one whose pick holds a place in its sessions
+ * (15.6g), and can be saved without asking.
+ */
+export const touchesNoOne = (impact: TimetableImpact) =>
+  Number(impact.students) === 0 && Number(impact.waiting) === 0;
 
 /*
  * What a change would do to the students in the sessions it touches, with nothing kept. The

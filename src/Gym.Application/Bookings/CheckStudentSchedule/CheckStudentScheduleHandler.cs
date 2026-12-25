@@ -37,10 +37,6 @@ public sealed class CheckStudentScheduleHandler(IAppDbContext db, IGymCalendar c
             return Result.Failure<ScheduleCheckResponse>(applied.Error);
         }
 
-        var fit = applied.Value.Fit;
-
-        return new ScheduleCheckResponse(
-            fit.Held.Count,
-            fit.Full.Select(place => new SessionDateResponse(place.Date, place.Start, place.End)).ToList());
+        return ScheduleCheckResponse.From(applied.Value.Fit);
     }
 }

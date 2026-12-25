@@ -13,7 +13,8 @@ namespace Gym.Application.Bookings.RequestMySchedule;
 /// student picks their sessions</i>, task 15.6d). Only a student the trainer allowed, while the
 /// coaching period runs: at most the trainer's number a week, one a day, only the weekly pattern's
 /// sessions that are not VIP, and none with a date full. A pick still waiting is replaced. Their
-/// program now stays as it is until the trainer confirms.
+/// program now stays as it is until the trainer confirms, and the pick holds its places until it
+/// closes (15.6g).
 /// </summary>
 /// <remarks>
 /// The trainer's SMS (its own switch) is asked for after the commit, as for a request to be a

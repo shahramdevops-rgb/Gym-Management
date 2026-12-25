@@ -2840,3 +2840,16 @@ The question that started this was whether a gym that is entirely internal — I
 - **A list that knows its data can explain an empty place.** «ثبت توسط» was «—» for an online plan. The empty value was right in the database (nobody at the desk did it) and wrong on the screen; the screen now says why it is empty.
 - **One formatter per kind of value.** `formatDate` takes a business date and shows «—» for a moment; the test caught a refund whose transfer day was a dash. Business dates and moments look alike in TypeScript, both being strings, so the tests are what tells them apart.
 - **My notes:**
+
+## 15.6g A pick holds its places while it waits (نگه داشتن جای سانس)
+
+- **Derive a hold, do not store it.** A reservation is often a row with an expiry and a job that cleans up after it. Here the waiting pick already says everything, so its places are worked out on each read. Closing the pick, in any of its six ways, frees them with no extra code, and there is no migration. The trade-off is that every count of room has to ask for them.
+- **A type of its own stops the wrong reader.** A held place looks just like a `BookedPlace`, but putting it in the same list would have shown the student in the attendance and sent them a «لغو شد» SMS. As a `WaitingPlace`, only the code that asks for it sees it.
+- **Make the new argument required, and the compiler lists the callers.** `Fit`, `CheckJoin`, `SelfPickChoices` and `Impact` take the held places with no default. Every place that counts room failed to build until it had decided, which is safer than searching for them.
+- **Two holds can deadlock each other.** With one place and two waiting picks, "count everyone else's hold" refuses both, forever. An order breaks the tie: when a pick is confirmed, only those sent before it count.
+- **A hold is weaker than a place.** Saving a program again stops the old one first, so for a moment its student is in no session, and someone's waiting pick could take the place they already had. `Fit` is told where the student was before, and a pick takes no room from them there.
+- **A lock makes "count, then write" safe.** A pick and another student's «جابه‌جایی» for the last place at the same moment both read "one free". The trainer's row lock makes the second wait and count again.
+- **A race test must hold the lock itself.** My first test sent two picks at once, and would have passed without the trainer's lock: two sends already queue on the coaching lock. The review found it. The new tests take the trainer's lock, wait until Postgres shows the request waiting for it, fill the place, and let go, so nothing depends on timing.
+- **Break the rule to test the test.** Each new test was run once against code with its rule removed, and had to fail. A test never seen red proves little.
+- **A plan's guess is checked while building.** The roadmap said `WithDatesLeft` could go once places were held. It could not: a Saturday that has gone by has no place to hold. The note was corrected instead of the code being bent to fit it.
+- **My notes:**

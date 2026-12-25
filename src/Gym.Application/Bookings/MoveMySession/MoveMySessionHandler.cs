@@ -56,8 +56,11 @@ public sealed class MoveMySessionHandler(IAppDbContext db, IGymCalendar calendar
         var timetable = await TrainerTimetable.DatesAsync(db, link.TrainerId, command.ToDate, command.ToDate, cancellationToken);
         var target = timetable.SessionsOn(command.ToDate).FirstOrDefault(session => session.Start == command.ToStart && session.End == command.ToEnd);
         var targetPlaces = await BookedPlaces.OfTrainerAsync(db, link.TrainerId, command.ToDate, command.ToDate, cancellationToken);
+        var waiting = await WaitingPlaces.OfTrainerAsync(
+            db, link.TrainerId, command.ToDate, command.ToDate, targetPlaces, today, timeOfDay, cancellationToken);
 
-        var allowed = BookingRules.CheckJoin(memberId, command.ToDate, target, targetPlaces.ToList(), lastDate.Value, today, timeOfDay);
+        var allowed = BookingRules.CheckJoin(
+            memberId, command.ToDate, target, targetPlaces.ToList(), waiting.ToList(), lastDate.Value, today, timeOfDay);
         if (allowed.IsFailure)
         {
             return Result.Failure<MySessionsResponse>(allowed.Error);

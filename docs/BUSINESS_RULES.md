@@ -3436,33 +3436,61 @@ accepted with the plan.
   - **VIP sessions are not offered.**
   - **At most one session a day**, and at most the trainer's number a week (*proposed*).
   - A session with any date full shows «پر» and cannot be picked. A date counts as full when other
-    students fill it, between today and the program's last day.
+    students, those whose pick waits among them (15.6g), fill it, between today and the program's
+    last day.
   - The grid starts from the pick waiting. With none, it starts from the student's program, as far
     as the grid still offers it.
   - The student picks no dates: «ارسال برای مربی» sends the weekly sessions.
-- **A pick holds no place while it waits** (*proposed*): the room is counted when it is sent and
-  again when the trainer confirms it.
-  - **To change** (*decided by the developer*, 1405/09/26, to build after the release, task
-    15.6g): a pick sent holds its places while it waits, so no other student or trainer fills
-    them; «رد» (or any other close) frees them, and «تأیید» only makes them the fixed program. A
-    late «تأیید» then never finds a date full.
+- **A pick holds its places while it waits** (*decided by the developer*, 1405/09/26; built
+  1405/10/04 as 15.6g, in place of "holds no place"): from the moment it is sent, no one else
+  fills them. They count as taken in another student's grid and «جابه‌جایی», when a student takes
+  back their «نمی‌آیم», and when the trainer saves a program for someone else.
+  - They are the picked sessions of every date the program would have if it were confirmed now, to
+    the period's last day and within the timetable's 12 weeks. A «تمدید» lengthens them. The
+    student's program now stays theirs beside them.
+  - Every close frees them at once: «رد», «لغو درخواست», a new pick, the permission taken back, the
+    trainer's own save for that student, the coaching's end.
+  - **They are held with no time limit**, until the trainer answers or the period ends
+    (*proposed*, accepted 1405/10/04). A trainer who does not answer keeps them closed.
+  - **A deactivated member's pick holds nothing** while they are deactivated (*proposed*, accepted
+    1405/10/04): the trainer does not see it, so could not free its places.
+  - **The trainer sees them** (*proposed*, accepted 1405/10/04): «۳ از ۵ نفر، ۱ در انتظار تأیید» on
+    the session, on the home and in «تمام سانس‌های من»; the student's name under the date's
+    students, with «دیدن درخواست»; how many of a full date's places are only held, when their own
+    save is refused; and counted apart in the warning before a change of the sessions.
+  - Whoever waits is not in the session yet: no attendance, and when the trainer cancels it no
+    «لغو شد» and no SMS. Their pick stays for the trainer to answer.
+  - **There can still be more students than room**, when something changes after a pick is sent:
+    - the trainer lowers a session's capacity;
+    - the pick's dates grow onto dates others had filled: a «تمدید», or «ویرایش دوره» to a later day;
+    - the desk deactivates the member, whose pick then holds nothing, and makes them active again
+      after someone else took the place;
+    - a closed date is opened again: the pick's student and one who had moved to it are both on it.
+  - **Whoever is in a session already keeps their place before a pick that waits** (*decided by the
+    developer*, 1405/10/04). On the dates they are in now, the trainer's save for them and their own
+    grid do not count the picks of others; on any other date they do.
+  - **Among the picks, the first sent has the place.** *Decided by Claude during task 15.6g; pending
+    review.*
 - **The trainer confirms or declines** with «تأیید» and «رد», neither asking first. The buttons
   are in «درخواست‌ها» on the home, counted in its title, and on the student's «برنامهٔ ثابت».
   - **«تأیید» saves it exactly as the trainer's own «ذخیره برنامه»**. It applies from now:
     today's started sessions stay as they were. It runs to the period's last day, never past the
     timetable's 12 weeks. It is saved whole or not at all.
-  - **If a date has filled since the pick was sent**, nothing is saved and the pick keeps waiting.
-    The trainer sees the full dates, to raise the capacity or decline.
+  - **If a date is full after all**, nothing is saved and the pick keeps waiting. The trainer sees
+    the full dates, to raise the capacity or decline. A pick holds its places, so this takes one of
+    the changes listed above.
   - **A picked day with no date left before the period's last day is left out** (*decided by the
-    developer*, 1405/09/26, until a pick holds its places, below): a pick confirmed in the period's
-    last week is saved with the days still to come. If none of its days comes again, nothing is
-    saved and the pick keeps waiting, as for a period that is over.
+    developer*, 1405/09/26; it stays with 15.6g, since a day that has gone by has no place to
+    hold): a pick confirmed in the period's last week is saved with the days still to come. If none
+    of its days comes again, nothing is saved and the pick keeps waiting, as for a period that is
+    over.
   - **Accepted as it was sent** (*decided by the developer*, 1405/09/26): if the trainer lowers
     «حداکثر سانس در هفته» or makes a picked session VIP after the pick was sent, «تأیید» still
     saves it as sent, since it was within the limits when the student made it.
   - A period that is over takes no «تأیید» until «تمدید».
 - **What the student sees:**
-  - While the pick waits: «در انتظار تأیید مربی», with «تغییر انتخاب» and «لغو درخواست».
+  - While the pick waits: «در انتظار تأیید مربی» and «جایتان در این سانس‌ها تا پاسخ مربی نگه داشته
+    می‌شود.», with «تغییر انتخاب» and «لغو درخواست».
   - Once accepted, the pick is their program («برنامهٔ ثابت» and the dates).
   - Once declined: «مربی برنامه‌تان را تأیید نکرد؛ می‌توانید دوباره بچینید.». The note stays until
     they pick again or the trainer saves a program.

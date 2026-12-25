@@ -44,11 +44,12 @@ import {
   useSetCoachingDaysLeft,
   useSetStudentSchedule,
   useStudentSchedule,
-  type SessionDate,
+  type FullSession,
   type SlotInput,
   type StudentSchedule,
 } from "./api";
 import { SessionNotes } from "../timetable/SessionNotes";
+import { FullSessionsAlert } from "./FullSessionsAlert";
 import { PlaceBadges } from "./PlaceBadges";
 import { PlacesByWeek } from "./PlacesByWeek";
 import { StudentSelfPickCard } from "./StudentSelfPickCard";
@@ -267,7 +268,7 @@ function ScheduleForm({
   const [endsOn, setEndsOn] = useState(
     current !== null && current.endsOn >= firstDay ? current.endsOn : defaultEnd(firstDay),
   );
-  const [full, setFull] = useState<SessionDate[]>([]);
+  const [full, setFull] = useState<FullSession[]>([]);
   const check = useCheckStudentSchedule(student.memberId);
   const save = useSetStudentSchedule(student.memberId);
   const pending = check.isPending || save.isPending;
@@ -386,21 +387,7 @@ function ScheduleForm({
         روزی که آن سانس را ندارد (تعطیل یا تغییر جداگانه) رد می‌شود.
       </p>
 
-      {full.length > 0 && (
-        <Alert variant="destructive">
-          <div className="space-y-1">
-            <p>این سانس‌ها جای خالی ندارند و برنامه ذخیره نشد:</p>
-            <ul aria-label="سانس‌های پر">
-              {full.map((session) => (
-                <li key={session.date + session.start + session.end}>
-                  {formatDayLabel(session.date)}، {formatSessionTimes(session)}
-                </li>
-              ))}
-            </ul>
-            <p>ظرفیت آن سانس‌ها را بیشتر کنید یا سانس دیگری انتخاب کنید.</p>
-          </div>
-        </Alert>
-      )}
+      <FullSessionsAlert full={full} instead="سانس دیگری انتخاب کنید" />
       {failure !== null && <Alert variant="destructive">{errorMessage(failure)}</Alert>}
 
       <div className="flex gap-2">
