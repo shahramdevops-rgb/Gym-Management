@@ -366,6 +366,29 @@ describe("MyHistoryCard", () => {
     expect(second).not.toHaveTextContent("روز کاری");
   });
 
+  it("MyHistory_CancelledPlan_IsMarkedWithoutWhatIsOwed", async () => {
+    // It owes nothing (§4 Cancel, 6.5.43); one cancelled before 6.5.37 may still hold money.
+    const cancelled = {
+      ...next,
+      status: "Cancelled",
+      cancelledAt: "2026-10-26T12:05:00Z",
+      netPaid: 0,
+      paymentStatus: "Unpaid",
+    };
+    const old = { ...cancelled, id: plan.id, netPaid: 200_000, paymentStatus: "Partial" };
+    renderHome({ "GET /api/site/me/plans": () => json(200, page([cancelled, old])) });
+    const card = await cardOf("سوابق من");
+
+    fireEvent.click(await card.findByRole("tab", { name: "اشتراک‌ها" }));
+
+    const [row, oldRow] = await card.findAllByRole("listitem");
+    expect(row).toHaveTextContent("لغوشده");
+    expect(row).not.toHaveTextContent("پرداخت");
+    expect(row).not.toHaveTextContent("تومان");
+    expect(oldRow).toHaveTextContent("۲۰۰٬۰۰۰ تومان پرداخت شده");
+    expect(oldRow).not.toHaveTextContent("پرداخت جزئی");
+  });
+
   it("MyHistory_CancelledCafePurchase_IsMarkedWithoutWhatIsOwed", async () => {
     const order = {
       id: "0199a000-0000-7000-8000-000000000801",

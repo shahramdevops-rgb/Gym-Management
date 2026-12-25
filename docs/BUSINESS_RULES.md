@@ -487,6 +487,10 @@ still be a member: someone who checks in on their own sessions and can be a trai
   - A cancelled subscription takes no more payments (`Subscriptions.Cancelled`), as a cancelled
     cafe order takes none (§8): with no refund of its own, money paid onto it could never come
     back. *Decided by Claude during task 6.5.37; pending review.*
+  - So the member's profile and the member's app never call it «پرداخت‌نشده», and the profile offers no
+    «ثبت پرداخت» on it, as the history's sales already did (§12). One cancelled before 6.5.37 may still
+    hold money: then the amount is shown, without a status. *Suggested by Claude, asked for by the
+    developer* (1405/10/04, roadmap 6.5.43).
 - Details (decided with the developer in task 4.1):
   - Only a subscription nobody has used yet can be cancelled: `UsedSessions = 0` **and** the status is `Upcoming`, `Active` or `Frozen` (decided with the developer, 1405/06/31 — it replaces the earlier task 4.1 rule that any status could be cancelled). A service that has been consumed is not un-sold, and an `Expired` or `Exhausted` subscription is history, not something still to decide about.
     - `Subscriptions.AlreadyUsed` when a session has been consumed, `Subscriptions.Expired` when it has ended, `Subscriptions.Cancelled` when it was cancelled before.

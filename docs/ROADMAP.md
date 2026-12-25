@@ -2231,6 +2231,15 @@ released 1405/10/03 as `20261224-1947-ca917168` (17.1). No migration, nothing on
 - [x] Tests (integration): a void and a corrected amount while the payment waits, each seen to fail
       without the fix. The test holds the lock itself and lets go once the payment is waiting
 
+### 6.5.43 A cancelled plan is not unpaid (پلن لغوشده بدهکار نیست)
+Seen while walking 17.4's screens (1405/10/04, 2026-12-25), older than it; the developer asked for it.
+On `fix/6.5.43-cancelled-plan-payment` from `main`, so it need not wait for Phase 17; not released. No
+migration, nothing on the server's side: the API already refused the payment.
+- [x] The profile's plan history: no «ثبت پرداخت» and no «پرداخت‌نشده» on a cancelled plan; money left on
+      one cancelled before 6.5.37 is still shown, without a status
+- [x] The member's app, «سوابق من» › «اشتراک‌ها»: the same
+- [x] Tests, each seen to fail without the fix
+
 #### Housekeeping before Phase 9 (2026-10-04)
 Phase 6.5 closed with a check of the whole repository, so the next task starts clean:
 - [x] Full suite on `6b3159e`: 1509 backend and 785 frontend tests green, `dotnet build` with zero
