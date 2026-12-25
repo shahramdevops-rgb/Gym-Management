@@ -3,6 +3,7 @@ import { Controller, useForm } from "react-hook-form";
 
 import { FormField, MoneyField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
+import { UnansweredNotice } from "@/components/UnansweredNotice";
 import { Button } from "@/components/ui/button";
 import { ConfirmPaymentDialog } from "@/features/payments/components/ConfirmPaymentDialog";
 import { PaymentMethodField } from "@/features/payments/components/PaymentMethodField";
@@ -18,7 +19,6 @@ import { normalizeMoney } from "@/lib/money";
 import { useChargeWallet, type WalletSettings } from "../api";
 import { isAlreadyEntered, isAlreadyEnteredDifferently, useWalletRequest } from "../requestId";
 import { chargeLimitsText, chargeProblem } from "../schemas";
-import { UnansweredNotice } from "./UnansweredNotice";
 
 const codeFields = {
   "Payments.AmountNotPositive": "amount",
@@ -78,7 +78,7 @@ export function ChargeWalletForm({
   async function send(values: RegisterPaymentValues) {
     try {
       const amount = normalizeMoney(values.amount);
-      const change = await sendOnce(amount, (requestId) =>
+      const change = await sendOnce({ amount }, (requestId) =>
         charge.mutateAsync({
           memberId,
           amount,

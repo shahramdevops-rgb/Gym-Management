@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { LoadingState } from "@/components/States";
+import { UnansweredNotice } from "@/components/UnansweredNotice";
 import { DialogSuccess } from "@/components/DialogSuccess";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,15 @@ import { addMoney, isPositiveMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 import { cafeLimits, useCreateCafeOrder, useSellableProducts, type CafeOrder } from "../api";
-import { addToCart, cartTotal, removeFromCart, setQuantity, type CartLine } from "../cart";
+import {
+  addToCart,
+  cartSummary,
+  cartTotal,
+  removeFromCart,
+  setQuantity,
+  type CartLine,
+} from "../cart";
+import { isOrderAlreadyEntered, useOrderRequest } from "../orderRequest";
 import { CafeOrdersTable } from "./CafeOrdersTable";
 import { CartLines } from "./CartLines";
 import { ProductGrid } from "./ProductGrid";
@@ -51,6 +60,8 @@ export function VisitCafeBox({ attendanceId, member, orders }: VisitCafeBoxProps
   const [open, setOpen] = useState<"add" | "orders" | "done" | null>(null);
   const [saved, setSaved] = useState<CafeOrder | null>(null);
   const [announcement, setAnnouncement] = useState<string | null>(null);
+  // Over the list of purchases, when what was sent turned out to be on it already.
+  const [alreadyEntered, setAlreadyEntered] = useState<string | null>(null);
 
   // What the payment and cancel forms in the orders list report. `aria-live` without
   // `role="status"` on purpose: the role would make every row's hidden span answer to "the page's
@@ -88,7 +99,15 @@ export function VisitCafeBox({ attendanceId, member, orders }: VisitCafeBoxProps
         }
       />
 
-      <Dialog open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
+      <Dialog
+        open={open !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setOpen(null);
+            setAlreadyEntered(null);
+          }
+        }}
+      >
         <DialogContent
           className={open === "done" ? undefined : "sm:max-w-3xl"}
           fullScreenOnPhone={open !== null && open !== "done"}
@@ -120,8 +139,19 @@ export function VisitCafeBox({ attendanceId, member, orders }: VisitCafeBoxProps
 
           {open === "orders" && (
             <div className="space-y-3">
+              {alreadyEntered !== null && (
+                <Alert variant="success" role="status">
+                  {alreadyEntered}
+                </Alert>
+              )}
               <CafeOrdersTable orders={orders} showCustomer={false} onDone={setAnnouncement} />
-              <Button size="sm" onClick={() => setOpen("add")}>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setAlreadyEntered(null);
+                  setOpen("add");
+                }}
+              >
                 خرید دیگر
               </Button>
             </div>
@@ -134,6 +164,10 @@ export function VisitCafeBox({ attendanceId, member, orders }: VisitCafeBoxProps
               onDone={(order) => {
                 setSaved(order);
                 setOpen("done");
+              }}
+              onAlreadyEntered={(text) => {
+                setAlreadyEntered(text);
+                setOpen("orders");
               }}
               onCancel={() => setOpen(orders.length === 0 ? null : "orders")}
             />
@@ -171,6 +205,8 @@ interface VisitPurchaseFormProps {
   /** `null` for a guest: the order names the visit only. */
   memberId: string | null;
   onDone: (order: CafeOrder) => void;
+  /** It was written the first time, when its answer was lost. */
+  onAlreadyEntered: (text: string) => void;
   onCancel: () => void;
 }
 
@@ -179,9 +215,16 @@ interface VisitPurchaseFormProps {
  * goes on the account (`payment: null`), and the money is taken at check-out or whenever the member
  * settles, like a هوازی charge. A guest's order goes on the visit and is settled in their box.
  */
-function VisitPurchaseForm({ attendanceId, memberId, onDone, onCancel }: VisitPurchaseFormProps) {
+function VisitPurchaseForm({
+  attendanceId,
+  memberId,
+  onDone,
+  onAlreadyEntered,
+  onCancel,
+}: VisitPurchaseFormProps) {
   const products = useSellableProducts();
   const createOrder = useCreateCafeOrder();
+  const request = useOrderRequest({ memberId, attendanceId });
   const [cart, setCart] = useState<CartLine[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -190,14 +233,22 @@ function VisitPurchaseForm({ attendanceId, memberId, onDone, onCancel }: VisitPu
   async function submit() {
     setError(null);
     try {
-      const order = await createOrder.mutateAsync({
-        memberId,
-        attendanceId,
-        items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity })),
-        payment: null,
-      });
+      const sent = { amount: cartTotal(cart), items: cartSummary(cart) };
+      const order = await request.send(sent, (requestId) =>
+        createOrder.mutateAsync({
+          memberId,
+          attendanceId,
+          items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+          payment: null,
+          requestId,
+        }),
+      );
       onDone(order);
     } catch (problem) {
+      if (isOrderAlreadyEntered(problem)) {
+        onAlreadyEntered(errorMessage(problem));
+        return;
+      }
       setError(errorMessage(problem));
       void products.refetch();
     }
@@ -238,6 +289,13 @@ function VisitPurchaseForm({ attendanceId, memberId, onDone, onCancel }: VisitPu
             <span>{formatMoney(cartTotal(cart))}</span>
           </div>
           {error !== null && <Alert variant="destructive">{error}</Alert>}
+          {request.unanswered !== null && (
+            <UnansweredNotice
+              what="سفارش"
+              request={request.unanswered}
+              onStartNew={request.startNew}
+            />
+          )}
           <div className="flex gap-2">
             <Button
               disabled={cart.length === 0 || createOrder.isPending}
@@ -245,9 +303,11 @@ function VisitPurchaseForm({ attendanceId, memberId, onDone, onCancel }: VisitPu
             >
               {createOrder.isPending
                 ? "در حال ثبت…"
-                : memberId === null
-                  ? "ثبت به نام مهمان"
-                  : "ثبت به حساب عضو"}
+                : request.unanswered !== null
+                  ? "همان است؛ دوباره ثبت کن"
+                  : memberId === null
+                    ? "ثبت به نام مهمان"
+                    : "ثبت به حساب عضو"}
             </Button>
             <Button variant="ghost" onClick={onCancel}>
               انصراف

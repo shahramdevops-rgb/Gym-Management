@@ -3665,6 +3665,8 @@ export interface components {
             payment: null | components["schemas"]["CafeOrderPayment"];
             /** Format: uuid */
             attendanceId?: null | string;
+            /** Format: uuid */
+            requestId?: null | string;
         };
         CreateExpenseCategoryCommand: {
             name: string;
@@ -16842,6 +16844,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -509,6 +509,10 @@ export const errorMessages: Record<string, string> = {
   "CafeOrders.WalkInMustBePaidInFull":
     "سفارش بدون عضو باید همان لحظه کامل پرداخت شود. برای پرداخت بعدی، عضو را انتخاب کنید.",
   "CafeOrders.PaidMoreThanTheOrder": "مبلغ پرداختی از مبلغ سفارش بیشتر است.",
+  "CafeOrders.AlreadyEntered": "این سفارش بار اول ثبت شده بود و دوباره ثبت نشد.",
+  "CafeOrders.AlreadyEnteredDifferently":
+    "سفارش قبلی با سبد یا پرداخت دیگری ثبت شده بود و این یکی ثبت نشد. «سفارش‌ها» را ببینید؛ اگر این هم فروخته شده، دوباره ثبتش کنید.",
+  "CafeOrders.RequestIdInvalid": "صفحه را تازه کنید و دوباره ثبت کنید.",
   "CafeOrders.AlreadyCancelled": "این سفارش قبلاً لغو شده است.",
   "CafeOrders.CancelReasonRequired": "دلیل لغو را وارد کنید.",
   "CafeOrders.CancelReasonTooLong": "دلیل لغو بیش از حد طولانی است.",

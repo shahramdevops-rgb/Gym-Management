@@ -6506,8 +6506,12 @@ Built 1405/10/04 (2026-12-25) on `task/18.4-wallet-panel`, on top of `task/18-wa
 - [x] The «جدید» badge, on the card of its SMS too; demo data: the wallet switched on two thirds of the
       way through, charges, payments from it and one balance given back
 - [x] e2e: `wallet.spec.ts`, on the computer and on a phone
-- [ ] For the developer to decide: a cafe order sent twice after a lost answer is written twice, as it
-      always was; paid from a wallet, nothing in the drawer shows it
+- [x] The same key for a cafe order (decided by the developer, 1405/10/04): an order sent twice after a
+      lost answer was written twice, and paid from a wallet nothing in the drawer showed it.
+      `cafe_orders.request_id`, unique (`AddCafeOrderRequestId`: a column and its index, no row touched),
+      `CafeOrders.AlreadyEntered` and `CafeOrders.AlreadyEnteredDifferently`; at the till and in the
+      locker's box, for every buyer and every way of paying. The key is not required, so a till left
+      open over a release goes on selling
 
 ### 18.5 «کیف پول من» in the app
 - [ ] The balance and its movements, right at phone width

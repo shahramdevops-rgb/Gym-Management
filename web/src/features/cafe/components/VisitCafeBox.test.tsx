@@ -4,7 +4,15 @@ import { currentlyInsideRefetchMs, type CurrentlyInside } from "@/features/atten
 import { currentlyInsidePage, insideRow, openVisit } from "@/test/attendance";
 import { cafePage, orderOnAccount, proteinShake, water } from "@/test/cafe";
 import { allLockers, heldLocker, lockerId, lockersPage } from "@/test/lockers";
-import { json, mockApi, session, signedInHandlers, staffUser, type Handler } from "@/test/mockApi";
+import {
+  json,
+  mockApi,
+  problem,
+  session,
+  signedInHandlers,
+  staffUser,
+  type Handler,
+} from "@/test/mockApi";
 import { cafeDebtItem, debtItem, memberDebt, reza, serviceChargeDebtItem } from "@/test/members";
 import { confirmMoneyReceived, pickMethod } from "@/test/payments";
 import { renderApp } from "@/test/renderApp";
@@ -170,7 +178,54 @@ describe("VisitCafeBox in the locker's box", () => {
       items: [{ productId: proteinShake.id, quantity: 1 }],
       // Nothing is taken here: it is on the account until check-out or later.
       payment: null,
+      requestId: expect.any(String),
     });
+  });
+
+  it("Locker_AnswerLostAndSentAgain_ShowsThePurchaseThatWasWrittenOnce", async () => {
+    // The answer to the first is lost, though the order is on the visit already.
+    let sent = 0;
+    const api = mockApi(
+      lockerHandlers(undefined, {
+        "GET /api/attendance/currently-inside": () =>
+          currentlyInsidePage([
+            insideRow(reza.fullName, visit, sent === 0 ? {} : { cafeOrders: [visitOrder] }),
+          ]),
+        "GET /api/cafe/products": () => cafePage([water, proteinShake]),
+        "POST /api/cafe/orders": () => {
+          sent += 1;
+          if (sent === 1) {
+            throw new TypeError("Failed to fetch");
+          }
+          return problem(409, "CafeOrders.AlreadyEntered");
+        },
+      }),
+    );
+
+    renderApp("/", { session: session() });
+    fireEvent.click(within(await openLocker()).getByRole("button", { name: "بوفه" }));
+    const dialog = await screen.findByRole("dialog", { name: /^بوفه/ });
+    const drinks = await within(dialog).findByRole("region", { name: "نوشیدنی" });
+    fireEvent.click(within(drinks).getByRole("button", { name: /شیک پروتئین/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "ثبت به حساب عضو" }));
+    expect(await within(dialog).findByText(/معلوم\s+نیست ثبت شده یا نه/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "همان است؛ دوباره ثبت کن" }));
+
+    expect(
+      await within(dialog).findByText("این سفارش بار اول ثبت شده بود و دوباره ثبت نشد."),
+    ).toBeInTheDocument();
+    expect(await within(dialog).findByText("شیک پروتئین × ۱")).toBeInTheDocument();
+    const [first, second] = await Promise.all(
+      api.requestsTo("POST", "/api/cafe/orders").map((request) => request.clone().json()),
+    );
+    expect(second.requestId).toBe(first.requestId);
+
+    // Said once: another purchase starts without it.
+    fireEvent.click(within(dialog).getByRole("button", { name: "خرید دیگر" }));
+    expect(within(dialog).queryByText(/بار اول ثبت شده بود/)).not.toBeInTheDocument();
+    expect(
+      await within(dialog).findByRole("button", { name: "ثبت به حساب عضو" }),
+    ).toBeInTheDocument();
   });
 
   it("Locker_VisitThatBought_ShowsTheTotalAndListsThePurchases", async () => {

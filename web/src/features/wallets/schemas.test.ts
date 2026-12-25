@@ -1,6 +1,6 @@
 import { walletOn } from "@/test/wallets";
 
-import { newRequestId } from "./requestId";
+import { newRequestId } from "@/lib/useRequestId";
 import { chargeProblem, maxBalanceNow } from "./schemas";
 
 // BUSINESS_RULES.md §18 *The limits*: the same answers as the API's WalletSettings.CheckCharge.

@@ -1380,6 +1380,18 @@ the stock rules that stood here before; roadmap 7.1 was rewritten with them.*
   — same partial/paid status, same instalments, and it counts toward that member's debt
   (§5 *Member debt*).
 - A walk-in order (no member and no visit) is paid in full at creation: there is no account to put it on.
+- **The same order sent twice is entered once** (decided by the developer, 1405/10/04, roadmap 18.4):
+  when the answer is lost in an outage and the desk presses the button again, nothing is written
+  again and the desk is told that the first one was entered. So it is for every buyer and every way
+  of paying, at the till and in the locker's box.
+  - The panel remembers an order with no answer until one comes, also when the page is closed or
+    reloaded in that tab, and says so beside the cart: what was sold, for how much, and when. It is
+    remembered per buyer, so one member's lost answer is not asked of the next customer.
+  - Two real orders of the same goods, one after the other, are still two: while an order has no
+    answer, the desk says whether this is the same one or another.
+  - If the buyer, the goods or the payment was changed in between, nothing is written and the desk is
+    told so (`CafeOrders.AlreadyEnteredDifferently`), for what is entered is the first one. The cart
+    stays, and pressing once more enters it as an order of its own.
 - **An order on a guest visit** (§7 *Guest visit*) names the visit and no member. It is under the
   guest's name, may stay unpaid while the guest is inside, and must be paid before the guest checks
   out. It is rung up from the guest's locker or from the till, where the guests inside can be chosen

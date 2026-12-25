@@ -15,7 +15,10 @@ export interface PaymentToConfirm {
 interface ConfirmPaymentDialogProps {
   /** Null keeps the box closed. */
   payment: PaymentToConfirm | null;
-  /** What is on the member's wallet, for a payment from it. */
+  /**
+   * What is on the member's wallet, for a payment from it. Null when that is not known for sure (the
+   * answer to an earlier try was lost): the question then says nothing of what is left.
+   */
   walletBalance?: string | null;
   pending: boolean;
   onConfirm: () => void;
@@ -56,11 +59,7 @@ export function ConfirmPaymentDialog({
     >
       {payment !== null &&
         (fromWallet ? (
-          <>
-            مبلغ <Amount>{formatMoney(payment.amount)}</Amount> از کیف پول این عضو کم می‌شود و{" "}
-            <WalletLeft balance={walletBalance ?? "0"} amount={payment.amount} /> در آن می‌ماند.
-            پولی از عضو گرفته نمی‌شود.
-          </>
+          <OffTheWallet amount={payment.amount} balance={walletBalance} />
         ) : (
           <>
             مبلغ <Amount>{formatMoney(payment.amount)}</Amount> با روش{" "}
@@ -74,6 +73,27 @@ export function ConfirmPaymentDialog({
 
 function Amount({ children }: { children: string }) {
   return <strong className="text-foreground">{children}</strong>;
+}
+
+/**
+ * What this payment does to the wallet. The balance is the one the question opened with, for the
+ * whole sentence: one that the payment empties is refreshed to none before the box closes.
+ */
+function OffTheWallet({ amount, balance }: { amount: string; balance: string | null }) {
+  const [before] = useState(balance);
+
+  return (
+    <>
+      مبلغ <Amount>{formatMoney(amount)}</Amount> از کیف پول این عضو کم می‌شود
+      {before !== null && (
+        <>
+          {" "}
+          و <WalletLeft balance={before} amount={amount} /> در آن می‌ماند
+        </>
+      )}
+      . پولی از عضو گرفته نمی‌شود.
+    </>
+  );
 }
 
 /**

@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import { paths } from "@/app/paths";
 import { PageHero } from "@/components/PageHero";
 import { LoadingState } from "@/components/States";
+import { UnansweredNotice } from "@/components/UnansweredNotice";
 import { FormField, MoneyField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,10 +26,18 @@ import { isPositiveMoney, normalizeMoney, subtractMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 import { cafeLimits, useCreateCafeOrder, useSellableProducts, type PaymentInput } from "../api";
-import { addToCart, cartTotal, removeFromCart, setQuantity, type CartLine } from "../cart";
+import {
+  addToCart,
+  cartSummary,
+  cartTotal,
+  removeFromCart,
+  setQuantity,
+  type CartLine,
+} from "../cart";
 import { CafeMemberPicker } from "../components/CafeMemberPicker";
 import { CartLines } from "../components/CartLines";
 import { ProductGrid } from "../components/ProductGrid";
+import { isOrderAlreadyEntered, useOrderRequest } from "../orderRequest";
 
 /** `65000.00` → `65000`: the total as the money box would hold it, without a fraction of nothing. */
 function asTyped(amount: string): string {
@@ -62,6 +71,9 @@ function problemText(problem: unknown): string {
  * the money received?" before the order is sent (§5). An order left wholly on a member's account
  * takes no money, so it asks neither. A member with money on their wallet may pay from it (§18),
  * and is then asked about the wallet instead.
+ *
+ * An order whose answer is lost in an outage may be written all the same. The cart stays, the desk is
+ * told, and sending it again writes it once (`useOrderRequest`).
  */
 export function CafeTillPage() {
   const [params, setParams] = useSearchParams();
@@ -92,6 +104,14 @@ export function CafeTillPage() {
   const isGuest = guestVisitId !== "";
   const isWalkIn = memberId === "" && !isGuest;
   const wallet = usePaymentWallet(customer?.id ?? null);
+  const order = useOrderRequest({
+    memberId: memberId === "" ? null : memberId,
+    attendanceId: isGuest ? guestVisitId : undefined,
+  });
+  // After a lost answer the wallet may be empty because of this very order, which is then sent again
+  // the way it was: the method stays on offer, and only the API can say whether the money is there.
+  const inDoubt = order.unanswered !== null;
+  const offeredWallet = inDoubt && customer !== null ? (wallet ?? "0") : wallet;
   // Who an unpaid balance goes under: the member's account, or the guest's visit.
   const buyerName = isGuest ? (guest?.guestName ?? "مهمان") : (customer?.fullName ?? "عضو");
   const total = cartTotal(cart);
@@ -140,7 +160,7 @@ export function CafeTillPage() {
       return { problem: "روش پرداخت را انتخاب کنید.", field: "method" };
     }
 
-    const notEnough = walletProblem(method, amount, wallet);
+    const notEnough = inDoubt ? null : walletProblem(method, amount, wallet);
     if (notEnough !== null) {
       return { problem: notEnough, field: "amount" };
     }
@@ -171,30 +191,39 @@ export function CafeTillPage() {
     }
   }
 
+  /** The order is written: an empty cart, for whoever comes next. */
+  function finish(text: string) {
+    setNotice({ kind: "success", text });
+    setCart([]);
+    setMethod("");
+    setReferenceNumber("");
+    // The next customer at the counter is somebody else until the desk says otherwise.
+    chooseMember(null);
+  }
+
   async function send(payment: PaymentInput | null) {
     try {
-      const order = await createOrder.mutateAsync({
-        memberId: isWalkIn || isGuest ? null : memberId,
-        attendanceId: isGuest ? guestVisitId : undefined,
-        items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity })),
-        payment,
-      });
+      const saved = await order.send({ amount: total, items: cartSummary(cart) }, (requestId) =>
+        createOrder.mutateAsync({
+          memberId: isWalkIn || isGuest ? null : memberId,
+          attendanceId: isGuest ? guestVisitId : undefined,
+          items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+          payment,
+          requestId,
+        }),
+      );
 
-      const onAccount = isPositiveMoney(order.outstanding)
-        ? order.guestName !== null
-          ? ` ${formatMoney(order.outstanding)} به نام ${order.guestName} ماند و پیش از خروج تسویه می‌شود.`
-          : ` ${formatMoney(order.outstanding)} به حساب ${order.memberFullName ?? "عضو"} رفت.`
+      const onAccount = isPositiveMoney(saved.outstanding)
+        ? saved.guestName !== null
+          ? ` ${formatMoney(saved.outstanding)} به نام ${saved.guestName} ماند و پیش از خروج تسویه می‌شود.`
+          : ` ${formatMoney(saved.outstanding)} به حساب ${saved.memberFullName ?? "عضو"} رفت.`
         : "";
-      setNotice({
-        kind: "success",
-        text: `سفارش ${formatMoney(order.totalAmount)} ثبت شد.${onAccount}`,
-      });
-      setCart([]);
-      setMethod("");
-      setReferenceNumber("");
-      // The next customer at the counter is somebody else until the desk says otherwise.
-      chooseMember(null);
+      finish(`سفارش ${formatMoney(saved.totalAmount)} ثبت شد.${onAccount}`);
     } catch (problem) {
+      if (isOrderAlreadyEntered(problem)) {
+        finish(errorMessage(problem));
+        return;
+      }
       setNotice({ kind: "destructive", text: problemText(problem) });
       // A product switched off since the grid loaded is the likeliest reason; show today's menu.
       void products.refetch();
@@ -285,6 +314,14 @@ export function CafeTillPage() {
               <Alert variant="destructive">{errorMessage(member.error)}</Alert>
             )}
 
+            {order.unanswered !== null && (
+              <UnansweredNotice
+                what="سفارش"
+                request={order.unanswered}
+                onStartNew={order.startNew}
+              />
+            )}
+
             <CartLines
               cart={cart}
               onQuantityChange={(productId, quantity) =>
@@ -332,7 +369,7 @@ export function CafeTillPage() {
                 )}
 
                 <PaymentMethodField
-                  walletBalance={wallet}
+                  walletBalance={offeredWallet}
                   value={method}
                   error={methodError}
                   onChange={(event) => {
@@ -359,7 +396,11 @@ export function CafeTillPage() {
                     (isGuest && guest === null)
                   }
                 >
-                  {createOrder.isPending ? "در حال ثبت…" : "ثبت سفارش"}
+                  {createOrder.isPending
+                    ? "در حال ثبت…"
+                    : inDoubt
+                      ? "همان سفارش است؛ دوباره ثبت کن"
+                      : "ثبت سفارش"}
                 </Button>
               </form>
             )}
@@ -369,7 +410,7 @@ export function CafeTillPage() {
 
       <ConfirmPaymentDialog
         payment={toConfirm}
-        walletBalance={wallet}
+        walletBalance={inDoubt ? null : wallet}
         pending={createOrder.isPending}
         onConfirm={() => {
           if (toConfirm !== null) {

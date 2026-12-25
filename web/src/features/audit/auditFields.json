@@ -282,6 +282,7 @@
   },
   "entityFields": {
     "Payment": { "Kind": { "label": "نوع", "format": "paymentKind" } },
+    "CafeOrder": { "RequestId": { "format": "hidden" } },
     "OnlinePayment": {
       "SessionCount": { "label": "تعداد جلسه" },
       "Status": { "label": "وضعیت", "format": "onlinePaymentStatus" },

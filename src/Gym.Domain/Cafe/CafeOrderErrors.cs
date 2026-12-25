@@ -41,6 +41,27 @@ public static class CafeOrderErrors
         "CafeOrders.PaidMoreThanTheOrder",
         "The amount paid is more than the order total.");
 
+    /// <summary>
+    /// The same order sent twice, because the answer to the first was lost: it is written already, and
+    /// only once (BUSINESS_RULES.md §8).
+    /// </summary>
+    public static readonly Error AlreadyEntered = Error.Conflict(
+        "CafeOrders.AlreadyEntered",
+        "This order was already entered; it was not written again.");
+
+    /// <summary>
+    /// The same request sent again after its cart, buyer or payment was changed: what is written is the
+    /// first one, and the desk must not take it for this one.
+    /// </summary>
+    public static readonly Error AlreadyEnteredDifferently = Error.Conflict(
+        "CafeOrders.AlreadyEnteredDifferently",
+        "This request was already entered as another order; nothing was written now.");
+
+    /// <summary>An empty key is nobody's: every order that carried it would be taken for the first one.</summary>
+    public static readonly Error RequestIdInvalid = Error.Validation(
+        "CafeOrders.RequestIdInvalid",
+        "The request id must not be empty.");
+
     public static readonly Error AlreadyCancelled = Error.BusinessRule(
         "CafeOrders.AlreadyCancelled",
         "The order is already cancelled.");

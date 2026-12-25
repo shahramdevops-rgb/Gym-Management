@@ -1,6 +1,13 @@
 import { chips, proteinShake, water } from "@/test/cafe";
 
-import { addToCart, cartTotal, parseQuantity, removeFromCart, setQuantity } from "./cart";
+import {
+  addToCart,
+  cartSummary,
+  cartTotal,
+  parseQuantity,
+  removeFromCart,
+  setQuantity,
+} from "./cart";
 
 describe("cart", () => {
   it("addToCart_NewProduct_AddsALineOfOne", () => {
@@ -45,6 +52,17 @@ describe("cart", () => {
 
   it("cartTotal_EmptyCart_IsZero", () => {
     expect(cartTotal([])).toBe("0.00");
+  });
+
+  it("cartSummary_MoreThanThreeLines_NamesThreeAndCountsTheRest", () => {
+    const two = setQuantity(addToCart(addToCart([], water), chips), water.id, 2);
+    const five = ["چای", "کیک", "نوشابه"].reduce(
+      (cart, name) => addToCart(cart, { ...proteinShake, id: name, name }),
+      two,
+    );
+
+    expect(cartSummary(two)).toBe("آب معدنی × ۲، چیپس × ۱");
+    expect(cartSummary(five)).toBe("آب معدنی × ۲، چیپس × ۱، چای × ۱ و ۲ قلم دیگر");
   });
 
   it.each([

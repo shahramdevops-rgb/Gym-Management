@@ -3,6 +3,7 @@ import { Controller, useForm } from "react-hook-form";
 
 import { FormField, MoneyField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
+import { UnansweredNotice } from "@/components/UnansweredNotice";
 import { Button } from "@/components/ui/button";
 import { paymentMethodLabels } from "@/features/payments/api";
 import { ConfirmMoneyDialog } from "@/features/payments/components/ConfirmMoneyDialog";
@@ -16,7 +17,6 @@ import { normalizeMoney } from "@/lib/money";
 import { useWithdrawFromWallet } from "../api";
 import { isAlreadyEntered, isAlreadyEnteredDifferently, useWalletRequest } from "../requestId";
 import { emptyWithdrawValues, withdrawSchema, type WithdrawValues } from "../schemas";
-import { UnansweredNotice } from "./UnansweredNotice";
 
 const codeFields = {
   "Payments.AmountNotPositive": "amount",
@@ -69,7 +69,7 @@ export function WithdrawFromWalletForm({
   async function send(values: WithdrawValues) {
     try {
       const amount = normalizeMoney(values.amount);
-      const change = await sendOnce(amount, (requestId) =>
+      const change = await sendOnce({ amount }, (requestId) =>
         withdraw.mutateAsync({
           memberId,
           amount,

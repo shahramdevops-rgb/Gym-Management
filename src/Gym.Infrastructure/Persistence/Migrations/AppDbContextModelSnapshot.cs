@@ -1083,6 +1083,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("placed_by_user_id");
 
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -1119,6 +1123,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PlacedByUserId")
                         .HasDatabaseName("ix_cafe_orders_placed_by_user_id");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cafe_orders_request_id")
+                        .HasFilter("request_id IS NOT NULL");
 
                     b.ToTable("cafe_orders", null, t =>
                         {

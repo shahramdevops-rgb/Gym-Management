@@ -7,6 +7,8 @@ import { paymentKeys, type PaymentMethod } from "@/features/payments/api";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
+import { isOrderAlreadyEntered, isOrderAlreadyEnteredDifferently } from "./orderRequest";
+
 export type ProductCategory = components["schemas"]["ProductCategoryResponse"];
 export type Product = components["schemas"]["ProductResponse"];
 export type CafeOrder = components["schemas"]["CafeOrderResponse"];
@@ -321,23 +323,30 @@ export function useVisitCafeOrders(attendanceId: string) {
  */
 function useOrderMutation<TArgs, TResult>(request: (args: TArgs) => Promise<TResult>) {
   const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: cafeKeys.all }),
+      queryClient.invalidateQueries({ queryKey: memberKeys.all }),
+      queryClient.invalidateQueries({ queryKey: paymentKeys.all }),
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all }),
+      // The map marks a holder who owes money «بدهکار», a guest included.
+      queryClient.invalidateQueries({ queryKey: lockerKeys.all }),
+    ]);
 
   return useMutation({
     mutationFn: request,
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: cafeKeys.all }),
-        queryClient.invalidateQueries({ queryKey: memberKeys.all }),
-        queryClient.invalidateQueries({ queryKey: paymentKeys.all }),
-        queryClient.invalidateQueries({ queryKey: attendanceKeys.all }),
-        // The map marks a holder who owes money «بدهکار», a guest included.
-        queryClient.invalidateQueries({ queryKey: lockerKeys.all }),
-      ]);
+      await refresh();
     },
     // «کیف پول» may have been spent on another computer: the balance it is offered with is asked again.
     // Not waited for, so the reason shows at once whatever the network does.
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: memberKeys.wallets });
+    onError: (problem) => {
+      if (isOrderAlreadyEntered(problem) || isOrderAlreadyEnteredDifferently(problem)) {
+        // The first one's answer was lost, so nothing on screen knows of that order yet.
+        void refresh();
+      } else {
+        void queryClient.invalidateQueries({ queryKey: memberKeys.wallets });
+      }
     },
   });
 }
@@ -357,6 +366,8 @@ export interface CreateCafeOrderInput {
   payment: PaymentInput | null;
   /** The open visit it is bought during, from the "currently inside" board; omitted at the till. */
   attendanceId?: string;
+  /** The same one on every try of one order (`useOrderRequest`). */
+  requestId: string;
 }
 
 export function useCreateCafeOrder() {

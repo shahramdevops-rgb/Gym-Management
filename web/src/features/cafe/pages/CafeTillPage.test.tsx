@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { currentlyInsidePage, guestInsideRow, guestVisit } from "@/test/attendance";
 import { cafePage, orderOnAccount, proteinShake, walkInOrder, water } from "@/test/cafe";
@@ -6,10 +6,13 @@ import { json, mockApi, problem, session, signedInHandlers, staffUser } from "@/
 import { membersPage, reza } from "@/test/members";
 import { confirmMoneyReceived, pickMethod } from "@/test/payments";
 import { renderApp } from "@/test/renderApp";
+import { walletHandlers } from "@/test/wallets";
 
 const menu = {
   ...signedInHandlers(staffUser),
   "GET /api/cafe/products": () => cafePage([water, proteinShake]),
+  // Asked again after every sale; without an answer each test would wait out the query's retry.
+  "GET /api/attendance/currently-inside": () => currentlyInsidePage([]),
 };
 
 /** The product's button in the grid, not the cart's buttons that also carry its name. */
@@ -80,6 +83,7 @@ describe("CafeTillPage", () => {
       memberId: null,
       items: [{ productId: water.id, quantity: 2 }],
       payment: { amount: "50000.00", method: "Cash", referenceNumber: null },
+      requestId: expect.any(String),
     });
     expect(screen.getByText("سبد خالی است. روی محصول‌ها بزنید.")).toBeInTheDocument();
   });
@@ -139,6 +143,7 @@ describe("CafeTillPage", () => {
       memberId: reza.id,
       items: [{ productId: proteinShake.id, quantity: 1 }],
       payment: null,
+      requestId: expect.any(String),
     });
   });
 
@@ -262,6 +267,225 @@ describe("CafeTillPage", () => {
       attendanceId: visit.id,
       items: [{ productId: proteinShake.id, quantity: 1 }],
       payment: null,
+      requestId: expect.any(String),
     });
+  });
+});
+
+describe("CafeTillPage when an answer is lost", () => {
+  const again = "همان سفارش است؛ دوباره ثبت کن";
+  const inDoubt = /معلوم\s+نیست ثبت شده یا نه/;
+
+  /** The first order is written but its answer never comes; the API then says what it has. */
+  function answerLost(then: () => Response = () => problem(409, "CafeOrders.AlreadyEntered")) {
+    let sent = 0;
+
+    return {
+      "POST /api/cafe/orders": () => {
+        sent += 1;
+        if (sent === 1) {
+          throw new TypeError("Failed to fetch");
+        }
+        return then();
+      },
+    };
+  }
+
+  async function ringUp(product = "آب معدنی") {
+    await screen.findByRole("region", { name: "نوشیدنی" });
+    fireEvent.click(productButton(product));
+  }
+
+  async function pay(button = "ثبت سفارش", method: "Cash" | "Card" = "Cash") {
+    pickMethod(document.body, method);
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await confirmMoneyReceived();
+  }
+
+  async function sentIds(api: ReturnType<typeof mockApi>): Promise<string[]> {
+    const bodies = await Promise.all(
+      api.requestsTo("POST", "/api/cafe/orders").map((request) => request.clone().json()),
+    );
+
+    return bodies.map((body: { requestId: string }) => body.requestId);
+  }
+
+  it("Till_AnswerLostAndSentAgain_SendsTheSameIdAndSaysItWasEntered", async () => {
+    const api = mockApi({ ...menu, ...answerLost() });
+    renderApp("/cafe", { session: session() });
+    await ringUp();
+    await pay();
+
+    // What was sold and for how much, so the desk knows which order is meant.
+    const doubt = (await screen.findByText(inDoubt)).closest<HTMLElement>("[role=status]")!;
+    expect(doubt).toHaveTextContent("«آب معدنی × ۱» ۲۵٬۰۰۰ تومان");
+    expect(screen.getByLabelText("تعداد آب معدنی")).toBeInTheDocument();
+    await pay(again);
+
+    expect(
+      await screen.findByText("این سفارش بار اول ثبت شده بود و دوباره ثبت نشد."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(inDoubt)).not.toBeInTheDocument();
+    expect(screen.getByText("سبد خالی است. روی محصول‌ها بزنید.")).toBeInTheDocument();
+    const [first, second] = await sentIds(api);
+    expect(second).toBe(first);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("Till_AnswerLostAndTheFirstNeverArrived_IsWrittenBySendingAgain", async () => {
+    mockApi({ ...menu, ...answerLost(() => json(201, walkInOrder)) });
+    renderApp("/cafe", { session: session() });
+    await ringUp();
+    await pay();
+    await screen.findByText(inDoubt);
+    await pay(again);
+
+    expect(await screen.findByText("سفارش ۵۰٬۰۰۰ تومان ثبت شد.")).toBeInTheDocument();
+    expect(screen.queryByText(inDoubt)).not.toBeInTheDocument();
+  });
+
+  it("Till_AnswerLostAndThePageReloaded_StillAsksAboutThatOrder", async () => {
+    const api = mockApi({ ...menu, ...answerLost() });
+    renderApp("/cafe", { session: session() });
+    await ringUp();
+    await pay();
+    await screen.findByText(inDoubt);
+    cleanup();
+    renderApp("/cafe", { session: session() });
+
+    expect(await screen.findByText(inDoubt)).toBeInTheDocument();
+    await ringUp();
+    await pay(again);
+
+    await screen.findByText("این سفارش بار اول ثبت شده بود و دوباره ثبت نشد.");
+    const [first, second] = await sentIds(api);
+    expect(second).toBe(first);
+  });
+
+  it("Till_TheDeskSaysItIsAnotherOrder_SendsAnIdOfItsOwn", async () => {
+    const api = mockApi({ ...menu, ...answerLost(() => json(201, walkInOrder)) });
+    renderApp("/cafe", { session: session() });
+    await ringUp();
+    await pay();
+    fireEvent.click(await screen.findByRole("button", { name: "این یکی جدا از آن است" }));
+    expect(screen.queryByText(inDoubt)).not.toBeInTheDocument();
+    await pay();
+
+    await screen.findByText("سفارش ۵۰٬۰۰۰ تومان ثبت شد.");
+    const [first, second] = await sentIds(api);
+    expect(second).not.toBe(first);
+  });
+
+  it("Till_SentAgainWithAnotherCart_KeepsItAndTheNextTryIsItsOwnOrder", async () => {
+    // The first one is written and this one is not, so this one must still be there to enter.
+    const answers = [
+      () => problem(409, "CafeOrders.AlreadyEnteredDifferently"),
+      () => json(201, walkInOrder),
+    ];
+    const api = mockApi({ ...menu, ...answerLost(() => answers.shift()!()) });
+    renderApp("/cafe", { session: session() });
+    await ringUp();
+    await pay();
+    await screen.findByText(inDoubt);
+    await ringUp("شیک پروتئین");
+    await pay(again);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("این یکی ثبت نشد");
+    expect(screen.queryByText(inDoubt)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("تعداد شیک پروتئین")).toBeInTheDocument();
+    await pay();
+
+    await screen.findByText("سفارش ۵۰٬۰۰۰ تومان ثبت شد.");
+    const [first, second, third] = await sentIds(api);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+
+  it("Till_AnswerLostForOneBuyer_IsNotAskedOfTheNext", async () => {
+    const api = mockApi({
+      ...menu,
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      ...answerLost(() => json(201, walkInOrder)),
+    });
+    const { router } = renderApp(`/cafe?member=${reza.id}`, { session: session() });
+    await screen.findByText("رضا احمدی");
+    await ringUp();
+    await pay();
+    await screen.findByText(inDoubt);
+
+    fireEvent.click(screen.getByRole("button", { name: "مشتری آزاد" }));
+    await waitFor(() => expect(screen.queryByText(inDoubt)).not.toBeInTheDocument());
+    await pay();
+    await screen.findByText("سفارش ۵۰٬۰۰۰ تومان ثبت شد.");
+    const [first, second] = await sentIds(api);
+    expect(second).not.toBe(first);
+
+    // Reza's is still waiting for its answer.
+    await act(() => router.navigate(`/cafe?member=${reza.id}`));
+    expect(await screen.findByText(inDoubt)).toBeInTheDocument();
+  });
+
+  it("Till_PaidFromTheWalletAndTheAnswerLost_IsSentAgainThoughTheWalletIsEmptyNow", async () => {
+    let balance = 25000;
+    const lost = answerLost();
+    const api = mockApi({
+      ...menu,
+      ...walletHandlers(reza.id, balance),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      [`GET /api/members/${reza.id}/wallet`]: () => json(200, { balance }),
+      "POST /api/cafe/orders": () => {
+        balance = 0;
+        return lost["POST /api/cafe/orders"]();
+      },
+    });
+    renderApp(`/cafe?member=${reza.id}`, { session: session() });
+    await screen.findByText("رضا احمدی");
+    await ringUp();
+    async function payFromWallet(button: string) {
+      await screen.findByRole("option", { name: /کیف پول/ });
+      fireEvent.change(screen.getByLabelText("روش پرداخت"), { target: { value: "Wallet" } });
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      const dialog = await screen.findByRole("dialog");
+      const question = dialog.textContent;
+      fireEvent.click(within(dialog).getByRole("button", { name: "بله، از کیف پول کم شود" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+      return question;
+    }
+
+    expect(await payFromWallet("ثبت سفارش")).toContain("در آن می‌ماند");
+    await screen.findByText(inDoubt);
+    // The balance on screen may already be without this order, so nothing is worked out from it.
+    expect(await screen.findByRole("option", { name: "کیف پول (۰ تومان)" })).toBeInTheDocument();
+    expect(await payFromWallet(again)).not.toContain("در آن می‌ماند");
+
+    await screen.findByText("این سفارش بار اول ثبت شده بود و دوباره ثبت نشد.");
+    const [first, second] = await sentIds(api);
+    expect(second).toBe(first);
+  });
+
+  it("Till_RefusedByTheApi_LeavesNothingInDoubt", async () => {
+    mockApi({ ...menu, "POST /api/cafe/orders": () => problem(422, "Products.Inactive") });
+    renderApp("/cafe", { session: session() });
+    await ringUp();
+    await pay();
+
+    await screen.findByRole("alert");
+    expect(screen.queryByText(inDoubt)).not.toBeInTheDocument();
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("Till_TwoOrdersOneAfterTheOther_EachHasItsOwnId", async () => {
+    const api = mockApi({ ...menu, "POST /api/cafe/orders": () => json(201, walkInOrder) });
+    renderApp("/cafe", { session: session() });
+    await ringUp();
+    await pay();
+    await screen.findByText("سفارش ۵۰٬۰۰۰ تومان ثبت شد.");
+    await ringUp();
+    await pay();
+
+    await waitFor(() => expect(api.requestsTo("POST", "/api/cafe/orders")).toHaveLength(2));
+    const [first, second] = await sentIds(api);
+    expect(second).not.toBe(first);
   });
 });

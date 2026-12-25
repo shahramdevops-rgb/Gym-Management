@@ -7,6 +7,7 @@
  * given; the order the API returns carries the total that counts.
  */
 
+import { toPersianDigits } from "@/lib/format";
 import { addMoney, multiplyMoney } from "@/lib/money";
 import { normalizeDigits } from "@/lib/normalize";
 
@@ -53,6 +54,19 @@ export function lineTotal(line: CartLine): string {
 
 export function cartTotal(cart: CartLine[]): string {
   return addMoney(...cart.map(lineTotal));
+}
+
+const summaryLines = 3;
+
+/** The cart in a few words, for the desk to recognise an order by: «آب معدنی × ۲، چای × ۱». */
+export function cartSummary(cart: CartLine[]): string {
+  const named = cart
+    .slice(0, summaryLines)
+    .map((line) => `${line.name} × ${toPersianDigits(line.quantity)}`)
+    .join("، ");
+  const more = cart.length - summaryLines;
+
+  return more > 0 ? `${named} و ${toPersianDigits(more)} قلم دیگر` : named;
 }
 
 /** A quantity typed with any digits, or null for anything that is not a whole number of 1 or more. */

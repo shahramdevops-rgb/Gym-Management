@@ -39,6 +39,14 @@ public sealed class CreateCafeOrderHandler(
         var userId = currentUser.UserId
             ?? throw new InvalidOperationException("Creating a cafe order was called without an authenticated user.");
 
+        // Before every other rule: since the first was written the visit may have closed, a product been
+        // switched off or the wallet emptied by this very order, and the desk has to hear that it is written.
+        var isNew = await CafeOrderRequests.CheckNewAsync(db, command, cancellationToken);
+        if (isNew.IsFailure)
+        {
+            return Result.Failure<CafeOrderResponse>(isNew.Error);
+        }
+
         string? memberFullName = null;
         if (command.MemberId is { } memberId)
         {
@@ -133,8 +141,8 @@ public sealed class CreateCafeOrderHandler(
 
         var isGuestVisit = guestName is not null;
         var created = isGuestVisit
-            ? CafeOrder.CreateForGuestVisit(visitId!.Value, lines, calendar.Today(), userId)
-            : CafeOrder.Create(command.MemberId, lines, calendar.Today(), userId, visitId);
+            ? CafeOrder.CreateForGuestVisit(visitId!.Value, lines, calendar.Today(), userId, command.RequestId)
+            : CafeOrder.Create(command.MemberId, lines, calendar.Today(), userId, visitId, command.RequestId);
         if (created.IsFailure)
         {
             return Result.Failure<CafeOrderResponse>(created.Error);
@@ -178,6 +186,14 @@ public sealed class CreateCafeOrderHandler(
             if (command.MemberId is { } walletMemberId)
             {
                 await db.LockMemberAsync(walletMemberId, cancellationToken);
+
+                // Asked again under the lock: sent twice at once, the second waited here for the first,
+                // which may have emptied the wallet.
+                isNew = await CafeOrderRequests.CheckNewAsync(db, command, cancellationToken);
+                if (isNew.IsFailure)
+                {
+                    return Result.Failure<CafeOrderResponse>(isNew.Error);
+                }
             }
 
             var walletMayPay = await WalletSpending.CheckAsync(
@@ -203,7 +219,20 @@ public sealed class CreateCafeOrderHandler(
             db.Payments.Add(registered.Value);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (UniqueConstraintException exception) when (exception.ConstraintName == CafeConstraints.UniqueOrderRequest)
+        {
+            // Sent twice at once, and the other one won: the same answer as when it comes later. The
+            // failed transaction answers no more questions, so it ends first.
+            await transaction.RollbackAsync(cancellationToken);
+
+            return Result.Failure<CafeOrderResponse>(
+                (await CafeOrderRequests.CheckNewAsync(db, command, cancellationToken)).Error);
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         return CafeOrderResponse.From(order, memberFullName, paid, guestName);
