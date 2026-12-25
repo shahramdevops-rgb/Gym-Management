@@ -107,7 +107,7 @@ describe("TrainerPage", () => {
   });
 
   it("Trainer_StoppedMeanwhile_SaysSo", async () => {
-    mockApi({
+    const api = mockApi({
       "GET /api/site/me": () => json(200, siteAccess().me),
       [`GET /api/site/coaching/trainers/${id}`]: () => problem(404, "Trainers.NotFound"),
       "GET /api/site/coaching/my-trainer": () => json(200, { trainer: null, request: null }),
@@ -116,6 +116,35 @@ describe("TrainerPage", () => {
     renderSite(`/trainers/${id}`, { access: siteAccess() });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("مربی پیدا نشد.");
+    // Said at once: the answer is not asked for a second time.
+    expect(api.requestsTo("GET", `/api/site/coaching/trainers/${id}`)).toHaveLength(1);
+  });
+
+  it.each<[string, () => Response]>([
+    [
+      "DroppedRequest",
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ],
+    ["ServerError", () => problem(500, "Unexpected")],
+  ])("Trainer_A%s_IsAskedForOnceMore", async (_, firstAnswer) => {
+    let asked = 0;
+    mockApi({
+      "GET /api/site/me": () => json(200, siteAccess().me),
+      [`GET /api/site/coaching/trainers/${id}`]: () =>
+        ++asked === 1 ? firstAnswer() : json(200, kiavash),
+      "GET /api/site/coaching/my-trainer": () => json(200, { trainer: null, request: null }),
+    });
+
+    renderSite(`/trainers/${id}`, { access: siteAccess() });
+
+    // The library waits a second before it asks again.
+    expect(
+      await screen.findByRole("heading", { name: "کیاوش رادور" }, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(asked).toBe(2);
   });
 
   it("Trainer_AMemberWhoIsATrainer_GoesHome", async () => {

@@ -44,12 +44,23 @@ export function useTrainerChoices() {
   });
 }
 
+/** Whether the server answered with a 4xx, which asking again would not change. */
+function isRefusal(error: unknown): boolean {
+  const status =
+    typeof error === "object" && error !== null && "status" in error
+      ? Number(error.status)
+      : Number.NaN;
+
+  return status >= 400 && status < 500;
+}
+
 /** One trainer's card (§15 *A trainer's card*), read when their page opens. */
 export function useTrainerCard(trainerId: string) {
   return useQuery({
     queryKey: [...trainerChoicesQueryKey, trainerId],
-    // Someone who stopped being a trainer stays so: asking again only delays «پیدا نشد».
-    retry: false,
+    // Someone who stopped being a trainer stays so: asking again only delays «پیدا نشد». A request
+    // that was dropped on the way, or a server that stumbled, is worth asking once more.
+    retry: (failureCount, error) => !isRefusal(error) && failureCount < 1,
     queryFn: async () => {
       const { data, error } = await siteApi.GET("/api/site/coaching/trainers/{trainerId}", {
         params: { path: { trainerId } },
