@@ -61,7 +61,9 @@ balance is their sum.**
   and never see a charge. §18 *In the reports* lists which figure is which.
 - **Debt is never netted against a balance.** Both are shown; the desk or the member chooses to pay.
 - **Charging online uses the payment core of ADR 0012** (roadmap 17.2): an attempt that pays for a
-  charge instead of a plan. The wallet does not get a gateway path of its own.
+  charge instead of a plan. The wallet does not get a gateway path of its own. Built in 18.6 in the same
+  table: an online payment with no number of sessions is a charge. It is never "not accepted", since the
+  gym has no reason to refuse money for the member's own wallet once the bank has taken it.
 - **Two switches, both off when it is released**: the wallet, and charging it online.
 - This replaces the "no wallet" part of ADR 0008. The rest of 0008 stands: nothing is edited or
   deleted, and debt stays a list of named items.

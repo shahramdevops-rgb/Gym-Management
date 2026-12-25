@@ -74,8 +74,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   released; then 17.5, which waits for the eNamad and the gateway
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
   merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments), 18.2 (the
-  figures), 18.3 (the desk's API), 18.4 (the panel) and 18.5 (the members' app) done; next 18.6, which
-  waits for Zarinpal's answer
+  figures), 18.3 (the desk's API), 18.4 (the panel), 18.5 (the members' app) and 18.6 (charging online,
+  its switch off until Zarinpal answers) done; next 18.7, the developer's own test and decision
 
 ---
 
@@ -6561,11 +6561,29 @@ Built 1405/10/04 (2026-12-25) on `task/18.5-wallet-app`, on top of `task/18.4-wa
 - [x] e2e: `walletInApp.spec.ts`, on a phone
 
 ### 18.6 Charging online (شارژ آنلاین)
-- [ ] Asked first: Zarinpal's answer about charging a wallet (§18 *Before charging online opens*)
-- [ ] A charge as something an online payment can pay for, on 17.2's core; verifying twice charges
-      once; the offer to charge what is missing for a plan
-- [ ] e2e with the fake gateway: charge, cancel, return twice
-- [ ] The wallet's part in the terms and returns pages, approved by the Owner
+Built 1405/10/05 (2026-12-26) on `task/18.6-wallet-online-charge`, on top of `task/18.5-wallet-app`. Built
+before Zarinpal's answer, as the developer decided that day, with its switch off: only opening it waits.
+- [ ] Before it is switched on: Zarinpal's answer about charging a wallet (§18 *Before charging online
+      opens*)
+- [x] A charge as something an online payment can pay for, on 17.2's core: an `online_payments` row with
+      no plan (`ck_online_payments_plan_or_charge`), started by `POST /api/site/me/wallet/charges`; its
+      payment carries the online payment's id as its request id, so 18.4's unique index lets it in once
+- [x] The second switch, `IsOnlineEnabled`, on the wallet's card of «تنظیمات»
+- [x] «شارژ آنلاین» on «کیف پول من», the result page in the wallet's words, and on «خرید پلن» the button
+      that charges what the plan is missing and leads back to it
+- [x] Giving back a wallet ever charged online: bank transfer and its tracking number, or the desk's own
+      mistake, ticked
+- [x] `/pay/return`'s page for an outage no longer promises a plan: «نتیجه در اپ دیده می‌شود»
+- [x] Found by the review: a second charge was let through while the first was paid and still being
+      verified; the buying page could show the balance from before the charge, with a button to charge the
+      same again; the audit log called every charge «خرید آنلاین»; a test of the report that any figure
+      would have passed
+- [ ] *Proposed, not decided:* for «اصلاح شارژ اشتباه» the Owner picks the mistaken charge itself instead
+      of a tick, so its method and amount come from it and it can be put right only once
+- [x] e2e with the fake gateway, on a phone (`walletOnline.spec.ts`): charge, cancel, return twice, charge
+      what is missing and buy; the give-back in the panel
+- [ ] The wallet's part in the terms and returns pages: drafted (docs/wallet-site-texts.md), to be
+      approved by the Owner and put on the site when charging online opens
 
 ### 18.7 Merging (ادغام)
 - [ ] `main` merged in, every test and e2e green, and:

@@ -4239,9 +4239,10 @@ who decided it:
 - *Accepted*: proposed by Claude and accepted by the developer the same day.
 - *Open*: asked at the start of its task; nothing is built on it before then.
 
-Its base (18.1), its figures (18.2), the desk's API (18.3), the panel's screens (18.4) and the
-members' app (18.5) are built; charging it online (18.6) is not, and nothing of it is on the server.
-Until it is, §5's "there is no wallet" is the rule.
+Its base (18.1), its figures (18.2), the desk's API (18.3), the panel's screens (18.4), the
+members' app (18.5) and charging it online (18.6) are built, and nothing of it is on the server.
+Until it is, §5's "there is no wallet" is the rule. Charging online has a switch of its own, which
+stays off until *Before charging online opens* below is answered.
 
 ### What it is
 - **A member keeps money ready with the gym and pays from it later.** *Decided by the developer*,
@@ -4268,6 +4269,29 @@ All accepted:
   through the page on the main domain, the amount fixed at the start, the fee the gym's, and the
   balance goes up only once the server has verified the payment. One cancelled, failed or never
   finished changes nothing. *Accepted.*
+  - **The member types the amount on «کیف پول من»**, within the desk's own limits (*The limits*), which
+    are written there. They are checked before the bank opens and not again: **money the bank has taken
+    is always put on the wallet**, also when the wallet filled up, the switch went off or the member was
+    deactivated meanwhile. So a charge is never "not accepted", as a plan can be (§17). *Accepted with
+    18.6's plan* (1405/10/05, 2026-12-26).
+  - **One payment is one charge**, however often the member returns or the gym asks: a unique index on
+    the payment's own id. *Accepted.*
+  - **The gym sends no SMS for it**: the member sees the new balance in the app, and has the bank's own
+    SMS. *Accepted with 18.6's plan.*
+  - Details, *decided by Claude during task 18.6; pending review*:
+    - **The bank is asked about the member's earlier open charges before another one starts**, as before
+      a plan (§17): someone who paid and closed the browser sees the old balance and would pay again. One
+      that turns out paid is put on the wallet there and then, and no new payment is opened
+      (`Wallet.EarlierChargeRecorded`); pressed again, it is another charge.
+    - **No second charge while one is paid and still being verified** (`Wallet.EarlierChargeUnsettled`), as
+      §17 has it for a plan: the money is on its way, and the member would pay twice for one wish. The
+      price is §17's too: if the bank never confirms the first, that member cannot charge online for up to
+      7 days, though still at the desk.
+    - **An open charge never stops a plan from being bought**, not even one still being verified: it can
+      never become a second plan. Nor is the bank asked about it then.
+    - The gateway takes 1,000 to 100,000,000 Toman, so the limits online are never outside that. A charge
+      counts with the purchases in §17's 30 started in 10 minutes from one address.
+    - On the gateway's page it is «شارژ کیف پول، باشگاه پاسارگاد»; no name and no phone, as in §17.
 - **At the desk too**, by Staff or Owner, in cash, by card or by bank transfer, with §5's question
   "آیا پول دریافت شد؟" first. *Accepted.*
 - **A debt does not stop a charge, and a charge never pays a debt by itself.** *Accepted.*
@@ -4331,9 +4355,17 @@ All accepted.
   deactivated member gets theirs back too.
 - **A wallet that was ever charged online is given back by bank transfer** to a card in the member's
   own name, with its tracking number, never in cash: otherwise the gym is a way to turn anyone's
-  card into cash. The one exception is a mistake at the desk, below.
+  card into cash. The one exception is a mistake at the desk, below. "Ever": one online charge is
+  enough, also after its money was spent.
 - **A charge entered by mistake is not edited or deleted** (§5): the Owner gives it back with the
   reason, by the method it was entered with, so the drawer comes right the same day.
+  - **On a wallet ever charged online the Owner ticks that this is what it is** (accepted with 18.6's
+    plan, 1405/10/05). Then no more goes back by a method than the desk has put on that wallet by it,
+    what was already given back by it taken off (`Wallet.MoreThanTheDeskTook`), or the tick would be the
+    way around the rule above. *The amount's limit: decided by Claude during task 18.6; pending review.*
+    What it does not see: money the desk took and the member has already spent still counts as taken, so
+    the tick rests on the Owner's word, as the whole give-back does. The reason they type is what is left
+    to read afterwards.
 
 ### In the reports
 All accepted, built in 18.2 and shown since 18.4. Money is counted once, on the day it
@@ -4371,7 +4403,10 @@ arrives; the kinds of figure below are never mixed.
 - **«موجودی کیف پول اعضا»**, a card on the dashboard: what the gym holds for members now, whatever
   the range. It is owed to them, so it is not taken for profit. Owner only.
 - **In «پرداخت‌ها» every movement is a row**, with who took or gave it; the Staff's limit of 3 days
-  holds for them too (§12 *History*).
+  holds for them too (§12 *History*). A charge at the gateway was taken by nobody at the desk: its «ثبت
+  توسط» reads **«شارژ آنلاین»** (18.6).
+- **In «دریافتی به تفکیک کارمند»** what no staff user took is one row, «پرداخت آنلاین»: plans bought on
+  the site and wallets charged there (18.6). It was «خرید آنلاین» while it was only plans.
 - **As long as nobody has used a wallet, every figure is exactly what it was before.**
 
 ### Who sees and does what
@@ -4421,6 +4456,13 @@ All accepted with 18.5's plan (1405/10/04, 2026-12-25).
 - **It opens the balance and every movement**, the newest first: when, how much, what for, and what was
   left after it. No staff name and no reason is shown, as in the rest of the member's history (§15);
   they ask at the desk. The page says that a wallet is charged at the desk, or that charging is closed.
+- **While charging online is open, «شارژ آنلاین» stands under the balance** (18.6, accepted with its plan
+  on 1405/10/05): one amount, with its words under it, and «پرداخت», which leaves for the bank. It says
+  what may be charged now, and that a balance asked back goes to the member's bank account. A wallet with
+  no room for even the smallest charge says that it is full. While it is closed, nothing of it shows.
+- **After the bank the member reads what became of the charge**: the amount, the new balance and the
+  tracking number; or that nothing was added; or that it is not known yet, with "do not charge again".
+  The page is §17's, in the wallet's own words.
 - **A plan is bought from it on «خرید پلن»**, under §17's rules for who may buy, what and from which day.
   When it holds the price, «پرداخت … از کیف پول» is the first button and the gateway the second.
 - **It works while the gateway is closed, and while the wallet is switched off**: the money is the
@@ -4429,8 +4471,12 @@ All accepted with 18.5's plan (1405/10/04, 2026-12-25).
 - **A question comes first**, since there is no bank to say yes at: how much comes off, how much is left,
   and from which day the plan runs.
 - **A balance that is too small says how much is missing** and, while the wallet is on, to come to the
-  desk to charge it. The gateway stays as the other way to pay, for the whole price. Charging the rest
-  online comes with 18.6.
+  desk to charge it. The gateway stays as the other way to pay, for the whole price.
+- **While charging online is open, a button charges exactly what is missing** (18.6, accepted with its
+  plan on 1405/10/05), or the gym's smallest charge when less than that is missing, and says so. After the
+  bank the member goes back to the same plan and presses «پرداخت» themselves: a charge never buys by
+  itself. When one charge is not enough for it there is no button, and they read to charge it in more
+  than one go. The plan they were buying is remembered for the tab only.
 - **The gym's earlier open payments at the bank are asked about first**, as before any purchase (§17): a
   member who has just paid there gets that plan and not a second one.
   - When the bank does not answer, the purchase from the wallet goes on, as one at the bank does in §17,
@@ -4455,7 +4501,7 @@ Accepted by the developer with 18.3's plan (1405/10/03, 2026-12-24).
 - **One SMS to the member (`WalletCharge`) for each charge at the desk**: the amount, and the balance
   **right after that charge**. A message that goes the next morning still says that balance, not the
   one of the morning.
-- **Nothing else on the wallet sends one**: not a payment from it, not money returned to it, not the
+- **Nothing else on the wallet sends one**: not a charge at the gateway, not a payment from it, not money returned to it, not the
   Owner giving it back.
 - **Its own switch on «تنظیمات پیامک»** (§10 *SMS settings*), Owner only, off at first, apart from the
   wallet's own switch. A charge gets an SMS only when all SMS and this kind are on at the moment it is
@@ -4470,7 +4516,10 @@ Accepted by the developer with 18.3's plan (1405/10/03, 2026-12-24).
 ### Switching it on
 All accepted.
 - **Two switches on the Owner's settings screen, both off when it is released**: the wallet, and
-  charging it online.
+  charging it online. The second needs the first and goes off with it, and does not come on again by
+  itself (a check constraint too). It also needs the gateway to be open (§17, `OnlinePayments:Enabled`);
+  while it is not, the settings say so and the app offers nothing. *The two conditions: decided by Claude
+  during task 18.6; pending review.*
 - **Switching it off stops new charges and nothing else**: a balance can still be spent and given
   back, because it is the members' money.
 - **When each is turned on** was left to Claude by the developer (1405/10/03):
@@ -4490,4 +4539,5 @@ All accepted.
   which are covered; it also forbids using the members' money for the business. Known from the press
   (Mehr, mehrnews.com/news/7043754 and 7043777), not from the draft itself.
 - **The wallet is not shown on the main domain while the eNamad is reviewed**, and the terms and
-  returns pages get its part before charging online opens, approved by the Owner. *Accepted.*
+  returns pages get its part before charging online opens, approved by the Owner. *Accepted.* The texts
+  are drafted in docs/wallet-site-texts.md (18.6) and are not on the site.

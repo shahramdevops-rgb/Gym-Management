@@ -2937,3 +2937,19 @@ The question that started this was whether a gym that is entirely internal — I
 - **A method is not an origin.** «کیف پول» says how it was paid; «خرید در اپ» says who did it. The desk also takes wallet payments, so the panel looks at both: no receiver *and* the method.
 - **Hide what cannot help.** If the wallet's balance cannot be read, the home shows no card and no error. On the wallet's own page the same failure is shown, because there the person came for it.
 - **My notes:**
+
+## 18.6 — Charging the wallet online (شارژ آنلاین کیف پول)
+
+- **Null can carry a meaning, if the database guards it.** An online payment now pays for a plan or for a charge. A row without a number of sessions is a charge, and a check constraint keeps the half-filled rows out. For two kinds this is simpler than a type column; for a third kind I would add the column.
+- **Reuse the guard you already have.** 18.4 gave each wallet row a request id with a unique index, against double clicks. The online charge puts the *payment's own id* there. The bank's return, the background job and a reloaded page all carry the same id, so the same money cannot be written twice, and no new index was needed.
+- **Check the limits before the money moves, never after.** Before the bank opens, the gym can still say no and nobody loses anything. After the bank has taken the money, "your wallet is full" would only leave a person without their money. The same rule has a different answer on the two sides of a payment.
+- **Two switches that depend on each other.** «شارژ آنلاین» makes no sense while the wallet is off. The entity turns it off together with the first, the database refuses the other combination, and the screen greys it out. The entity is the rule, the constraint is the safety net, the screen is a courtesy.
+- **The server says what is allowed, the screen only shows it.** The form needs "from 100,000 to 2,000,000 now". That depends on three limits, the balance, the largest plan and the gateway. `OnlineRangeFor` works it out once and the app gets two numbers. If the app repeated the sum, one of the two would be wrong one day.
+- **An exception to a rule needs a limit of its own.** "Give it back only by bank transfer, except a desk mistake" would be an open door if the tick were enough: anyone could tick it and get cash. So the exception may only give back what the desk itself put in, by the same method.
+- **The address may choose the words, never the truth.** `?charge=1` lets the page say «شارژ» before the gym has answered. When the answer comes, the record decides. A person who edits the address changes a heading and nothing else.
+- **Words are data.** The result page had seven states written for a plan. Copying it for the charge would have made fourteen to keep in step. The states stayed and the sentences moved into two objects, `planWords` and `chargeWords`.
+- **A disabled checkbox is not an unticked one.** Switching the wallet off also has to untick the second box, or the screen would show a tick that will not be saved.
+- **A cache can offer yesterday's button.** The app keeps the last answer and shows it while it asks again. After a charge that answer said "940,000 is missing", with a button to charge it again. When you know an answer has become wrong, remove it, do not only refresh it.
+- **A test of a report must name the figure.** "The report contains 500000" passes when the money is under the wrong source or counted as a sale. The test now asks each figure by its name.
+- **Remember the errand.** Someone who charges in the middle of buying wants to go back to that plan. The tab keeps it in `sessionStorage`, which survives the trip to the bank and is gone with the tab. It is a convenience: when it is lost the member only picks the number again.
+- **My notes:**
