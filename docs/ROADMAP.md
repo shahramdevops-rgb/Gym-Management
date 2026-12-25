@@ -6218,6 +6218,10 @@ Brought forward from the end (the developer, 1405/08/20), so the eNamad is appli
       pages. Expect conflicts where later work touched the same lines (the Caddyfile, those four
       pages): keep both the plans and the shop. This file is not in that commit, so the ticks stay.
       Supplements are settled first (§17 *What the eNamad sees*)
+- [ ] A product's page does not try again after a dropped request (`retry: false` in
+      `useShowcaseProduct`, `web/src/site/shop/api.ts`), found 1405/10/04 with the same fault of the
+      trainer's page (14.1). Harms nobody while the shop is hidden. Fix: no retry only for a 4xx, as
+      `useTrainerCard` does since then, with its two tests
 - [ ] **The shop opens**: a test purchase on the server, then buying is opened and the public page
       links the shop
 
