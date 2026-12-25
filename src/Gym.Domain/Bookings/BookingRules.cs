@@ -116,9 +116,10 @@ public static class BookingRules
     /// whether it is full: a session with no room for <paramref name="memberId"/> on one of its dates
     /// from <paramref name="today"/> to <paramref name="to"/> would keep the program from being saved
     /// whole, so it shows «پر». The student's own places do not count, since the program replaces
-    /// theirs, nor do those their own pick holds. A date without that session, and today's session that
-    /// has started, are passed over, as a fixed schedule's are; a session with no date left to come to
-    /// is not offered at all.
+    /// theirs, nor do those their own pick holds, nor those another's pick holds where the student is
+    /// already (<see cref="Fit"/>). A date without that session, and today's session that has started,
+    /// are passed over, as a fixed schedule's are; a session with no date left to come to is not
+    /// offered at all.
     /// </summary>
     /// <param name="offered">The weekly pattern's sessions that are not VIP.</param>
     /// <param name="places">Every place of the trainer's over those dates.</param>
@@ -127,7 +128,7 @@ public static class BookingRules
     public static IReadOnlyList<SelfPickChoice> SelfPickChoices(
         IEnumerable<WeeklySlot> offered,
         Guid memberId,
-        IEnumerable<BookedPlace> places,
+        IReadOnlyCollection<BookedPlace> places,
         IEnumerable<WaitingPlace> waiting,
         Func<DateOnly, IReadOnlyList<PlannedSession>> sessionsOn,
         DateOnly today,
@@ -139,12 +140,17 @@ public static class BookingRules
         ArgumentNullException.ThrowIfNull(waiting);
         ArgumentNullException.ThrowIfNull(sessionsOn);
 
+        var alreadyIn = places
+            .Where(place => place.MemberId == memberId)
+            .Select(place => (place.Date, place.Start, place.End))
+            .ToHashSet();
         var taken = places
             .Where(place => place.MemberId != memberId)
             .Select(place => (place.Date, place.Start, place.End))
             .Concat(waiting
                 .Where(place => place.MemberId != memberId)
-                .Select(place => (place.Date, place.Start, place.End)))
+                .Select(place => (place.Date, place.Start, place.End))
+                .Where(session => !alreadyIn.Contains(session)))
             .CountBy(session => session)
             .ToDictionary(pair => pair.Key, pair => pair.Value);
         var choices = new List<SelfPickChoice>();
@@ -369,6 +375,11 @@ public static class BookingRules
     /// no room from them. When a pick is being confirmed, only those of the picks sent before it: with
     /// more picks than room, the first sent has the place.
     /// </param>
+    /// <param name="before">
+    /// The student's places over those dates before this schedule: whoever is in a session already
+    /// keeps their place there before a pick that waits (decided by the developer, 1405/10/04), which
+    /// matters once the trainer has lowered the capacity below both.
+    /// </param>
     /// <param name="sessionsOn">The trainer's sessions of a date, from the timetable.</param>
     /// <param name="today">The gym's today.</param>
     /// <param name="timeOfDay">The time of day now, in the gym's time zone.</param>
@@ -376,6 +387,7 @@ public static class BookingRules
         FixedSchedule schedule,
         IReadOnlyCollection<BookedPlace> places,
         IReadOnlyCollection<WaitingPlace> waiting,
+        IReadOnlyCollection<BookedPlace> before,
         Func<DateOnly, IReadOnlyList<PlannedSession>> sessionsOn,
         DateOnly today,
         TimeOnly timeOfDay)
@@ -383,6 +395,7 @@ public static class BookingRules
         ArgumentNullException.ThrowIfNull(schedule);
         ArgumentNullException.ThrowIfNull(places);
         ArgumentNullException.ThrowIfNull(waiting);
+        ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(sessionsOn);
 
         var held = new List<BookedPlace>();
@@ -410,7 +423,8 @@ public static class BookingRules
             held.Add(place);
 
             var others = In(places, place.Date, session).Count(other => other.MemberId != schedule.MemberId);
-            var waitingOthers = WaitingIn(waiting, place.Date, session).Count(other => other.MemberId != schedule.MemberId);
+            var alreadyIn = In(before, place.Date, session).Any(own => own.MemberId == schedule.MemberId);
+            var waitingOthers = alreadyIn ? 0 : WaitingIn(waiting, place.Date, session).Count(other => other.MemberId != schedule.MemberId);
             if (others + waitingOthers >= session.Capacity)
             {
                 full.Add(new FullSession(place.Date, place.Start, place.End, waitingOthers));

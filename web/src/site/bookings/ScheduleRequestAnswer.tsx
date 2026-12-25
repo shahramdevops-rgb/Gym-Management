@@ -18,9 +18,9 @@ import { FullSessionsAlert } from "./FullSessionsAlert";
  * A student's pick waiting for the trainer (BUSINESS_RULES.md §15 *The student picks their
  * sessions*, roadmap 15.6d): the weekly sessions sent, and «تأیید» / «رد». «تأیید» saves them as the
  * trainer's own «ذخیره برنامه» would, from now to the period's last day. The pick holds its places
- * while it waits (15.6g), so a date is full only when the trainer has taken its room away since:
- * nothing is saved then and the full dates are named. «رد» asks nothing, since the student may pick
- * again. Shown on «درخواست‌ها» and on the student's «برنامهٔ ثابت».
+ * while it waits (15.6g), so a date is full only when something changed after it was sent, such as a
+ * capacity lowered: nothing is saved then and the full dates are named. «رد» asks nothing, since the
+ * student may pick again. Shown on «درخواست‌ها» and on the student's «برنامهٔ ثابت».
  */
 export function ScheduleRequestAnswer({
   request,

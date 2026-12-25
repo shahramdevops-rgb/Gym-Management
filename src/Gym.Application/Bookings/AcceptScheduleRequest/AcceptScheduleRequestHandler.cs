@@ -18,10 +18,11 @@ namespace Gym.Application.Bookings.AcceptScheduleRequest;
 /// <remarks>
 /// <para>
 /// <b>Answers like the check before a save.</b> A pick holds its places while it waits (15.6g), so a
-/// late «تأیید» finds them. A date can still be full when the trainer lowered its capacity since, or
-/// renewed the period onto dates others had filled: then nothing is kept, the pick still waits, and
-/// the answer names those dates (<see cref="ScheduleCheckResponse.Full"/>), for the trainer to raise
-/// the capacity or decline it. An empty list means it was confirmed.
+/// late «تأیید» finds them. A date can still be full when something changed after it was sent, such
+/// as a capacity lowered or a period made longer onto dates others had filled (BUSINESS_RULES.md
+/// lists them): then nothing is kept, the pick still waits, and the answer names those dates
+/// (<see cref="ScheduleCheckResponse.Full"/>), for the trainer to raise the capacity or decline it. An
+/// empty list means it was confirmed.
 /// </para>
 /// <para>Under the coaching lock and the trainer's, in that order.</para>
 /// </remarks>

@@ -48,12 +48,18 @@ internal static class FixedScheduleChange
         var current = await StudentSessions.FromTodayAsync(db, link.Value.Id, today, cancellationToken);
         var started = await StudentSessions.StartedTodayAsync(db, current, today, timeOfDay, cancellationToken);
 
+        // Where the student is already, read before the old schedule stops too: there a pick that
+        // waits takes no room from them (15.6g).
+        var schedule = created.Value;
+        var before = (await BookedPlaces.OfMemberAsync(db, memberId, schedule.StartsOn, schedule.EndsOn, cancellationToken))
+            .Where(place => place.TrainerId == trainerId)
+            .ToList();
+
         // Saved before the new one goes in: the exclusion constraint holds one schedule per link at
         // every write.
         StudentSessions.StopFromToday(db, current, today);
         await db.SaveChangesAsync(cancellationToken);
 
-        var schedule = created.Value;
         db.FixedSchedules.Add(schedule);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -61,7 +67,7 @@ internal static class FixedScheduleChange
         var places = await BookedPlaces.OfTrainerAsync(db, trainerId, schedule.StartsOn, schedule.EndsOn, cancellationToken);
         var waiting = await WaitingPlaces.OfTrainerAsync(
             db, trainerId, schedule.StartsOn, schedule.EndsOn, places, today, timeOfDay, cancellationToken, confirming);
-        var fit = BookingRules.Fit(schedule, places.ToList(), waiting.ToList(), timetable.SessionsOn, today, timeOfDay);
+        var fit = BookingRules.Fit(schedule, places.ToList(), waiting.ToList(), before, timetable.SessionsOn, today, timeOfDay);
         if (fit.IsFailure)
         {
             return Result.Failure<(TrainerLink, ScheduleFit)>(fit.Error);

@@ -5147,16 +5147,22 @@ through magenta (about 335 at 60%). A cardio door turned greenish the same way.
       top students and the cancelled sessions cannot take one for a student who is in. The
       student's own never counts against them
     - **«تأیید»** counts only the picks sent before it, or two over the room would block each other
+    - **Whoever is in a session already** keeps their place before a pick that waits (decided by the
+      developer after the review, 1405/10/04): `Fit` takes the student's places from before the
+      save, and `SelfPickChoices` passes over the picks of others where the student is
     - **What the trainer sees**: `waiting` on the timetable's sessions, the date's students, the
       full dates (`FullSessionResponse`) and the warning before a change; `FullSessionsAlert` shared
       by «ذخیره برنامه» and «تأیید»
     - **What the first note expected and is not so**: `WithDatesLeft` stays (a day gone by has no
-      place to hold), and «تأیید» can still find a date full after a capacity lowered or a «تمدید»
-    - **Tests**: domain +14, integration +13 (each way of closing frees the places; two picks at
-      once for the last place), Vitest +2, `siteSelfPick.spec.ts` sees the place held on the
-      trainer's phone. On the final code: backend 4401 (1673 domain, 2728 integration), Vitest 1661,
-      and three end-to-end files (self pick, bookings, timetable); the whole `npm run e2e` and the
-      `code-reviewer` pass wait for the merge
+      place to hold), and «تأیید» can still find a date full once something changes after the pick
+      was sent (§15 lists the four ways)
+    - **Tests**: domain +17, integration +20 (each way of closing frees the places; a pick against a
+      move for the last place, with the trainer's lock held by the test), Vitest +2,
+      `siteSelfPick.spec.ts` sees the place held on the trainer's phone
+    - **Reviewed** 1405/10/04 with `code-reviewer`: nothing important; its four small findings are
+      fixed. The whole `npm run e2e` passed before those fixes (26, and the hidden showcase's 2
+      skipped). After them: backend 4411 (1676 domain, 2735 integration) and the self pick,
+      bookings and timetable end-to-end files again
 
 #### 15.7 Attendance for the trainer (پیگیری حضور)
 Decided 1405/08/13 (§15 *Attendance for the trainer*): on time up to 15 minutes after the start,

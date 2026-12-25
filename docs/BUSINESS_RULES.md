@@ -3428,18 +3428,25 @@ accepted with the plan.
     save is refused; and counted apart in the warning before a change of the sessions.
   - Whoever waits is not in the session yet: no attendance, and when the trainer cancels it no
     «لغو شد» and no SMS. Their pick stays for the trainer to answer.
-  - **With more picks than room, the first sent has the place.** It happens only when the trainer
-    lowers a capacity, or renews a period, after they were sent. *Decided by Claude during task
-    15.6g; pending review.*
+  - **There can still be more students than room**, when something changes after a pick is sent:
+    - the trainer lowers a session's capacity;
+    - the pick's dates grow onto dates others had filled: a «تمدید», or «ویرایش دوره» to a later day;
+    - the desk deactivates the member, whose pick then holds nothing, and makes them active again
+      after someone else took the place;
+    - a closed date is opened again: the pick's student and one who had moved to it are both on it.
+  - **Whoever is in a session already keeps their place before a pick that waits** (*decided by the
+    developer*, 1405/10/04). On the dates they are in now, the trainer's save for them and their own
+    grid do not count the picks of others; on any other date they do.
+  - **Among the picks, the first sent has the place.** *Decided by Claude during task 15.6g; pending
+    review.*
 - **The trainer confirms or declines** with «تأیید» and «رد», neither asking first. The buttons
   are in «درخواست‌ها» on the home, counted in its title, and on the student's «برنامهٔ ثابت».
   - **«تأیید» saves it exactly as the trainer's own «ذخیره برنامه»**. It applies from now:
     today's started sessions stay as they were. It runs to the period's last day, never past the
     timetable's 12 weeks. It is saved whole or not at all.
   - **If a date is full after all**, nothing is saved and the pick keeps waiting. The trainer sees
-    the full dates, to raise the capacity or decline. Since a pick holds its places, only the
-    trainer's own change brings this about: a capacity lowered, or a period renewed onto dates
-    others had filled.
+    the full dates, to raise the capacity or decline. A pick holds its places, so this takes one of
+    the changes listed above.
   - **A picked day with no date left before the period's last day is left out** (*decided by the
     developer*, 1405/09/26; it stays with 15.6g, since a day that has gone by has no place to
     hold): a pick confirmed in the period's last week is saved with the days still to come. If none
