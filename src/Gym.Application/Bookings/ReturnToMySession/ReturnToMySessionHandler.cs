@@ -61,8 +61,11 @@ public sealed class ReturnToMySessionHandler(IAppDbContext db, IGymCalendar cale
         var timetable = await TrainerTimetable.DatesAsync(db, link.TrainerId, command.Date, command.Date, cancellationToken);
         var session = timetable.SessionsOn(command.Date).FirstOrDefault(row => row.Start == command.Start && row.End == command.End);
         var places = await BookedPlaces.OfTrainerAsync(db, link.TrainerId, command.Date, command.Date, cancellationToken);
+        var waiting = await WaitingPlaces.OfTrainerAsync(
+            db, link.TrainerId, command.Date, command.Date, places, today, timeOfDay, cancellationToken);
 
-        var room = BookingRules.CheckJoin(memberId, command.Date, session, places.ToList(), found.schedule.EndsOn, today, timeOfDay);
+        var room = BookingRules.CheckJoin(
+            memberId, command.Date, session, places.ToList(), waiting.ToList(), found.schedule.EndsOn, today, timeOfDay);
         if (room.IsFailure)
         {
             return Result.Failure<MySessionsResponse>(room.Error);

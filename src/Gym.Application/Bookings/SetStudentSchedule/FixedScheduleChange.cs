@@ -18,8 +18,16 @@ namespace Gym.Application.Bookings.SetStudentSchedule;
 /// </remarks>
 internal static class FixedScheduleChange
 {
+    /// <param name="confirming">The student's own pick, when «تأیید» saves it: only picks sent before it hold a place against it (15.6g).</param>
     public static async Task<Result<(TrainerLink Link, ScheduleFit Fit)>> ApplyAsync(
-        IAppDbContext db, Guid trainerId, Guid memberId, SetStudentScheduleCommand command, DateOnly today, TimeOnly timeOfDay, CancellationToken cancellationToken)
+        IAppDbContext db,
+        Guid trainerId,
+        Guid memberId,
+        SetStudentScheduleCommand command,
+        DateOnly today,
+        TimeOnly timeOfDay,
+        CancellationToken cancellationToken,
+        ScheduleRequest? confirming = null)
     {
         var link = await StudentSessions.LinkAsync(db, trainerId, memberId, cancellationToken);
         if (link.IsFailure)
@@ -51,7 +59,9 @@ internal static class FixedScheduleChange
 
         var timetable = await TrainerTimetable.DatesAsync(db, trainerId, schedule.StartsOn, schedule.EndsOn, cancellationToken);
         var places = await BookedPlaces.OfTrainerAsync(db, trainerId, schedule.StartsOn, schedule.EndsOn, cancellationToken);
-        var fit = BookingRules.Fit(schedule, places.ToList(), timetable.SessionsOn, today, timeOfDay);
+        var waiting = await WaitingPlaces.OfTrainerAsync(
+            db, trainerId, schedule.StartsOn, schedule.EndsOn, places, today, timeOfDay, cancellationToken, confirming);
+        var fit = BookingRules.Fit(schedule, places.ToList(), waiting.ToList(), timetable.SessionsOn, today, timeOfDay);
         if (fit.IsFailure)
         {
             return Result.Failure<(TrainerLink, ScheduleFit)>(fit.Error);

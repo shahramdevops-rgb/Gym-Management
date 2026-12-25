@@ -70,9 +70,17 @@ export function formatCapacity(capacity: number | string): string {
   return `${toPersianDigits(capacity)} نفر`;
 }
 
-/** «۳ از ۸ نفر»: the students in a session of a date, out of its capacity (15.6b). */
-export function formatTaken(students: number | string, capacity: number | string): string {
-  return `${toPersianDigits(students)} از ${formatCapacity(capacity)}`;
+/**
+ * «۳ از ۸ نفر»: the students in a session of a date, out of its capacity (15.6b), and «، ۱ در انتظار
+ * تأیید» for the places held by picks the trainer has not answered (15.6g).
+ */
+export function formatTaken(
+  students: number | string,
+  capacity: number | string,
+  waiting: number | string,
+): string {
+  const taken = `${toPersianDigits(students)} از ${formatCapacity(capacity)}`;
+  return Number(waiting) > 0 ? `${taken}، ${toPersianDigits(waiting)} در انتظار تأیید` : taken;
 }
 
 /** «شنبه ۱۳:۰۰ تا ۱۴:۰۰»: a weekly session of a student's fixed schedule. */

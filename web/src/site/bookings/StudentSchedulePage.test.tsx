@@ -113,7 +113,10 @@ describe("the trainer's «برنامهٔ ثابت» of a student", () => {
       [`POST ${schedulePath}/check`]: () =>
         json(200, {
           sessions: 8,
-          full: [{ date: "2026-11-07", start: "13:00:00", end: "14:00:00" }],
+          full: [
+            { date: "2026-11-07", start: "13:00:00", end: "14:00:00", waiting: 0 },
+            { date: "2026-11-14", start: "13:00:00", end: "14:00:00", waiting: 1 },
+          ],
         }),
     });
     renderSite(`/students/${memberId}`, { access: siteAccess(trainerOnly) });
@@ -122,9 +125,15 @@ describe("the trainer's «برنامهٔ ثابت» of a student", () => {
     fireEvent.click(await screen.findByRole("button", { name: "شنبه ۱۳:۰۰ تا ۱۴:۰۰" }));
     fireEvent.click(screen.getByRole("button", { name: "ذخیره برنامه" }));
 
-    expect(await screen.findByRole("list", { name: "سانس‌های پر" })).toHaveTextContent(
+    const full = within(await screen.findByRole("list", { name: "سانس‌های پر" }));
+    expect(full.getAllByRole("listitem").map((date) => date.textContent)).toEqual([
       "شنبه ۱۶ آبان، ۱۳:۰۰ تا ۱۴:۰۰",
-    );
+      // 15.6g: held by another student's pick, which the trainer can answer.
+      "شنبه ۲۳ آبان، ۱۳:۰۰ تا ۱۴:۰۰ (۱ نفر در انتظار تأیید شما)",
+    ]);
+    expect(
+      screen.getByText(/به درخواست‌های در انتظار پاسخ دهید یا سانس دیگری/),
+    ).toBeInTheDocument();
     expect(api.requestsTo("PUT", schedulePath)).toHaveLength(0);
   });
 

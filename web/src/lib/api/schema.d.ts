@@ -3783,6 +3783,16 @@ export interface components {
             to: string;
             plans: components["schemas"]["FreePlanResponse"][];
         };
+        FullSessionResponse: {
+            /** Format: date */
+            date: string;
+            /** Format: time */
+            start: string;
+            /** Format: time */
+            end: string;
+            /** Format: int32 */
+            waiting: number | string;
+        };
         GuestCheckInCommand: {
             guestName: string;
             /** Format: uuid */
@@ -5032,7 +5042,7 @@ export interface components {
         ScheduleCheckResponse: {
             /** Format: int32 */
             sessions: number | string;
-            full: components["schemas"]["SessionDateResponse"][];
+            full: components["schemas"]["FullSessionResponse"][];
         };
         ScheduleRequestItemResponse: {
             /** Format: uuid */
@@ -5155,6 +5165,8 @@ export interface components {
             note: null | string;
             /** Format: int32 */
             students: number | string;
+            /** Format: int32 */
+            waiting: number | string;
             dateNote: null | string;
         };
         SessionStudentResponse: {
@@ -5178,6 +5190,7 @@ export interface components {
             started: boolean;
             ended: boolean;
             students: components["schemas"]["SessionStudentResponse"][];
+            waiting: components["schemas"]["WaitingStudentResponse"][];
         };
         SessionStudentsResponse: {
             /** Format: date */
@@ -5768,6 +5781,8 @@ export interface components {
         TimetableImpactResponse: {
             /** Format: int32 */
             students: number | string;
+            /** Format: int32 */
+            waiting: number | string;
             sessions: components["schemas"]["TouchedSessionResponse"][];
             toReschedule: components["schemas"]["StudentToRescheduleResponse"][];
         };
@@ -5843,6 +5858,8 @@ export interface components {
             end: string;
             /** Format: int32 */
             students: number | string;
+            /** Format: int32 */
+            waiting: number | string;
             removed: boolean;
         };
         TrainerCardResponse: {
@@ -6084,6 +6101,12 @@ export interface components {
         };
         VoidServiceChargeCommand: {
             reason: string;
+        };
+        WaitingStudentResponse: {
+            /** Format: uuid */
+            memberId: string;
+            fullName: string;
+            phoneNumber: string;
         };
         WeeklySessionItem: {
             day: components["schemas"]["DayOfWeek"];

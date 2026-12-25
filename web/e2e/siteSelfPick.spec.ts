@@ -128,7 +128,20 @@ test("SiteSelfPick_TrainerAllows_StudentPicksAndTrainerConfirms", async ({ page,
   await shot(page, "4-grid-picked");
   await grid.getByRole("button", { name: "ارسال برای مربی" }).click();
   await expect(grid).toContainText("در انتظار تأیید مربی");
+  await expect(grid).toContainText("جایتان در این سانس‌ها تا پاسخ مربی نگه داشته می‌شود.");
   await shot(page, "5-waiting");
+
+  // Its places are held while it waits (15.6g): the trainer sees them on the session's date.
+  await trainerPage.goto(new URL("/timetable", trainerPage.url()).toString());
+  const held = trainerPage.getByRole("button", { name: /^دوشنبه.*۱ در انتظار تأیید/ }).first();
+  await expect(held).toContainText("۰ از ۱۰ نفر، ۱ در انتظار تأیید");
+  await shot(trainerPage, "5b-trainer-timetable");
+  await held.click();
+  await expect(
+    trainerPage.getByRole("list", { name: "در انتظار تأیید ۱۳:۰۰ تا ۱۴:۰۰" }),
+  ).toContainText(member.fullName);
+  await shot(trainerPage, "5c-trainer-day");
+  await trainerPage.keyboard.press("Escape");
 
   // The trainer: «درخواست‌ها (۱)» on the home, «تأیید».
   await trainerPage.goto(new URL("/", trainerPage.url()).toString());

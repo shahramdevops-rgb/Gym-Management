@@ -36,6 +36,7 @@ public sealed class SetWeekPatternHandler(IAppDbContext db, IGymCalendar calenda
         await db.LockTrainerAsync(trainerId, cancellationToken);
 
         var today = calendar.Today();
+        var timeOfDay = calendar.TimeOfDay();
         var sessions = command.Sessions.Select(item => new WeeklySession(item.Day, item.Start, item.End, item.Capacity, item.IsVip, item.Note)).ToList();
         var created = WeekPattern.Create(trainerId, command.StartsOn, sessions, today);
         if (created.IsFailure)
@@ -61,12 +62,12 @@ public sealed class SetWeekPatternHandler(IAppDbContext db, IGymCalendar calenda
         await db.SaveChangesAsync(cancellationToken);
 
         var cancelled = await TimetableCancellations.RecordAsync(
-            db, trainerId, command.StartsOn, lastDay, before, today, calendar.TimeOfDay(), cancellationToken);
+            db, trainerId, command.StartsOn, lastDay, before, today, timeOfDay, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         await sessionCancelledSms.QueueAsync(cancelled, cancellationToken);
 
-        return await TimetableResponse.ForAsync(db, trainerId, today, cancellationToken);
+        return await TimetableResponse.ForAsync(db, trainerId, today, timeOfDay, cancellationToken);
     }
 }

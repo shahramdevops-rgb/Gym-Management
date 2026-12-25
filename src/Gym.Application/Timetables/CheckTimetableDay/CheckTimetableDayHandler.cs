@@ -27,12 +27,14 @@ public sealed class CheckTimetableDayHandler(IAppDbContext db, IGymCalendar cale
         var timetable = await TrainerTimetable.DatesAsync(db, trainerId, date, date, cancellationToken);
         var next = command.Sessions.Select(item => new PlannedSession(item.Start, item.End, item.Capacity, item.IsVip, item.Note)).ToList();
 
-        var allowed = TimetableRules.CheckChange(date, timetable.SessionsOn(date).ToList(), next, calendar.Today(), calendar.TimeOfDay());
+        var today = calendar.Today();
+        var timeOfDay = calendar.TimeOfDay();
+        var allowed = TimetableRules.CheckChange(date, timetable.SessionsOn(date).ToList(), next, today, timeOfDay);
         if (allowed.IsFailure)
         {
             return Result.Failure<TimetableImpactResponse>(allowed.Error);
         }
 
-        return await TimetableImpactResponse.ForAsync(db, trainerId, date, date, timetable, _ => next, cancellationToken);
+        return await TimetableImpactResponse.ForAsync(db, trainerId, date, date, timetable, _ => next, today, timeOfDay, cancellationToken);
     }
 }

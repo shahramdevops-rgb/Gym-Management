@@ -17,7 +17,8 @@ namespace Gym.Application.Timetables;
 /// <param name="Days">Today and the days after it, <see cref="TimetableRules.DaysShown"/> in all.</param>
 public sealed record TimetableResponse(DateOnly Today, DateOnly LastDay, WeekPatternResponse? Pattern, IReadOnlyList<TimetableDayResponse> Days)
 {
-    public static async Task<TimetableResponse> ForAsync(IAppDbContext db, Guid trainerId, DateOnly today, CancellationToken cancellationToken)
+    public static async Task<TimetableResponse> ForAsync(
+        IAppDbContext db, Guid trainerId, DateOnly today, TimeOnly timeOfDay, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
 
@@ -25,13 +26,18 @@ public sealed record TimetableResponse(DateOnly Today, DateOnly LastDay, WeekPat
         var lastShown = today.AddDays(TimetableRules.DaysShown - 1);
         var timetable = await TrainerTimetable.DatesAsync(db, trainerId, today, lastShown, cancellationToken);
         var places = await BookedPlaces.OfTrainerAsync(db, trainerId, today, lastShown, cancellationToken);
+        var waiting = await WaitingPlaces.OfTrainerAsync(db, trainerId, today, lastShown, places, today, timeOfDay, cancellationToken);
 
         var days = Enumerable.Range(0, TimetableRules.DaysShown)
             .Select(today.AddDays)
             .Select(date =>
             {
                 var sessions = timetable.SessionsOn(date)
-                    .Select(session => SessionResponse.From(session, BookingRules.In(places, date, session).Count(), timetable.DateNoteOf(date, session)))
+                    .Select(session => SessionResponse.From(
+                        session,
+                        BookingRules.In(places, date, session).Count(),
+                        BookingRules.WaitingIn(waiting, date, session).Count(),
+                        timetable.DateNoteOf(date, session)))
                     .ToList();
 
                 return new TimetableDayResponse(date, timetable.Changed.ContainsKey(date), sessions);
@@ -68,13 +74,14 @@ public sealed record TimetableDayResponse(DateOnly Date, bool ChangedByHand, IRe
 
 /// <param name="Note">The standing note («یادداشت ثابت», 15.7e), part of the session as its label is; <c>null</c> for none.</param>
 /// <param name="Students">The students in it that date (15.6b); above <paramref name="Capacity"/> only when the trainer lowered it.</param>
+/// <param name="Waiting">The places held in it by picks waiting for the trainer's answer (15.6g), not among <paramref name="Students"/>.</param>
 /// <param name="DateNote">The trainer's note on this date's session alone («یادداشت این روز», 15.7e); <c>null</c> for none.</param>
-public sealed record SessionResponse(TimeOnly Start, TimeOnly End, int Capacity, bool IsVip, string? Note, int Students, string? DateNote)
+public sealed record SessionResponse(TimeOnly Start, TimeOnly End, int Capacity, bool IsVip, string? Note, int Students, int Waiting, string? DateNote)
 {
-    public static SessionResponse From(PlannedSession session, int students, string? dateNote)
+    public static SessionResponse From(PlannedSession session, int students, int waiting, string? dateNote)
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        return new SessionResponse(session.Start, session.End, session.Capacity, session.IsVip, session.Note, students, dateNote);
+        return new SessionResponse(session.Start, session.End, session.Capacity, session.IsVip, session.Note, students, waiting, dateNote);
     }
 }

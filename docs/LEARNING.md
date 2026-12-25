@@ -2786,3 +2786,13 @@ The question that started this was whether a gym that is entirely internal — I
 - **Half-open ranges.** `paid_at >= start AND paid_at < midnight after the last day` has no gap and no overlap between two months. "Until 23:59:59" loses the last second, and a month that ends where the next begins needs no special case.
 - **Test the edge, not the middle.** Four payments, one second either side of each midnight in Tehran, prove the time zone; a payment in the middle of the month passes even with the wrong zone.
 - **My notes:**
+
+## 15.6g A pick holds its places while it waits (نگه داشتن جای سانس)
+
+- **Derive a hold, do not store it.** A reservation is often a row with an expiry and a job that cleans up after it. Here the waiting pick already says everything, so its places are worked out on each read. Closing the pick, in any of its six ways, frees them with no extra code, and there is no migration. The trade-off is that every count of room has to ask for them.
+- **A type of its own stops the wrong reader.** A held place looks just like a `BookedPlace`, but putting it in the same list would have shown the student in the attendance and sent them a «لغو شد» SMS. As a `WaitingPlace`, only the code that asks for it sees it.
+- **Make the new argument required, and the compiler lists the callers.** `Fit`, `CheckJoin`, `SelfPickChoices` and `Impact` take the held places with no default. Every place that counts room failed to build until it had decided, which is safer than searching for them.
+- **Two holds can deadlock each other.** With one place and two waiting picks, "count everyone else's hold" refuses both, forever. An order breaks the tie: when a pick is confirmed, only those sent before it count.
+- **A lock makes "count, then write" safe.** Two students sending a pick for the last place at the same moment both read "one free". The trainer's row lock makes the second wait and count again, and a test sends both at once to prove it.
+- **A plan's guess is checked while building.** The roadmap said `WithDatesLeft` could go once places were held. It could not: a Saturday that has gone by has no place to hold. The note was corrected instead of the code being bent to fit it.
+- **My notes:**

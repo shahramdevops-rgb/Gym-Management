@@ -25,9 +25,9 @@ namespace Gym.Api.IntegrationTests.Bookings;
 /// <summary>
 /// The student picks their sessions (BUSINESS_RULES.md §15 <i>The student picks their sessions</i>,
 /// task 15.6d): the trainer lets a student pick up to n of the weekly sessions, the student sends a
-/// pick, and the trainer confirms it (saved as their own save would) or declines it. A pick holds no
-/// place while it waits, and closes when the trainer saves a program, takes the permission back, or
-/// the coaching ends.
+/// pick, and the trainer confirms it (saved as their own save would) or declines it. A pick holds its
+/// places while it waits (15.6g), and closes when the trainer saves a program, takes the permission
+/// back, or the coaching ends.
 /// </summary>
 /// <remarks>The clock is the real one: the pattern starts tomorrow, so no session has started.</remarks>
 [Collection(DatabaseCollectionDefinition.Name)]
@@ -95,7 +95,7 @@ public sealed class ScheduleRequestTests(DatabaseFixture fixture) : DatabaseTest
     // ---- The student sends a pick ----
 
     [Fact]
-    public async Task Send_Allowed_WaitsHoldsNoPlaceAndTheTrainerSeesIt()
+    public async Task Send_Allowed_WaitsAndTheTrainerSeesIt()
     {
         var gym = await GymAsync();
         using var allowed = await AllowAsync(gym, 2);
@@ -294,20 +294,25 @@ public sealed class ScheduleRequestTests(DatabaseFixture fixture) : DatabaseTest
     }
 
     [Fact]
-    public async Task Accept_ADateFilledSinceItWasSent_SavesNothingAndNamesTheDates()
+    public async Task Accept_CapacityLoweredSinceItWasSent_SavesNothingAndNamesTheDates()
     {
+        // The one way left for a date to be full: the pick held its place (15.6g), but the trainer
+        // took the place away.
         var gym = await GymAsync();
+        var other = await AddStudentAsync(gym);
+        using var theirs = await SetScheduleAsync(gym, other.Id, Slot(DayOfWeek.Saturday, 13));
+        theirs.StatusCode.ShouldBe(HttpStatusCode.OK);
         using var allowed = await AllowAsync(gym, 2);
-        using var sent = await PickAsync(gym, Slot(DayOfWeek.Monday, 13));
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Saturday, 13));
         var requestId = (await RequestsAsync()).Single().Id;
-        await AddStudentOnMondayAsync(gym);
+        await SetSaturdayCapacityAsync(gym, 1);
 
         using var accepted = await PostAsync(gym, $"{PicksPath}/{requestId}/accept", gym.TrainerToken);
 
         accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
         var full = (await accepted.ReadJsonAsync()).GetProperty("full").EnumerateArray().ToList();
         full.ShouldNotBeEmpty();
-        full.ShouldAllBe(date => date.GetProperty("start").GetString() == "13:00:00");
+        full.ShouldAllBe(date => date.GetProperty("start").GetString() == "13:00:00" && date.GetProperty("waiting").GetInt32() == 0);
         (await RequestsAsync()).ShouldHaveSingleItem().Status.ShouldBe(ScheduleRequestStatus.Waiting);
         (await SchedulesAsync()).ShouldAllBe(schedule => schedule.MemberId != gym.MemberId);
     }
@@ -548,6 +553,209 @@ public sealed class ScheduleRequestTests(DatabaseFixture fixture) : DatabaseTest
         (await RequestsAsync()).ShouldHaveSingleItem().Status.ShouldBe(ScheduleRequestStatus.LinkEnded);
     }
 
+    // ---- Its places are held while it waits (15.6g) ----
+
+    [Fact]
+    public async Task Waiting_AnotherStudentsGrid_ShowsTheSessionFullAndRefusesIt()
+    {
+        var gym = await GymAsync();
+        var other = await AddStudentAsync(gym);
+        using var allowed = await AllowAsync(gym, 2);
+        using var otherAllowed = await AllowAsync(gym with { MemberId = other.Id }, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Monday, 13));
+        sent.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        Choices((await MineAsync(gym with { MemberToken = other.Token })).GetProperty("selfPick")).ShouldContain("Monday 13:00:00 full");
+        using var theirs = await PickAsync(gym with { MemberToken = other.Token }, Slot(DayOfWeek.Monday, 13));
+
+        theirs.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await theirs.ReadErrorCodeAsync()).ShouldBe(BookingErrors.SessionFull.Code);
+        // The student's own grid still offers it: the place held is theirs.
+        Choices((await MineAsync(gym)).GetProperty("selfPick")).ShouldContain("Monday 13:00:00 free");
+    }
+
+    [Fact]
+    public async Task Waiting_TheTrainersSaveForAnother_IsRefusedAndTheCheckSaysOneWaits()
+    {
+        var gym = await GymAsync();
+        var other = await AddStudentAsync(gym);
+        using var allowed = await AllowAsync(gym, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Monday, 13));
+
+        using var check = await SendJsonAsync(gym, HttpMethod.Post, $"{StudentsPath}/{other.Id}/schedule/check", ScheduleBody(Slot(DayOfWeek.Monday, 13)));
+        using var save = await SetScheduleAsync(gym, other.Id, Slot(DayOfWeek.Monday, 13));
+
+        var full = (await check.ReadJsonAsync()).GetProperty("full").EnumerateArray().ToList();
+        full.ShouldNotBeEmpty();
+        full.ShouldAllBe(date => date.GetProperty("waiting").GetInt32() == 1);
+        save.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await save.ReadErrorCodeAsync()).ShouldBe(BookingErrors.SessionFull.Code);
+        (await SchedulesAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Waiting_AnotherStudentsMove_IsNotOfferedAndRefused()
+    {
+        var gym = await GymAsync();
+        var other = await AddStudentAsync(gym);
+        using var program = await SetScheduleAsync(gym, other.Id, Slot(DayOfWeek.Saturday, 13));
+        program.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var allowed = await AllowAsync(gym, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Monday, 13));
+        var (saturday, monday) = (Next(DayOfWeek.Saturday), Next(DayOfWeek.Monday));
+
+        var openings = (await GetJsonAsync(gym.Client, MySessionsPath, other.Token)).GetProperty("openings").EnumerateArray().ToList();
+        openings.ShouldNotContain(opening => opening.GetProperty("date").GetString() == Iso(monday));
+        using var moved = await SendJsonAsync(gym, HttpMethod.Post, $"{MySessionsPath}/move", new
+        {
+            date = Iso(saturday),
+            start = "13:00:00",
+            end = "14:00:00",
+            toDate = Iso(monday),
+            toStart = "13:00:00",
+            toEnd = "14:00:00",
+        }, other.Token);
+
+        moved.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await moved.ReadErrorCodeAsync()).ShouldBe(BookingErrors.SessionFull.Code);
+    }
+
+    [Fact]
+    public async Task Waiting_AnotherStudentsReturnToADateTheyLeft_IsRefused()
+    {
+        var gym = await GymAsync();
+        var other = await AddStudentAsync(gym);
+        using var program = await SetScheduleAsync(gym, other.Id, Slot(DayOfWeek.Monday, 13));
+        var mondays = await LeaveEveryMondayAsync(gym, other.Id);
+        using var allowed = await AllowAsync(gym, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Monday, 13));
+        sent.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var back = await SendJsonAsync(gym, HttpMethod.Post, $"{MySessionsPath}/return", new
+        {
+            date = Iso(mondays[0]),
+            start = "13:00:00",
+            end = "14:00:00",
+        }, other.Token);
+
+        back.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await back.ReadErrorCodeAsync()).ShouldBe(BookingErrors.SessionFull.Code);
+    }
+
+    [Theory]
+    [InlineData("decline")]
+    [InlineData("cancel")]
+    [InlineData("replace")]
+    [InlineData("stop")]
+    [InlineData("end")]
+    [InlineData("deactivate")]
+    public async Task Closed_HoweverItCloses_FreesItsPlaces(string how)
+    {
+        var gym = await GymAsync();
+        var other = await AddStudentAsync(gym);
+        using var allowed = await AllowAsync(gym, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Monday, 13));
+        var requestId = (await RequestsAsync()).Single().Id;
+        using var refused = await SetScheduleAsync(gym, other.Id, Slot(DayOfWeek.Monday, 13));
+        refused.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+
+        // Deactivated at the desk, the pick waits on, but the trainer cannot see it to free its places.
+        if (how == "deactivate")
+        {
+            await DeactivateAsync(gym.MemberId);
+        }
+        else
+        {
+            using var closed = await (how switch
+            {
+                "decline" => PostAsync(gym, $"{PicksPath}/{requestId}/decline", gym.TrainerToken),
+                "cancel" => PostAsync(gym, $"{SendPath}/cancel", gym.MemberToken),
+                "replace" => PickAsync(gym, Slot(DayOfWeek.Saturday, 13)),
+                "stop" => SendJsonAsync(gym, HttpMethod.Put, SelfPickPath(gym), new { perWeek = (int?)null }),
+                _ => PostAsync(gym, $"{StudentsPath}/{gym.MemberId}/end", gym.TrainerToken),
+            });
+            closed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using var saved = await SetScheduleAsync(gym, other.Id, Slot(DayOfWeek.Monday, 13));
+
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Send_TwoAtOnceForTheLastPlace_OneIsRefused()
+    {
+        var gym = await GymAsync();
+        var other = await AddStudentAsync(gym);
+        using var allowed = await AllowAsync(gym, 2);
+        using var otherAllowed = await AllowAsync(gym with { MemberId = other.Id }, 2);
+
+        var answers = await Task.WhenAll(
+            PickAsync(gym, Slot(DayOfWeek.Monday, 13)),
+            PickAsync(gym with { MemberToken = other.Token }, Slot(DayOfWeek.Monday, 13)));
+
+        answers.Select(answer => answer.StatusCode).ShouldBe([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity], ignoreOrder: true);
+        (await RequestsAsync()).ShouldHaveSingleItem().Status.ShouldBe(ScheduleRequestStatus.Waiting);
+        foreach (var answer in answers)
+        {
+            answer.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Accept_MorePicksThanRoom_TheFirstSentHasThePlace()
+    {
+        // Both were sent with room; the trainer lowered the capacity after. If each held its place
+        // against the other, neither could be confirmed.
+        var gym = await GymAsync();
+        var other = await AddStudentAsync(gym);
+        using var allowed = await AllowAsync(gym, 2);
+        using var otherAllowed = await AllowAsync(gym with { MemberId = other.Id }, 2);
+        using var first = await PickAsync(gym, Slot(DayOfWeek.Saturday, 13));
+        using var second = await PickAsync(gym with { MemberToken = other.Token }, Slot(DayOfWeek.Saturday, 13));
+        var requests = await RequestsAsync();
+        await SetSaturdayCapacityAsync(gym, 1);
+
+        using var later = await PostAsync(gym, $"{PicksPath}/{requests[1].Id}/accept", gym.TrainerToken);
+        using var earlier = await PostAsync(gym, $"{PicksPath}/{requests[0].Id}/accept", gym.TrainerToken);
+
+        var full = (await later.ReadJsonAsync()).GetProperty("full").EnumerateArray().ToList();
+        full.ShouldNotBeEmpty();
+        full.ShouldAllBe(date => date.GetProperty("waiting").GetInt32() == 1);
+        (await earlier.ReadJsonAsync()).GetProperty("full").EnumerateArray().ShouldBeEmpty();
+        (await SchedulesAsync()).ShouldHaveSingleItem().MemberId.ShouldBe(gym.MemberId);
+    }
+
+    [Fact]
+    public async Task Waiting_TheTrainer_SeesItBesideTheStudentsAndInTheWarning()
+    {
+        var gym = await GymAsync();
+        using var allowed = await AllowAsync(gym, 2);
+        using var sent = await PickAsync(gym, Slot(DayOfWeek.Monday, 13));
+        var monday = Next(DayOfWeek.Monday);
+
+        var session = (await GetJsonAsync(gym.Client, "/api/site/timetable", gym.TrainerToken)).GetProperty("days").EnumerateArray()
+            .Single(day => day.GetProperty("date").GetString() == Iso(monday)).GetProperty("sessions").EnumerateArray().ShouldHaveSingleItem();
+        (session.GetProperty("students").GetInt32(), session.GetProperty("waiting").GetInt32()).ShouldBe((0, 1));
+
+        var roster = (await GetJsonAsync(gym.Client, $"/api/site/timetable/days/{Iso(monday)}/students", gym.TrainerToken))
+            .GetProperty("sessions").EnumerateArray().ShouldHaveSingleItem();
+        roster.GetProperty("students").EnumerateArray().ShouldBeEmpty();
+        roster.GetProperty("waiting").EnumerateArray().ShouldHaveSingleItem().GetProperty("fullName").GetString().ShouldBe("علی کریمی");
+
+        var closedDay = new { sessions = Array.Empty<object>() };
+        using var check = await SendJsonAsync(gym, HttpMethod.Post, $"/api/site/timetable/days/{Iso(monday)}/check", closedDay);
+        var impact = await check.ReadJsonAsync();
+        (impact.GetProperty("students").GetInt32(), impact.GetProperty("waiting").GetInt32()).ShouldBe((0, 1));
+        impact.GetProperty("sessions").EnumerateArray().ShouldHaveSingleItem().GetProperty("waiting").GetInt32().ShouldBe(1);
+
+        // Not in the session yet, so closing the day cancels nothing for them: no notice, no SMS.
+        using var closed = await SendJsonAsync(gym, HttpMethod.Put, $"/api/site/timetable/days/{Iso(monday)}", closedDay);
+        closed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await using var scope = Fixture.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<AppDbContext>().SessionCancellations.CountAsync(TestContext.Current.CancellationToken)).ShouldBe(0);
+    }
+
     // ---- In the database ----
 
     [Fact]
@@ -604,17 +812,69 @@ public sealed class ScheduleRequestTests(DatabaseFixture fixture) : DatabaseTest
     /// <summary>Another student, put by the trainer on Mondays at 13:00, which fills them.</summary>
     private async Task AddStudentOnMondayAsync(Gym gym)
     {
+        var other = await AddStudentAsync(gym);
+
+        using var schedule = await SetScheduleAsync(gym, other.Id, Slot(DayOfWeek.Monday, 13));
+        schedule.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>Another student of the trainer, signed in, with no program.</summary>
+    private async Task<(Guid Id, string Token)> AddStudentAsync(Gym gym)
+    {
         var other = await AddMemberAsync("سارا احمدی", OtherMemberPhone);
         var token = await SignInAsync(gym.Client, OtherMemberPhone);
         await LinkAsync(gym, token);
 
-        using var schedule = await SendJsonAsync(gym, HttpMethod.Put, $"{StudentsPath}/{other.Id}/schedule", new
+        return (other.Id, token);
+    }
+
+    /// <summary>The trainer's own «ذخیره برنامه», from today to the period's last day.</summary>
+    private Task<HttpResponseMessage> SetScheduleAsync(Gym gym, Guid memberId, params object[] slots) =>
+        SendJsonAsync(gym, HttpMethod.Put, $"{StudentsPath}/{memberId}/schedule", ScheduleBody(slots));
+
+    private object ScheduleBody(params object[] slots) =>
+        new { startsOn = Iso(Today()), endsOn = Iso(Today().AddDays(CoachingPeriod.DefaultDays - 1)), slots };
+
+    /// <summary>The trainer takes the student out of every Monday of their program, as the student's accepted leaves do.</summary>
+    private async Task<List<DateOnly>> LeaveEveryMondayAsync(Gym gym, Guid memberId)
+    {
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var schedule = await db.FixedSchedules.Include(row => row.Slots).SingleAsync(row => row.MemberId == memberId, TestContext.Current.CancellationToken);
+        var mondays = new List<DateOnly>();
+        for (var date = Next(DayOfWeek.Monday); date <= schedule.EndsOn; date = date.AddDays(7))
         {
-            startsOn = Iso(Today()),
-            endsOn = Iso(Today().AddDays(CoachingPeriod.DefaultDays - 1)),
-            slots = new[] { Slot(DayOfWeek.Monday, 13) },
+            mondays.Add(date);
+            var place = new BookedPlace(gym.TrainerId, memberId, date, new TimeOnly(13, 0), new TimeOnly(14, 0), schedule.Id, BookingId: null, By: null);
+            db.SessionSkips.Add(SessionSkip.Create(place, SkipReason.Left, Today(), new TimeOnly(7, 0)).Value);
+        }
+
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        return mondays;
+    }
+
+    /// <summary>The trainer's pattern again, from tomorrow, with another capacity on Saturdays at 13:00.</summary>
+    private async Task SetSaturdayCapacityAsync(Gym gym, int capacity)
+    {
+        using var pattern = await SendJsonAsync(gym, HttpMethod.Put, "/api/site/timetable/pattern", new
+        {
+            startsOn = Iso(Today().AddDays(1)),
+            sessions = new[] { Weekly(DayOfWeek.Saturday, 13, capacity), Weekly(DayOfWeek.Monday, 13, 1) },
         });
-        schedule.StatusCode.ShouldBe(HttpStatusCode.OK);
+        pattern.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>The first such day from tomorrow, when the pattern starts.</summary>
+    private DateOnly Next(DayOfWeek day)
+    {
+        var date = Today().AddDays(1);
+        while (date.DayOfWeek != day)
+        {
+            date = date.AddDays(1);
+        }
+
+        return date;
     }
 
     /// <summary>The member with <paramref name="memberToken"/> asks for the trainer, who accepts: a 30-day period from today.</summary>

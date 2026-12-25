@@ -183,6 +183,9 @@ describe("the student picks their sessions (15.6d)", () => {
 
     const pick = await card("برنامه‌تان را بچینید");
     expect(pick.getByText("در انتظار تأیید مربی")).toBeInTheDocument();
+    expect(
+      pick.getByText("جایتان در این سانس‌ها تا پاسخ مربی نگه داشته می‌شود."),
+    ).toBeInTheDocument();
     expect(pick.getByRole("list", { name: "سانس‌های فرستاده" })).toHaveTextContent(
       "شنبه ۱۳:۰۰ تا ۱۴:۰۰",
     );
@@ -328,7 +331,7 @@ describe("the trainer lets a student pick and answers (15.6d)", () => {
     expect(await bodyOf(sent!)).toEqual({ perWeek: null });
   });
 
-  it("Accept_ADateFilledMeanwhile_NamesItAndKeepsThePick", async () => {
+  it("Accept_CapacityLoweredMeanwhile_NamesTheDateAndKeepsThePick", async () => {
     const api = mockApi({
       "GET /api/site/me": () => json(200, trainerOnly),
       [`GET ${schedulePath}`]: () =>
@@ -336,7 +339,7 @@ describe("the trainer lets a student pick and answers (15.6d)", () => {
       [`POST ${acceptPath}`]: () =>
         json(200, {
           sessions: 0,
-          full: [{ date: "2026-11-07", start: "13:00:00", end: "14:00:00" }],
+          full: [{ date: "2026-11-07", start: "13:00:00", end: "14:00:00", waiting: 0 }],
         }),
     });
     renderSite(`/students/${memberId}`, { access: siteAccess(trainerOnly) });
@@ -349,6 +352,9 @@ describe("the trainer lets a student pick and answers (15.6d)", () => {
 
     const full = await self.findByRole("list", { name: "سانس‌های پر" });
     expect(full).toHaveTextContent("شنبه ۱۶ آبان، ۱۳:۰۰ تا ۱۴:۰۰");
+    expect(
+      self.getByText("ظرفیت آن سانس‌ها را بیشتر کنید یا این درخواست را رد کنید."),
+    ).toBeInTheDocument();
     expect(api.requestsTo("POST", acceptPath)).toHaveLength(1);
   });
 
