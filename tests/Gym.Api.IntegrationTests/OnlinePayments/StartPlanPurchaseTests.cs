@@ -6,7 +6,7 @@ using Gym.Api.IntegrationTests.Infrastructure;
 using Gym.Api.IntegrationTests.SiteAuth;
 using Gym.Application.Common;
 using Gym.Application.Common.Gateway;
-using Gym.Application.OnlinePayments.StartPlanPurchase;
+using Gym.Application.OnlinePayments;
 using Gym.Domain.Payments;
 using Gym.Infrastructure.OnlinePayments;
 
@@ -234,7 +234,7 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
     {
         var (_, client, token) = await BuyerAsync();
         var started = new List<string>();
-        for (var i = 0; i < StartPlanPurchaseHandler.EarlierAsked + 2; i++)
+        for (var i = 0; i < EarlierPurchases.MostAsked + 2; i++)
         {
             started.Add((await StartOkAsync(client, token)).Authority);
         }
@@ -244,7 +244,7 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
 
         await StartOkAsync(asking, token);
 
-        gateway.Asked.ShouldBe(Enumerable.Reverse(started).Take(StartPlanPurchaseHandler.EarlierAsked));
+        gateway.Asked.ShouldBe(Enumerable.Reverse(started).Take(EarlierPurchases.MostAsked));
     }
 
     [Fact]

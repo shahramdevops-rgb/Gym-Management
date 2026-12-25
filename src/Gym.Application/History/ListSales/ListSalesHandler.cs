@@ -67,6 +67,12 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                     payment.SubscriptionId == subscription.Id &&
                     payment.Kind == PaymentKind.Payment &&
                     payment.Method == PaymentMethod.Online),
+                // At the desk the same payment names who entered it.
+                BoughtFromWallet = db.Payments.Any(payment =>
+                    payment.SubscriptionId == subscription.Id &&
+                    payment.Kind == PaymentKind.Payment &&
+                    payment.Method == PaymentMethod.Wallet &&
+                    payment.ReceivedByUserId == null),
             })
             .ToDictionaryAsync(
                 subscription => subscription.Id,
@@ -76,6 +82,7 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                     IsFreePlan = subscription.IsFree,
                     FreeReason = subscription.FreeReason,
                     BoughtOnline = subscription.BoughtOnline,
+                    BoughtFromWallet = subscription.BoughtFromWallet,
                 },
                 cancellationToken);
 
@@ -173,6 +180,9 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
 
         /// <summary>A plan its member bought online (§17); only a subscription can be one.</summary>
         public bool BoughtOnline { get; init; }
+
+        /// <summary>A plan its member bought in the app from their wallet (§18); only a subscription can be one.</summary>
+        public bool BoughtFromWallet { get; init; }
     }
 
     private sealed record PageDetails(
@@ -200,6 +210,7 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 sale.SoldAt,
                 detail.RecordedByUserId is { } userId ? UserNames.GetValueOrDefault(userId) : null,
                 detail.BoughtOnline,
+                detail.BoughtFromWallet,
                 sale.UndoneAt,
                 detail.UndoReason,
                 sale.NetPaid,

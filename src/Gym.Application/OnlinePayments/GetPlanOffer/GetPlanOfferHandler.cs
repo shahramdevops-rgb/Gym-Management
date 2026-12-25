@@ -1,6 +1,8 @@
 using Gym.Application.Coaching;
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Application.Pricing;
+using Gym.Application.Wallets;
 using Gym.Domain.Common;
 using Gym.Domain.Payments;
 using Gym.Domain.Pricing;
@@ -11,9 +13,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Gym.Application.OnlinePayments.GetPlanOffer;
 
 /// <summary>
-/// Whether the signed-in member can buy a plan online now, and what it would be: the price of a
-/// session, the days, the first day, and the number of sessions «تمدید» starts from (BUSINESS_RULES.md
-/// §17). It promises nothing: starting the purchase checks everything again and fixes the price.
+/// Whether the signed-in member can buy a plan in the app now, how they may pay for it, and what it would
+/// be: the price of a session, the days, the first day, and the number of sessions «تمدید» starts from
+/// (BUSINESS_RULES.md §17, §18). It promises nothing: buying checks everything again.
 /// </summary>
 public sealed class GetPlanOfferHandler(IAppDbContext db, IOnlinePaymentPolicy policy, IGymCalendar calendar)
 {
@@ -33,7 +35,8 @@ public sealed class GetPlanOfferHandler(IAppDbContext db, IOnlinePaymentPolicy p
 
         var today = calendar.Today();
         var prices = await PriceLists.CurrentAsync(db, cancellationToken);
-        var refusal = await RefusalAsync(member.Value.Id, prices, today, cancellationToken);
+        var balance = await WalletLedger.GetBalanceAsync(db, member.Value.Id, cancellationToken);
+        var refusal = await RefusalAsync(member.Value.Id, prices, balance, today, cancellationToken);
 
         var latestSessions = await db.Subscriptions.AsNoTracking()
             .Where(plan => plan.MemberId == member.Value.Id && plan.CancelledAt == null && !plan.IsSingleSession)
@@ -43,6 +46,10 @@ public sealed class GetPlanOfferHandler(IAppDbContext db, IOnlinePaymentPolicy p
 
         return new PlanOfferResponse(
             refusal?.Code,
+            policy.IsOpen,
+            balance > 0
+                ? new PlanOfferWallet(balance, (await WalletSettingsRow.CurrentAsync(db, cancellationToken)).IsEnabled)
+                : null,
             prices.SessionPrice,
             Subscription.MinSessionCount,
             Subscription.MaxSessionCount,
@@ -51,10 +58,16 @@ public sealed class GetPlanOfferHandler(IAppDbContext db, IOnlinePaymentPolicy p
             Durations);
     }
 
-    /// <summary>The same questions, in the same order, as starting a purchase.</summary>
-    private async Task<Error?> RefusalAsync(Guid memberId, PriceList prices, DateOnly today, CancellationToken cancellationToken)
+    /// <summary>
+    /// The same questions as buying asks. With the gateway closed there is something to buy only for a
+    /// member whose wallet holds the smallest plan; to anyone else buying is closed, as before there
+    /// were wallets.
+    /// </summary>
+    private async Task<Error?> RefusalAsync(
+        Guid memberId, PriceList prices, decimal balance, DateOnly today, CancellationToken cancellationToken)
     {
-        if (!policy.IsOpen)
+        var walletHoldsAPlan = Subscription.MinSessionCount * prices.SessionPrice is { } smallest && balance >= smallest;
+        if (!policy.IsOpen && !walletHoldsAPlan)
         {
             return OnlinePaymentErrors.Closed;
         }

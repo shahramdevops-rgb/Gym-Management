@@ -71,9 +71,9 @@ public sealed class Payment : Entity
     public DateTimeOffset PaidAt { get; private set; }
 
     /// <summary>
-    /// The staff user who took the money or gave it back. <c>null</c> for exactly one kind of row: a
-    /// payment a member made online (BUSINESS_RULES.md §17), which nobody at the desk received. Giving
-    /// that money back is a staff user's work and names them.
+    /// The staff user who took the money or gave it back. <c>null</c> for what a member paid for a plan
+    /// by themselves, which nobody at the desk received: at the bank (BUSINESS_RULES.md §17), or from
+    /// their wallet in the app (§18). Giving that money back is a staff user's work and names them.
     /// </summary>
     public Guid? ReceivedByUserId { get; private set; }
 
@@ -94,13 +94,23 @@ public sealed class Payment : Entity
 
     /// <summary>
     /// Money a member paid online for a plan (BUSINESS_RULES.md §17), already verified with the
-    /// gateway. The one payment with no receiver, and the one way to write the method
+    /// gateway. It has no receiver, and it is the one way to write the method
     /// <see cref="PaymentMethod.Online"/>.
     /// </summary>
     /// <param name="referenceNumber">The gateway's reference for the transaction, when it gave one.</param>
     public static Result<Payment> RegisterOnlineForSubscription(
         Guid subscriptionId, decimal amount, string? referenceNumber, DateTimeOffset paidAt) =>
         Create(Target.Subscription(subscriptionId, walletMemberId: null), PaymentKind.Payment, amount, PaymentMethod.Online, referenceNumber, receivedByUserId: null, paidAt, reason: null);
+
+    /// <summary>
+    /// A plan a member bought in the app from their own wallet (BUSINESS_RULES.md §18 <i>Paying from
+    /// it</i>). At the desk the same payment is <see cref="RegisterForSubscription"/> and names who
+    /// entered it; here nobody did, so it has no receiver. Whether the balance covers it is checked by
+    /// the caller, under the member's lock.
+    /// </summary>
+    public static Result<Payment> RegisterFromWalletInApp(
+        Guid subscriptionId, decimal amount, DateTimeOffset paidAt, Guid walletMemberId) =>
+        Create(Target.Subscription(subscriptionId, walletMemberId), PaymentKind.Payment, amount, PaymentMethod.Wallet, referenceNumber: null, receivedByUserId: null, paidAt, reason: null);
 
     /// <summary>
     /// A refund, or a "void" when it happens to be the full amount of a mistaken payment

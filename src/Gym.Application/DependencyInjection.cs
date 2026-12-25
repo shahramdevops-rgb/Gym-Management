@@ -154,6 +154,7 @@ using Gym.Application.Notifications.SendWelcomeBack;
 using Gym.Application.Notifications.SendDailySms;
 using Gym.Application.Notifications.UpdateSmsSettings;
 using Gym.Application.OnlinePayments;
+using Gym.Application.OnlinePayments.BuyPlanFromWallet;
 using Gym.Application.OnlinePayments.GetMyPurchase;
 using Gym.Application.OnlinePayments.GetPlanOffer;
 using Gym.Application.OnlinePayments.RecordRefundSent;
@@ -210,10 +211,12 @@ using Gym.Application.SiteUsers.ListSiteUsers;
 using Gym.Application.SiteUsers.RegisterSiteUser;
 using Gym.Application.SiteRecords.GetMyPlan;
 using Gym.Application.SiteRecords.GetMySpending;
+using Gym.Application.SiteRecords.GetMyWallet;
 using Gym.Application.SiteRecords.ListMyCafeOrders;
 using Gym.Application.SiteRecords.ListMyPayments;
 using Gym.Application.SiteRecords.ListMyPlans;
 using Gym.Application.SiteRecords.ListMyVisits;
+using Gym.Application.SiteRecords.ListMyWalletMovements;
 using Gym.Application.Staff.CreateStaff;
 using Gym.Application.Staff.GetStaff;
 using Gym.Application.Staff.ListStaff;
@@ -356,11 +359,15 @@ public static class DependencyInjection
         services.AddScoped<ListMyPlansHandler>();
         services.AddScoped<ListMyPaymentsHandler>();
         services.AddScoped<ListMyCafeOrdersHandler>();
+        services.AddScoped<GetMyWalletHandler>();
+        services.AddScoped<ListMyWalletMovementsHandler>();
 
         // Buying a plan online (BUSINESS_RULES.md §17, ADR 0012, task 17.2).
         services.AddScoped<OnlinePaymentSettler>();
         services.AddScoped<GetPlanOfferHandler>();
+        services.AddScoped<EarlierPurchases>();
         services.AddScoped<StartPlanPurchaseHandler>();
+        services.AddScoped<BuyPlanFromWalletHandler>();
         services.AddScoped<GetMyPurchaseHandler>();
         services.AddScoped<ReturnFromGatewayHandler>();
         services.AddScoped<SettleOnlinePaymentsHandler>();

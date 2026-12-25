@@ -11,6 +11,23 @@ public sealed class WalletPaymentTests
     private static readonly Guid UserId = Guid.CreateVersion7();
     private static readonly DateTimeOffset PaidAt = DateTimeOffset.UtcNow;
 
+    // ---- A plan bought in the app ----
+
+    [Fact]
+    public void RegisterFromWalletInApp_APlan_IsPaidByTheWalletAndReceivedByNobody()
+    {
+        var paid = Payment.RegisterFromWalletInApp(ItemId, 1_800_000m, PaidAt, MemberId).Value;
+
+        paid.SubscriptionId.ShouldBe(ItemId);
+        paid.WalletMemberId.ShouldBe(MemberId);
+        paid.Kind.ShouldBe(PaymentKind.Payment);
+        paid.Method.ShouldBe(PaymentMethod.Wallet);
+        paid.Amount.ShouldBe(1_800_000m);
+        paid.ReceivedByUserId.ShouldBeNull();
+        paid.WalletRequestId.ShouldBeNull();
+        WalletRules.MovementOf(paid.Kind, paid.Method).ShouldBe(WalletMovementKind.Spent);
+    }
+
     // ---- Charging ----
 
     [Fact]

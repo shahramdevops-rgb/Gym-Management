@@ -41,9 +41,11 @@ public sealed class SiteRecordsTests(DatabaseFixture fixture) : DatabaseTestBase
     private const string PlansPath = "/api/site/me/plans";
     private const string PaymentsPath = "/api/site/me/payments";
     private const string CafeOrdersPath = "/api/site/me/cafe-orders";
+    private const string WalletPath = "/api/site/me/wallet";
+    private const string WalletMovementsPath = "/api/site/me/wallet/movements";
 
     public static TheoryData<string> AllPaths =>
-        [DetailsPath, PlanPath, DebtPath, SpendingPath, VisitsPath, PlansPath, PaymentsPath, CafeOrdersPath];
+        [DetailsPath, PlanPath, DebtPath, SpendingPath, VisitsPath, PlansPath, PaymentsPath, CafeOrdersPath, WalletPath, WalletMovementsPath];
 
     // ---- Details ----
 

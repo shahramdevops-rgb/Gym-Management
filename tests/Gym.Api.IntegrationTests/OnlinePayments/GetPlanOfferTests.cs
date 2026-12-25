@@ -117,6 +117,58 @@ public sealed class GetPlanOfferTests(DatabaseFixture fixture) : OnlinePaymentTe
         Refusal(await OfferAsync(client, await SignInAsync(client))).ShouldBe("OnlinePayments.Closed");
     }
 
+    // ---- With money on their wallet (BUSINESS_RULES.md §18, task 18.5) ----
+
+    [Fact]
+    public async Task Offer_WithNothingOnTheWallet_DoesNotSpeakOfOne()
+    {
+        var (_, client, token) = await BuyerAsync();
+        await TestWallets.ConfigureAsync(Fixture);
+
+        var offer = await OfferAsync(client, token);
+
+        offer.GetProperty("canPayOnline").GetBoolean().ShouldBeTrue();
+        offer.GetProperty("wallet").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Offer_WithABalance_SaysHowMuchAndWhetherTheDeskTakesMore(bool isEnabled)
+    {
+        var (member, client, token) = await BuyerAsync();
+        await ChargeAsync(member.Id, 100_000m);
+        await TestWallets.ConfigureAsync(Fixture, isEnabled);
+
+        var offer = await OfferAsync(client, token);
+
+        Refusal(offer).ShouldBeNull();
+        offer.GetProperty("wallet").GetProperty("balance").GetDecimal().ShouldBe(100_000m);
+        offer.GetProperty("wallet").GetProperty("canBeCharged").GetBoolean().ShouldBe(isEnabled);
+    }
+
+    [Theory]
+    [InlineData(5 * 150_000, null)]
+    [InlineData((5 * 150_000) - 1, "OnlinePayments.Closed")]
+    public async Task Offer_WhileTheGatewayIsClosed_IsOpenOnlyToAWalletThatHoldsTheSmallestPlan(int balance, string? refusal)
+    {
+        var (member, _, _) = await BuyerAsync();
+        await ChargeAsync(member.Id, balance);
+        using var client = Fixture.CreateClient(new Dictionary<string, string?> { [$"{OnlinePaymentOptions.SectionName}:Enabled"] = "false" });
+
+        var offer = await OfferAsync(client, await SignInAsync(client));
+
+        Refusal(offer).ShouldBe(refusal);
+        offer.GetProperty("canPayOnline").GetBoolean().ShouldBeFalse();
+    }
+
+    private async Task ChargeAsync(Guid memberId, decimal amount)
+    {
+        var (desk, deskToken, _) = await DeskAsync();
+        await TestWallets.ConfigureAsync(Fixture);
+        await TestWallets.ChargeOkAsync(desk, deskToken, memberId, amount);
+    }
+
     [Fact]
     public async Task Offer_BeforeTheOwnerSetsAPrice_HasNoPriceAndSaysSo()
     {

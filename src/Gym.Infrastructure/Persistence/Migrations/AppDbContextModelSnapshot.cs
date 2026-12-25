@@ -3657,7 +3657,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_payments_one_target", "(num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1 AND (method = 'Wallet') = (wallet_member_id IS NOT NULL)) OR (num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0 AND wallet_member_id IS NOT NULL AND method <> 'Wallet' AND settlement_id IS NULL)");
 
-                            t.HasCheckConstraint("ck_payments_received_by", "(received_by_user_id IS NULL) = (kind = 'Payment' AND method = 'Online')");
+                            t.HasCheckConstraint("ck_payments_received_by", "CASE WHEN received_by_user_id IS NULL THEN kind = 'Payment' AND (method = 'Online' OR (method = 'Wallet' AND subscription_id IS NOT NULL)) ELSE NOT (kind = 'Payment' AND method = 'Online') END");
 
                             t.HasCheckConstraint("ck_payments_refund_reason", "kind = 'Payment' OR reason IS NOT NULL");
 

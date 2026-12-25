@@ -4,6 +4,7 @@ using Gym.Api.Authorization;
 using Gym.Api.Common;
 using Gym.Api.Configuration;
 using Gym.Api.Filters;
+using Gym.Application.OnlinePayments.BuyPlanFromWallet;
 using Gym.Application.OnlinePayments.GetMyPurchase;
 using Gym.Application.OnlinePayments.GetPlanOffer;
 using Gym.Application.OnlinePayments.ReturnFromGateway;
@@ -15,9 +16,9 @@ using Microsoft.Extensions.Options;
 namespace Gym.Api.Endpoints;
 
 /// <summary>
-/// A member buys their own plan online (BUSINESS_RULES.md §17, ADR 0012). Starting a purchase and
-/// asking about it are the signed-in member's; the return from the bank is anyone's, because the
-/// browser arrives there on another domain, with no token.
+/// A member buys their own plan in the app: online (BUSINESS_RULES.md §17, ADR 0012), or from their
+/// wallet (§18). Starting a purchase and asking about it are the signed-in member's; the return from the
+/// bank is anyone's, because the browser arrives there on another domain, with no token.
 /// </summary>
 public static class SitePurchaseEndpoints
 {
@@ -53,6 +54,19 @@ public static class SitePurchaseEndpoints
             .WithName("StartPlanPurchase")
             .Produces<StartedPurchaseResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // From the wallet (18.5): no bank in between, so the answer is the plan itself. The body names no
+        // member and no wallet: both are the signed-in account's own.
+        purchases.MapPost("/from-wallet", async (ClaimsPrincipal user, BuyPlanFromWalletCommand command, BuyPlanFromWalletHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), command, ct)).ToHttpResult())
+            .AddEndpointFilter<ValidationFilter<BuyPlanFromWalletCommand>>()
+            .RequireRateLimiting(RateLimitingConfiguration.SitePurchasePolicy)
+            .WithName("BuyPlanFromWallet")
+            .Produces<BoughtFromWalletResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
