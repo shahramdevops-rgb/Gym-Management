@@ -37,7 +37,7 @@ public sealed class FreezeSubscriptionHandler(IAppDbContext db, IGymCalendar cal
             return Result.Failure<SubscriptionResponse>(SubscriptionErrors.ChangedConcurrently);
         }
 
-        var netPaid = await PaymentLedger.GetNetPaidAsync(db, id, cancellationToken);
-        return SubscriptionResponse.From(subscription, today, netPaid);
+        var money = await PaymentLedger.GetSubscriptionMoneyAsync(db, id, cancellationToken);
+        return SubscriptionResponse.From(subscription, today, money);
     }
 }

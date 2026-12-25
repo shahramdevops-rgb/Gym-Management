@@ -88,6 +88,21 @@ public sealed class OnlinePayment : Entity
     /// <summary>When its outcome was last decided (UTC); <c>null</c> while <see cref="OnlinePaymentStatus.Open"/>.</summary>
     public DateTimeOffset? SettledAt { get; private set; }
 
+    /// <summary>
+    /// The refund written when its plan was cancelled; <c>null</c> while the plan stands. The money
+    /// itself still has to be sent to the member's card (<see cref="RecordRefundSent"/>).
+    /// </summary>
+    public Guid? RefundPaymentId { get; private set; }
+
+    /// <summary>The bank's tracking number of the transfer that gave the money back (§17).</summary>
+    public string? RefundTrackingNumber { get; private set; }
+
+    /// <summary>When that transfer was recorded here (UTC); <c>null</c> while the money is still to be sent.</summary>
+    public DateTimeOffset? RefundSentAt { get; private set; }
+
+    /// <summary>The user who recorded the transfer.</summary>
+    public Guid? RefundSentByUserId { get; private set; }
+
     /// <summary>Postgres <c>xmin</c>: the second of two changes at once fails instead of overwriting.</summary>
     public uint Version { get; private set; }
 
@@ -188,6 +203,62 @@ public sealed class OnlinePayment : Entity
         CardNumber = cardNumber;
         AcceptedAt ??= now;
         Close(OnlinePaymentStatus.Paid, now);
+    }
+
+    /// <summary>
+    /// Its plan was cancelled and <paramref name="refundPaymentId"/> was written for the money (§17
+    /// <i>Cancelling and giving the money back</i>). Only cancelling calls this, once: a cancelled
+    /// plan cannot be cancelled again, so anything else is a bug.
+    /// </summary>
+    public void OweRefund(Guid refundPaymentId)
+    {
+        if (refundPaymentId == Guid.Empty)
+        {
+            throw new ArgumentException("A refund's id cannot be empty.", nameof(refundPaymentId));
+        }
+
+        if (Status != OnlinePaymentStatus.Paid || RefundPaymentId is not null)
+        {
+            throw new InvalidOperationException("This online payment has no money to give back.");
+        }
+
+        RefundPaymentId = refundPaymentId;
+    }
+
+    /// <summary>
+    /// The Owner has sent the money back to the member's card. Recorded once and never changed: the
+    /// gym's proof that it paid. The refund itself was counted when the plan was cancelled.
+    /// </summary>
+    public Result RecordRefundSent(string trackingNumber, Guid userId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(trackingNumber);
+
+        if (RefundPaymentId is null)
+        {
+            return Result.Failure(OnlinePaymentErrors.NoRefundOwed);
+        }
+
+        if (RefundSentAt is not null)
+        {
+            return Result.Failure(OnlinePaymentErrors.RefundAlreadySent);
+        }
+
+        var clean = trackingNumber.Trim();
+        if (clean.Length == 0)
+        {
+            return Result.Failure(OnlinePaymentErrors.RefundTrackingNumberRequired);
+        }
+
+        if (clean.Length > Payment.ReferenceNumberMaxLength)
+        {
+            return Result.Failure(OnlinePaymentErrors.RefundTrackingNumberTooLong);
+        }
+
+        RefundTrackingNumber = clean;
+        RefundSentAt = now;
+        RefundSentByUserId = userId;
+
+        return Result.Success();
     }
 
     private void Close(OnlinePaymentStatus outcome, DateTimeOffset now)

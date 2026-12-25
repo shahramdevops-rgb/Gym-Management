@@ -156,6 +156,7 @@ Decided with the developer, 1405/07/04, task 11.6 (ADR 0004). A plain per-accoun
 | Freeze, unfreeze, cancel subscriptions (a check-in by either role still ends a freeze, §4 *Freeze*) | ✅ | ❌ |
 | Give a free plan (پلن رایگان, §4 *Free plan*) | ✅ | ❌ |
 | Voids (outside the cafe), and the refunds they write (§5) | ✅ | ❌ |
+| Record that the money of a cancelled online plan was sent to the member's card (§17) | ✅ | ❌ |
 | Gym service charges: record, change the amount, void (§7 *Gym services*) | ✅ | ✅ |
 | Cafe: products, categories, orders, and cancelling an order (§8) | ✅ | ✅ |
 | The gym's history (تاریخچه): check-ins and هوازی of any day (§12 *History*) | ✅ | ✅ |
@@ -478,6 +479,9 @@ still be a member: someone who checks in on their own sessions and can be a trai
   cancelled cafe order (§8) and a voided charge (§7): one refund per payment method still in
   credit, so cash comes back as cash and a card payment is reversed on the card, each carrying the
   cancel reason. Nothing paid, nothing refunded: it is simply cancelled.
+  - **A plan bought online is the one whose money does not move with the cancel**: its refund is
+    written in the same step, and the Owner sends the money to the member's card afterwards (§17
+    *Cancelling and giving the money back*). The cancel form says so.
   - There is no other refund of a subscription. A payment taken wrong is fixed by cancelling the
     whole subscription, which gives all of it back, and selling a new one at the right figures.
   - A cancelled subscription takes no more payments (`Subscriptions.Cancelled`), as a cancelled
@@ -1591,6 +1595,9 @@ the four above (roadmap 10.7 to 10.13).
     متفرقه**. Then cash, card and bank transfer, each on its own line; **the cash line is left out on
     a day with no cash**, card and transfer are always there. A method can come out below zero (more
     refunded than taken); it is written with a minus sign.
+  - **درگاه**, a line of its own after the transfer's, **only on a day whose online money is not
+    zero** (§17, roadmap 17.4; *proposed by Claude, accepted by the developer*, 1405/10/04), like the
+    cash line. A busy day that has it too may run to three SMS parts instead of two.
   - **In thousands of Toman** (the developer, 1405/07/27): every amount is **rounded to the nearest
     thousand Toman**, 500 rounded up, and the total says «هزار تومان». Each figure is rounded on its
     own, so the three lines may add up to one more or one less than the total; the exact figures are
@@ -2099,8 +2106,9 @@ Decided with the developer on 1405/07/18 (2026-10-10), task 11.1.
   They are left out unless the Owner turns on «نمایش ورودها و دستگاه‌ها», or chooses one of those
   kinds of record as the filter.
 - **The member's name beside the row** wherever the record belongs to a member: the member itself,
-  a subscription, a visit, a service charge, a cafe order and its lines, an SMS, and a payment
-  through the subscription, charge or order it pays for. The member filter finds the same rows.
+  a subscription, a visit, a service charge, a cafe order and its lines, an SMS, a payment
+  through the subscription, charge or order it pays for, and a purchase on the site (§17, since
+  17.4). The member filter finds the same rows.
 - **The changes in Persian:** each field under a Persian label, money with `formatMoney`, dates in
   Jalali, yes/no and the kinds (payment method, charge kind, …) in Persian. A field with no label
   yet shows its English name, so a new field never breaks the page. Not shown, because they say
@@ -2140,8 +2148,9 @@ dashboard (9.3).
     is money of the range, not a sale of it. A cafe order is one sale, however many items it holds.
     A free plan (§4 *Free plan*) is not counted among the membership plans sold (decided by the
     developer, 1405/08/28); its amount is 0, so no figure of money changes.
-  - **By method**: card, bank transfer, cash. The cash net is what the drawer should hold for the
-    range (صندوق).
+  - **By method**: card, bank transfer, «درگاه» (§17, since 17.4), cash. The cash net is what the
+    drawer should hold for the range (صندوق). The page shows «درگاه» only when money came or went
+    back by it in the range, here and in «دریافتی» below; the desk's three are always there.
   - **By staff member**: who took the payment or gave the refund (`ReceivedByUserId`), with
     received, refunded and net. The Owner sees who handled how much money, which the developer wants
     as the gym takes on more staff.
@@ -2162,10 +2171,11 @@ dashboard (9.3).
     figure. A sale on credit is in «فروش» but not in the drawer, and the Owner checking the drawer
     at night must not be sent looking for it.
 - **Received («دریافتی»)** (decided with the developer, 1405/07/14): the revenue by method, card,
-  bank transfer and cash, **without فروشگاه, آنالیز and متفرقه**, refunds taken off, by `PaidAt` like all
+  bank transfer, «درگاه» (§17, since 17.4) and cash, **without فروشگاه, آنالیز and متفرقه**, refunds
+  taken off, by `PaidAt` like all
   revenue: old debts paid in the range count, a sale on credit does not. It is what the gym's
   drawer, card reader and account should show for the range, so the nightly check compares with
-  it. **فروشگاه, آنالیز and متفرقه are someone else's business**, run at the gym's desk: the money
+  it, «درگاه» apart: that money is in none of the three, it is settled by the gateway. **فروشگاه, آنالیز and متفرقه are someone else's business**, run at the gym's desk: the money
   of فروشگاه and آنالیز is its own card, «دریافتی آنالیز و فروشگاه», by method too, and متفرقه's
   another, «دریافتی متفرقه», by method as well (decided by the developer, 1405/07/15: a card of
   its own rather than joining theirs). None of it is in «دریافتی» or the net profit.
@@ -2271,6 +2281,13 @@ are left out of every figure above, and shown here on their own.
 Decided with the developer, 1405/07/12 (2026-10-04). Roadmap 9.2. Who the Owner should call today;
 no range. One member can be on more than one list.
 
+- **Money of cancelled online plans** («پول برگشتی خرید آنلاین», §17 *Cancelling and giving the money
+  back*, roadmap 17.4; *proposed by Claude, accepted by the developer*, 1405/10/04): every plan bought
+  on the site and cancelled whose money the Owner has not yet recorded as sent. Each row has the
+  member and their mobile, the amount, the card it was paid with (its middle hidden), the bank's
+  tracking number of the purchase, to find it in the gateway's own panel, and the days since the cancel, the oldest cancel first, a deactivated member's too. The tracking number is
+  written here. **First of the lists, and shown only while there is a row**: a forgotten one is a
+  member without their money.
 - **The plan lists leave out deactivated members** (the gym has already let them go) and single
   visits. The debt list does not leave anyone out: money owed is owed. *Including deactivated
   members in the debt list is Claude's default, 1405/07/12; pending review.*
@@ -2470,7 +2487,11 @@ It is a list of rows, not totals or charts: those are the reports above.
   has no limit.
 - **Check-ins and هوازی:** no date limit for either role.
 - **Filters:** a Jalali date range and one member, in every section. Payments also filter by method
-  and by source (subscription, هوازی, فروشگاه, آنالیز, متفرقه, cafe).
+  («درگاه» too, since 17.4) and by source (subscription, هوازی, فروشگاه, آنالیز, متفرقه, cafe).
+- **A plan bought on the site** (§17, roadmap 17.4): «ثبت توسط» reads «خرید آنلاین», on its payment and
+  on its sale. Its refund names who cancelled it, and says whether the money has been sent to the
+  member's card, with the day it was recorded and the tracking number. The member's profile says the
+  same beside the refund.
 - **Which day a row belongs to:** a check-in by the moment it began, a payment by the moment it was
   taken (`PaidAt`), a هوازی by its business date (`ChargedOn`), all in the gym's time zone. Each
   section lists newest first.
@@ -2555,6 +2576,9 @@ without adding up the rows.
       another day.
     - In «همهٔ فروش‌ها», with no member or «وضعیت پرداخت» chosen and no money of the range on a
       cancelled or voided sale, it equals the payments' «خالص» for the range.
+    - **How much of it came by «درگاه»** is written under it when there is any (§17, roadmap 17.4;
+      *proposed by Claude, accepted by the developer*, 1405/10/04): that part is in neither the drawer
+      nor the card reader, and the Owner must not be sent looking for it.
   - With no «از تاریخ» no sale is before the range, so the two tiles are not shown. A range with no
     sale of its own but an old debt paid still shows the totals.
 - **«پرداخت‌ها»** shows «دریافتی» (the payments), «بازگشت» (the refunds) and «خالص» (payments −
@@ -3084,6 +3108,9 @@ with the trainer in «مربیان», and the members see them in the app.
   profile, which the staff write for themselves; and on a cancelled or voided row, who did it and
   the reason written: the member sees the row marked cancelled, refunded or voided, not the staff's
   words.
+- **The refund of a plan bought online says where its money is** (§17, roadmap 17.4; *proposed by
+  Claude, accepted by the developer*, 1405/10/04): that the gym sends it to their card within 7
+  working days at the most, and once it is sent, when that was recorded and the tracking number.
 - **A free plan (§4 *Free plan*) reads «رایگان»** where a plan shows what is paid of it, and the
   Owner's reason for it is left out like the staff's words above. *Proposed by Claude with
   6.5.39 (1405/08/28), following the rule above.*
@@ -3947,7 +3974,8 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
 
 Decided with the developer on 1405/10/03 (2026-12-24), with ADR 0012, roadmap Phase 17. Each line
 says who decided it, as in §15 and §16. The prices on the main domain (17.1) are on the server; the
-payment core (17.2) and the app's own pages (17.3) are built and not released, with buying closed.
+payment core (17.2), the app's own pages (17.3) and the panel's side (17.4) are built and not
+released, with buying closed.
 
 ### Where a plan is bought
 - **A member chooses and buys their plan themselves, in the site app**
@@ -4079,7 +4107,9 @@ All proposed by Claude and accepted by the developer (1405/10/03).
 - **A fourth payment method, «درگاه» (`Online`)**, beside those of §5. The desk never chooses it: it
   is on no list, and the API refuses it on a payment a staff user registers.
 - **It is income like any other**: in the member's history, the dashboard, the financial report and
-  the daily report SMS. (The shop's sales are not, §16.)
+  the daily report SMS. (The shop's sales are not, §16.) In the splits by method it is a line of its
+  own, shown only when there is any (§10 *The daily report*, §12 *Financial report*, *History*,
+  *Totals in the history*; built in 17.4).
 - **«ثبت توسط» reads «خرید آنلاین»**: no staff user sold it or received it.
 - **The receipt SMS** (§10 *The subscription receipt*) goes out for it with the same switch, text and
   hours.
@@ -4092,8 +4122,20 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   allows it. *Proposed by Claude, accepted by the developer.*
 - **The money is back within 7 working days of the cancel, at the latest**, however the plan was
   paid; the returns page says so. *Proposed by Claude, accepted by the developer* (1405/10/03).
-- *Open (17.4):* whether the tracking number is asked for in the cancel itself or added once the
-  money has been sent, and who sends it.
+- **First the cancel, then the money, then its number.** The cancel writes the refund at once, so it
+  comes off the income of the day of the cancel, not of the day the money is sent. The Owner then
+  sends the money to the member's card, outside the panel, and writes the transfer's tracking number
+  in «نیاز به اقدام» (§12), where the plan waits until then. *Proposed by Claude, accepted by the
+  developer* (1405/10/04, with 17.4's plan).
+- **The Owner alone sends and records it**, as the Owner alone cancels a plan (§1). *Proposed by
+  Claude, accepted by the developer* (1405/10/04).
+- **It is recorded once, after one more question, and never changed**: the member reads the number in
+  the app (§15 *The member's own records*). A number is required, at most 100 characters
+  (`OnlinePayments.RefundTrackingNumberRequired`, `…TooLong`); a second one is refused
+  (`OnlinePayments.RefundAlreadySent`), and one for a purchase that owes nothing back
+  (`OnlinePayments.NoRefundOwed`). *Proposed by Claude, accepted by the developer* (1405/10/04).
+- **The panel knows the card only with its middle hidden**, which is what the gateway gives, so the
+  Owner asks the member for the full number; it is not kept.
 
 ### What the eNamad sees
 - **The eNamad is applied for with the plans** as well as the shop, or before it: an application

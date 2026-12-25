@@ -68,8 +68,10 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
 - **Next: buying a plan online (Phase 17)**, asked by the developer on 1405/10/03 (2026-12-24), the
   eNamad applied for beside it; 17.0 (ADR 0012, §17) and 17.1 (the prices on the site) merged on
   1405/10/03 and released that evening with 14.1 (`20261224-1947-ca917168`); 17.2, the payment core,
-  built the same day on `task/17.2-payment-core`, and 17.3, buying in the app, on
-  `task/17.3-buy-in-app` on top of it, neither merged; then 17.4, online plans in the panel
+  built the same day on `task/17.2-payment-core`, 17.3, buying in the app, on
+  `task/17.3-buy-in-app` on top of it, and 17.4, online plans in the panel, on
+  `task/17.4-online-in-panel` on top of that, none merged; then 17.5, which waits for the eNamad and
+  the gateway
 
 ---
 
@@ -6329,13 +6331,22 @@ and release together. No migration of its own (17.2 has one). Buying stays close
     own, decided in this task's plan
 
 ### 17.4 Online plans in the panel (خرید آنلاین در پنل)
-- [ ] Asked first: when the refund's tracking number is written, and by whom (§17)
-- [ ] «درگاه» in the history, the reports, the dashboard and the daily report; on no list the desk
-      chooses from; «ثبت توسط» «خرید آنلاین». Since 17.2 the sums count an online payment and its
-      label is there; still missing are the split by method in the financial report and the daily
-      report SMS, the history's «روش پرداخت» filter, and the name in «ثبت توسط»
-- [ ] Cancelling an online plan and recording the money sent back
-- [ ] The «جدید» badge on what is new
+Built 1405/10/04 on `task/17.4-online-in-panel`, which starts from `task/17.3-buy-in-app`: the three
+merge and release together. One migration (`AddOnlineRefunds`): empty columns only, every row carried on.
+- [x] Asked first: when the refund's tracking number is written, and by whom. After the cancel, by the
+      Owner alone, once (§17)
+- [x] «درگاه» in the split by method, «دریافتی», today's summary and the daily report, shown only when
+      there is any; in the history's «روش پرداخت» filter; on no list the desk chooses from; «ثبت توسط»
+      «خرید آنلاین» on the payment and the sale. A gap closed: until here «دریافتی», the summary and the
+      SMS did not count an online payment, though the revenue did
+- [x] How much of «دریافتی با بدهی قبلی» came by «درگاه», so the drawer check is not off by it
+- [x] Cancelling an online plan: the form says who sends the money; «پول برگشتی خرید آنلاین» in «نیاز به
+      اقدام», with its tracking number; the member reads it in the app
+- [x] A gap of 17.2 closed: the audit screen shows and filters a purchase by its member
+- [x] The «جدید» badge on what is new (`onlinePlansNewUntil`): set again on the night buying opens (17.5)
+- [x] After the review: the oldest cancel first and the purchase's own payment never taken for its refund,
+      each held by a test, and the bank's number of the purchase on the list
+- [x] Walked at 390 px, light and dark; e2e with the pretend bank: bought, cancelled, sent back, read in the app
 
 ### 17.5 Buying opens (باز شدن خرید)
 - [ ] Outside the code: the eNamad arrived and its mark is on the site's foot; the Zarinpal gateway
@@ -6343,6 +6354,7 @@ and release together. No migration of its own (17.2 has one). Buying stays close
 - [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
       and its refund, then buying is opened
 - [ ] «خرید پلن» on the public page and `/plans/`, to `/app/buy`; the line «خرید آنلاین به‌زودی» goes
+- [ ] `onlinePlansNewUntil` (17.4) set to one week after that night
 - [ ] The privacy page says what buying online keeps (the bank's reference, the card's number with its
       middle hidden) and that the payment is Zarinpal's; the Owner approves the text
 - [ ] Once the gateway is there, the eNamad's proof file `web/public-site/44048360.txt` may go (the

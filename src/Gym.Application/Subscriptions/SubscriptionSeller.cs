@@ -1,5 +1,6 @@
 using Gym.Application.Common;
 using Gym.Application.Notifications.SendWelcome;
+using Gym.Application.Payments;
 using Gym.Application.Pricing;
 using Gym.Domain.Common;
 using Gym.Domain.Members;
@@ -271,6 +272,6 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
         }
 
         // A subscription just sold cannot have a payment against it yet.
-        return SubscriptionResponse.From(subscription, today, netPaid: 0m);
+        return SubscriptionResponse.From(subscription, today, SubscriptionMoney.None);
     }
 }

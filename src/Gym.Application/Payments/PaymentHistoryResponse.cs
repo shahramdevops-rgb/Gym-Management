@@ -23,6 +23,10 @@ namespace Gym.Application.Payments;
 /// <c>null</c> unless a service charge. The frontend turns it into Persian.
 /// </param>
 /// <param name="ServiceDescription">What a sale (فروشگاه, آنالیز) sold (§7); <c>null</c> for anything else.</param>
+/// <param name="OnlineRefund">
+/// Whether the money of a refund «از درگاه» has been sent to the member's card yet; <c>null</c> for
+/// every other row (§17).
+/// </param>
 /// <param name="Settlement">
 /// The «تسویه یکجا» this payment was one row of; <c>null</c> for money taken on its own and for
 /// every refund.
@@ -42,4 +46,5 @@ public sealed record PaymentHistoryResponse(
     Guid? ReceivedByUserId,
     string? Reason,
     DateTimeOffset CreatedAt,
+    OnlineRefundSummary? OnlineRefund,
     SettlementSummary? Settlement);

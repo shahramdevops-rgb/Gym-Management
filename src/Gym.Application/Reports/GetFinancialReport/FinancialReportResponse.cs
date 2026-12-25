@@ -18,7 +18,7 @@ public sealed record FinancialReportResponse(
 /// <summary>One range's money.</summary>
 /// <param name="Revenue">Payments, refunds and their difference, by <c>PaidAt</c>.</param>
 /// <param name="BySource">All seven sources, always in the same order, zeros included.</param>
-/// <param name="ByMethod">All three methods in the desk's order: card, bank transfer, cash.</param>
+/// <param name="ByMethod">All four methods, always in the same order, zeros included: card, bank transfer, online, cash.</param>
 /// <param name="ReceivedByMethod">
 /// «دریافتی»: <paramref name="ByMethod"/> without فروشگاه, آنالیز and متفرقه, what should be in the gym's
 /// drawer, card reader and account for the range (BUSINESS_RULES.md §12 <i>Financial report</i>).

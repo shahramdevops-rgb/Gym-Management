@@ -2822,3 +2822,15 @@ The question that started this was whether a gym that is entirely internal — I
 - **"No answer" is a state of its own.** The result page polled only while the answer said `Open`, so a first request that failed was the last one: no data, no polling, for the person who had just paid. Polling now stops on what is known to be final, and goes on for everything else.
 - **A new rule can break an old test honestly.** One test of 17.2 started four purchases after an accepted one, which is now refused. Its *setup* changed (accept last), not what it proves.
 - **My notes:**
+
+## 17.4 Online plans in the panel (خرید آنلاین در پنل)
+
+- **Two facts, two moments.** "The plan is cancelled" and "the money reached the card" happen days apart. One field for both would be wrong in between, and the time in between is exactly when somebody asks. So the refund is written with the cancel, and the transfer is recorded later on its own columns.
+- **A state that only a person can finish needs a place where it is seen.** No job can send the money, so a refund that waits is a row at the top of «نیاز به اقدام». Without that list the system would be correct and the member would still be without their money.
+- **Keep an unchanging record unchanging.** A payment is never edited, so the tracking number that comes later could not go on the refund. It went on the purchase, which is a *process* with states, not a financial entry.
+- **A list of cases is a rule in disguise.** `MethodOrder` listed card, transfer and cash, and three figures were sums over that list. A fourth method made them quietly smaller, with no error anywhere. When an enum grows, search for the places that *enumerate* it, not only those that `switch` on it (there the compiler helps).
+- **Send always, show when it matters.** The API returns all four methods every time, so its shape is stable and easy to test; the page decides that a line of zero says nothing.
+- **A `CHECK` can say "all or none".** The transfer's number, moment and user are either all empty or all filled: `num_nonnulls(a, b, c) IN (0, 3)` says it in one line, and no code path can leave a half-recorded transfer.
+- **A list that knows its data can explain an empty place.** «ثبت توسط» was «—» for an online plan. The empty value was right in the database (nobody at the desk did it) and wrong on the screen; the screen now says why it is empty.
+- **One formatter per kind of value.** `formatDate` takes a business date and shows «—» for a moment; the test caught a refund whose transfer day was a dash. Business dates and moments look alike in TypeScript, both being strings, so the tests are what tells them apart.
+- **My notes:**

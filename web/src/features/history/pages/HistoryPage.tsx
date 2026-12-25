@@ -12,14 +12,20 @@ import { useSearchParams } from "react-router";
 import { PageHero } from "@/components/PageHero";
 import { LoadingState } from "@/components/States";
 import { JalaliCalendarField, SelectField } from "@/components/FormField";
+import { NewBadge } from "@/components/NewBadge";
 import { Pager } from "@/components/Pager";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { hasRole, useCurrentUser } from "@/features/auth/api";
-import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "@/features/payments/api";
+import {
+  paymentMethodLabels,
+  recordedPaymentMethods,
+  type PaymentMethod,
+} from "@/features/payments/api";
+import { onlinePlansNewUntil } from "@/features/payments/onlinePlans";
 import { errorMessage, errorMessages } from "@/lib/errors";
-import { gymToday, toPersianDigits } from "@/lib/format";
+import { formatMoney, gymToday, toPersianDigits } from "@/lib/format";
 import { isPositiveMoney } from "@/lib/money";
 import { choiceClass, filterEdge } from "@/lib/edges";
 import { dateFromParams, pageFromParams } from "@/lib/searchParams";
@@ -48,6 +54,11 @@ import { SalesLogTable } from "../components/SalesLogTable";
 import { ServiceChargeLogTable } from "../components/ServiceChargeLogTable";
 import { priorDebtNewUntil } from "../priorDebt";
 import { staffEarliestPaymentDay, staffPaymentDaysBeforeToday } from "../range";
+
+/** «… آن از درگاه است» under «دریافتی با بدهی قبلی», so the drawer is not looked at for it; nothing when none is. */
+function onlinePart(amount: number | string): string | undefined {
+  return Number(amount) === 0 ? undefined : `${formatMoney(amount)} آن از درگاه است`;
+}
 
 type SalesTab =
   | "sales"
@@ -167,7 +178,7 @@ export function HistoryPage() {
     from: dateFrom(params, "from", today),
     to: dateFrom(params, "to", today),
     memberId: params.get("member") || undefined,
-    method: oneOf(params.get("method"), paymentMethods),
+    method: oneOf(params.get("method"), recordedPaymentMethods),
     source: oneOf(params.get("source"), paymentSourceFilters),
     paid: oneOf(params.get("paid"), salePaidFilters),
     page: pageFromParams(params),
@@ -310,14 +321,15 @@ export function HistoryPage() {
                   <div className="w-full sm:w-48">
                     <SelectField
                       label="روش پرداخت"
+                      badge={<NewBadge until={onlinePlansNewUntil} />}
                       className={filterEdge}
                       value={state.method ?? ""}
                       onChange={(event) =>
-                        update({ method: oneOf(event.target.value, paymentMethods) })
+                        update({ method: oneOf(event.target.value, recordedPaymentMethods) })
                       }
                     >
                       <option value="">همه</option>
-                      {paymentMethods.map((method) => (
+                      {recordedPaymentMethods.map((method) => (
                         <option key={method} value={method}>
                           {paymentMethodLabels[method]}
                         </option>
@@ -451,6 +463,8 @@ export function HistoryPage() {
                                 amount: salesTotals.data.netPaidWithPriorDebt,
                                 icon: Wallet,
                                 newUntil: priorDebtNewUntil,
+                                // Never in the drawer or the card reader (§12 Totals, 17.4).
+                                note: onlinePart(salesTotals.data.netPaidWithPriorDebtOnline),
                               },
                             ]),
                       ]}

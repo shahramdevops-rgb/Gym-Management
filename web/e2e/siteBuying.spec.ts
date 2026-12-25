@@ -1,13 +1,17 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { statusOf } from "./hosts";
-import { ensurePrices, seedMember } from "./seed";
-import { publicURL, queryValue, signInCode, siteURL } from "./stack";
+import { ensurePrices, ownerPassword, seedMember } from "./seed";
+import { baseURL, owner, publicURL, queryValue, signInCode, siteURL } from "./stack";
 
 /**
  * A member buys a plan in the app (roadmap 17.3, BUSINESS_RULES.md §17), against the production stack
  * with the pretend bank: out to the bank and back through the gym's public host, paid, cancelled and
  * returned from twice. The way out through the real pay page is walked apart, up to Zarinpal's door.
+ * Then the Owner's side (17.4): the plan cancelled in the panel, its money sent back to the card.
+ *
+ * `BUYING_SCREENSHOTS` set to a folder also saves the panel's and the app's screens of the last part
+ * there, light and dark, to look at after a change.
  */
 
 const buyer = {
@@ -31,12 +35,44 @@ const closer = {
   birthDate: "1990-04-17",
 };
 
+const refunded = {
+  fullName: "نگار صادقی",
+  phoneNumber: "09181112288",
+  stored: "+989181112288",
+  birthDate: "1995-02-09",
+};
+
 test.beforeAll(async ({ request }) => {
   await ensurePrices(request);
   await seedMember(request, buyer);
   await seedMember(request, canceller);
   await seedMember(request, closer);
+  await seedMember(request, refunded);
 });
+
+const screenshots = process.env.BUYING_SCREENSHOTS;
+
+/** The screen as it is, or scrolled to one part of it: a phone's screen shows a page piece by piece. */
+async function shot(page: Page, name: string, at?: Locator) {
+  if (screenshots === undefined) {
+    return;
+  }
+  await at?.scrollIntoViewIfNeeded();
+  for (const colorScheme of ["light", "dark"] as const) {
+    // The app follows the phone; the panel has a switch of its own, which is this class.
+    await page.emulateMedia({ colorScheme });
+    await page.evaluate(
+      `document.documentElement.classList.toggle("dark", ${colorScheme === "dark"})`,
+    );
+    await page.screenshot({
+      path: `${screenshots}/${name}-${colorScheme}.png`,
+      fullPage: true,
+      animations: "disabled",
+    });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.evaluate(`document.documentElement.classList.remove("dark")`);
+}
 
 async function signIn(page: Page, member: typeof buyer) {
   await page.getByLabel("شماره موبایل").fill(member.phoneNumber);
@@ -134,6 +170,85 @@ test("Buy_CancelledAtTheBank_LeavesNothingAndCanBeTriedAgain", async ({ page }) 
   await page.goBack();
   await expect(page.getByRole("heading", { name: /^(نتیجهٔ خرید|خرید پلن)$/ })).toBeVisible();
   expect(written(canceller.stored)).toBe("0|0|0");
+});
+
+test("Cancel_PlanBoughtOnline_MoneyIsSentByTheOwnerAndReadInTheApp", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const phone = {
+    baseURL,
+    ignoreHTTPSErrors: true,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  };
+  const memberContext = await browser.newContext(phone);
+  const app = await memberContext.newPage();
+  await app.goto(`${siteURL}/buy`);
+  await signIn(app, refunded);
+  await app.getByRole("button", { name: "۱۶ جلسه" }).click();
+  await app.getByRole("button", { name: "پرداخت ۱٬۴۴۰٬۰۰۰ تومان" }).click();
+  await app.getByRole("link", { name: "پرداخت" }).click();
+  await expect(app.getByRole("heading", { name: "پلن شما ثبت شد" })).toBeVisible();
+
+  const ownerContext = await browser.newContext(phone);
+  const panel = await ownerContext.newPage();
+  await panel.goto("/login");
+  await panel.getByLabel("نام کاربری").fill(owner.userName);
+  await panel.getByLabel("رمز عبور", { exact: true }).fill(ownerPassword);
+  await panel.getByRole("button", { name: "ورود" }).click();
+  await expect(panel).not.toHaveURL(/\/login$/);
+
+  // Money of the gateway has a line of its own, and the drawer check says how much of it there is.
+  await panel.goto("/dashboard");
+  await expect(panel.getByText("درگاه", { exact: true }).first()).toBeVisible();
+  await expect(panel.getByText("پول برگشتی خرید آنلاین")).toHaveCount(0);
+  await shot(panel, "1-dashboard-online", panel.getByText("درگاه", { exact: true }).first());
+  await panel.goto("/history?tab=sales");
+  await expect(panel.getByText("خرید آنلاین").first()).toBeVisible();
+  const onlinePart = panel.getByText(/تومان آن از درگاه است$/);
+  await expect(onlinePart).toBeVisible();
+  await shot(panel, "2-sales", onlinePart);
+
+  const memberId = queryValue(`select id from members where phone_number = '${refunded.stored}'`);
+  await panel.goto(`/members/${memberId}`);
+  await panel.getByRole("button", { name: /^لغو اشتراک / }).click();
+  await expect(panel.getByText(/درگاه پول را خودش برنمی‌گرداند/)).toBeVisible();
+  await panel.getByLabel("دلیل لغو").fill("پشیمان شد");
+  await shot(panel, "3-cancel-form");
+  await panel.getByRole("button", { name: "تأیید لغو" }).click();
+  await expect(panel.getByText(/را به کارت عضو واریز کنید و شماره پیگیری/)).toBeVisible();
+  await shot(panel, "4-cancelled");
+
+  await app.goto(siteURL);
+  await app.getByRole("tab", { name: "پرداخت‌ها" }).click();
+  await expect(app.getByText(/حداکثر تا ۷ روز کاری به کارت شما/)).toBeVisible();
+  await shot(app, "5-app-waiting");
+
+  await panel.goto("/dashboard");
+  const waiting = panel.getByRole("region", { name: "پول برگشتی خرید آنلاین" });
+  await expect(waiting).toContainText("۱٬۴۴۰٬۰۰۰ تومان");
+  await expect(waiting).toContainText("امروز لغو شد");
+  await waiting.getByRole("button", { name: `ثبت واریز به ${refunded.fullName}` }).click();
+  await waiting.getByLabel("شماره پیگیری واریز").fill("۱۴۰۵۱۰۰۴");
+  await shot(panel, "6-refund-to-send");
+  await waiting.getByRole("button", { name: "ثبت واریز" }).click();
+  await expect(panel.getByRole("dialog", { name: "آیا پول را واریز کردید؟" })).toBeVisible();
+  await shot(panel, "7-refund-question");
+  await panel.getByRole("button", { name: "بله، واریز کردم" }).click();
+  await expect(waiting).toContainText("ثبت شد");
+  await shot(panel, "8-refund-recorded");
+
+  await panel.goto("/history?tab=payments&method=Online");
+  const sentNote = panel.getByText(/به کارت عضو واریز شد/);
+  await expect(sentNote).toBeVisible();
+  await shot(panel, "9-payments", sentNote);
+
+  await app.goto(siteURL);
+  await app.getByRole("tab", { name: "پرداخت‌ها" }).click();
+  await expect(app.getByText(/به کارت شما واریز شد .* پیگیری ۱۴۰۵۱۰۰۴/)).toBeVisible();
+  await shot(app, "10-app-sent");
+
+  await memberContext.close();
+  await ownerContext.close();
 });
 
 test("PayPage_FromTheApp_ArrivesAtZarinpalFromTheGymsOwnDomain", async ({ page }) => {

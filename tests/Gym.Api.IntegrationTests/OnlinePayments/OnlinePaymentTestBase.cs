@@ -104,6 +104,28 @@ public abstract class OnlinePaymentTestBase(DatabaseFixture fixture) : DatabaseT
         return await response.ReadJsonAsync();
     }
 
+    /// <summary>A plan of 12 sessions bought and paid on the site; returns its member, still signed in there.</summary>
+    protected async Task<(Member Member, HttpClient Client, string Token)> BuyOnlineAsync(int returns = 1, string phone = MemberPhone)
+    {
+        var (member, client, token) = await BuyerAsync(phone);
+        var (_, authority) = await StartOkAsync(client, token, sessions: 12);
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+        for (var i = 0; i < returns; i++)
+        {
+            await ReturnAsync(client, authority);
+        }
+
+        return (member, client, token);
+    }
+
+    protected static async Task<JsonElement> GetOkAsync(HttpClient client, string token, string path)
+    {
+        using var response = await SendAsync(client, token, HttpMethod.Get, path);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+
+        return await response.ReadJsonAsync();
+    }
+
     protected static async Task ShouldFailAsync(HttpResponseMessage response, HttpStatusCode status, string code)
     {
         ArgumentNullException.ThrowIfNull(response);
@@ -157,6 +179,14 @@ public abstract class OnlinePaymentTestBase(DatabaseFixture fixture) : DatabaseT
         await using var scope = Fixture.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<AppDbContext>().OnlinePayments.AsNoTracking().SingleAsync(row => row.Id == id, Ct);
+    }
+
+    /// <summary>The purchase a payment was written for.</summary>
+    protected async Task<OnlinePayment> PurchaseOfAsync(Guid paymentId)
+    {
+        await using var scope = Fixture.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().OnlinePayments.AsNoTracking().SingleAsync(row => row.PaymentId == paymentId, Ct);
     }
 
     protected async Task<List<Subscription>> PlansAsync()

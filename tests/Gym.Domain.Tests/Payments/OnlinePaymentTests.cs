@@ -204,6 +204,87 @@ public sealed class OnlinePaymentTests
         payment.Status.ShouldBe(OnlinePaymentStatus.NotAccepted);
     }
 
+    // ---- Giving the money back (task 17.4) ----
+
+    [Fact]
+    public void OweRefund_APaidOne_KeepsTheRefundAndIsNotSentYet()
+    {
+        var payment = Paid();
+        var refundId = Guid.CreateVersion7();
+
+        payment.OweRefund(refundId);
+
+        payment.RefundPaymentId.ShouldBe(refundId);
+        payment.RefundSentAt.ShouldBeNull();
+        payment.Status.ShouldBe(OnlinePaymentStatus.Paid);
+    }
+
+    [Fact]
+    public void OweRefund_NotPaidOrASecondTime_Throws()
+    {
+        var open = AtTheBank();
+        var refunded = Paid();
+        refunded.OweRefund(Guid.CreateVersion7());
+
+        Should.Throw<InvalidOperationException>(() => open.OweRefund(Guid.CreateVersion7()));
+        Should.Throw<InvalidOperationException>(() => refunded.OweRefund(Guid.CreateVersion7()));
+    }
+
+    [Fact]
+    public void RecordRefundSent_AfterTheCancel_KeepsTheNumberWhenAndWho()
+    {
+        var payment = Paid();
+        payment.OweRefund(Guid.CreateVersion7());
+        var owner = Guid.CreateVersion7();
+
+        var recorded = payment.RecordRefundSent("  140510041234 ", owner, Later.AddDays(1));
+
+        recorded.IsSuccess.ShouldBeTrue();
+        payment.RefundTrackingNumber.ShouldBe("140510041234");
+        payment.RefundSentAt.ShouldBe(Later.AddDays(1));
+        payment.RefundSentByUserId.ShouldBe(owner);
+    }
+
+    [Fact]
+    public void RecordRefundSent_BeforeTheCancel_FailsWithNoRefundOwed()
+    {
+        Paid().RecordRefundSent("123", Guid.CreateVersion7(), Later).Error.ShouldBe(OnlinePaymentErrors.NoRefundOwed);
+    }
+
+    [Fact]
+    public void RecordRefundSent_ASecondTime_FailsAndKeepsTheFirst()
+    {
+        var payment = Paid();
+        payment.OweRefund(Guid.CreateVersion7());
+        payment.RecordRefundSent("123", Guid.CreateVersion7(), Later);
+
+        payment.RecordRefundSent("456", Guid.CreateVersion7(), Later).Error.ShouldBe(OnlinePaymentErrors.RefundAlreadySent);
+
+        payment.RefundTrackingNumber.ShouldBe("123");
+    }
+
+    [Fact]
+    public void RecordRefundSent_BlankOrTooLongNumber_FailsAndIsStillOwed()
+    {
+        var payment = Paid();
+        payment.OweRefund(Guid.CreateVersion7());
+
+        payment.RecordRefundSent("   ", Guid.CreateVersion7(), Later).Error
+            .ShouldBe(OnlinePaymentErrors.RefundTrackingNumberRequired);
+        payment.RecordRefundSent(new string('1', Payment.ReferenceNumberMaxLength + 1), Guid.CreateVersion7(), Later).Error
+            .ShouldBe(OnlinePaymentErrors.RefundTrackingNumberTooLong);
+
+        payment.RefundSentAt.ShouldBeNull();
+    }
+
+    private static OnlinePayment Paid()
+    {
+        var payment = AtTheBank();
+        payment.MarkPaid(Guid.CreateVersion7(), "201", "502229******5995", Later);
+
+        return payment;
+    }
+
     private static OnlinePayment AtTheBank()
     {
         var payment = OnlinePayment.StartPlan(MemberId, 12, 150_000m, StartedAt).Value;

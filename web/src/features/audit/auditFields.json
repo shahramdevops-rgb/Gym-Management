@@ -285,7 +285,11 @@
       "AcceptedAt": { "label": "زمان پذیرفتن پول" },
       "CardNumber": { "label": "شمارهٔ کارت" },
       "PaymentId": { "label": "پرداخت", "format": "reference" },
-      "SettledAt": { "label": "زمان روشن شدن نتیجه" }
+      "SettledAt": { "label": "زمان روشن شدن نتیجه" },
+      "RefundPaymentId": { "label": "بازگشت وجه", "format": "reference" },
+      "RefundTrackingNumber": { "label": "شماره پیگیری واریز به عضو" },
+      "RefundSentAt": { "label": "زمان ثبت واریز به عضو" },
+      "RefundSentByUserId": { "label": "ثبت‌کنندهٔ واریز به عضو", "format": "user" }
     },
     "Payable": { "Kind": { "label": "نوع", "format": "payableKind" } },
     "ServiceCharge": { "Kind": { "label": "نوع", "format": "serviceChargeKind" } },

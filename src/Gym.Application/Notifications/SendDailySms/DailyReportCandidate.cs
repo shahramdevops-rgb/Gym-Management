@@ -69,6 +69,7 @@ public sealed class DailyReportCandidate(
             money.ReceivedByMethod.Sum(row => row.Money.Net),
             Received(PaymentMethod.Cash),
             Received(PaymentMethod.Card),
-            Received(PaymentMethod.BankTransfer));
+            Received(PaymentMethod.BankTransfer),
+            Received(PaymentMethod.Online));
     }
 }

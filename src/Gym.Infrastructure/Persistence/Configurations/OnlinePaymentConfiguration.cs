@@ -1,6 +1,7 @@
 using Gym.Domain.Members;
 using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
+using Gym.Infrastructure.Identity;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -44,6 +45,16 @@ public sealed class OnlinePaymentConfiguration : IEntityTypeConfiguration<Online
                 "(status <> 'Paid' OR accepted_at IS NOT NULL) AND (accepted_at IS NULL OR status IN ('Open', 'Paid'))");
 
             table.HasCheckConstraint("ck_online_payments_settled_at", "(status = 'Open') = (settled_at IS NULL)");
+
+            // §17 «Cancelling and giving the money back»: only money that came can go back.
+            table.HasCheckConstraint(
+                "ck_online_payments_refund_of_paid",
+                "refund_payment_id IS NULL OR (status = 'Paid' AND refund_payment_id <> payment_id)");
+
+            // The transfer is recorded whole (its number, when and by whom) and only for a refund.
+            table.HasCheckConstraint(
+                "ck_online_payments_refund_sent",
+                "num_nonnulls(refund_tracking_number, refund_sent_at, refund_sent_by_user_id) IN (0, 3) AND (refund_sent_at IS NULL OR refund_payment_id IS NOT NULL)");
         });
 
         builder.Property(payment => payment.SessionPrice).HasPrecision(18, Payment.AmountDecimals);
@@ -52,15 +63,21 @@ public sealed class OnlinePaymentConfiguration : IEntityTypeConfiguration<Online
         builder.Property(payment => payment.Authority).HasMaxLength(OnlinePayment.AuthorityMaxLength);
         builder.Property(payment => payment.ReferenceNumber).HasMaxLength(Payment.ReferenceNumberMaxLength);
         builder.Property(payment => payment.CardNumber).HasMaxLength(OnlinePayment.CardNumberMaxLength);
+        builder.Property(payment => payment.RefundTrackingNumber).HasMaxLength(Payment.ReferenceNumberMaxLength);
 
         // Restrict: an attempt is part of the money's history, like the payment it led to.
         builder.HasOne<Member>().WithMany().HasForeignKey(payment => payment.MemberId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Payment>().WithMany().HasForeignKey(payment => payment.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Payment>().WithMany().HasForeignKey(payment => payment.RefundPaymentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(payment => payment.RefundSentByUserId).OnDelete(DeleteBehavior.Restrict);
 
         // The two that keep money from being written twice. The bank's reference is not unique on
         // purpose: a number given twice must never stop real money from being recorded (§17).
         builder.HasIndex(payment => payment.Authority).IsUnique();
         builder.HasIndex(payment => payment.PaymentId).IsUnique();
+
+        // One refund gives back one purchase; the history finds the transfer by it too.
+        builder.HasIndex(payment => payment.RefundPaymentId).IsUnique();
 
         // What the background jobs look for.
         builder.HasIndex(payment => payment.StartedAt).HasFilter("status IN ('Open', 'Failed')");

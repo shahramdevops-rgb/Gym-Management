@@ -130,3 +130,23 @@ Confirmed by the developer with the task's plan; the rules are in BUSINESS_RULES
 - **The end-to-end stack is not Production.** Buying on the fake gateway is refused in Production, and
   a setting that lifts the refusal would be one wrong line away from selling plans for nothing on the
   real server. Another environment name for the throwaway stack keeps the refusal whole.
+
+## Settled while building (task 17.4, 1405/10/04)
+
+Confirmed by the developer with the task's plan; the rules are in BUSINESS_RULES.md §17.
+
+- **The refund is written with the cancel, the transfer is recorded later.** Two facts, two moments:
+  the plan and its income are gone the moment it is cancelled, and the money reaches the card some
+  days after. One step for both would mean either a cancel that waits for the bank or a tracking
+  number typed before there is one. The price is money in between that only a person can finish, so it
+  stays in «نیاز به اقدام» until it is.
+- **The transfer lives on the purchase (`online_payments`), not on the refund.** A payment is never
+  edited (§5), and the refund is one. The purchase already knows the card the money came from; it now
+  also points at the refund it owes (`refund_payment_id`, unique) and holds the transfer's number,
+  moment and user. The database refuses a refund of an unpaid purchase and a half-filled transfer.
+- **«درگاه» is sent always and shown when it is not zero.** The report returns all four methods, so its
+  shape does not depend on the day; the page and the SMS leave the line out. A gym that has sold
+  nothing online sees what it saw before.
+- **The sums had to learn the method too.** «دریافتی», today's summary and the daily report add up the
+  methods they know, so an online payment was in the revenue and in none of the three until the
+  fourth was added to that list. Buying was closed, so no real figure was ever wrong.

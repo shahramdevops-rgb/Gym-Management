@@ -10,6 +10,8 @@ export interface HistoryTotal {
   icon: LucideIcon;
   /** Marks the tile «جدید» until this ISO date (`NewBadge`). */
   newUntil?: string;
+  /** One small line under the amount, about a part of it. */
+  note?: string;
 }
 
 /**
@@ -32,6 +34,7 @@ export function HistoryTotals({ totals }: { totals: HistoryTotal[] }) {
             value={formatMoney(total.amount)}
             icon={total.icon}
             badge={total.newUntil && <NewBadge until={total.newUntil} />}
+            note={total.note}
           />
         ))}
       </dl>

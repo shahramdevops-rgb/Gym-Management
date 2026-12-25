@@ -28,9 +28,13 @@ namespace Gym.Application.Reports.GetFinancialReport;
 public sealed class GetFinancialReportHandler(
     IAppDbContext db, IGymCalendar calendar, SaleRows saleRows, IUserNames users)
 {
-    /// <summary>The order the desk sees the methods in (§5 <i>Confirming money at the desk</i>).</summary>
+    /// <summary>
+    /// The order the desk sees its methods in (§5 <i>Confirming money at the desk</i>), with «درگاه» (§17)
+    /// after the two that reach the account as it does. Every method is here: one left out would be
+    /// missing from «دریافتی» and the daily report without a word.
+    /// </summary>
     private static readonly PaymentMethod[] MethodOrder =
-        [PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Cash];
+        [PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Online, PaymentMethod.Cash];
 
     public async Task<FinancialReportResponse> Handle(GetFinancialReportQuery query, CancellationToken cancellationToken)
     {
@@ -262,7 +266,7 @@ public sealed class GetFinancialReportHandler(
             ownRevenue - expenses);
     }
 
-    /// <summary>The three methods in the desk's order, each with what came in and went back out.</summary>
+    /// <summary>Every method in <see cref="MethodOrder"/>, each with what came in and went back out.</summary>
     private static List<RevenueByMethodResponse> ByMethod(IEnumerable<PaymentFact> payments)
     {
         var list = payments.ToList();

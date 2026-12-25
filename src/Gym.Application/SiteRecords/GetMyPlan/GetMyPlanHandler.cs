@@ -49,8 +49,8 @@ public sealed class GetMyPlanHandler(IAppDbContext db, IGymCalendar calendar)
             return null;
         }
 
-        var netPaid = await PaymentLedger.GetNetPaidAsync(db, subscription.Id, cancellationToken);
+        var money = await PaymentLedger.GetSubscriptionMoneyAsync(db, subscription.Id, cancellationToken);
 
-        return SitePlanResponse.From(SubscriptionResponse.From(subscription, today, netPaid));
+        return SitePlanResponse.From(SubscriptionResponse.From(subscription, today, money));
     }
 }

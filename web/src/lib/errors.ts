@@ -358,6 +358,13 @@ export const errorMessages: Record<string, string> = {
   "OnlinePayments.NotFound": "این خرید پیدا نشد.",
   "OnlinePayments.EarlierPaymentRecorded":
     "پرداخت قبلی شما رسیده بود و پلن آن همین حالا ثبت شد. آن را در «اشتراک من» ببینید؛ لازم نیست دوباره بخرید.",
+  // Money of a cancelled online plan, sent back to the member's card by the Owner (17.4)
+  "OnlinePayments.NoRefundOwed": "برای این خرید پولی نیست که باید برگردد.",
+  "OnlinePayments.RefundAlreadySent": "واریز این پول قبلاً ثبت شده است. صفحه را تازه کنید.",
+  "OnlinePayments.RefundTrackingNumberRequired": "شماره پیگیری واریز را وارد کنید.",
+  "OnlinePayments.RefundTrackingNumberTooLong": "شماره پیگیری واریز بیش از حد طولانی است.",
+  "OnlinePayments.ChangedConcurrently":
+    "این خرید همین حالا تغییر کرد. صفحه را تازه کنید و دوباره ببینید.",
   // Raised by the buying page itself (web/src/site/purchases/api.ts), not by the API.
   "OnlinePayments.OfferChanged":
     "شرایط این خرید همین حالا عوض شد و برای این خرید چیزی پرداخت نکرده‌اید. مبلغ و روز شروع تازه را ببینید و اگر می‌خواهید، دوباره پرداخت را بزنید.",

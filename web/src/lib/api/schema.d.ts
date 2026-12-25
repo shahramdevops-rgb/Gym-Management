@@ -1924,6 +1924,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/online-payments/{id}/refund-sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordRefundSent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lockers": {
         parameters: {
             query?: never;
@@ -3881,6 +3897,7 @@ export interface components {
             paidAt: string;
             targetUndone: boolean;
             receivedByFullName: null | string;
+            onlineRefund: null | components["schemas"]["OnlineRefundSummary"];
             settlement: null | components["schemas"]["SettlementSummary"];
         };
         HistorySaleCafeItem: {
@@ -3908,6 +3925,7 @@ export interface components {
             /** Format: date-time */
             soldAt: string;
             recordedByFullName: null | string;
+            boughtOnline: boolean;
             /** Format: date-time */
             undoneAt: null | string;
             undoReason: null | string;
@@ -4319,6 +4337,7 @@ export interface components {
             referenceNumber: null | string;
             /** Format: date-time */
             paidAt: string;
+            onlineRefund: null | components["schemas"]["OnlineRefundSummary"];
             settlement: null | components["schemas"]["SettlementSummary"];
         };
         MyPlanResponse: {
@@ -4451,6 +4470,7 @@ export interface components {
             /** Format: double */
             oldDebtWithoutMember: number | string;
             payablesDue: components["schemas"]["PayableDueResponse"][];
+            refundsToSend: components["schemas"]["RefundToSendResponse"][];
             signInCodeLimitReached: boolean;
         };
         /** @enum {unknown} */
@@ -4469,6 +4489,11 @@ export interface components {
         };
         /** @enum {unknown} */
         OnlinePaymentStatus: "Open" | "Paid" | "Failed" | "NotAccepted";
+        OnlineRefundSummary: {
+            trackingNumber: null | string;
+            /** Format: date-time */
+            sentAt: null | string;
+        };
         OpeningResponse: {
             /** Format: date */
             date: string;
@@ -4804,6 +4829,7 @@ export interface components {
             reason: null | string;
             /** Format: date-time */
             createdAt: string;
+            onlineRefund: null | components["schemas"]["OnlineRefundSummary"];
             settlement: null | components["schemas"]["SettlementSummary"];
         };
         /** @enum {unknown} */
@@ -4959,6 +4985,9 @@ export interface components {
             description: string;
             referenceNumber: null | string;
         };
+        RecordRefundSentCommand: {
+            trackingNumber: string;
+        };
         RecordServiceChargeCommand: {
             kind: components["schemas"]["ServiceChargeKind"];
             /** Format: double */
@@ -4966,6 +4995,22 @@ export interface components {
         };
         RecordShopSaleCommand: {
             items: components["schemas"]["ShopSaleItem"][];
+        };
+        RefundToSendResponse: {
+            /** Format: uuid */
+            onlinePaymentId: string;
+            /** Format: uuid */
+            memberId: string;
+            fullName: string;
+            phoneNumber: string;
+            /** Format: double */
+            amount: number | string;
+            cardNumber: null | string;
+            referenceNumber: null | string;
+            /** Format: date */
+            cancelledOn: string;
+            /** Format: int32 */
+            daysSince: number | string;
         };
         RegisterPayableCommand: {
             kind: components["schemas"]["PayableKind"];
@@ -5110,6 +5155,8 @@ export interface components {
             priorDebtPaid: number | string;
             /** Format: double */
             netPaidWithPriorDebt: number | string;
+            /** Format: double */
+            netPaidWithPriorDebtOnline: number | string;
         };
         SaleSummary: {
             description: string;
@@ -5845,6 +5892,7 @@ export interface components {
             createdAt: string;
             /** Format: double */
             netPaid: number | string;
+            boughtOnline: boolean;
             paymentStatus: components["schemas"]["PaymentStatus"];
         };
         SubscriptionsSnapshotResponse: {
@@ -13844,6 +13892,84 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SettlementResponse"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordRefundSent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordRefundSentCommand"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

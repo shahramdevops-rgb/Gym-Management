@@ -21,9 +21,14 @@ namespace Gym.Application.History.SalesTotals;
 /// <paramref name="NetPaid"/> plus <paramref name="PriorDebtPaid"/>; for a past day it leaves out
 /// what was paid later on that day's sales, which <paramref name="NetPaid"/> counts.
 /// </param>
+/// <param name="NetPaidWithPriorDebtOnline">
+/// How much of <paramref name="NetPaidWithPriorDebt"/> members paid online (§17): neither the drawer
+/// nor the card reader has it, so the Owner holding a day against them has to know it.
+/// </param>
 public sealed record SalesTotalsResponse(
     decimal Amount,
     decimal NetPaid,
     decimal Remaining,
     decimal PriorDebtPaid,
-    decimal NetPaidWithPriorDebt);
+    decimal NetPaidWithPriorDebt,
+    decimal NetPaidWithPriorDebtOnline);

@@ -788,6 +788,37 @@ describe("MemberProfilePage", () => {
     expect(api.requestsTo("POST", `/api/subscriptions/${paidQueued.id}/cancel`)).toHaveLength(1);
   });
 
+  it("Subscription_CancelPlanBoughtOnTheSite_SaysTheOwnerSendsTheMoneyToTheCard", async () => {
+    // The gateway gives nothing back by itself (§17 Cancelling, roadmap 17.4).
+    const online = {
+      ...queuedRenewal,
+      price: 1080000,
+      netPaid: 1080000,
+      boughtOnline: true,
+      paymentStatus: "Paid" as const,
+    };
+    mockApi({
+      ...signedInHandlers(owner),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([online]),
+      [`POST /api/subscriptions/${online.id}/cancel`]: () =>
+        json(200, { ...online, status: "Cancelled", netPaid: 0, paymentStatus: "Unpaid" }),
+    });
+    renderApp(`/members/${reza.id}`, { session: session() });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^لغو اشتراک / }));
+    expect(screen.getByText(/درگاه پول را خودش برنمی‌گرداند/)).toHaveTextContent(
+      "۱٬۰۸۰٬۰۰۰ تومان همین حالا از درآمد امروز کم می‌شود",
+    );
+    expect(screen.queryByText(/به همان روشی که پرداخت شده بود/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("دلیل لغو"), { target: { value: "انصراف عضو" } });
+    fireEvent.click(screen.getByRole("button", { name: "تأیید لغو" }));
+
+    expect(
+      await screen.findByText(/^اشتراک لغو شد\. ۱٬۰۸۰٬۰۰۰ تومان را به کارت عضو واریز کنید/),
+    ).toBeInTheDocument();
+  });
+
   // ---- History tabs (task 4.6) ----
 
   it("History_RegisterPaymentForListedSubscription_CallsTheApiAndShowsSuccess", async () => {

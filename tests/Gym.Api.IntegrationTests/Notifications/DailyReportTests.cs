@@ -83,7 +83,8 @@ public sealed class DailyReportTests(DatabaseFixture fixture) : DatabaseTestBase
             Received: 1_050_000m,
             Cash: 450_000m,
             Card: 600_000m,
-            BankTransfer: 0m));
+            BankTransfer: 0m,
+            Online: 0m));
 
         // The same day on the dashboard says the same.
         var query = $"from={Iso(today)}&to={Iso(today)}";

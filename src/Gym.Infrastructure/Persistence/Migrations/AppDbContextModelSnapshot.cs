@@ -3410,6 +3410,23 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("reference_number");
 
+                    b.Property<Guid?>("RefundPaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("refund_payment_id");
+
+                    b.Property<DateTimeOffset?>("RefundSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refund_sent_at");
+
+                    b.Property<Guid?>("RefundSentByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("refund_sent_by_user_id");
+
+                    b.Property<string>("RefundTrackingNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("refund_tracking_number");
+
                     b.Property<int>("SessionCount")
                         .HasColumnType("integer")
                         .HasColumnName("session_count");
@@ -3461,6 +3478,13 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_online_payments_payment_id");
 
+                    b.HasIndex("RefundPaymentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_online_payments_refund_payment_id");
+
+                    b.HasIndex("RefundSentByUserId")
+                        .HasDatabaseName("ix_online_payments_refund_sent_by_user_id");
+
                     b.HasIndex("StartedAt")
                         .HasDatabaseName("ix_online_payments_started_at")
                         .HasFilter("status IN ('Open', 'Failed')");
@@ -3476,6 +3500,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_online_payments_paid_at_the_bank", "authority IS NOT NULL OR (status IN ('Open', 'Failed') AND accepted_at IS NULL)");
 
                             t.HasCheckConstraint("ck_online_payments_paid_with_payment", "(status = 'Paid') = (payment_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_online_payments_refund_of_paid", "refund_payment_id IS NULL OR (status = 'Paid' AND refund_payment_id <> payment_id)");
+
+                            t.HasCheckConstraint("ck_online_payments_refund_sent", "num_nonnulls(refund_tracking_number, refund_sent_at, refund_sent_by_user_id) IN (0, 3) AND (refund_sent_at IS NULL OR refund_payment_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_online_payments_session_count", "session_count BETWEEN 5 AND 30");
 
@@ -5666,6 +5694,18 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("PaymentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_online_payments_payments_payment_id");
+
+                    b.HasOne("Gym.Domain.Payments.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("RefundPaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_online_payments_payments_refund_payment_id");
+
+                    b.HasOne("Gym.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("RefundSentByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_online_payments_asp_net_users_refund_sent_by_user_id");
                 });
 
             modelBuilder.Entity("Gym.Domain.Payments.Payment", b =>

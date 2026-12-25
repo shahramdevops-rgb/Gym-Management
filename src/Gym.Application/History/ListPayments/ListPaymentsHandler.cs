@@ -103,6 +103,10 @@ public sealed class ListPaymentsHandler(
                 payment.Reason,
                 payment.PaidAt,
                 payment.ReceivedByUserId,
+                OnlineRefund = db.OnlinePayments
+                    .Where(online => online.RefundPaymentId == payment.Id)
+                    .Select(online => new OnlineRefundSummary(online.RefundTrackingNumber, online.RefundSentAt))
+                    .FirstOrDefault(),
                 payment.SettlementId,
                 // The whole handover's figures, whatever the filters let through. A CASE, so a
                 // payment taken on its own never runs the subqueries.
@@ -152,6 +156,7 @@ public sealed class ListPaymentsHandler(
                 row.Payment.PaidAt,
                 row.Payment.TargetUndone,
                 row.Payment.ReceivedByUserId is { } userId ? userNames.GetValueOrDefault(userId) : null,
+                row.Payment.OnlineRefund,
                 row.Payment.SettlementId is { } settlementId
                     ? new SettlementSummary(
                         settlementId, row.Payment.SettlementTotal!.Value, row.Payment.SettlementItemCount!.Value)

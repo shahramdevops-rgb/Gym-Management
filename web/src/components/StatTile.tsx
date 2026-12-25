@@ -13,6 +13,8 @@ interface StatTileProps {
   primary?: boolean;
   /** Beside the label, such as a `NewBadge`. */
   badge?: ReactNode;
+  /** One small line under the value, about a part of it. */
+  note?: string;
   className?: string;
 }
 
@@ -29,6 +31,7 @@ export function StatTile({
   valueLabel,
   primary,
   badge,
+  note,
   className,
 }: StatTileProps) {
   return (
@@ -59,6 +62,7 @@ export function StatTile({
         >
           {value}
         </dd>
+        {note !== undefined && <dd className="text-xs text-muted-foreground">{note}</dd>}
       </div>
     </div>
   );

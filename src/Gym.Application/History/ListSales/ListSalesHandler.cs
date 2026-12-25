@@ -63,6 +63,10 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 // Whoever was logged in when it was sold: the audit column every entity carries (§4).
                 subscription.CreatedBy,
                 subscription.CancellationReason,
+                BoughtOnline = db.Payments.Any(payment =>
+                    payment.SubscriptionId == subscription.Id &&
+                    payment.Kind == PaymentKind.Payment &&
+                    payment.Method == PaymentMethod.Online),
             })
             .ToDictionaryAsync(
                 subscription => subscription.Id,
@@ -71,6 +75,7 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 {
                     IsFreePlan = subscription.IsFree,
                     FreeReason = subscription.FreeReason,
+                    BoughtOnline = subscription.BoughtOnline,
                 },
                 cancellationToken);
 
@@ -165,6 +170,9 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
 
         /// <summary>The Owner's reason for a free plan.</summary>
         public string? FreeReason { get; init; }
+
+        /// <summary>A plan its member bought online (§17); only a subscription can be one.</summary>
+        public bool BoughtOnline { get; init; }
     }
 
     private sealed record PageDetails(
@@ -191,6 +199,7 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 sale.Amount,
                 sale.SoldAt,
                 detail.RecordedByUserId is { } userId ? UserNames.GetValueOrDefault(userId) : null,
+                detail.BoughtOnline,
                 sale.UndoneAt,
                 detail.UndoReason,
                 sale.NetPaid,
