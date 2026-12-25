@@ -34,6 +34,13 @@ public sealed class WithdrawFromWalletHandler(IAppDbContext db, TimeProvider tim
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         await db.LockMemberAsync(memberId, cancellationToken);
 
+        // Before the balance, which the first of the two may have emptied.
+        var isNew = await WalletRequests.CheckNewAsync(db, command.RequestId, command.Amount, command.Method, cancellationToken);
+        if (isNew.IsFailure)
+        {
+            return Result.Failure<WalletChangeResponse>(isNew.Error);
+        }
+
         var balance = await WalletLedger.GetBalanceAsync(db, memberId, cancellationToken);
         if (command.Amount > balance)
         {
@@ -45,7 +52,8 @@ public sealed class WithdrawFromWalletHandler(IAppDbContext db, TimeProvider tim
             ?? throw new InvalidOperationException("Withdraw from wallet was called without an authenticated user.");
 
         var registered = Payment.RegisterWalletWithdrawal(
-            memberId, command.Amount, command.Method, command.ReferenceNumber, command.Reason, userId, time.GetUtcNow());
+            memberId, command.Amount, command.Method, command.ReferenceNumber, command.Reason, userId, time.GetUtcNow(),
+            command.RequestId);
         if (registered.IsFailure)
         {
             return Result.Failure<WalletChangeResponse>(registered.Error);

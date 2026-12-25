@@ -16,7 +16,7 @@ public sealed class WalletPaymentTests
     [Fact]
     public void RegisterWalletCharge_PositiveAmount_IsAPaymentOnNoItem()
     {
-        var charge = Payment.RegisterWalletCharge(MemberId, 1_000_000m, PaymentMethod.Card, "123", UserId, PaidAt).Value;
+        var charge = Payment.RegisterWalletCharge(MemberId, 1_000_000m, PaymentMethod.Card, "123", UserId, PaidAt, Guid.CreateVersion7()).Value;
 
         charge.WalletMemberId.ShouldBe(MemberId);
         charge.SubscriptionId.ShouldBeNull();
@@ -30,9 +30,22 @@ public sealed class WalletPaymentTests
     }
 
     [Fact]
+    public void RegisterWalletMovement_KeepsTheDesksRequestId()
+    {
+        var requestId = Guid.CreateVersion7();
+
+        Payment.RegisterWalletCharge(MemberId, 1_000m, PaymentMethod.Cash, null, UserId, PaidAt, requestId).Value
+            .WalletRequestId.ShouldBe(requestId);
+        Payment.RegisterWalletWithdrawal(MemberId, 1_000m, PaymentMethod.Cash, null, "دلیل", UserId, PaidAt, requestId).Value
+            .WalletRequestId.ShouldBe(requestId);
+        Should.Throw<ArgumentException>(() => Payment.RegisterWalletCharge(
+            MemberId, 1_000m, PaymentMethod.Cash, null, UserId, PaidAt, Guid.Empty));
+    }
+
+    [Fact]
     public void RegisterWalletCharge_FromTheWalletItself_FailsWithMethodInvalid()
     {
-        Payment.RegisterWalletCharge(MemberId, 1_000m, PaymentMethod.Wallet, null, UserId, PaidAt)
+        Payment.RegisterWalletCharge(MemberId, 1_000m, PaymentMethod.Wallet, null, UserId, PaidAt, Guid.CreateVersion7())
             .Error.ShouldBe(PaymentErrors.MethodInvalid);
     }
 
@@ -40,23 +53,23 @@ public sealed class WalletPaymentTests
     public void RegisterWalletMovement_OnlineByAStaffUser_FailsWithMethodInvalid()
     {
         // §17: only the gateway writes «درگاه», and it gives nothing back by itself.
-        Payment.RegisterWalletCharge(MemberId, 1_000m, PaymentMethod.Online, null, UserId, PaidAt)
+        Payment.RegisterWalletCharge(MemberId, 1_000m, PaymentMethod.Online, null, UserId, PaidAt, Guid.CreateVersion7())
             .Error.ShouldBe(PaymentErrors.MethodInvalid);
-        Payment.RegisterWalletWithdrawal(MemberId, 1_000m, PaymentMethod.Online, null, "دلیل", UserId, PaidAt)
+        Payment.RegisterWalletWithdrawal(MemberId, 1_000m, PaymentMethod.Online, null, "دلیل", UserId, PaidAt, Guid.CreateVersion7())
             .Error.ShouldBe(PaymentErrors.MethodInvalid);
     }
 
     [Fact]
     public void RegisterWalletCharge_ZeroAmount_FailsWithAmountNotPositive()
     {
-        Payment.RegisterWalletCharge(MemberId, 0m, PaymentMethod.Cash, null, UserId, PaidAt)
+        Payment.RegisterWalletCharge(MemberId, 0m, PaymentMethod.Cash, null, UserId, PaidAt, Guid.CreateVersion7())
             .Error.ShouldBe(PaymentErrors.AmountNotPositive);
     }
 
     [Fact]
     public void JoinSettlement_AWalletCharge_Throws()
     {
-        var charge = Payment.RegisterWalletCharge(MemberId, 1_000m, PaymentMethod.Cash, null, UserId, PaidAt).Value;
+        var charge = Payment.RegisterWalletCharge(MemberId, 1_000m, PaymentMethod.Cash, null, UserId, PaidAt, Guid.CreateVersion7()).Value;
 
         Should.Throw<InvalidOperationException>(() => charge.JoinSettlement(Guid.CreateVersion7()));
         charge.SettlementId.ShouldBeNull();
@@ -68,7 +81,7 @@ public sealed class WalletPaymentTests
     public void RegisterWalletWithdrawal_WithReason_IsARefundOnNoItem()
     {
         var withdrawal = Payment.RegisterWalletWithdrawal(
-            MemberId, 200_000m, PaymentMethod.BankTransfer, "77", "درخواست عضو", UserId, PaidAt).Value;
+            MemberId, 200_000m, PaymentMethod.BankTransfer, "77", "درخواست عضو", UserId, PaidAt, Guid.CreateVersion7()).Value;
 
         withdrawal.WalletMemberId.ShouldBe(MemberId);
         withdrawal.SubscriptionId.ShouldBeNull();
@@ -79,14 +92,14 @@ public sealed class WalletPaymentTests
     [Fact]
     public void RegisterWalletWithdrawal_BlankReason_FailsWithRefundReasonRequired()
     {
-        Payment.RegisterWalletWithdrawal(MemberId, 1_000m, PaymentMethod.Cash, null, "  ", UserId, PaidAt)
+        Payment.RegisterWalletWithdrawal(MemberId, 1_000m, PaymentMethod.Cash, null, "  ", UserId, PaidAt, Guid.CreateVersion7())
             .Error.ShouldBe(PaymentErrors.RefundReasonRequired);
     }
 
     [Fact]
     public void RegisterWalletWithdrawal_ToTheWalletItself_FailsWithMethodInvalid()
     {
-        Payment.RegisterWalletWithdrawal(MemberId, 1_000m, PaymentMethod.Wallet, null, "دلیل", UserId, PaidAt)
+        Payment.RegisterWalletWithdrawal(MemberId, 1_000m, PaymentMethod.Wallet, null, "دلیل", UserId, PaidAt, Guid.CreateVersion7())
             .Error.ShouldBe(PaymentErrors.MethodInvalid);
     }
 

@@ -95,7 +95,7 @@ public sealed class WalletChargeSmsTests(DatabaseFixture fixture) : DatabaseTest
         var plan = await AssignOkAsync(client, token, member.Id);
         var scheduler = Scheduler();
 
-        await PostOkAsync(client, token, $"/api/members/{member.Id}/wallet/withdrawals", new { amount = 100_000m, method = "Cash", reason = "به درخواست عضو" });
+        await PostOkAsync(client, token, $"/api/members/{member.Id}/wallet/withdrawals", new { amount = 100_000m, method = "Cash", reason = "به درخواست عضو", requestId = Guid.CreateVersion7() });
         await PostOkAsync(client, token, $"/api/subscriptions/{plan.Id}/payments", new { amount = 900_000m, method = "Wallet" });
 
         scheduler.Asked.ShouldBeEmpty();

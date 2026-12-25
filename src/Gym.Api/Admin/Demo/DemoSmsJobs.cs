@@ -4,14 +4,17 @@ using Gym.Domain.Notifications;
 namespace Gym.Api.Admin.Demo;
 
 /// <summary>
-/// The receipts (task 10.9), welcomes (task 10.10) and welcome backs (task 10.20) <c>admin seed-demo</c>
-/// was asked for, kept until the seeder sends them on its own clock. Hangfire would run them at the real
+/// The receipts (task 10.9), welcomes (task 10.10), welcome backs (task 10.20) and wallet charges (task
+/// 18.3) <c>admin seed-demo</c> was asked for, kept until the seeder sends them on its own clock. Hangfire would run them at the real
 /// time, after the demo is over, so the seeder sends each one itself: at once after the sale or payment
 /// that asked for it, at its 10:00, or half an hour after the check-in.
 /// </summary>
-public sealed class DemoSmsJobs : ISubscriptionReceiptScheduler, IWelcomeScheduler, IWelcomeBackScheduler
+public sealed class DemoSmsJobs : ISubscriptionReceiptScheduler, IWelcomeScheduler, IWelcomeBackScheduler, IWalletChargeSmsScheduler
 {
-    /// <summary>Id: the subscription for a receipt or a welcome, the check-in for a welcome back.</summary>
+    /// <summary>
+    /// Id: the subscription for a receipt or a welcome, the check-in for a welcome back, the payment for a
+    /// wallet's charge.
+    /// </summary>
     private readonly List<(NotificationKind Kind, Guid Id, DateTimeOffset? At)> _waiting = [];
 
     void ISubscriptionReceiptScheduler.SendNow(Guid subscriptionId) =>
@@ -28,6 +31,12 @@ public sealed class DemoSmsJobs : ISubscriptionReceiptScheduler, IWelcomeSchedul
 
     void IWelcomeBackScheduler.SendAt(Guid attendanceId, DateTimeOffset at) =>
         _waiting.Add((NotificationKind.WelcomeBack, attendanceId, at));
+
+    void IWalletChargeSmsScheduler.SendNow(Guid paymentId) =>
+        _waiting.Add((NotificationKind.WalletCharge, paymentId, null));
+
+    void IWalletChargeSmsScheduler.SendAt(Guid paymentId, DateTimeOffset at) =>
+        _waiting.Add((NotificationKind.WalletCharge, paymentId, at));
 
     /// <summary>
     /// The messages due by <paramref name="now"/>, oldest time first, taken off the list. One asked for

@@ -9,6 +9,10 @@ namespace Gym.Application.Wallets;
 /// What the largest plan costs today, <c>null</c> without a session price. A wallet may always hold
 /// this much, so when it is above <paramref name="MaxBalance"/> it is the limit that counts.
 /// </param>
+/// <param name="IsUsed">
+/// Whether any wallet has ever been charged. The panel shows the wallet once it is switched on, and
+/// keeps showing what was done with it after it is switched off again.
+/// </param>
 /// <param name="Version">Sent back with an edit, so an edit made on stale settings is refused.</param>
 public sealed record WalletSettingsResponse(
     bool IsEnabled,
@@ -16,9 +20,10 @@ public sealed record WalletSettingsResponse(
     decimal? MaxCharge,
     decimal? MaxBalance,
     decimal? LargestPlanPrice,
+    bool IsUsed,
     uint Version)
 {
-    public static WalletSettingsResponse From(WalletSettings settings, decimal? largestPlanPrice)
+    public static WalletSettingsResponse From(WalletSettings settings, decimal? largestPlanPrice, bool isUsed)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
@@ -28,6 +33,7 @@ public sealed record WalletSettingsResponse(
             settings.MaxCharge,
             settings.MaxBalance,
             largestPlanPrice,
+            isUsed,
             settings.Version);
     }
 }

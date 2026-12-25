@@ -121,6 +121,21 @@ public sealed class WalletEndpointTests(DatabaseFixture fixture) : DatabaseTestB
     }
 
     [Fact]
+    public async Task GetSettings_AfterTheFirstCharge_SaysTheWalletIsUsedEvenSwitchedOff()
+    {
+        // The panel keeps showing what was done with the wallet once it is off again (roadmap 18.4).
+        var (staff, token) = await SignInAsync("staff", Roles.Staff);
+        await TestWallets.ConfigureAsync(Fixture);
+        var member = await AddMemberAsync();
+        (await GetSettingsAsync(staff, token)).IsUsed.ShouldBeFalse();
+
+        await TestWallets.ChargeOkAsync(staff, token, member.Id, 200_000m);
+        await TestWallets.ConfigureAsync(Fixture, isEnabled: false);
+
+        (await GetSettingsAsync(staff, token)).IsUsed.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task UpdateSettings_ALimitOfZero_NamesTheBox()
     {
         var (owner, token) = await SignInAsync("owner", Roles.Owner);
@@ -258,7 +273,153 @@ public sealed class WalletEndpointTests(DatabaseFixture fixture) : DatabaseTestB
         (await TestWallets.BalanceAsync(staff, token, member.Id)).ShouldBe(2_000_000m);
     }
 
+    [Fact]
+    public async Task Charge_TheSameRequestAgain_Returns409AndWritesItOnce()
+    {
+        // The answer was lost and the desk pressed the button again. The wallet is full after the first,
+        // so the second also shows that it hears "already entered", not that there is no room.
+        var (staff, token) = await SignInAsync("staff", Roles.Staff);
+        await TestWallets.ConfigureAsync(Fixture, maxCharge: 500_000m, maxBalance: 500_000m);
+        var member = await AddMemberAsync();
+        var requestId = Guid.CreateVersion7();
+        using var first = await TestWallets.ChargeAsync(staff, token, member.Id, 500_000m, requestId: requestId);
+
+        using var second = await TestWallets.ChargeAsync(staff, token, member.Id, 500_000m, requestId: requestId);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.Created);
+        second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await second.ReadErrorCodeAsync()).ShouldBe("Wallet.AlreadyEntered");
+        (await TestWallets.BalanceAsync(staff, token, member.Id)).ShouldBe(500_000m);
+    }
+
+    [Theory]
+    [InlineData(600_000, "Cash")]
+    [InlineData(500_000, "Card")]
+    public async Task Charge_TheSameRequestCorrectedMeanwhile_SaysTheFirstOneWasEntered(int amount, string method)
+    {
+        // "Already entered" alone would let the desk believe that the corrected one is on the wallet.
+        var (staff, token) = await SignInAsync("staff", Roles.Staff);
+        await TestWallets.ConfigureAsync(Fixture);
+        var member = await AddMemberAsync();
+        var requestId = Guid.CreateVersion7();
+        using var first = await TestWallets.ChargeAsync(staff, token, member.Id, 500_000m, requestId: requestId);
+        first.EnsureSuccessStatusCode();
+
+        using var second = await TestWallets.ChargeAsync(staff, token, member.Id, amount, method: method, requestId: requestId);
+
+        second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await second.ReadErrorCodeAsync()).ShouldBe("Wallet.AlreadyEnteredDifferently");
+        (await TestWallets.BalanceAsync(staff, token, member.Id)).ShouldBe(500_000m);
+    }
+
+    [Fact]
+    public async Task Charge_TheSameRequestAfterTheMemberWasDeactivated_StillSaysItWasEntered()
+    {
+        var (owner, token) = await SignInAsync("owner", Roles.Owner);
+        await TestWallets.ConfigureAsync(Fixture);
+        var member = await AddMemberAsync();
+        var requestId = Guid.CreateVersion7();
+        using var first = await TestWallets.ChargeAsync(owner, token, member.Id, 500_000m, requestId: requestId);
+        first.EnsureSuccessStatusCode();
+        using var deactivated = await SendAsync(owner, token, HttpMethod.Post, $"/api/members/{member.Id}/deactivate");
+        deactivated.EnsureSuccessStatusCode();
+
+        using var second = await TestWallets.ChargeAsync(owner, token, member.Id, 500_000m, requestId: requestId);
+
+        (await second.ReadErrorCodeAsync()).ShouldBe("Wallet.AlreadyEntered");
+    }
+
+    [Fact]
+    public async Task Charge_TheSameRequestSeveralTimesAtOnce_WritesItOnce()
+    {
+        var (staff, token) = await SignInAsync("staff", Roles.Staff);
+        await TestWallets.ConfigureAsync(Fixture);
+        var member = await AddMemberAsync();
+        var requestId = Guid.CreateVersion7();
+
+        var statuses = await StatusesAsync(Enumerable.Range(0, 5)
+            .Select(_ => TestWallets.ChargeAsync(staff, token, member.Id, 200_000m, requestId: requestId)));
+
+        statuses.Count(status => status == HttpStatusCode.Created).ShouldBe(1);
+        statuses.Count(status => status == HttpStatusCode.Conflict).ShouldBe(4);
+        (await TestWallets.BalanceAsync(staff, token, member.Id)).ShouldBe(200_000m);
+    }
+
+    [Fact]
+    public async Task Charge_TheSameAmountTwiceForReal_WritesBoth()
+    {
+        var (staff, token) = await SignInAsync("staff", Roles.Staff);
+        await TestWallets.ConfigureAsync(Fixture);
+        var member = await AddMemberAsync();
+
+        await TestWallets.ChargeOkAsync(staff, token, member.Id, 200_000m);
+        await TestWallets.ChargeOkAsync(staff, token, member.Id, 200_000m);
+
+        (await TestWallets.BalanceAsync(staff, token, member.Id)).ShouldBe(400_000m);
+    }
+
+    [Fact]
+    public async Task Charge_WithoutARequestId_Returns400()
+    {
+        var (staff, token) = await SignInAsync("staff", Roles.Staff);
+        await TestWallets.ConfigureAsync(Fixture);
+        var member = await AddMemberAsync();
+
+        using var response = await TestWallets.ChargeAsync(staff, token, member.Id, 200_000m, requestId: Guid.Empty);
+
+        (await FieldCodeAsync(response, "requestId")).ShouldBe("Wallet.RequestIdRequired");
+    }
+
+    [Fact]
+    public async Task Database_TheSameRequestIdTwice_IsRefused()
+    {
+        var user = await TestUsers.CreateAsync(Fixture, userName: "receiver");
+        var member = await AddMemberAsync();
+        var requestId = Guid.CreateVersion7();
+        await SaveAsync(Payment.RegisterWalletCharge(
+            member.Id, 100_000m, PaymentMethod.Cash, null, user.Id, DateTimeOffset.UtcNow, requestId).Value);
+
+        var exception = await Should.ThrowAsync<DbUpdateException>(() => SaveAsync(Payment.RegisterWalletCharge(
+            member.Id, 100_000m, PaymentMethod.Cash, null, user.Id, DateTimeOffset.UtcNow, requestId).Value));
+
+        exception.InnerException.ShouldBeOfType<PostgresException>().ConstraintName.ShouldBe("ix_payments_wallet_request_id");
+    }
+
+    [Fact]
+    public async Task Database_ARequestIdOnAnItemsPayment_IsRefused()
+    {
+        var user = await TestUsers.CreateAsync(Fixture, userName: "receiver");
+        var (_, plan) = await AddMemberWithPlanAsync();
+        await SaveAsync(Payment.RegisterForSubscription(
+            plan.Id, 100_000m, PaymentMethod.Cash, null, user.Id, DateTimeOffset.UtcNow, walletMemberId: null).Value);
+
+        var exception = await Should.ThrowAsync<PostgresException>(
+            () => ExecuteAsync("UPDATE payments SET wallet_request_id = gen_random_uuid()"));
+
+        exception.ConstraintName.ShouldBe("ck_payments_wallet_request_only_for_wallet");
+    }
+
     // ---- Giving back ----
+
+    [Fact]
+    public async Task Withdraw_TheSameRequestAgain_Returns409AndTakesItOffOnce()
+    {
+        // All of the balance, so the second also shows that it hears "already entered", not that there
+        // is not enough left.
+        var (owner, token) = await SignInAsync("owner", Roles.Owner);
+        await TestWallets.ConfigureAsync(Fixture);
+        var member = await AddMemberAsync();
+        await TestWallets.ChargeOkAsync(owner, token, member.Id, 500_000m);
+        var requestId = Guid.CreateVersion7();
+        using var first = await WithdrawAsync(owner, token, member.Id, 500_000m, requestId: requestId);
+
+        using var second = await WithdrawAsync(owner, token, member.Id, 500_000m, requestId: requestId);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.Created);
+        second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await second.ReadErrorCodeAsync()).ShouldBe("Wallet.AlreadyEntered");
+        (await TestWallets.BalanceAsync(owner, token, member.Id)).ShouldBe(0m);
+    }
 
     [Fact]
     public async Task Withdraw_AsOwner_TakesItOffWithTheReason()
@@ -401,7 +562,7 @@ public sealed class WalletEndpointTests(DatabaseFixture fixture) : DatabaseTestB
         var user = await TestUsers.CreateAsync(Fixture, userName: "receiver");
         var moment = DateTimeOffset.UtcNow;
         await SaveAsync(
-            Payment.RegisterWalletCharge(member.Id, 1_000_000m, PaymentMethod.Cash, null, user.Id, moment.AddMinutes(-1)).Value,
+            Payment.RegisterWalletCharge(member.Id, 1_000_000m, PaymentMethod.Cash, null, user.Id, moment.AddMinutes(-1), Guid.CreateVersion7()).Value,
             Spend(100_000m),
             Spend(200_000m),
             Spend(300_000m));
@@ -432,14 +593,14 @@ public sealed class WalletEndpointTests(DatabaseFixture fixture) : DatabaseTestB
         var first = DateTimeOffset.UtcNow.AddHours(-1);
 
         await SaveAsync(
-            Payment.RegisterWalletCharge(memberId, 1_000_000m, PaymentMethod.Card, null, user.Id, first).Value,
+            Payment.RegisterWalletCharge(memberId, 1_000_000m, PaymentMethod.Card, null, user.Id, first, Guid.CreateVersion7()).Value,
             Payment.RegisterForSubscription(planId, 700_000m, PaymentMethod.Wallet, null, user.Id, first.AddMinutes(1), memberId).Value,
-            Payment.RegisterWalletCharge(otherId, 9_000_000m, PaymentMethod.Card, null, user.Id, first.AddMinutes(1)).Value,
+            Payment.RegisterWalletCharge(otherId, 9_000_000m, PaymentMethod.Card, null, user.Id, first.AddMinutes(1), Guid.CreateVersion7()).Value,
             Payment.RegisterRefundForSubscription(
                 planId, 700_000m, PaymentMethod.Wallet, null, "انصراف", user.Id, first.AddMinutes(2), memberId).Value,
             Payment.RegisterForSubscription(planId, 300_000m, PaymentMethod.Wallet, null, user.Id, first.AddMinutes(3), memberId).Value,
             Payment.RegisterWalletWithdrawal(
-                memberId, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", user.Id, first.AddMinutes(4)).Value);
+                memberId, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", user.Id, first.AddMinutes(4), Guid.CreateVersion7()).Value);
     }
 
     private async Task<(HttpClient Client, string Token)> SignInAsync(string userName, string role)
@@ -514,8 +675,10 @@ public sealed class WalletEndpointTests(DatabaseFixture fixture) : DatabaseTestB
     }
 
     private static Task<HttpResponseMessage> WithdrawAsync(
-        HttpClient client, string token, Guid memberId, decimal amount, string method = "Cash", string reason = "درخواست عضو") =>
-            SendAsync(client, token, HttpMethod.Post, $"/api/members/{memberId}/wallet/withdrawals", new { amount, method, reason });
+        HttpClient client, string token, Guid memberId, decimal amount, string method = "Cash", string reason = "درخواست عضو",
+        Guid? requestId = null) =>
+            SendAsync(client, token, HttpMethod.Post, $"/api/members/{memberId}/wallet/withdrawals",
+                new { amount, method, reason, requestId = requestId ?? Guid.CreateVersion7() });
 
     private static async Task<PagedResponse<WalletMovementResponse>> MovementsAsync(
         HttpClient client, string token, Guid memberId, string query = "") =>

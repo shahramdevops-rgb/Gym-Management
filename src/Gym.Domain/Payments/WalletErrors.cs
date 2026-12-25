@@ -29,6 +29,26 @@ public static class WalletErrors
         "Wallet.NotEnoughBalance",
         "The wallet holds less than this amount.");
 
+    /// <summary>
+    /// The same charge or giving back sent twice, because the answer to the first was lost: it is
+    /// written already, and only once (BUSINESS_RULES.md §18).
+    /// </summary>
+    public static readonly Error AlreadyEntered = Error.Conflict(
+        "Wallet.AlreadyEntered",
+        "This request was already entered; it was not written again.");
+
+    /// <summary>
+    /// The same request sent again after the desk changed its amount or method: what is written is the
+    /// first one, and the desk must not take it for this one.
+    /// </summary>
+    public static readonly Error AlreadyEnteredDifferently = Error.Conflict(
+        "Wallet.AlreadyEnteredDifferently",
+        "This request was already entered with another amount or method; nothing was written now.");
+
+    public static readonly Error RequestIdRequired = Error.Validation(
+        "Wallet.RequestIdRequired",
+        "Send a new id with each charge or withdrawal, and the same one when sending it again.");
+
     // ---- Paying from it ----
 
     /// <summary>فروشگاه, آنالیز and متفرقه: that money is someone else's.</summary>

@@ -67,4 +67,12 @@ public static class WalletLedger
             .Where(payment => payment.WalletMemberId != null)
             .SumAsync(Movement, cancellationToken);
     }
+
+    /// <summary>Whether any wallet has ever been charged. Money goes on one no other way.</summary>
+    public static Task<bool> IsUsedAsync(IAppDbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        return db.Payments.AnyAsync(payment => payment.WalletMemberId != null, cancellationToken);
+    }
 }

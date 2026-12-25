@@ -52,7 +52,12 @@ public sealed class DemoSeederTests(DatabaseFixture fixture) : DatabaseTestBase(
         (await db.Attendances.CountAsync(a => a.GuestName != null, ct)).ShouldBeGreaterThan(0);
         (await db.Attendances.CountAsync(a => a.AutoClosedAt != null, ct)).ShouldBeGreaterThan(0, "the night's job closed forgotten visits.");
 
-        (await db.Payments.CountAsync(p => p.Kind == PaymentKind.Refund, ct)).ShouldBe(1, "the plan sold by mistake.");
+        (await db.Payments.CountAsync(p => p.Kind == PaymentKind.Refund && p.WalletMemberId == null, ct)).ShouldBe(1, "the plan sold by mistake.");
+        (await db.Payments.CountAsync(p => p.Kind == PaymentKind.Refund && p.WalletMemberId != null, ct)).ShouldBe(1, "a wallet given back.");
+        (await db.Payments.CountAsync(p => p.WalletRequestId != null && p.Kind == PaymentKind.Payment, ct)).ShouldBeGreaterThan(3, "some members charged their wallets.");
+        (await db.Payments.CountAsync(p => p.Method == PaymentMethod.Wallet, ct)).ShouldBeGreaterThan(3, "and paid from them.");
+        (await db.Notifications.CountAsync(n => n.Kind == NotificationKind.WalletCharge, ct))
+            .ShouldBeGreaterThan(0, "each charge got its SMS, on the demo's own clock.");
         (await db.Subscriptions.CountAsync(s => s.CancelledAt != null, ct)).ShouldBe(1);
         (await db.Subscriptions.CountAsync(s => s.FrozenSince != null, ct)).ShouldBe(1);
         (await db.Members.CountAsync(m => !m.IsActive, ct)).ShouldBe(1);

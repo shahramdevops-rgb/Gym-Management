@@ -12,5 +12,6 @@ public sealed class ChargeWalletValidator : AbstractValidator<ChargeWalletComman
         RuleFor(command => command.Amount).ValidAmount();
         RuleFor(command => command.Method).ValidMoneyMethod();
         RuleFor(command => command.ReferenceNumber).ValidReferenceNumber();
+        RuleFor(command => command.RequestId).ValidWalletRequestId();
     }
 }

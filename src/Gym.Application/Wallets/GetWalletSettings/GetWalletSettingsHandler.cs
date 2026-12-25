@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Application.Pricing;
 
 namespace Gym.Application.Wallets.GetWalletSettings;
@@ -14,6 +15,7 @@ public sealed class GetWalletSettingsHandler(IAppDbContext db)
         var settings = await WalletSettingsRow.CurrentAsync(db, cancellationToken);
         var prices = await PriceLists.CurrentAsync(db, cancellationToken);
 
-        return WalletSettingsResponse.From(settings, prices.LargestPlanPrice);
+        return WalletSettingsResponse.From(
+            settings, prices.LargestPlanPrice, await WalletLedger.IsUsedAsync(db, cancellationToken));
     }
 }

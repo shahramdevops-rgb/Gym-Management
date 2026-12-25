@@ -37,9 +37,9 @@ public sealed class DeskPaymentMethodTests
         Check("a guest's settlement", asMoney,
             new SettleGuestVisitValidator().Validate(new SettleGuestVisitCommand(100_000m, method, null)));
         Check("a wallet's charge", asMoney,
-            new ChargeWalletValidator().Validate(new ChargeWalletCommand(100_000m, method, null)));
+            new ChargeWalletValidator().Validate(new ChargeWalletCommand(100_000m, method, null, Guid.CreateVersion7())));
         Check("a wallet's withdrawal", asMoney,
-            new WithdrawFromWalletValidator().Validate(new WithdrawFromWalletCommand(100_000m, method, null, "درخواست عضو")));
+            new WithdrawFromWalletValidator().Validate(new WithdrawFromWalletCommand(100_000m, method, null, "درخواست عضو", Guid.CreateVersion7())));
     }
 
     // Everything but the method is right, so the method is the only thing that can be refused.

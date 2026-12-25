@@ -51,7 +51,7 @@ public sealed class WalletTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
             Payment.RegisterForSubscription(plan.Id, 700_000m, PaymentMethod.Wallet, null, userId, Now, member.Id).Value,
             Payment.RegisterRefundForSubscription(plan.Id, 700_000m, PaymentMethod.Wallet, null, "انصراف", userId, Now, member.Id).Value,
             Payment.RegisterForSubscription(plan.Id, 300_000m, PaymentMethod.Wallet, null, userId, Now, member.Id).Value,
-            Payment.RegisterWalletWithdrawal(member.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now).Value,
+            Payment.RegisterWalletWithdrawal(member.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now, Guid.CreateVersion7()).Value,
             // Neither of these is this wallet's: money taken for the plan at the desk, another member's charge.
             Payment.RegisterForSubscription(plan.Id, 100_000m, PaymentMethod.Cash, null, userId, Now, walletMemberId: null).Value,
             Charge(other.Id, 50_000m, PaymentMethod.Cash, userId));
@@ -133,7 +133,7 @@ public sealed class WalletTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
         var (member, _) = await AddMemberWithPlanAsync("علی رضایی");
         await SaveAsync(
             Charge(member.Id, 1_000_000m, PaymentMethod.Card, userId),
-            Payment.RegisterWalletWithdrawal(member.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now).Value);
+            Payment.RegisterWalletWithdrawal(member.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now, Guid.CreateVersion7()).Value);
 
         var today = await TodayAsync();
         var current = (await GetOkAsync<FinancialReportResponse>(
@@ -221,7 +221,7 @@ public sealed class WalletTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
     private static DateTimeOffset Now => DateTimeOffset.UtcNow;
 
     private static Payment Charge(Guid memberId, decimal amount, PaymentMethod method, Guid userId) =>
-        Payment.RegisterWalletCharge(memberId, amount, method, null, userId, Now).Value;
+        Payment.RegisterWalletCharge(memberId, amount, method, null, userId, Now, Guid.CreateVersion7()).Value;
 
     private static MoneyFlowResponse Money(FinancialPeriodResponse period, RevenueSource source) =>
         period.BySource.Single(row => row.Source == source).Money;

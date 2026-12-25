@@ -3621,6 +3621,8 @@ export interface components {
             amount: number | string;
             method: components["schemas"]["PaymentMethod"];
             referenceNumber: null | string;
+            /** Format: uuid */
+            requestId: string;
         };
         CheckInCommand: {
             /** Format: uuid */
@@ -6446,6 +6448,7 @@ export interface components {
             maxBalance: null | number | string;
             /** Format: double */
             largestPlanPrice: null | number | string;
+            isUsed: boolean;
             /** Format: uint32 */
             version: number | string;
         };
@@ -6517,6 +6520,8 @@ export interface components {
             method: components["schemas"]["PaymentMethod"];
             referenceNumber: null | string;
             reason: string;
+            /** Format: uuid */
+            requestId: string;
         };
     };
     responses: never;
@@ -14529,6 +14534,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -14593,6 +14607,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

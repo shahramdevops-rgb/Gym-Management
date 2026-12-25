@@ -10,9 +10,9 @@ using Npgsql;
 namespace Gym.Api.IntegrationTests.Payments;
 
 /// <summary>
-/// The migration <c>AddMemberWallet</c> (task 18.1) refuses none of the payments the server holds
-/// (CLAUDE.md) and changes none of them: each is on an item, by one of the desk's three methods, and
-/// moves no wallet.
+/// The wallet's migrations on the payments, <c>AddMemberWallet</c> (task 18.1) and
+/// <c>AddWalletRequestId</c> (task 18.4), refuse none of the payments the server holds (CLAUDE.md) and
+/// change none of them: each is on an item, by one of the desk's three methods, and moves no wallet.
 /// </summary>
 /// <remarks>It runs in a database of its own, migrated only up to the migration before.</remarks>
 [Collection(DatabaseCollectionDefinition.Name)]
@@ -64,21 +64,21 @@ public sealed class AddMemberWalletMigrationTests(DatabaseFixture fixture)
 
         await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
-        // Every column that was there reads as it did; the new one is empty on each.
+        // Every column that was there reads as it did; the wallet's two are empty on each.
         before.Count.ShouldBe(5);
         (await RowsAsync(connectionString)).ShouldBe(before);
         var payments = await db.Payments.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
         payments.Count.ShouldBe(5);
-        payments.ShouldAllBe(payment => payment.WalletMemberId == null);
+        payments.ShouldAllBe(payment => payment.WalletMemberId == null && payment.WalletRequestId == null);
     }
 
-    /// <summary>Each payment as JSON, whatever columns it has, without the one the migration adds.</summary>
+    /// <summary>Each payment as JSON, whatever columns it has, without the two the wallet adds.</summary>
     private static async Task<List<string>> RowsAsync(string connectionString)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = new NpgsqlCommand(
-            "SELECT (to_jsonb(payments) - 'wallet_member_id')::text FROM payments ORDER BY id", connection);
+            "SELECT (to_jsonb(payments) - 'wallet_member_id' - 'wallet_request_id')::text FROM payments ORDER BY id", connection);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
 
         var rows = new List<string>();

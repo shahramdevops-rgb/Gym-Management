@@ -3607,6 +3607,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("wallet_member_id");
 
+                    b.Property<Guid?>("WalletRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("wallet_request_id");
+
                     b.HasKey("Id")
                         .HasName("pk_payments");
 
@@ -3633,6 +3637,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_payments_wallet_member_id")
                         .HasFilter("wallet_member_id IS NOT NULL");
 
+                    b.HasIndex("WalletRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_wallet_request_id")
+                        .HasFilter("wallet_request_id IS NOT NULL");
+
                     b.ToTable("payments", null, t =>
                         {
                             t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
@@ -3644,6 +3653,8 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_payments_refund_reason", "kind = 'Payment' OR reason IS NOT NULL");
 
                             t.HasCheckConstraint("ck_payments_settlement_payment_only", "settlement_id IS NULL OR kind = 'Payment'");
+
+                            t.HasCheckConstraint("ck_payments_wallet_request_only_for_wallet", "wallet_request_id IS NULL OR num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0");
                         });
                 });
 

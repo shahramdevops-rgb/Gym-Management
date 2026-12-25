@@ -35,6 +35,11 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
             table.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
 
+            // The desk's key is on a wallet's charge and giving back only (§18), the rows on no item.
+            table.HasCheckConstraint(
+                "ck_payments_wallet_request_only_for_wallet",
+                "wallet_request_id IS NULL OR num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0");
+
             // A refund's reason explains what is being undone; a payment has none.
             table.HasCheckConstraint("ck_payments_refund_reason", "kind = 'Payment' OR reason IS NOT NULL");
 
@@ -81,6 +86,10 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         // A balance is the sum of one member's rows (§18). Most payments move no wallet.
         builder.HasIndex(payment => payment.WalletMemberId).HasFilter("wallet_member_id IS NOT NULL");
+
+        // The same charge or giving back sent twice is written once (§18). The handler looks for the key
+        // first, under the member's lock; this holds it whatever the code does.
+        builder.HasIndex(payment => payment.WalletRequestId).IsUnique().HasFilter("wallet_request_id IS NOT NULL");
 
         // Not a rule, only speed: the gym's payment history reads a range of PaidAt moments, newest
         // first (BUSINESS_RULES.md §12 History), and the revenue reports will read the same range.

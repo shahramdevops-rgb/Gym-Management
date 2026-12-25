@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Application.Pricing;
 using Gym.Domain.Common;
 using Gym.Domain.Payments;
@@ -45,6 +46,7 @@ public sealed class UpdateWalletSettingsHandler(IAppDbContext db)
             return Result.Failure<WalletSettingsResponse>(WalletErrors.SettingsChangedConcurrently);
         }
 
-        return WalletSettingsResponse.From(settings, prices.LargestPlanPrice);
+        return WalletSettingsResponse.From(
+            settings, prices.LargestPlanPrice, await WalletLedger.IsUsedAsync(db, cancellationToken));
     }
 }

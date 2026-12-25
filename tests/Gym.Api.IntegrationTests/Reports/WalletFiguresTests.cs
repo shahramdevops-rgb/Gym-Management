@@ -119,7 +119,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
             Charge(member.Id, 1_000_000m, PaymentMethod.Cash, userId),
             PlanFromWallet(plan.Id, member.Id, 700_000m, userId),
             Payment.RegisterRefundForSubscription(plan.Id, 700_000m, PaymentMethod.Wallet, null, "انصراف", userId, Now, member.Id).Value,
-            Payment.RegisterWalletWithdrawal(member.Id, 400_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now).Value);
+            Payment.RegisterWalletWithdrawal(member.Id, 400_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now, Guid.CreateVersion7()).Value);
 
         var current = (await FinancialOkAsync(owner, token, Today(), Today())).Current;
 
@@ -297,7 +297,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
             Charge(member.Id, 1_000_000m, PaymentMethod.Cash, userId),
             PlanFromWallet(plan.Id, member.Id, 800_000m, userId),
             Payment.RegisterRefundForSubscription(plan.Id, 300_000m, PaymentMethod.Wallet, null, "انصراف", userId, Now, member.Id).Value,
-            Payment.RegisterWalletWithdrawal(member.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now).Value);
+            Payment.RegisterWalletWithdrawal(member.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now, Guid.CreateVersion7()).Value);
 
         (await PaymentTotalsOkAsync(owner, token, TodayRange()))
             .ShouldBe(new PaymentTotalsResponse(1_100_000m, 200_000m, 900_000m, 500_000m));
@@ -346,7 +346,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
             Charge(ali.Id, 1_000_000m, PaymentMethod.Card, userId, Now.AddYears(-2)),
             PlanFromWallet(plan.Id, ali.Id, 700_000m, userId),
             Charge(maryam.Id, 500_000m, PaymentMethod.Cash, userId),
-            Payment.RegisterWalletWithdrawal(maryam.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now).Value);
+            Payment.RegisterWalletWithdrawal(maryam.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now, Guid.CreateVersion7()).Value);
 
         (await WalletsHeldAsync(owner, token)).ShouldBe(600_000m);
     }
@@ -370,7 +370,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
 
     private static Payment Charge(
         Guid memberId, decimal amount, PaymentMethod method, Guid userId, DateTimeOffset? paidAt = null) =>
-            Payment.RegisterWalletCharge(memberId, amount, method, null, userId, paidAt ?? Now).Value;
+            Payment.RegisterWalletCharge(memberId, amount, method, null, userId, paidAt ?? Now, Guid.CreateVersion7()).Value;
 
     private static Payment PlanFromWallet(Guid planId, Guid memberId, decimal amount, Guid userId) =>
         Payment.RegisterForSubscription(planId, amount, PaymentMethod.Wallet, null, userId, Now, memberId).Value;

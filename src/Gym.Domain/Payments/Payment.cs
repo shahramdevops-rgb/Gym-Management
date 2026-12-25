@@ -52,6 +52,13 @@ public sealed class Payment : Entity
     /// </summary>
     public Guid? WalletMemberId { get; private set; }
 
+    /// <summary>
+    /// The key the desk's form sent with a wallet's charge or giving back (BUSINESS_RULES.md §18): the
+    /// same request sent twice, because its answer was lost, carries the same key and is written once.
+    /// <c>null</c> for all other money.
+    /// </summary>
+    public Guid? WalletRequestId { get; private set; }
+
     public PaymentKind Kind { get; private set; }
 
     public decimal Amount { get; private set; }
@@ -147,24 +154,26 @@ public sealed class Payment : Entity
     /// Money put on a member's wallet (شارژ, BUSINESS_RULES.md §18). It arrives like any payment, by
     /// cash, card or transfer, and is on no item yet; from the wallet itself it cannot come.
     /// </summary>
+    /// <param name="requestId">See <see cref="WalletRequestId"/>.</param>
     public static Result<Payment> RegisterWalletCharge(
         Guid memberId, decimal amount, PaymentMethod method, string? referenceNumber,
-        Guid receivedByUserId, DateTimeOffset paidAt) =>
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid requestId) =>
         method == PaymentMethod.Wallet
             ? Result.Failure<Payment>(PaymentErrors.MethodInvalid)
-            : Create(Target.Wallet(memberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
+            : Create(Target.Wallet(memberId, requestId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
 
     /// <summary>
     /// Money of a wallet given back to its member (پس دادن موجودی, §18): a refund on no item, with
     /// its reason. Whether the balance covers it is checked by the caller, which is the only place
     /// that knows the balance. The gateway gives nothing back by itself, so «درگاه» is not a way out (§17).
     /// </summary>
+    /// <param name="requestId">See <see cref="WalletRequestId"/>.</param>
     public static Result<Payment> RegisterWalletWithdrawal(
         Guid memberId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
-        Guid receivedByUserId, DateTimeOffset paidAt) =>
+        Guid receivedByUserId, DateTimeOffset paidAt, Guid requestId) =>
         method is PaymentMethod.Wallet or PaymentMethod.Online
             ? Result.Failure<Payment>(PaymentErrors.MethodInvalid)
-            : CreateRefund(Target.Wallet(memberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
+            : CreateRefund(Target.Wallet(memberId, requestId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
 
     /// <summary>
     /// Marks this payment as one row of a «تسویه یکجا». Called by the settle handlers right after
@@ -276,6 +285,7 @@ public sealed class Payment : Entity
             ServiceChargeId = target.ServiceChargeId,
             CafeOrderId = target.CafeOrderId,
             WalletMemberId = target.WalletMemberId,
+            WalletRequestId = target.WalletRequestId,
             Kind = kind,
             Amount = amount,
             Method = method,
@@ -292,7 +302,8 @@ public sealed class Payment : Entity
     /// it was paid from if any, or a wallet and no item (§18). The check constraint in the database
     /// says the same thing about the row.
     /// </summary>
-    private readonly record struct Target(Guid? SubscriptionId, Guid? ServiceChargeId, Guid? CafeOrderId, Guid? WalletMemberId)
+    private readonly record struct Target(
+        Guid? SubscriptionId, Guid? ServiceChargeId, Guid? CafeOrderId, Guid? WalletMemberId, Guid? WalletRequestId = null)
     {
         /// <summary>On no item: the wallet itself is charged or given back.</summary>
         public bool IsWallet => SubscriptionId is null && ServiceChargeId is null && CafeOrderId is null;
@@ -303,6 +314,9 @@ public sealed class Payment : Entity
 
         public static Target CafeOrder(Guid id, Guid? walletMemberId) => new(null, null, id, walletMemberId);
 
-        public static Target Wallet(Guid memberId) => new(null, null, null, memberId);
+        public static Target Wallet(Guid memberId, Guid requestId) =>
+            requestId == Guid.Empty
+                ? throw new ArgumentException("A wallet's request id cannot be empty.", nameof(requestId))
+                : new(null, null, null, memberId, requestId);
     }
 }

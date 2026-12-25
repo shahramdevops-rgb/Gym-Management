@@ -388,6 +388,10 @@ export const errorMessages: Record<string, string> = {
   "Wallet.ChargeTooSmall": "این مبلغ از کمترین شارژی که باشگاه می‌پذیرد کمتر است.",
   "Wallet.ChargeTooLarge": "این مبلغ از بیشترین شارژی که باشگاه در هر بار می‌پذیرد بیشتر است.",
   "Wallet.BalanceTooLarge": "با این شارژ، موجودی کیف پول از سقفی که باشگاه گذاشته بیشتر می‌شود.",
+  "Wallet.AlreadyEntered": "این درخواست قبلاً ثبت شده بود و دوباره ثبت نشد.",
+  "Wallet.AlreadyEnteredDifferently":
+    "این درخواست قبلاً با مبلغ یا روش دیگری ثبت شده بود و این بار چیزی ثبت نشد.",
+  "Wallet.RequestIdRequired": "صفحه را تازه کنید و دوباره ثبت کنید.",
   "Wallet.NotEnoughBalance": "موجودی کیف پول برای این مبلغ کافی نیست.",
   "Wallet.CannotPayForThis": "با کیف پول نمی‌شود پول فروشگاه، آنالیز و متفرقه را پرداخت کرد.",
   "Wallet.OnlyForMembers": "فقط اعضا کیف پول دارند؛ این مورد به نام عضوی ثبت نشده است.",

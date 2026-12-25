@@ -41,6 +41,14 @@ public sealed class ChargeWalletHandler(
             return Result.Failure<WalletChangeResponse>(MemberErrors.NotFound);
         }
 
+        // Before every other rule: a charge sent twice may have filled the wallet the first time, or the
+        // member may be deactivated since, and the desk has to hear that it is written.
+        var isNew = await WalletRequests.CheckNewAsync(db, command.RequestId, command.Amount, command.Method, cancellationToken);
+        if (isNew.IsFailure)
+        {
+            return Result.Failure<WalletChangeResponse>(isNew.Error);
+        }
+
         if (!member.IsActive)
         {
             return Result.Failure<WalletChangeResponse>(MemberErrors.Inactive);
@@ -62,7 +70,7 @@ public sealed class ChargeWalletHandler(
 
         // The moment is taken under the lock, so the rows of one wallet are in the order they counted.
         var registered = Payment.RegisterWalletCharge(
-            memberId, command.Amount, command.Method, command.ReferenceNumber, userId, time.GetUtcNow());
+            memberId, command.Amount, command.Method, command.ReferenceNumber, userId, time.GetUtcNow(), command.RequestId);
         if (registered.IsFailure)
         {
             return Result.Failure<WalletChangeResponse>(registered.Error);

@@ -38,9 +38,10 @@ internal static class TestWallets
     }
 
     internal static Task<HttpResponseMessage> ChargeAsync(
-        HttpClient client, string token, Guid memberId, decimal amount, string method = "Cash", string? reference = null) =>
+        HttpClient client, string token, Guid memberId, decimal amount, string method = "Cash", string? reference = null,
+        Guid? requestId = null) =>
             SendAsync(client, token, HttpMethod.Post, $"/api/members/{memberId}/wallet/charges",
-                new { amount, method, referenceNumber = reference });
+                new { amount, method, referenceNumber = reference, requestId = requestId ?? Guid.CreateVersion7() });
 
     internal static async Task<WalletChangeResponse> ChargeOkAsync(
         HttpClient client, string token, Guid memberId, decimal amount, string method = "Cash")

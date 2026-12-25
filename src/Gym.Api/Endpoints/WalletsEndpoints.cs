@@ -86,6 +86,7 @@ public static class WalletsEndpoints
             .WithName("ChargeWallet")
             .Produces<WalletChangeResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         wallet.MapPost("/withdrawals", async (Guid memberId, WithdrawFromWalletCommand command, WithdrawFromWalletHandler handler, CancellationToken ct) =>
@@ -95,6 +96,7 @@ public static class WalletsEndpoints
             .WithName("WithdrawFromWallet")
             .Produces<WalletChangeResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
 

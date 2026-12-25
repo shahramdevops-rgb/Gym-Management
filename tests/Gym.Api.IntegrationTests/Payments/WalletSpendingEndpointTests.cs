@@ -347,7 +347,7 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
             SendAsync(client, token, HttpMethod.Post, $"/api/cafe/orders/{onAccount.Id}/payments", FromWallet(PlanPrice)),
             OrderAsync(client, token, member.Id, product, attendanceId: null, FromWallet(PlanPrice)),
             SendAsync(client, token, HttpMethod.Post, $"/api/members/{member.Id}/wallet/withdrawals",
-                new { amount = PlanPrice, method = "Cash", reason = "درخواست عضو" }));
+                new { amount = PlanPrice, method = "Cash", reason = "درخواست عضو", requestId = Guid.CreateVersion7() }));
 
         try
         {

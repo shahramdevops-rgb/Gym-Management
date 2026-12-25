@@ -13,5 +13,6 @@ public sealed class WithdrawFromWalletValidator : AbstractValidator<WithdrawFrom
         RuleFor(command => command.Method).ValidMoneyMethod();
         RuleFor(command => command.ReferenceNumber).ValidReferenceNumber();
         RuleFor(command => command.Reason).ValidRefundReason();
+        RuleFor(command => command.RequestId).ValidWalletRequestId();
     }
 }

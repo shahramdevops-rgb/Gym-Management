@@ -104,6 +104,7 @@
     "ServiceChargeId": { "label": "خدمت", "format": "reference" },
     "CafeOrderId": { "label": "سفارش بوفه", "format": "reference" },
     "WalletMemberId": { "label": "کیف پول", "format": "reference" },
+    "WalletRequestId": { "format": "hidden" },
     "RoleId": { "label": "نقش", "format": "reference" },
 
     "UserId": { "label": "کاربر", "format": "user" },
