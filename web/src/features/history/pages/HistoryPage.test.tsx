@@ -12,6 +12,8 @@ import {
   guestVisit,
   historyPage,
   liveCardio,
+  onlinePlanPayment,
+  onlinePlanRefund,
   planPayment,
   planRefund,
   planSale,
@@ -41,6 +43,7 @@ function handlers(user = owner) {
         remaining: 900000,
         priorDebtPaid: 300000,
         netPaidWithPriorDebt: 1560000,
+        netPaidWithPriorDebtOnline: 0,
       }),
     "GET /api/payments/totals": () => json(200, { received: 960000, refunded: 900000, net: 60000 }),
     [`GET /api/members/${reza.id}`]: () => json(200, reza),
@@ -232,6 +235,48 @@ describe("HistoryPage", () => {
     await waitFor(() => expect(router.state.location.search).toBe("?tab=payments&method=Card"));
     await waitFor(() =>
       expect(queryOf(api.requestsTo("GET", "/api/payments").at(-1)).get("Method")).toBe("Card"),
+    );
+  });
+
+  it("Payments_ChoosingTheGateway_AsksForOnlinePaymentsAlone", async () => {
+    // §12: money can be looked back at by «درگاه» too, though the desk never takes it that way.
+    const api = mockApi(handlers());
+    renderApp("/history?tab=payments&method=Online", { session: session() });
+
+    await screen.findByText("انصراف عضو");
+    expect(queryOf(api.requestsTo("GET", "/api/payments").at(-1)).get("Method")).toBe("Online");
+    const method = screen.getByLabelText("روش پرداخت");
+    expect(method).toHaveDisplayValue("درگاه");
+    expect(
+      within(method)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["همه", "کارت", "انتقال بانکی", "درگاه", "نقدی"]);
+  });
+
+  it("Payments_PlanBoughtOnTheSite_SaysSoAndWhatBecameOfItsMoney", async () => {
+    const sent = {
+      ...onlinePlanRefund,
+      id: "0199a000-0000-7000-8000-0000000000e9",
+      reason: "دو بار خرید",
+      onlineRefund: { trackingNumber: "140507", sentAt: "2026-10-03T08:00:00Z" },
+    };
+    mockApi({
+      ...handlers(),
+      "GET /api/payments": () => historyPage([sent, onlinePlanRefund, onlinePlanPayment]),
+    });
+    renderApp("/history?tab=payments", { session: session() });
+
+    const bought = (await screen.findByText("خرید آنلاین")).closest("tr")!;
+    expect(bought).toHaveTextContent("درگاه");
+    expect(bought).toHaveTextContent("201");
+
+    // The refund is the Owner's; its money is sent to the card by hand, later (§17).
+    const waiting = rowWith("هنوز به کارت عضو واریز نشده");
+    expect(waiting).toHaveTextContent("مدیر باشگاه");
+    expect(waiting).toHaveTextContent("پشیمان شد");
+    expect(rowWith("دو بار خرید")).toHaveTextContent(
+      "به کارت عضو واریز شد · ۱۴۰۵/۰۷/۱۱، ۱۱:۳۰ · پیگیری ۱۴۰۵۰۷",
     );
   });
 
@@ -483,6 +528,7 @@ describe("HistoryPage", () => {
     expect(within(totals).getByText("دریافتی با بدهی قبلی").nextSibling).toHaveTextContent(
       formatMoney(1560000),
     );
+    expect(within(totals).queryByText(/از درگاه است/)).not.toBeInTheDocument();
 
     // The list's own filters, and no page: the totals cover every page.
     const query = queryOf(api.requestsTo("GET", "/api/sales/totals")[0]);
@@ -491,6 +537,33 @@ describe("HistoryPage", () => {
     expect(query.get("From")).toBe(gymToday());
     expect(query.get("To")).toBe(gymToday());
     expect(query.has("Page")).toBe(false);
+  });
+
+  it("Totals_SalesWithOnlineMoney_SaysHowMuchOfTheDrawersFigureIsTheGateways", async () => {
+    // «دریافتی با بدهی قبلی» is checked against the drawer and the card reader, where the money a
+    // member paid on the site never is (§12 Totals, 17.4).
+    mockApi({
+      ...handlers(),
+      "GET /api/sales": () =>
+        historyPage([{ ...planSale, recordedByFullName: null, boughtOnline: true }]),
+      "GET /api/sales/totals": () =>
+        json(200, {
+          amount: 2160000,
+          netPaid: 1260000,
+          remaining: 900000,
+          priorDebtPaid: 300000,
+          netPaidWithPriorDebt: 1560000,
+          netPaidWithPriorDebtOnline: 1080000,
+        }),
+    });
+    renderApp("/history?tab=sales", { session: session() });
+
+    const totals = await screen.findByRole("region", { name: "جمع" });
+    const drawer = within(totals).getByText("دریافتی با بدهی قبلی").parentElement!;
+    expect(drawer).toHaveTextContent(`${formatMoney(1080000)} آن از درگاه است`);
+    expect(within(totals).getAllByText(/از درگاه است/)).toHaveLength(1);
+    // Nobody at the desk sold it.
+    expect(screen.getByText("خرید آنلاین")).toBeInTheDocument();
   });
 
   it("Totals_PaymentsSection_OwnerSeesReceivedRefundedAndNet", async () => {
@@ -530,6 +603,7 @@ describe("HistoryPage", () => {
           remaining: 0,
           priorDebtPaid: 0,
           netPaidWithPriorDebt: 0,
+          netPaidWithPriorDebtOnline: 0,
         }),
     });
     renderApp("/history?tab=sales", { session: session() });
@@ -549,6 +623,7 @@ describe("HistoryPage", () => {
           remaining: 0,
           priorDebtPaid: 300000,
           netPaidWithPriorDebt: 300000,
+          netPaidWithPriorDebtOnline: 0,
         }),
     });
     renderApp("/history?tab=sales", { session: session() });

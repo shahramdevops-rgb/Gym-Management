@@ -13,6 +13,7 @@ import { formatDateTime, formatMoney } from "@/lib/format";
 
 import { paymentMethodLabels, type PaymentHistoryItem } from "../api";
 import { groupBySettlement, type SettlementSummary } from "../settlementGroups";
+import { OnlineRefundNote } from "./OnlineRefundNote";
 import { SettlementHeading, SettlementItemLabel } from "./SettlementCells";
 
 /**
@@ -63,7 +64,11 @@ function PaymentRow({ payment }: { payment: PaymentHistoryItem }) {
       <TableCell label="مبلغ">{formatMoney(payment.amount)}</TableCell>
       <TableCell label="روش">{paymentMethodLabels[payment.method]}</TableCell>
       <TableCell label="توضیح" className="text-muted-foreground">
-        {payment.reason ?? payment.referenceNumber ?? "—"}
+        {/* One block, so on a phone the note stays under the reason instead of beside it. */}
+        <div className="max-lg:text-end">
+          {payment.reason ?? payment.referenceNumber ?? "—"}
+          {payment.onlineRefund !== null && <OnlineRefundNote refund={payment.onlineRefund} />}
+        </div>
       </TableCell>
     </TableRow>
   );

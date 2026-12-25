@@ -138,7 +138,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
         return host.CreateClient(ClientOptions);
     }
 
-    private static WebApplicationFactoryClientOptions ClientOptions => new() { HandleCookies = false };
+    /// <summary>A redirect is an answer for the test to check, never followed (it may lead out of the API).</summary>
+    private static WebApplicationFactoryClientOptions ClientOptions => new() { HandleCookies = false, AllowAutoRedirect = false };
 
     /// <summary>A scope for resolving scoped services such as <see cref="AppDbContext"/>.</summary>
     public AsyncServiceScope CreateScope() => Factory.Services.CreateAsyncScope();

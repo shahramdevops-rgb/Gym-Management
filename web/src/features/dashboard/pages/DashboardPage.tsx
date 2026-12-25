@@ -69,7 +69,14 @@ import { RevenueChart } from "../components/RevenueChart";
 import { SectionHeading } from "../components/SectionHeading";
 import { StaffMoneyTable } from "../components/StaffMoneyTable";
 import { StatCard, StatCardsLoading } from "../components/StatCard";
-import { byJalaliMonth, conversionRate, methodsTotal, outcomeOf, renewalRate } from "../figures";
+import {
+  byJalaliMonth,
+  conversionRate,
+  methodsListed,
+  methodsTotal,
+  outcomeOf,
+  renewalRate,
+} from "../figures";
 import { defaultRangePreset, presetRange, rangeError, type ReportRange } from "../range";
 
 /**
@@ -100,6 +107,7 @@ const salesLabel = "فروش (به غیر از آنالیز، فروشگاه و 
 const methodLabels: Record<PaymentMethod, string> = {
   Card: "کارت",
   BankTransfer: "انتقال",
+  Online: "درگاه",
   Cash: "نقد",
 };
 
@@ -408,7 +416,7 @@ export function DashboardPage() {
                     description="خالص دریافتی، به تومان"
                     icon={CreditCard}
                     tone="teal"
-                    items={financial.data.current.byMethod.map((item) => ({
+                    items={methodsListed(financial.data.current.byMethod).map((item) => ({
                       key: item.method,
                       name: paymentMethodLabels[item.method],
                       value: Number(item.money.net),
@@ -537,9 +545,10 @@ function RenewalCard({
 
 /**
  * Money that came in during the range, by method, refunds taken off, written «کارت», «انتقال»,
- * «نقد» in the card's corner (asked by the developer, 1405/07/14). The gym's own «دریافتی» is
- * what the drawer, the card reader and the account should show for the range; فروشگاه and آنالیز
- * have a card of their own, and متفرقه another, because their money is someone else's.
+ * «نقد» in the card's corner (asked by the developer, 1405/07/14), and «درگاه» when there was any
+ * (17.4). The gym's own «دریافتی» is what the drawer, the card reader, the account and the gateway
+ * should show for the range; فروشگاه and آنالیز have a card of their own, and متفرقه another,
+ * because their money is someone else's.
  */
 function ReceivedCard({
   label,
@@ -568,7 +577,7 @@ function ReceivedCard({
         previous: totalBefore,
         previousLabel: formatMoney(totalBefore),
       }}
-      breakdown={current.map((row) => ({
+      breakdown={methodsListed(current).map((row) => ({
         label: methodLabels[row.method],
         value: formatMoney(row.money.net),
       }))}

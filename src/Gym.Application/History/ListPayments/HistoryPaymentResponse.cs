@@ -30,7 +30,11 @@ namespace Gym.Application.History.ListPayments;
 /// The item was cancelled (a subscription or cafe order) or voided (هوازی) after this money was
 /// taken. The row stays, marked, so the refund that gave it back reads beside it.
 /// </param>
-/// <param name="ReceivedByFullName">Who took the money or gave it back.</param>
+/// <param name="ReceivedByFullName">Who took the money or gave it back; <c>null</c> for one paid online (§17).</param>
+/// <param name="OnlineRefund">
+/// Whether the money of a refund «از درگاه» has been sent to the member's card yet; <c>null</c> for
+/// every other row (§17).
+/// </param>
 /// <param name="Settlement">
 /// The «تسویه یکجا» this payment was one row of, so the screen can show its rows together;
 /// <c>null</c> for money taken on its own and for every refund.
@@ -53,4 +57,5 @@ public sealed record HistoryPaymentResponse(
     DateTimeOffset PaidAt,
     bool TargetUndone,
     string? ReceivedByFullName,
+    OnlineRefundSummary? OnlineRefund,
     SettlementSummary? Settlement);

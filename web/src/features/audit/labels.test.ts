@@ -29,6 +29,8 @@ describe("audit labels", () => {
 
   it("formatAuditValue_Kinds_ArePersian", () => {
     expect(formatAuditValue("Card", "paymentMethod", userNames)).toBe("کارت");
+    expect(formatAuditValue("Online", "paymentMethod", userNames)).toBe("درگاه");
+    expect(formatAuditValue("Paid", "onlinePaymentStatus", userNames)).toBe("پرداخت شد");
     expect(formatAuditValue("Refund", "paymentKind", userNames)).toBe("بازپرداخت");
     expect(formatAuditValue("Cardio", "serviceChargeKind", userNames)).toBe("هوازی");
     expect(formatAuditValue("Logout", "revocationReason", userNames)).toBe("خروج");

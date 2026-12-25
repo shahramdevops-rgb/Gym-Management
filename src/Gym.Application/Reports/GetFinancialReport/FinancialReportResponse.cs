@@ -18,7 +18,7 @@ public sealed record FinancialReportResponse(
 /// <summary>One range's money.</summary>
 /// <param name="Revenue">Payments, refunds and their difference, by <c>PaidAt</c>.</param>
 /// <param name="BySource">All seven sources, always in the same order, zeros included.</param>
-/// <param name="ByMethod">All three methods in the desk's order: card, bank transfer, cash.</param>
+/// <param name="ByMethod">All four methods, always in the same order, zeros included: card, bank transfer, online, cash.</param>
 /// <param name="ReceivedByMethod">
 /// «دریافتی»: <paramref name="ByMethod"/> without فروشگاه, آنالیز and متفرقه, what should be in the gym's
 /// drawer, card reader and account for the range (BUSINESS_RULES.md §12 <i>Financial report</i>).
@@ -94,8 +94,11 @@ public sealed record RevenueByMethodResponse(
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentMethod>))] PaymentMethod Method,
     MoneyFlowResponse Money);
 
-/// <param name="UserId">Who took the payments and gave the refunds (<c>ReceivedByUserId</c>).</param>
-public sealed record RevenueByStaffResponse(Guid UserId, string FullName, MoneyFlowResponse Money);
+/// <param name="UserId">
+/// Who took the payments and gave the refunds (<c>ReceivedByUserId</c>); <c>null</c>, with no name, for
+/// what members paid online, which nobody took (§17).
+/// </param>
+public sealed record RevenueByStaffResponse(Guid? UserId, string FullName, MoneyFlowResponse Money);
 
 /// <param name="Name">The category's name today: a renamed category is shown by its new name.</param>
 public sealed record ExpensesByCategoryResponse(Guid CategoryId, string Name, decimal Amount);

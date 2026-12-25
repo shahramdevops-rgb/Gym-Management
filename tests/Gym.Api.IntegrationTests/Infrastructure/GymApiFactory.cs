@@ -75,6 +75,18 @@ internal sealed class GymApiFactory : WebApplicationFactory<Program>
     private const string SmsProviderVariable = "Sms__Provider";
     private const string TestSmsProvider = "Fake";
 
+    // Buying online is open here, with no bank behind it (BUSINESS_RULES.md §17), and its limits (30
+    // purchases per 10 minutes, 60 returns a minute, per IP) are out of the way.
+    private const string OnlinePaymentsEnabledVariable = "OnlinePayments__Enabled";
+    private const string OnlinePaymentsProviderVariable = "OnlinePayments__Provider";
+    private const string OnlinePaymentsReturnUrlVariable = "OnlinePayments__ReturnUrl";
+    private const string OnlinePaymentsResultUrlVariable = "OnlinePayments__ResultUrl";
+    private const string SitePurchasePermitLimitVariable = "RateLimiting__SitePurchase__PermitLimit";
+    private const string SitePaymentReturnPermitLimitVariable = "RateLimiting__SitePaymentReturn__PermitLimit";
+
+    /// <summary>Where the return from the bank sends the browser.</summary>
+    public const string PurchaseResultUrl = "https://app.test/purchases";
+
     // Uploaded photos go to a folder of this run's own, removed on disposal (16.3).
     private const string FilesRootVariable = "Files__Root";
 
@@ -96,6 +108,12 @@ internal sealed class GymApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable(SiteSignInPermitLimitVariable, TestSitePermitLimit);
         Environment.SetEnvironmentVariable(SiteSessionPermitLimitVariable, TestSitePermitLimit);
         Environment.SetEnvironmentVariable(SmsProviderVariable, TestSmsProvider);
+        Environment.SetEnvironmentVariable(OnlinePaymentsEnabledVariable, "true");
+        Environment.SetEnvironmentVariable(OnlinePaymentsProviderVariable, "Fake");
+        Environment.SetEnvironmentVariable(OnlinePaymentsReturnUrlVariable, "https://gym.test/pay/return");
+        Environment.SetEnvironmentVariable(OnlinePaymentsResultUrlVariable, PurchaseResultUrl);
+        Environment.SetEnvironmentVariable(SitePurchasePermitLimitVariable, TestSitePermitLimit);
+        Environment.SetEnvironmentVariable(SitePaymentReturnPermitLimitVariable, TestSitePermitLimit);
         Environment.SetEnvironmentVariable(FilesRootVariable, FilesRoot);
     }
 
@@ -141,6 +159,12 @@ internal sealed class GymApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable(SiteSignInPermitLimitVariable, null);
         Environment.SetEnvironmentVariable(SiteSessionPermitLimitVariable, null);
         Environment.SetEnvironmentVariable(SmsProviderVariable, null);
+        Environment.SetEnvironmentVariable(OnlinePaymentsEnabledVariable, null);
+        Environment.SetEnvironmentVariable(OnlinePaymentsProviderVariable, null);
+        Environment.SetEnvironmentVariable(OnlinePaymentsReturnUrlVariable, null);
+        Environment.SetEnvironmentVariable(OnlinePaymentsResultUrlVariable, null);
+        Environment.SetEnvironmentVariable(SitePurchasePermitLimitVariable, null);
+        Environment.SetEnvironmentVariable(SitePaymentReturnPermitLimitVariable, null);
         Environment.SetEnvironmentVariable(FilesRootVariable, null);
 
         if (Directory.Exists(FilesRoot))

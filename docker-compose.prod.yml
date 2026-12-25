@@ -37,6 +37,16 @@ x-api-environment: &api-environment
   Sms__Provider: ${SMS_PROVIDER:-Fake}
   Sms__Kavenegar__ApiKey: ${SMS_KAVENEGAR_API_KEY:-}
   Sms__Kavenegar__Sender: ${SMS_KAVENEGAR_SENDER:-}
+  # Buying a plan online (BUSINESS_RULES.md §17, ADR 0012). Left out of .env, buying is closed and no
+  # gateway is asked anything. Open with anything but the real Zarinpal stops the API at startup.
+  OnlinePayments__Enabled: ${ONLINE_PAYMENTS_ENABLED:-false}
+  OnlinePayments__Provider: ${ONLINE_PAYMENTS_PROVIDER:-Fake}
+  OnlinePayments__Zarinpal__MerchantId: ${ZARINPAL_MERCHANT_ID:-}
+  # Not settings: the pay page and the return on the public host (deploy/Caddyfile), and the
+  # purchase's page in the app.
+  OnlinePayments__PayUrl: https://${PUBLIC_DOMAIN:-no-public-site}/pay/
+  OnlinePayments__ReturnUrl: https://${PUBLIC_DOMAIN:-no-public-site}/pay/return
+  OnlinePayments__ResultUrl: https://${SITE_DOMAIN}/purchases
   # Uploaded photos (16.3, ADR 0010): the files volume, mounted on the api service below and
   # archived with every dump by deploy/backup.sh. A fixed path, not a setting in .env.
   Files__Root: /var/lib/gym/files

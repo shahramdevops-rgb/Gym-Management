@@ -71,6 +71,10 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
                 payment.ReceivedByUserId,
                 payment.Reason,
                 payment.CreatedAt,
+                OnlineRefund = db.OnlinePayments
+                    .Where(online => online.RefundPaymentId == payment.Id)
+                    .Select(online => new OnlineRefundSummary(online.RefundTrackingNumber, online.RefundSentAt))
+                    .FirstOrDefault(),
                 payment.SettlementId,
                 // The whole handover's figures, as in the gym's history. A CASE, so a payment taken
                 // on its own never runs the subqueries.
@@ -99,6 +103,7 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
                 row.ReceivedByUserId,
                 row.Reason,
                 row.CreatedAt,
+                row.OnlineRefund,
                 row.SettlementId is { } settlementId
                     ? new SettlementSummary(settlementId, row.SettlementTotal!.Value, row.SettlementItemCount!.Value)
                     : null))

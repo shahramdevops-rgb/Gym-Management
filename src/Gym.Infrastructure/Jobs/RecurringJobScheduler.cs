@@ -24,6 +24,23 @@ public static class RecurringJobScheduler
 
     public const string TopStudentsJobId = "coaching-top-students";
 
+    public const string OnlinePaymentsJobId = "online-payments-settle";
+
+    public const string OlderOnlinePaymentsJobId = "online-payments-settle-older";
+
+    /// <summary>
+    /// How often the last hour's online payments nobody came back from are settled (BUSINESS_RULES.md
+    /// §17). The gateway gives money that is not verified in time back to the member; its guide does
+    /// not say how long that is, only an old post of theirs: about 15 minutes.
+    /// </summary>
+    public const string OnlinePaymentsCron = "*/2 * * * *";
+
+    /// <summary>
+    /// The same for the older ones: about every 15 minutes, in odd minutes, which the job above never
+    /// starts in, so a hanging gateway does not hold both of the app's workers from the same moment.
+    /// </summary>
+    public const string OlderOnlinePaymentsCron = "7,23,37,53 * * * *";
+
     /// <summary>
     /// When the nightly run tells the month's top students (BUSINESS_RULES.md §15 <i>The month's top
     /// students</i>, task 15.7t), in <c>Gym:TimeZone</c>: after midnight, so the first night of a
@@ -83,6 +100,19 @@ public static class RecurringJobScheduler
             TopStudentsJobId,
             handler => handler.Handle(CancellationToken.None),
             $"{TopStudentsTime.Minute} {TopStudentsTime.Hour} * * *",
+            new RecurringJobOptions { TimeZone = calendar.TimeZone });
+
+        // All day, buying open or not: with nothing waiting it is one small query.
+        recurringJobs.AddOrUpdate<OnlinePaymentsJob>(
+            OnlinePaymentsJobId,
+            job => job.RunNew(CancellationToken.None),
+            OnlinePaymentsCron,
+            new RecurringJobOptions { TimeZone = calendar.TimeZone });
+
+        recurringJobs.AddOrUpdate<OnlinePaymentsJob>(
+            OlderOnlinePaymentsJobId,
+            job => job.RunOlder(CancellationToken.None),
+            OlderOnlinePaymentsCron,
             new RecurringJobOptions { TimeZone = calendar.TimeZone });
     }
 }

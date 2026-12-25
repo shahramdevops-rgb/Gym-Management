@@ -27,6 +27,19 @@ import { SubscriptionStatusBadge } from "./SubscriptionStatusBadge";
 
 type RowAction = "payment" | "cancel" | null;
 
+/**
+ * What a cancel did with the money (§4 Cancel). A plan bought on the site has none back yet: the
+ * Owner sends it to the member's card, so the message says what is left to do (§17).
+ */
+function cancelledMessage({ netPaid, boughtOnline }: Subscription): string {
+  if (!isPositiveMoney(netPaid)) {
+    return "اشتراک لغو شد.";
+  }
+  return boughtOnline
+    ? `اشتراک لغو شد. ${formatMoney(netPaid)} را به کارت عضو واریز کنید و شماره پیگیری‌اش را در «نیاز به اقدام» داشبورد بنویسید.`
+    : `اشتراک لغو شد و ${formatMoney(netPaid)} بازگردانده شد.`;
+}
+
 interface SubscriptionHistoryRowProps {
   subscription: Subscription;
   /** Waiting behind another plan, so its dates are provisional (see `isQueuedBehindAnother`). */
@@ -246,13 +259,8 @@ export function SubscriptionHistoryRow({
               <CancelSubscriptionForm
                 subscriptionId={subscription.id}
                 netPaid={subscription.netPaid}
-                onDone={() =>
-                  done(
-                    isPositiveMoney(subscription.netPaid)
-                      ? `اشتراک لغو شد و ${formatMoney(subscription.netPaid)} بازگردانده شد.`
-                      : "اشتراک لغو شد.",
-                  )
-                }
+                boughtOnline={subscription.boughtOnline}
+                onDone={() => done(cancelledMessage(subscription))}
                 onCancel={() => setAction(null)}
               />
             )}

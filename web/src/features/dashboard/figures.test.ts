@@ -2,6 +2,7 @@ import {
   busyHours,
   byJalaliMonth,
   dailyChartMaxDays,
+  methodsListed,
   methodsTotal,
   outcomeOf,
   percentChange,
@@ -139,6 +140,29 @@ describe("revenueSeries", () => {
 
     expect(points.map((point) => point.label)).toEqual(["مرداد ۱۴۰۵", "شهریور ۱۴۰۵", "مهر ۱۴۰۵"]);
     expect(points.at(-1)).toMatchObject({ revenue: 12000, expenses: 6000 });
+  });
+});
+
+describe("methodsListed", () => {
+  const none = { received: 0, refunded: "0", net: 0 };
+  const desk = [
+    { method: "Card" as const, money: none },
+    { method: "BankTransfer" as const, money: none },
+    { method: "Cash" as const, money: none },
+  ];
+
+  it("methodsListed_NoOnlineMoney_LeavesTheGatewayOutAndKeepsTheDesksZeros", () => {
+    expect(methodsListed([...desk, { method: "Online", money: none }])).toEqual(desk);
+  });
+
+  it("methodsListed_BoughtAndGivenBackInTheRange_StillListsTheGateway", () => {
+    // Its net is zero, but money went both ways: the Owner has something to look up.
+    const online = {
+      method: "Online" as const,
+      money: { received: 1440000, refunded: 1440000, net: 0 },
+    };
+
+    expect(methodsListed([...desk, online])).toContainEqual(online);
   });
 });
 

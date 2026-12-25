@@ -25,6 +25,42 @@ public static class PaymentLedger
             .SumAsync(payment => payment.Kind == PaymentKind.Payment ? payment.Amount : -payment.Amount, cancellationToken);
     }
 
+    /// <summary>
+    /// A subscription's net paid together with whether its member bought it online, in one query:
+    /// what a <c>SubscriptionResponse</c> says about its money.
+    /// </summary>
+    public static async Task<SubscriptionMoney> GetSubscriptionMoneyAsync(
+        IAppDbContext db, Guid subscriptionId, CancellationToken cancellationToken)
+    {
+        var byId = await GetMoneyForSubscriptionsAsync(db, [subscriptionId], cancellationToken);
+
+        return byId.GetValueOrDefault(subscriptionId) ?? SubscriptionMoney.None;
+    }
+
+    /// <summary>
+    /// The same for several subscriptions in one query, keyed by subscription. One with no payments
+    /// at all is missing from the result, so callers read it with <see cref="SubscriptionMoney.None"/>.
+    /// </summary>
+    public static Task<Dictionary<Guid, SubscriptionMoney>> GetMoneyForSubscriptionsAsync(
+        IAppDbContext db, IReadOnlyCollection<Guid> subscriptionIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        return db.Payments
+            .Where(payment => payment.SubscriptionId != null && subscriptionIds.Contains(payment.SubscriptionId.Value))
+            .GroupBy(payment => payment.SubscriptionId!.Value)
+            .Select(group => new
+            {
+                SubscriptionId = group.Key,
+                NetPaid = group.Sum(payment => payment.Kind == PaymentKind.Payment ? payment.Amount : -payment.Amount),
+                PaidOnline = group.Count(payment => payment.Kind == PaymentKind.Payment && payment.Method == PaymentMethod.Online),
+            })
+            .ToDictionaryAsync(
+                row => row.SubscriptionId,
+                row => new SubscriptionMoney(row.NetPaid, row.PaidOnline > 0),
+                cancellationToken);
+    }
+
     public static Task<decimal> GetNetPaidForCafeOrderAsync(
         IAppDbContext db, Guid cafeOrderId, CancellationToken cancellationToken)
     {
@@ -138,6 +174,14 @@ public static class PaymentLedger
             .Select(row => new MethodNetPaid(row.Method, row.NetPaid))
             .ToList();
     }
+}
+
+/// <summary>What a subscription's own figures say about its money.</summary>
+/// <param name="NetPaid">Payments minus refunds.</param>
+/// <param name="BoughtOnline">Its member paid for it online (§17): no staff user sold it or took the money.</param>
+public sealed record SubscriptionMoney(decimal NetPaid, bool BoughtOnline)
+{
+    public static readonly SubscriptionMoney None = new(0m, false);
 }
 
 /// <summary>How much is still in credit for one payment method on one item.</summary>

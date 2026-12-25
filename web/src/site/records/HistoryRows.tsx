@@ -187,11 +187,22 @@ export function PaymentRow({ payment }: { payment: MyPayment }) {
           {payment.settlement !== null && (
             <p>بخشی از پرداخت یکجای {formatMoney(payment.settlement.total)}</p>
           )}
+          {payment.onlineRefund !== null && <p>{moneyBackLabel(payment.onlineRefund)}</p>}
         </>
       }
       end={refund ? `−${formatMoney(payment.amount)}` : formatMoney(payment.amount)}
     />
   );
+}
+
+/**
+ * Where the money of a cancelled online plan is (§17 *Cancelling*): the gym sends it to the member's
+ * card by hand, so until it has, the row says by when, and then the transfer's tracking number.
+ */
+function moneyBackLabel(refund: NonNullable<MyPayment["onlineRefund"]>): string {
+  return refund.sentAt === null
+    ? "این پول را باشگاه حداکثر تا ۷ روز کاری به کارت شما واریز می‌کند."
+    : `به کارت شما واریز شد · ${formatDateTime(refund.sentAt)} · پیگیری ${toPersianDigits(refund.trackingNumber ?? "")}`;
 }
 
 /** A cafe purchase: its lines, and what is paid of it unless it was cancelled. */

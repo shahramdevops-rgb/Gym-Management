@@ -664,6 +664,133 @@ describe("DashboardPage", () => {
     );
   });
 
+  // ---- Online plans (roadmap 17.4) ----
+
+  it("DashboardPage_MoneyThroughTheGateway_IsALineOfItsOwn", async () => {
+    const withOnline = (rows: typeof financialReport.current.byMethod) =>
+      rows.map((row) =>
+        row.method === "Online"
+          ? { ...row, money: { received: 1440000, refunded: 0, net: 1440000 } }
+          : row,
+      );
+    mockApi({
+      ...dashboard,
+      "GET /api/reports/financial": () =>
+        json(200, {
+          ...financialReport,
+          current: {
+            ...financialReport.current,
+            byMethod: withOnline(financialReport.current.byMethod),
+            receivedByMethod: withOnline(financialReport.current.receivedByMethod),
+          },
+        }),
+    });
+    renderApp("/dashboard", { session: session() });
+
+    await screen.findByText("خلاصهٔ بازه");
+    const received = card("دریافتی");
+    expect(received).toHaveTextContent("۱۲٬۲۴۰٬۰۰۰ تومان");
+    expect(breakdownOf(received)).toEqual([
+      "کارت۷٬۸۰۰٬۰۰۰ تومان",
+      "انتقال۰ تومان",
+      "درگاه۱٬۴۴۰٬۰۰۰ تومان",
+      "نقد۳٬۰۰۰٬۰۰۰ تومان",
+    ]);
+    // Nothing of the shop's came by the gateway, so its card keeps the desk's three.
+    expect(breakdownOf(card("دریافتی آنالیز و فروشگاه"))).toHaveLength(3);
+  });
+
+  const refund = {
+    ...ali,
+    onlinePaymentId: "0199a000-0000-7000-8000-0000000000f7",
+    amount: 1440000,
+    cardNumber: "502229******5995",
+    referenceNumber: "201",
+    cancelledOn: "2026-10-01",
+    daysSince: 3,
+  };
+
+  it("DashboardPage_NoRefundToSend_ShowsNoSuchList", async () => {
+    mockApi(dashboard);
+    renderApp("/dashboard", { session: session() });
+
+    await screen.findByRole("region", { name: "رو به پایان، بدون تمدید" });
+    expect(screen.queryByText("پول برگشتی خرید آنلاین")).not.toBeInTheDocument();
+  });
+
+  it("DashboardPage_RefundToSend_IsRecordedOnceTheOwnerConfirmsTheTransfer", async () => {
+    let waiting = [refund];
+    const api = mockApi({
+      ...dashboard,
+      "GET /api/reports/needs-attention": () =>
+        json(200, { ...needsAttention, refundsToSend: waiting }),
+      [`POST /api/online-payments/${refund.onlinePaymentId}/refund-sent`]: () => {
+        waiting = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderApp("/dashboard", { session: session() });
+
+    const list = await screen.findByRole("region", { name: "پول برگشتی خرید آنلاین" });
+    expect(list).toHaveTextContent("۱ مورد");
+    expect(list).toHaveTextContent("۰۹۱۲ ۱۲۳ ۴۵۶۷");
+    expect(list).toHaveTextContent("۱٬۴۴۰٬۰۰۰ تومان");
+    expect(list).toHaveTextContent("کارت ۵۰۲۲۲۹******۵۹۹۵ · ۳ روز از لغو گذشته");
+    expect(list).toHaveTextContent("پیگیری خرید ۲۰۱");
+
+    fireEvent.click(within(list).getByRole("button", { name: "ثبت واریز به علی محمدی" }));
+    fireEvent.click(within(list).getByRole("button", { name: "ثبت واریز" }));
+    expect(await within(list).findByText("شماره پیگیری واریز را وارد کنید.")).toBeInTheDocument();
+
+    fireEvent.change(within(list).getByLabelText("شماره پیگیری واریز"), {
+      target: { value: " ۱۴۰۵۰۷ " },
+    });
+    fireEvent.click(within(list).getByRole("button", { name: "ثبت واریز" }));
+
+    // Recorded once and never changed, so the Owner is asked first (approved with 17.4's plan).
+    const dialog = await screen.findByRole("dialog", { name: "آیا پول را واریز کردید؟" });
+    expect(dialog).toHaveTextContent("۱٬۴۴۰٬۰۰۰ تومان به کارت علی محمدی با شماره پیگیری ۱۴۰۵۰۷");
+    const path = `/api/online-payments/${refund.onlinePaymentId}/refund-sent`;
+    expect(api.requestsTo("POST", path)).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "بله، واریز کردم" }));
+
+    expect(
+      await screen.findByText("واریز ۱٬۴۴۰٬۰۰۰ تومان به کارت علی محمدی ثبت شد."),
+    ).toBeInTheDocument();
+    const sent = api.requestsTo("POST", path);
+    expect(sent).toHaveLength(1);
+    expect(await sent[0]!.json()).toEqual({ trackingNumber: "140507" });
+    // Off the list, which stays only to say so until the page is opened again.
+    await waitFor(() => expect(list).toHaveTextContent("۰ مورد"));
+    expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("DashboardPage_RefundAlreadyRecorded_SaysSoInTheForm", async () => {
+    mockApi({
+      ...dashboard,
+      "GET /api/reports/needs-attention": () =>
+        json(200, {
+          ...needsAttention,
+          refundsToSend: [{ ...refund, daysSince: 0, cardNumber: null }],
+        }),
+      [`POST /api/online-payments/${refund.onlinePaymentId}/refund-sent`]: () =>
+        json(422, { code: "OnlinePayments.RefundAlreadySent" }),
+    });
+    renderApp("/dashboard", { session: session() });
+
+    const list = await screen.findByRole("region", { name: "پول برگشتی خرید آنلاین" });
+    expect(list).toHaveTextContent("شمارهٔ کارت نامعلوم · امروز لغو شد");
+    fireEvent.click(within(list).getByRole("button", { name: "ثبت واریز به علی محمدی" }));
+    fireEvent.change(within(list).getByLabelText("شماره پیگیری واریز"), {
+      target: { value: "99" },
+    });
+    fireEvent.click(within(list).getByRole("button", { name: "ثبت واریز" }));
+    fireEvent.click(await screen.findByRole("button", { name: "بله، واریز کردم" }));
+
+    expect(await within(list).findByText(/قبلاً ثبت شده است/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("DashboardPage_NoPayablesDue_SaysTheListIsEmpty", async () => {
     mockApi(dashboard);
     renderApp("/dashboard", { session: session() });

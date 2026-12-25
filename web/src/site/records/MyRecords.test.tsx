@@ -314,6 +314,7 @@ describe("MyHistoryCard", () => {
       method: "Card",
       referenceNumber: null,
       paidAt: "2026-10-20T09:00:00Z",
+      onlineRefund: null,
       settlement: null,
     };
     const api = renderHome({ "GET /api/site/me/payments": () => json(200, page([refund])) });
@@ -330,6 +331,39 @@ describe("MyHistoryCard", () => {
     expect(row).toHaveTextContent("−۲۰۰٬۰۰۰ تومان");
     expect(api.requestsTo("GET", "/api/site/me/payments")).toHaveLength(1);
     expect(api.requestsTo("GET", "/api/site/me/plans")).toHaveLength(0);
+  });
+
+  it("MyHistory_RefundOfAnOnlinePlan_SaysWhenTheMoneyComesThenItsTrackingNumber", async () => {
+    // §17 Cancelling: the gym sends the money to the card by hand, after the refund is written.
+    const waiting = {
+      id: "0199a000-0000-7000-8000-000000000702",
+      targetKind: "Subscription",
+      targetId: plan.id,
+      subscriptionPlan: { durationDays: 45, totalSessions: 12, isSingleSession: false },
+      serviceKind: null,
+      serviceDescription: null,
+      kind: "Refund",
+      amount: 1_080_000,
+      method: "Online",
+      referenceNumber: null,
+      paidAt: "2026-10-20T09:00:00Z",
+      onlineRefund: { trackingNumber: null, sentAt: null },
+      settlement: null,
+    };
+    const sent = {
+      ...waiting,
+      id: "0199a000-0000-7000-8000-000000000703",
+      onlineRefund: { trackingNumber: "140507", sentAt: "2026-10-22T09:00:00Z" },
+    };
+    renderHome({ "GET /api/site/me/payments": () => json(200, page([waiting, sent])) });
+    const card = await cardOf("سوابق من");
+    fireEvent.click(card.getByRole("tab", { name: "پرداخت‌ها" }));
+
+    const [first, second] = await card.findAllByRole("listitem");
+    expect(first).toHaveTextContent("درگاه");
+    expect(first).toHaveTextContent("حداکثر تا ۷ روز کاری به کارت شما واریز می‌کند");
+    expect(second).toHaveTextContent("به کارت شما واریز شد · ۱۴۰۵/۰۷/۳۰، ۱۲:۳۰ · پیگیری ۱۴۰۵۰۷");
+    expect(second).not.toHaveTextContent("روز کاری");
   });
 
   it("MyHistory_CancelledPlan_IsMarkedWithoutWhatIsOwed", async () => {

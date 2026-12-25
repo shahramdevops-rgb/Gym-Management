@@ -28,9 +28,13 @@ namespace Gym.Application.Reports.GetFinancialReport;
 public sealed class GetFinancialReportHandler(
     IAppDbContext db, IGymCalendar calendar, SaleRows saleRows, IUserNames users)
 {
-    /// <summary>The order the desk sees the methods in (§5 <i>Confirming money at the desk</i>).</summary>
+    /// <summary>
+    /// The order the desk sees its methods in (§5 <i>Confirming money at the desk</i>), with «درگاه» (§17)
+    /// after the two that reach the account as it does. Every method is here: one left out would be
+    /// missing from «دریافتی» and the daily report without a word.
+    /// </summary>
     private static readonly PaymentMethod[] MethodOrder =
-        [PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Cash];
+        [PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Online, PaymentMethod.Cash];
 
     public async Task<FinancialReportResponse> Handle(GetFinancialReportQuery query, CancellationToken cancellationToken)
     {
@@ -47,7 +51,7 @@ public sealed class GetFinancialReportHandler(
         var previous = await LoadAsync(previousFrom, previousTo, cancellationToken);
 
         var staffNames = await users.FullNamesAsync(
-            current.Payments.Concat(previous.Payments).Select(payment => payment.ReceivedByUserId).Distinct().ToList(),
+            current.Payments.Concat(previous.Payments).Select(payment => payment.ReceivedByUserId).OfType<Guid>().Distinct().ToList(),
             cancellationToken);
         var categoryNames = await CategoryNamesAsync(
             current.Expenses.Concat(previous.Expenses).Select(expense => expense.CategoryId).Distinct().ToList(),
@@ -221,7 +225,7 @@ public sealed class GetFinancialReportHandler(
         var byStaff = data.Payments
             .GroupBy(payment => payment.ReceivedByUserId)
             .Select(group => new RevenueByStaffResponse(
-                group.Key, staffNames.GetValueOrDefault(group.Key) ?? string.Empty, Flow(group)))
+                group.Key, group.Key is { } userId ? staffNames.GetValueOrDefault(userId) ?? string.Empty : string.Empty, Flow(group)))
             .OrderByDescending(row => row.Money.Net)
             .ThenBy(row => row.FullName, StringComparer.Ordinal)
             .ToList();
@@ -262,7 +266,7 @@ public sealed class GetFinancialReportHandler(
             ownRevenue - expenses);
     }
 
-    /// <summary>The three methods in the desk's order, each with what came in and went back out.</summary>
+    /// <summary>Every method in <see cref="MethodOrder"/>, each with what came in and went back out.</summary>
     private static List<RevenueByMethodResponse> ByMethod(IEnumerable<PaymentFact> payments)
     {
         var list = payments.ToList();
@@ -320,7 +324,7 @@ public sealed class GetFinancialReportHandler(
         decimal Received,
         decimal Refunded,
         PaymentMethod Method,
-        Guid ReceivedByUserId,
+        Guid? ReceivedByUserId,
         RevenueSource Source);
 
     private sealed record ExpenseSum(DateOnly Date, Guid CategoryId, decimal Amount);

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 
+using Gym.Application.Payments;
 using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
 
@@ -13,6 +14,8 @@ namespace Gym.Application.Subscriptions;
 /// the profile shows «رایگان» instead of what is paid.</param>
 /// <param name="FreeReason">The Owner's reason for a free plan; <c>null</c> for any other.</param>
 /// <param name="NetPaid">Payments minus refunds for this subscription (BUSINESS_RULES.md §4).</param>
+/// <param name="BoughtOnline">Its member paid for it online (BUSINESS_RULES.md §17), so cancelling it leaves money to
+/// send back to their card.</param>
 /// <param name="PaymentStatus">Calculated from <see cref="NetPaid"/> and <see cref="Price"/>; never stored.</param>
 public sealed record SubscriptionResponse(
     Guid Id,
@@ -35,11 +38,13 @@ public sealed record SubscriptionResponse(
     uint Version,
     DateTimeOffset CreatedAt,
     decimal NetPaid,
+    bool BoughtOnline,
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentStatus>))] PaymentStatus PaymentStatus)
 {
-    public static SubscriptionResponse From(Subscription subscription, DateOnly today, decimal netPaid)
+    public static SubscriptionResponse From(Subscription subscription, DateOnly today, SubscriptionMoney money)
     {
         ArgumentNullException.ThrowIfNull(subscription);
+        ArgumentNullException.ThrowIfNull(money);
 
         return new SubscriptionResponse(
             subscription.Id,
@@ -61,7 +66,8 @@ public sealed record SubscriptionResponse(
             subscription.FreeReason,
             subscription.Version,
             subscription.CreatedAt,
-            netPaid,
-            PaymentStatusCalculator.Calculate(subscription.Price, netPaid));
+            money.NetPaid,
+            money.BoughtOnline,
+            PaymentStatusCalculator.Calculate(subscription.Price, money.NetPaid));
     }
 }

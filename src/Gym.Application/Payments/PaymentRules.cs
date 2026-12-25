@@ -20,8 +20,12 @@ public static class PaymentRules
             .Must(amount => Payment.CheckAmount(amount) != PaymentErrors.AmountTooManyDecimals)
             .WithErrorCode(PaymentErrors.AmountTooManyDecimals.Code).WithMessage(PaymentErrors.AmountTooManyDecimals.Description);
 
+    /// <summary>
+    /// One of the desk's three methods. «درگاه» is not one of them: only the gateway's verified
+    /// payment is written with it (BUSINESS_RULES.md §17).
+    /// </summary>
     public static IRuleBuilderOptions<T, PaymentMethod> ValidMethod<T>(this IRuleBuilderInitial<T, PaymentMethod> rule) =>
-        rule.IsInEnum()
+        rule.Must(method => Enum.IsDefined(method) && method != PaymentMethod.Online)
             .WithErrorCode(PaymentErrors.MethodInvalid.Code).WithMessage(PaymentErrors.MethodInvalid.Description);
 
     public static IRuleBuilderOptions<T, string?> ValidReferenceNumber<T>(this IRuleBuilderInitial<T, string?> rule) =>

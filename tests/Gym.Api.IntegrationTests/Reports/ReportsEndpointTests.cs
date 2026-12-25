@@ -79,12 +79,15 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
         Money(current, RevenueSource.Analysis).ShouldBe(new MoneyFlowResponse(80_000m, 0m, 80_000m));
         Money(current, RevenueSource.Cafe).ShouldBe(new MoneyFlowResponse(60_000m, 0m, 60_000m));
 
-        // In the desk's order: card, bank transfer, cash (§5).
+        // In the desk's order, card, bank transfer, cash (§5), with «درگاه» among them (§17). Every method
+        // there is: money by one left out would be missing from «دریافتی» and the daily report.
         current.ByMethod.Select(row => row.Method)
-            .ShouldBe([PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Cash]);
+            .ShouldBe([PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Online, PaymentMethod.Cash]);
+        current.ByMethod.Select(row => row.Method).ShouldBe(Enum.GetValues<PaymentMethod>(), ignoreOrder: true);
         current.ByMethod[0].Money.ShouldBe(new MoneyFlowResponse(380_000m, 100_000m, 280_000m));
         current.ByMethod[1].Money.ShouldBe(new MoneyFlowResponse(200_000m, 0m, 200_000m));
-        current.ByMethod[2].Money.ShouldBe(new MoneyFlowResponse(260_000m, 0m, 260_000m));
+        current.ByMethod[2].Money.ShouldBe(new MoneyFlowResponse(0m, 0m, 0m));
+        current.ByMethod[3].Money.ShouldBe(new MoneyFlowResponse(260_000m, 0m, 260_000m));
     }
 
     [Fact]
@@ -150,18 +153,21 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
         [
             (PaymentMethod.Card, 0m),
             (PaymentMethod.BankTransfer, 0m),
+            (PaymentMethod.Online, 0m),
             (PaymentMethod.Cash, 50_000m),
         ]);
         current.ShopAndAnalysisByMethod.Select(row => (row.Method, row.Money.Net)).ShouldBe(
         [
             (PaymentMethod.Card, 80_000m),
             (PaymentMethod.BankTransfer, 0m),
+            (PaymentMethod.Online, 0m),
             (PaymentMethod.Cash, 0m),
         ]);
         current.OtherByMethod.Select(row => (row.Method, row.Money.Net)).ShouldBe(
         [
             (PaymentMethod.Card, 0m),
             (PaymentMethod.BankTransfer, 0m),
+            (PaymentMethod.Online, 0m),
             (PaymentMethod.Cash, 70_000m),
         ]);
     }
@@ -206,12 +212,14 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
         [
             (PaymentMethod.Card, 500_000m + 900_000m),
             (PaymentMethod.BankTransfer, 50_000m),
+            (PaymentMethod.Online, 0m),
             (PaymentMethod.Cash, 60_000m + 40_000m - 40_000m + 60_000m),
         ]);
         current.ShopAndAnalysisByMethod.Select(row => (row.Method, row.Money.Net)).ShouldBe(
         [
             (PaymentMethod.Card, 200_000m),
             (PaymentMethod.BankTransfer, 0m),
+            (PaymentMethod.Online, 0m),
             (PaymentMethod.Cash, 0m),
         ]);
 
@@ -443,7 +451,7 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
 
         current.Revenue.ShouldBe(new MoneyFlowResponse(0m, 0m, 0m));
         current.BySource.ShouldAllBe(row => row.Money.Net == 0m);
-        current.ByMethod.Count.ShouldBe(3);
+        current.ByMethod.Count.ShouldBe(4);
         current.ByStaff.ShouldBeEmpty();
         current.ExpensesByCategory.ShouldBeEmpty();
         current.NetProfit.ShouldBe(0m);

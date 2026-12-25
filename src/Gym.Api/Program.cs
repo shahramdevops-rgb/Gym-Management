@@ -143,6 +143,10 @@ try
         app.MapSiteDevelopmentCodeEndpoints();
     }
 
+    // A pretend bank to pay at, for the developer's machine and the end-to-end tests; the method maps
+    // nothing in Production, or beside the real gateway.
+    app.MapFakeBankEndpoints();
+
     // Reports the database, not just the process: see AddDbContextCheck in AddInfrastructure.
     // Anonymous on purpose — this is what a container orchestrator and CI poll.
     app.MapHealthChecks("/health").AllowAnonymous();
@@ -151,6 +155,7 @@ try
     app.MapSiteAuthEndpoints();
     app.MapSiteCoachingEndpoints();
     app.MapSiteRecordsEndpoints();
+    app.MapSitePurchaseEndpoints();
     app.MapSiteTimetableEndpoints();
     app.MapSiteBookingEndpoints();
     app.MapStaffEndpoints();
@@ -163,6 +168,7 @@ try
     app.MapLastEntryEndpoints();
     app.MapSubscriptionsEndpoints();
     app.MapPaymentsEndpoints();
+    app.MapOnlinePaymentsEndpoints();
     app.MapLockersEndpoints();
     app.MapAttendanceEndpoints();
     app.MapServiceChargesEndpoints();

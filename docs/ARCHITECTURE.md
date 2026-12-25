@@ -241,8 +241,36 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   template that `vite.site.config.ts` fills with the build's hashed file names (the list is the version), registered
   in builds only (`src/site/serviceWorker.ts`); it never handles `/api`. The panel still has none (13.4).
 - **The prices on the public page come from the API, the days do not (roadmap 17.1, ADR 0012).** `site.js` fills every
-  `[data-price-of]` from `GET /api/site/prices` (`SitePricesEndpoints`), the only API path the public host
-  proxies while the shop is hidden. The sessions and days are static HTML; `SitePricesPageTests` holds them to `Subscription.DurationTable`.
+  `[data-price-of]` from `GET /api/site/prices` (`SitePricesEndpoints`), one of the two API paths the public
+  host proxies while the shop is hidden (the other: `/pay/return`, 17.3). The sessions and days are static HTML; `SitePricesPageTests` holds them to `Subscription.DurationTable`.
+- **Buying online has one core, `OnlinePaymentSettler` (roadmap 17.2, ADR 0012).** The member's return
+  (`ReturnFromGatewayHandler`) and the jobs (`Jobs/OnlinePaymentsJob` over `SettleOnlinePaymentsHandler`: new ones
+  every 2 minutes, those older than an hour every 15) only name a payment; the settler asks the gateway, checks the
+  member again and saves the gym's yes (`accepted_at`), verifies, and records the plan, its `Payment` and the
+  attempt's status in one transaction. Every write is under the member's lock on the row as it is then
+  (`LockAndReadAsync` clears the change tracker first: EF Core would hand back the copy it read before the lock).
+  Nothing the browser sends is believed, and no lock is held during an HTTP call. `OnlinePayments:Provider` chooses the `IPaymentGateway` in
+  `Infrastructure/OnlinePayments/OnlinePaymentRegistration`: `Fake` (the default; a singleton a test tells what
+  happened at the bank, `Tell(authority, state)`) or `Zarinpal` (`Zarinpal:MerchantId`, a UUID and a secret;
+  `Zarinpal:Sandbox`). `OnlinePayments:Enabled` opens buying; in Production the app does not start with it on and the
+  fake gateway or the sandbox. A gateway that is unreachable or unreadable is an answer (`Unknown`, `NotVerified`),
+  never an exception, so an outage leaves a payment open for the job's next run.
+- **The way to the bank and back crosses three addresses (roadmap 17.3, ADR 0012).** `POST /api/site/me/purchases`
+  answers with a `payUrl`, which the gateway makes and the app only follows. With Zarinpal it is
+  `OnlinePayments:PayUrl#authority`: `web/public-site/pay/` on the main domain, whose `pay.js` goes on to Zarinpal, so the
+  browser arrives with that domain as its referrer. The bank returns to `/pay/return` there, which Caddy rewrites to
+  `GET /api/site/payments/return`; that settles the payment and redirects to `OnlinePayments:ResultUrl/{id}` in the app
+  (`src/site/purchases/PurchasePage`), which asks again while it is `Open`. `Status=NOK` becomes `?cancelled=1`: words
+  for the page, never a decision. With the API down, Caddy's `handle_errors` answers with the pay page itself.
+  `GET …/purchases/offer` tells the buying page the price, §3's table, the first day and the error code buying would
+  meet (`PlanPurchaseRules`, the same check). `StartPlanPurchaseHandler` first settles the member's earlier open
+  purchases through the same settler (`EarlierPaymentRecorded` when one was paid), and answers with the amount and
+  the first day, which the page compares with what it showed.
+- **The pretend bank (`FakeBankEndpoints`, `/api/site/fake-bank/{authority}`)** is where the fake gateway's `payUrl` leads:
+  «پرداخت» and «انصراف», back through `ReturnUrl` as Zarinpal does. Mapped only outside Production and only with the
+  `Fake` provider. In Development buying is open with it (`appsettings.Development.json`); the e2e stack runs as
+  `ASPNETCORE_ENVIRONMENT=EndToEnd` for it (`web/e2e/compose.e2e.yml`), since Production refuses to start that way. The
+  payments live in memory: after an API restart they are unknown.
 - **The shop's showcase is a second page of the site build (roadmap 16.4, ADR 0011).** Hidden from the public host since
   1405/10/03 (17.1): Caddy sends `/shop/` to the page and closes its API path; what follows is how it works when shown. `site/shop/index.html` +
   `src/site/shop/` are a second input of `vite.site.config.ts` (a multi-page build: `dist-site/index.html` and
@@ -674,5 +702,10 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   the waits are `Task.Delay(delay, TimeProvider)`, so a test with `FakeTimeProvider` decides when they end. An
   options list must have no default in code: the configuration binder adds to a list rather than replacing it.
   Jalali dates on the server come from .NET's own `PersianCalendar`, behind `Domain/Common/JalaliCalendar`.
+- The integration tests' clients never follow a redirect (`DatabaseFixture.ClientOptions`): the one from the bank
+  leads to the app's address, and the test server would answer it as if it were the API.
+- The test host runs a real Hangfire server, so the jobs `RecurringJobScheduler` adds at startup do run during a test. `online-payments-settle` skips a
+  payment's first 2 minutes, so tests keep `started_at` at now and call the handler themselves on a
+  `FakeTimeProvider` some minutes ahead (`SettleOnlinePaymentsTests`).
 - Perl with `-CSD` decodes the files it edits but not its own script: Persian typed inside a `-e` program is written
   back double-encoded (`Ø¨Ø§...`). Put Persian replacement text in a file and splice it in, or use the Edit tool.
