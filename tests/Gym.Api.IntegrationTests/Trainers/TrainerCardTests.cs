@@ -266,6 +266,38 @@ public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase
     }
 
     [Fact]
+    public async Task Card_AStudentWithNoCoachingPeriod_CountsAsActive()
+    {
+        // A link from before 15.7h whose trainer has not typed the days left yet has no period at all.
+        // Accepted long ago, so a period of its own would be over by now and the student not counted.
+        var trainer = await AddTrainerAsync();
+        await AddStudentAsync(trainer.Id, "+989131110001", acceptedDaysAgo: 80);
+        await RemovePeriodsAsync();
+        var (client, member) = await MemberAsync();
+
+        using var response = await SendAsync(client, member, HttpMethod.Get, $"{SitePath}/{trainer.Id}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.ReadJsonAsync()).GetProperty("activeStudents").GetInt32().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Card_AsAMemberWhoIsATrainerNow_Returns422()
+    {
+        // Task 15.7r: a trainer picks no trainer, so they read no card, another trainer's or their own.
+        var other = await AddTrainerAsync();
+        var self = await AddTrainerAsync(phone: MemberPhone);
+        var (client, member) = await MemberAsync();
+
+        using var others = await SendAsync(client, member, HttpMethod.Get, $"{SitePath}/{other.Id}");
+        using var own = await SendAsync(client, member, HttpMethod.Get, $"{SitePath}/{self.Id}");
+
+        others.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await others.ReadErrorCodeAsync()).ShouldBe(CoachingErrors.TrainerCannotPick.Code);
+        own.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
     public async Task Card_WithoutSigningIn_Returns401()
     {
         var trainer = await AddTrainerAsync();
@@ -358,11 +390,11 @@ public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase
         return member;
     }
 
-    private async Task<Trainer> AddTrainerAsync(Action<Trainer>? change = null)
+    private async Task<Trainer> AddTrainerAsync(Action<Trainer>? change = null, string phone = TrainerPhone)
     {
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var trainer = Trainer.Create("کیاوش رادور", TrainerPhone, new DateOnly(2026, 10, 1)).Value;
+        var trainer = Trainer.Create("کیاوش رادور", phone, new DateOnly(2026, 10, 1)).Value;
         change?.Invoke(trainer);
         db.Trainers.Add(trainer);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -392,6 +424,14 @@ public sealed class TrainerCardTests(DatabaseFixture fixture) : DatabaseTestBase
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         db.TrainerLinks.Add(request.Accept(day).Value);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Leaves every link without a period, as the links made before 15.7h were.</summary>
+    private async Task RemovePeriodsAsync()
+    {
+        await using var scope = Fixture.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database
+            .ExecuteSqlAsync($"DELETE FROM coaching_periods", TestContext.Current.CancellationToken);
     }
 
     private static WeeklySession Session(DayOfWeek day, int from, int to) => new(day, new TimeOnly(from, 0), new TimeOnly(to, 0), Capacity: 5);

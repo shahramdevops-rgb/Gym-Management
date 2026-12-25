@@ -4391,8 +4391,9 @@ its placeholder photo and «به‌زودی».
         two photos right after it: while a photo is being saved (`useTrainerPhotoSaving`) neither
         button works and the dialog does not close, by the ✕ or Escape either; the photo waits while
         the form is saved. Walked in the panel with a slowed upload, at 390 and 1280 px
-- [ ] The review's three small ones, left for later by the developer (1405/10/03, "write it in the
-      plan, we will fix it later"):
+- [x] The review's three small ones, left for later by the developer (1405/10/03, "write it in the
+      plan, we will fix it later"); done 1405/10/04 on `fix/14.1-trainer-card-review`, no migration and
+      nothing new on any screen:
       - With the same trainer's form open in two places, changing the photo in the older one lets its
         old texts and phone overwrite the newer ones. Fix: take the new version from the photo's
         answer only if the trainer's other values are still the form's
@@ -4400,6 +4401,8 @@ its placeholder photo and «به‌زودی».
         `useTrainerCard`). Fix: no retry only for a 4xx, as `features/members/api.ts` does
       - Two API tests to add: a member who is a trainer is refused a card (422), and a student with no
         coaching period counts as active
+      - Built as written. The photo itself is still saved and shown in the older form; only «ذخیره» is
+        refused, with «این مربی هم‌زمان تغییر کرد». A 5xx is asked again too, as a dropped request is
 - [ ] Later, if the developer wants it: the public page's cards read from «مربیان» too, so nothing is
       typed twice
 

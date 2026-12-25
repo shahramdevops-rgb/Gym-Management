@@ -382,6 +382,43 @@ describe("TrainersPage", () => {
     expect((await bodyOf(request!)).version).toBe(4);
   });
 
+  it.each([
+    ["title", { title: "سرمربی" }],
+    ["phone", { phoneNumber: "+989129998877" }],
+    ["years", { experienceYears: 13 }],
+  ])(
+    "EditTrainer_ANewPhotoAfterAnotherTabChangedThe_%s_StillSendsTheOldVersion",
+    async (_, changed) => {
+      stubFormData();
+      // The other tab's change is in the photo's answer; the form still shows what it opened with.
+      const answer = {
+        ...hamid,
+        ...changed,
+        version: 9,
+        photo: { id: "ph2", width: 800, height: 1000 },
+      };
+      const api = ownerWith({
+        [`POST /api/trainers/${hamid.id}/photo`]: () => json(200, answer),
+        [`PUT /api/trainers/${hamid.id}`]: () => problem(409, "Trainers.ChangedConcurrently"),
+      });
+      const dialog = await openEditOfHamid();
+
+      choosePhoto(dialog, "تغییر عکس");
+
+      // The photo itself is saved and shown.
+      await waitFor(() =>
+        expect(dialog.querySelector("img")).toHaveAttribute(
+          "src",
+          "/api/trainers/photos/ph2/small",
+        ),
+      );
+      fireEvent.click(within(dialog).getByRole("button", { name: "ذخیره" }));
+      expect(await within(dialog).findByText(/این مربی هم‌زمان تغییر کرد/)).toBeInTheDocument();
+      const [request] = api.requestsTo("PUT", `/api/trainers/${hamid.id}`);
+      expect((await bodyOf(request!)).version).toBe(3);
+    },
+  );
+
   it("EditTrainer_PhotoStillGoingUp_NeitherSavesNorCloses", async () => {
     stubFormData();
     const photo = heldAnswer();
