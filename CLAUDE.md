@@ -4,7 +4,7 @@ Gym management system with two front doors:
 - The panel, for 1 Owner, a few Staff and the shop admin (Phase 16, ADR 0011: the `Shop` role sees only the online shop): no public access, no self-registration, never a member's or a trainer's login.
 - The site app (`app.pasargadgymplus.ir`, Phase 15, ADR 0010): members and trainers sign in with their phone and a one-time SMS code. Rules: docs/BUSINESS_RULES.md §15.
 
-The main domain, `pasargadgymplus.ir`, is open to anyone: the gym's public page and its prices at `/plans/` (17.1). Of the API it reaches only `/api/site/prices` and, at `/pay/return`, the return from the bank (17.3). Members will buy plans online in the site app (Phase 17, ADR 0012; rules: docs/BUSINESS_RULES.md §17). The online shop's showcase (16.4, ADR 0011, §16) belongs there too but is hidden since 1405/10/03 until there is a shop (docs/ROADMAP.md 16.10 says how it comes back).
+The main domain, `pasargadgymplus.ir`, is open to anyone: the gym's public page and its prices at `/plans/` (17.1). Of the API it reaches only `/api/site/prices`, the trainers' cards and photos (`/api/site/trainers`, 14.1) and, at `/pay/return`, the return from the bank (17.3). Members will buy plans online in the site app (Phase 17, ADR 0012; rules: docs/BUSINESS_RULES.md §17). The online shop's showcase (16.4, ADR 0011, §16) belongs there too but is hidden since 1405/10/03 until there is a shop (docs/ROADMAP.md 16.10 says how it comes back).
 
 ## Where things are
 - Roadmap and task status: docs/ROADMAP.md

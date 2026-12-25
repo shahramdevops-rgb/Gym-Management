@@ -88,7 +88,7 @@ image serves six names, and which is which comes from `/opt/gym/.env`:
 |---|---|
 | `DOMAIN` | the staff's application, and nothing else. Also the API's `AllowedHosts` |
 | `SITE_DOMAIN` | the members' and trainers' app (`web/dist-site`) and only the API's `/api/site`; the API's second `AllowedHosts` (roadmap 15.3b) |
-| `PUBLIC_DOMAIN` | the gym's public page (static files from `web/public-site`), whose prices (17.1) read `/api/site/prices` and whose `/pay/return` (17.3) is the way back from the bank; no other API path is reachable there. The shop's showcase under `/shop/` (16.4) is hidden since 1405/10/03 |
+| `PUBLIC_DOMAIN` | the gym's public page (static files from `web/public-site`), whose prices (17.1) read `/api/site/prices`, whose trainers (14.1) read `/api/site/trainers` and their photos, and whose `/pay/return` (17.3) is the way back from the bank; no other API path is reachable there. The shop's showcase under `/shop/` (16.4) is hidden since 1405/10/03 |
 | `www.$PUBLIC_DOMAIN` | redirects to the public page |
 | `REDIRECT_DOMAIN` | redirects to the public page |
 | `www.$REDIRECT_DOMAIN` | redirects to the public page (since 15.3b) |

@@ -42,6 +42,6 @@ public sealed class StopTrainerHandler(IAppDbContext db, IGymCalendar calendar)
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return await TrainerResponse.ForAsync(db, trainer, cancellationToken);
+        return await TrainerResponse.ForAsync(db, trainer, calendar.Today(), cancellationToken);
     }
 }

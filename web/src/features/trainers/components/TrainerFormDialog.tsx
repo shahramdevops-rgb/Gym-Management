@@ -209,9 +209,10 @@ function TrainerFormContent({ trainer: opened, onClose }: Omit<TrainerFormDialog
         </div>
 
         <fieldset className="space-y-4 border-t pt-4">
-          <legend className="sr-only">کارت مربی در اپ اعضا</legend>
+          <legend className="sr-only">کارت مربی در اپ و سایت</legend>
           <p className="text-sm text-muted-foreground">
-            اعضا این‌ها را در اپ، روی کارت مربی می‌بینند. هر کدام خالی بماند، نشان داده نمی‌شود.
+            اعضا این‌ها را در اپ، روی کارت مربی می‌بینند. مربی‌ای که عکس دارد، با همین مشخصات در
+            صفحهٔ عمومی سایت هم دیده می‌شود. هر کدام خالی بماند، نشان داده نمی‌شود.
           </p>
           {trainer !== undefined && (
             <TrainerPhotoField

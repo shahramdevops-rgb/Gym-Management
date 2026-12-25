@@ -241,8 +241,14 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   template that `vite.site.config.ts` fills with the build's hashed file names (the list is the version), registered
   in builds only (`src/site/serviceWorker.ts`); it never handles `/api`. The panel still has none (13.4).
 - **The prices on the public page come from the API, the days do not (roadmap 17.1, ADR 0012).** `site.js` fills every
-  `[data-price-of]` from `GET /api/site/prices` (`SitePricesEndpoints`), one of the two API paths the public
-  host proxies while the shop is hidden (the other: `/pay/return`, 17.3). The sessions and days are static HTML; `SitePricesPageTests` holds them to `Subscription.DurationTable`.
+  `[data-price-of]` from `GET /api/site/prices` (`SitePricesEndpoints`), one of the few API paths the public
+  host proxies while the shop is hidden (the others: the trainers below, and `/pay/return`, 17.3). The sessions and days are static HTML; `SitePricesPageTests` holds them to `Subscription.DurationTable`.
+- **The trainers on the public page come from «مربیان» too (roadmap 14.1).** `site.js` (`panelTrainers`, `trainerCard`)
+  builds the cards from `GET /api/site/trainers` (`SiteTrainersEndpoints`, `GetPublicTrainersHandler`, a response of its
+  own so nothing of the panel's leaks into it) in place of the two static ones, which stay when there is no answer. The
+  photos are the app's own address, `/api/site/coaching/trainers/photos/*`. Caddy sends `/app/trainers/{id}` on to that
+  trainer's page in the app. The number of active students has one definition, `ActiveStudentCounts`, for the card, the
+  panel's list and this page.
 - **Buying online has one core, `OnlinePaymentSettler` (roadmap 17.2, ADR 0012).** The member's return
   (`ReturnFromGatewayHandler`) and the jobs (`Jobs/OnlinePaymentsJob` over `SettleOnlinePaymentsHandler`: new ones
   every 2 minutes, those older than an hour every 15) only name a payment; the settler asks the gateway, checks the

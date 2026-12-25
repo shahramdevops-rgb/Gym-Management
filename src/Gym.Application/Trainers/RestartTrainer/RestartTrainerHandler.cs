@@ -36,6 +36,6 @@ public sealed class RestartTrainerHandler(IAppDbContext db, IGymCalendar calenda
             return Result.Failure<TrainerResponse>(TrainerErrors.AlreadyActive);
         }
 
-        return await TrainerResponse.ForAsync(db, trainer, cancellationToken);
+        return await TrainerResponse.ForAsync(db, trainer, calendar.Today(), cancellationToken);
     }
 }

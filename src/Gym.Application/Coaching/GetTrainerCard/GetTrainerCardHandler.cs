@@ -2,7 +2,6 @@ using Gym.Application.Common;
 using Gym.Application.Timetables;
 using Gym.Application.Trainers;
 using Gym.Domain.Common;
-using Gym.Domain.Timetables;
 using Gym.Domain.Trainers;
 
 using Microsoft.EntityFrameworkCore;
@@ -34,10 +33,7 @@ public sealed class GetTrainerCardHandler(IAppDbContext db, IGymCalendar calenda
 
         var today = calendar.Today();
 
-        // The pattern in force; for a trainer whose first one has not started yet, that first one.
-        var patterns = await TrainerTimetable.PatternsFromAsync(db, trainerId, today, cancellationToken);
-        var pattern = patterns.MinBy(row => row.StartsOn);
-        var hours = pattern is null ? [] : WeeklyHours.Of(pattern.Sessions.Select(session => session.ToWeekly()));
+        var hours = await TrainerTimetable.WeeklyHoursAsync(db, trainerId, today, cancellationToken);
 
         return new TrainerCardResponse(
             trainer.Id,
@@ -48,18 +44,6 @@ public sealed class GetTrainerCardHandler(IAppDbContext db, IGymCalendar calenda
             trainer.Certificates,
             TrainerPhotoResponse.From(trainer.Photo),
             [.. hours.Select(TrainerDayHoursResponse.From)],
-            await ActiveStudentsAsync(trainerId, today, cancellationToken));
+            await ActiveStudentCounts.OfAsync(db, trainerId, today, cancellationToken));
     }
-
-    /// <summary>
-    /// The active ones of «شاگردان من» (§15 <i>«شاگردان من» in two parts</i>), so the number is the one on
-    /// the trainer's own home: the coaching runs, or the link has no period yet.
-    /// </summary>
-    private Task<int> ActiveStudentsAsync(Guid trainerId, DateOnly today, CancellationToken cancellationToken) =>
-        db.TrainerLinks.CountAsync(
-            link => link.TrainerId == trainerId
-                && link.EndedOn == null
-                && (!db.CoachingPeriods.Any(period => period.LinkId == link.Id)
-                    || db.CoachingPeriods.Any(period => period.LinkId == link.Id && period.EndsOn >= today)),
-            cancellationToken);
 }

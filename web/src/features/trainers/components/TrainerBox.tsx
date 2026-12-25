@@ -3,10 +3,15 @@ import { Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PhoneNumber } from "@/features/members/components/MembersTable";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, toPersianDigits } from "@/lib/format";
 
 import type { Trainer } from "../api";
 import { TrainerPhoto } from "./TrainerPhoto";
+
+/** «۲۸ شاگرد فعال», the count of the trainer's own «شاگردان من». */
+function activeStudentsLabel(count: number): string {
+  return count === 0 ? "بدون شاگرد فعال" : `${toPersianDigits(count)} شاگرد فعال`;
+}
 
 interface TrainerBoxProps {
   trainer: Trainer;
@@ -19,8 +24,10 @@ interface TrainerBoxProps {
 
 /**
  * One trainer as a small box (the panel's taste: a grid of boxes, not a long table): the photo and
- * the title the members see (*A trainer's card*, asked by the developer 1405/10/03), the name, the phone, whether they train now and since when, their last sign-in on the site, and the
- * periods before this one with their dates (BUSINESS_RULES.md §15 *Trainers*).
+ * the title the members see (*A trainer's card*, asked by the developer 1405/10/03), the name and
+ * beside it how many active students they have (asked 1405/10/04), the phone, whether they train now
+ * and since when, their last sign-in on the site, and the periods before this one with their dates
+ * (BUSINESS_RULES.md §15 *Trainers*).
  */
 export function TrainerBox({ trainer, busy, onEdit, onStop, onRestart }: TrainerBoxProps) {
   const current = trainer.isActive ? trainer.periods.at(-1) : undefined;
@@ -35,7 +42,14 @@ export function TrainerBox({ trainer, busy, onEdit, onStop, onRestart }: Trainer
         <div className="flex min-w-0 gap-3">
           <TrainerPhoto trainer={trainer} />
           <div className="min-w-0 space-y-1">
-            <h3 className="font-medium">{trainer.fullName}</h3>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 className="font-medium">{trainer.fullName}</h3>
+              {trainer.isActive && (
+                <Badge variant="outline">
+                  {activeStudentsLabel(Number(trainer.activeStudents))}
+                </Badge>
+              )}
+            </div>
             <p className="text-sm text-muted-foreground">
               <PhoneNumber value={trainer.phoneNumber} />
             </p>

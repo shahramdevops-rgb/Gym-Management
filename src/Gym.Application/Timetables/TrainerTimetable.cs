@@ -26,6 +26,18 @@ internal static class TrainerTimetable
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// The trainer's hours in a week for their card (BUSINESS_RULES.md §15 <i>A trainer's card</i>): of
+    /// the pattern in force, or for a trainer whose first one has not started yet, of that first one.
+    /// Empty without a pattern.
+    /// </summary>
+    public static async Task<IReadOnlyList<DayHours>> WeeklyHoursAsync(IAppDbContext db, Guid trainerId, DateOnly today, CancellationToken cancellationToken)
+    {
+        var pattern = (await PatternsFromAsync(db, trainerId, today, cancellationToken)).MinBy(row => row.StartsOn);
+
+        return pattern is null ? [] : WeeklyHours.Of(pattern.Sessions.Select(session => session.ToWeekly()));
+    }
+
     /// <summary>The dates from <paramref name="from"/> to <paramref name="to"/> the trainer changed on their own.</summary>
     public static Task<Dictionary<DateOnly, TimetableDay>> ChangedDaysAsync(
         IAppDbContext db, Guid trainerId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>

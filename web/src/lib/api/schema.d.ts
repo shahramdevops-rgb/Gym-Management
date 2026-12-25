@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site/trainers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPublicTrainers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trainers/photos/{photoId}/{size}": {
         parameters: {
             query?: never;
@@ -4975,6 +4991,20 @@ export interface components {
             updatedAt: null | string;
             isSellable?: boolean;
         };
+        PublicTrainerResponse: {
+            /** Format: uuid */
+            trainerId: string;
+            fullName: string;
+            title: null | string;
+            specialty: null | string;
+            /** Format: int32 */
+            experienceYears: null | number | string;
+            certificates: null | string;
+            photo: components["schemas"]["TrainerPhotoResponse"];
+            hours: components["schemas"]["TrainerDayHoursResponse"][];
+            /** Format: int32 */
+            activeStudents: number | string;
+        };
         ReceivablesResponse: {
             /** Format: double */
             total: number | string;
@@ -6093,6 +6123,8 @@ export interface components {
             experienceYears: null | number | string;
             certificates: null | string;
             photo: null | components["schemas"]["TrainerPhotoResponse"];
+            /** Format: int32 */
+            activeStudents: number | string;
         };
         UpdateExpenseCategoryCommand: {
             name: string;
@@ -6497,6 +6529,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SitePricesResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPublicTrainers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTrainerResponse"][];
                 };
             };
             /** @description Too Many Requests */

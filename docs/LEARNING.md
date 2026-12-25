@@ -2854,3 +2854,15 @@ The question that started this was whether a gym that is entirely internal — I
 - **Break the rule to test the test.** Each new test was run once against code with its rule removed, and had to fail. A test never seen red proves little.
 - **A plan's guess is checked while building.** The roadmap said `WithDatesLeft` could go once places were held. It could not: a Saturday that has gone by has no place to hold. The note was corrected instead of the code being bent to fit it.
 - **My notes:**
+
+## 14.1c The public page's trainers from the panel (کارت مربی‌ها از پنل)
+
+- **One fact, one home.** The hours and the number of students were typed into the page and went stale the next day. Copying a fact makes two of them, and only one is kept up to date. The page now asks for it.
+- **A response of its own for strangers.** `PublicTrainerResponse` has the same fields as the app's card today, and is still a separate record. If the panel's response were reused, a field added there next year (the phone is already in it) would reach the public by itself. A test lists the exact field names.
+- **Progressive enhancement.** The static page works without the API, and the script replaces the cards when an answer comes. The static copy holds only what does not change by itself, so an outage shows less but never something wrong.
+- **One definition of a number.** «شاگرد فعال» is on the trainer's home, the card, the panel and the public page. The query lives once, in `ActiveStudentCounts`, so four screens cannot disagree.
+- **Count in one query.** The panel's list needs a count per trainer. `GroupBy` in the database gives all of them at once; asking for each trainer in a loop would be the N+1 problem.
+- **`textContent`, never `innerHTML`.** Names and texts are typed by a person. Written as text, a `<b>` or a `<script>` is just letters on the card (no XSS).
+- **An allow list at the proxy.** Caddy opens two exact paths on the main domain and answers 404 to the rest of the API. A path that climbs out of an open folder (`photos/../../my-trainer`) is cleaned before it is matched, and the end-to-end test sends it raw, since a browser would clean it first and prove nothing.
+- **Redirect only what has the right shape.** `/app/trainers/{id}` goes on only when the id looks like an id, so the gym's address cannot be used to send people somewhere else.
+- **My notes:**

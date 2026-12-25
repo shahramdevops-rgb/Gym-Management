@@ -4356,8 +4356,8 @@ the open work is 14.1 onwards.
     between two shots of the old page)
 
 ### 14.1 Trainers (مربیان)
-The stage is built (14.0, section ۰۵). Two of its three cards are the gym's own; card 03 still has
-its placeholder photo and «به‌زودی».
+The stage is built (14.0, section ۰۵). Since 1405/10/04 its cards are the trainers of «مربیان» (the last
+item below), not released yet.
 - [x] The first trainer, علی شریفی پور: photo, specialty, 12 years, certificates, hours (2026-11-05,
       released); «انتخاب این مربی» opens the app's trainers since 15.4d
 - [x] The second, کیاوش رادور زنگنه, 1405/10/03 (2026-12-24), branch `task/14.1-trainer-cards`,
@@ -4403,8 +4403,27 @@ its placeholder photo and «به‌زودی».
         coaching period counts as active
       - Built as written. The photo itself is still saved and shown in the older form; only «ذخیره» is
         refused, with «این مربی هم‌زمان تغییر کرد». A 5xx is asked again too, as a dropped request is
-- [ ] Later, if the developer wants it: the public page's cards read from «مربیان» too, so nothing is
-      typed twice
+- [x] The public page's cards read from «مربیان» too, so nothing is typed twice. Built 1405/10/04
+      (2026-12-25) on `task/14.1c-public-trainer-cards`, plan approved that day (BUSINESS_RULES.md §15
+      *A trainer's card*); **no migration**, so a rollback is harmless
+      - `GET /api/site/trainers`, anonymous, 600 a minute per IP: whoever is a trainer now and has a
+        photo. Caddy opens it and the photos' folder on the main domain, and sends
+        `/app/trainers/{id}` to that trainer's page in the app
+      - The page keeps two cards of its own (name, photo, title) for when there is no answer; the
+        empty card ۰۳ and its Unsplash photo are gone. Days with the same hours share a line
+        («روزهای زوج: ۱۰ تا ۱۲ و ۱۷ تا ۲۰»); a text longer than the card scrolls above the button
+      - Asked by the developer with the approval: the number of active students beside each trainer's
+        name in «مربیان»; and it stays on the public page
+      - Reviewed with `code-reviewer`: nothing important in the code; its findings are fixed (an older
+        iPhone has no `Intl.ListFormat`, which would have stopped the whole page's script). Tests:
+        backend 4627 (1707 domain, 2920 integration), 1715 Vitest, the whole `npm run e2e` with
+        `publicTrainers.spec.ts` (39, and the hidden showcase's 2 skipped)
+      - **Before the release**: both trainers' photo and details are in «مربیان». With only one of
+        them there, the other is not on the page. What the page said until now, to type there:
+        علی شریفی پور, «مربی بادی‌کراس», 12 years, «حجم، تفکیک و کاهش وزن» and on a second line
+        «بادی‌کراس: تلفیق بدنسازی + کراس‌فیت + اصلاحی سلامتی», «مربیگری بدنسازی و پرورش اندام، تغذیه‌ی
+        ورزشی، حرکات اصلاحی»; کیاوش رادور زنگنه, «مربی کلیستنیکس و کمک‌مربی بادی‌کراس», 5 years
+      - **On the day of the release**: set `trainerCardNewUntil` to a week later again
 
 ### 14.2 Finding the gym (مسیریابی و اینستاگرام)
 - [x] Waiting for the gym: its location link for Neshan and Balad

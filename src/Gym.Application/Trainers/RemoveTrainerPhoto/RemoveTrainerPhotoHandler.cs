@@ -12,7 +12,7 @@ namespace Gym.Application.Trainers.RemoveTrainerPhoto;
 /// none stays as they are. A photo is no financial record, so it is really removed.
 /// </summary>
 /// <remarks>The row goes first, then the files (<see cref="IFileStore"/>).</remarks>
-public sealed class RemoveTrainerPhotoHandler(IAppDbContext db, IFileStore files)
+public sealed class RemoveTrainerPhotoHandler(IAppDbContext db, IFileStore files, IGymCalendar calendar)
 {
     public async Task<Result<TrainerResponse>> Handle(Guid id, CancellationToken cancellationToken)
     {
@@ -38,6 +38,6 @@ public sealed class RemoveTrainerPhotoHandler(IAppDbContext db, IFileStore files
             await files.DeleteAsync(photo.SmallKey, CancellationToken.None);
         }
 
-        return await TrainerResponse.ForAsync(db, trainer, cancellationToken);
+        return await TrainerResponse.ForAsync(db, trainer, calendar.Today(), cancellationToken);
     }
 }

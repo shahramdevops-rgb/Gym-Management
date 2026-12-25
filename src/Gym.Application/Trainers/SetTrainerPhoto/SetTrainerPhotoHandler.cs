@@ -15,7 +15,7 @@ namespace Gym.Application.Trainers.SetTrainerPhoto;
 /// The new files are written before the row and removed again if it cannot be saved, and the old
 /// photo's files go only after it is, so a row never points at a missing file (<see cref="IFileStore"/>).
 /// </remarks>
-public sealed class SetTrainerPhotoHandler(IAppDbContext db, IImageProcessor images, IFileStore files)
+public sealed class SetTrainerPhotoHandler(IAppDbContext db, IImageProcessor images, IFileStore files, IGymCalendar calendar)
 {
     public async Task<Result<TrainerResponse>> Handle(Guid id, Stream? content, long length, CancellationToken cancellationToken)
     {
@@ -67,7 +67,7 @@ public sealed class SetTrainerPhotoHandler(IAppDbContext db, IImageProcessor ima
             await DeleteFilesAsync(old);
         }
 
-        return await TrainerResponse.ForAsync(db, trainer, cancellationToken);
+        return await TrainerResponse.ForAsync(db, trainer, calendar.Today(), cancellationToken);
     }
 
     // Not the request's token: the files must go even when the request was cancelled.
