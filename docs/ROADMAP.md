@@ -74,7 +74,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   released; then 17.5, which waits for the eNamad and the gateway
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
   merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments), 18.2 (the
-  figures), 18.3 (the desk's API) and 18.4 (the panel) done, next 18.5
+  figures), 18.3 (the desk's API), 18.4 (the panel) and 18.5 (the members' app) done; next 18.6, which
+  waits for Zarinpal's answer
 
 ---
 
@@ -6540,8 +6541,24 @@ Built 1405/10/04 (2026-12-25) on `task/18.4-wallet-panel`, on top of `task/18-wa
       open over a release goes on selling
 
 ### 18.5 «کیف پول من» in the app
-- [ ] The balance and its movements, right at phone width
-- [ ] Buying a plan from it (needs 17.3)
+Built 1405/10/04 (2026-12-25) on `task/18.5-wallet-app`, on top of `task/18.4-wallet-panel`, with
+`main` merged in first (14.1's cards of the trainers). §18 *In the app* has its rules.
+- [x] The balance and its movements, right at phone width: the card on the member's home, the page
+      `/wallet`, `GET /api/site/me/wallet` and `GET /api/site/me/wallet/movements`
+- [x] Buying a plan from it, with the gateway open or closed: `POST /api/site/me/purchases/from-wallet`,
+      a question before it, the plan at once. The offer says what the wallet holds and whether the
+      gateway is open
+- [x] The same purchase sent twice is one plan, known by the price and the first day the member read, so
+      no key and no column was needed; a purchase whose answer was lost is kept for the tab and sent
+      again as it was
+- [x] Asking the bank about a member's earlier payments moved out of 17.3's handler into
+      `EarlierPurchases`, for the two ways of buying
+- [x] A payment from a wallet for a plan may have no receiver (`AllowWalletPlanWithoutReceiver`: one
+      check constraint relaxed, no row touched); the panel's «خرید در اپ»
+- [x] Found by the review: a repeat was answered only after the bank had been asked, so a member who had
+      also paid there read about that plan and not about their own; a repeat after the gym's cancel bought
+      the plan again (`isRepeat` says it is one); a site user was shown a wallet they do not have
+- [x] e2e: `walletInApp.spec.ts`, on a phone
 
 ### 18.6 Charging online (شارژ آنلاین)
 - [ ] Asked first: Zarinpal's answer about charging a wallet (§18 *Before charging online opens*)

@@ -2510,6 +2510,8 @@ It is a list of rows, not totals or charts: those are the reports above.
 - **Check-ins and هوازی:** no date limit for either role.
 - **Filters:** a Jalali date range and one member, in every section. Payments also filter by method
   («درگاه» too, since 17.4) and by source (subscription, هوازی, فروشگاه, آنالیز, متفرقه, cafe).
+- **A plan bought in the app from the member's wallet** (§18 *In the app*, not on the server): «ثبت توسط»
+  reads «خرید در اپ», on its payment and on the sale.
 - **A plan bought on the site** (§17, roadmap 17.4): «ثبت توسط» reads «خرید آنلاین», on its payment and
   on its sale. Its refund names who cancelled it, and says whether the money has been sent to the
   member's card, with the day it was recorded and the tracking number. The member's profile says the
@@ -4067,6 +4069,8 @@ Proposed by Claude and accepted by the developer with 17.3's plan (1405/10/03).
   is still being verified reads that.
 - **The buying page shows the days, the first day and the price as the sessions are picked.** Someone
   who cannot buy now reads why instead of a button.
+  A member with enough money on their wallet may pay from it instead, also while the gateway is closed
+  (§18 *In the app*, not on the server).
 - **The result page says one of five things**: the plan is recorded, with its days and the bank's
   reference; not known yet, asked again by itself; paid and being verified; not paid; or paid and not
   accepted, the money going back. A browser nobody is signed in to says «نتیجه را در اپ ببینید» rather than a bare sign-in
@@ -4235,9 +4239,9 @@ who decided it:
 - *Accepted*: proposed by Claude and accepted by the developer the same day.
 - *Open*: asked at the start of its task; nothing is built on it before then.
 
-Its base (18.1), its figures (18.2), the desk's API (18.3) and the panel's screens (18.4) are built;
-the app has nothing of it yet, and nothing of it is on the server. Until it is, §5's "there is no
-wallet" is the rule.
+Its base (18.1), its figures (18.2), the desk's API (18.3), the panel's screens (18.4) and the
+members' app (18.5) are built; charging it online (18.6) is not, and nothing of it is on the server.
+Until it is, §5's "there is no wallet" is the rule.
 
 ### What it is
 - **A member keeps money ready with the gym and pays from it later.** *Decided by the developer*,
@@ -4310,8 +4314,8 @@ All accepted.
 - **A deactivated member's balance can still be spent on what they owe**: it is their money, and the
   desk takes a payment from them in cash too.
 - **In the app a member can buy a plan from it**, under §17's rules for who may buy and when, with
-  no gateway. A balance that is too small offers to charge what is missing first: one plan is never
-  paid half from the wallet and half at the gateway.
+  no gateway (*In the app* below). A balance that is too small offers to charge what is missing first:
+  one plan is never paid half from the wallet and half at the gateway.
 - **A debt and a balance are shown side by side and never taken off each other.** The debt list, the
   receivables (§12) and the debt reminder SMS (§10) count the whole debt, whatever the wallet holds.
 - **A plan paid from it earns the receipt SMS** like any other (§10 *The subscription receipt*).
@@ -4407,6 +4411,44 @@ All accepted with 18.4's plan (1405/10/04, 2026-12-25).
   another computer may have spent it meanwhile.
 - **When the till's buyer changes, the choice of «کیف پول» is dropped**: the next buyer has another
   wallet, or none.
+
+### In the app
+All accepted with 18.5's plan (1405/10/04, 2026-12-25).
+- **«کیف پول من» stands on the member's home under «بدهی من»**: the balance, never taken off the debt
+  above it. While the wallet is on, every member sees it, also at zero, or nobody would know that there
+  is one; while it is off, only a member who still has money on it, as in the panel. A site user (§16)
+  has no wallet and is told of none. If the balance cannot be read, the card is not there.
+- **It opens the balance and every movement**, the newest first: when, how much, what for, and what was
+  left after it. No staff name and no reason is shown, as in the rest of the member's history (§15);
+  they ask at the desk. The page says that a wallet is charged at the desk, or that charging is closed.
+- **A plan is bought from it on «خرید پلن»**, under §17's rules for who may buy, what and from which day.
+  When it holds the price, «پرداخت … از کیف پول» is the first button and the gateway the second.
+- **It works while the gateway is closed, and while the wallet is switched off**: the money is the
+  member's own already. With the gateway closed, a member whose wallet does not hold even the smallest
+  plan reads that buying is closed, as everyone else (§17).
+- **A question comes first**, since there is no bank to say yes at: how much comes off, how much is left,
+  and from which day the plan runs.
+- **A balance that is too small says how much is missing** and, while the wallet is on, to come to the
+  desk to charge it. The gateway stays as the other way to pay, for the whole price. Charging the rest
+  online comes with 18.6.
+- **The gym's earlier open payments at the bank are asked about first**, as before any purchase (§17): a
+  member who has just paid there gets that plan and not a second one.
+  - When the bank does not answer, the purchase from the wallet goes on, as one at the bank does in §17,
+    so an outage of the gateway does not close the wallet too. The price of it: a member who did pay there
+    a moment before, and whose payment the bank confirms only later, ends up with two plans, and the
+    Owner cancels one. *Decided by Claude during task 18.5; pending review.*
+- **The plan is recorded at once and paid in full**, with the receipt and the welcome SMS of any purchase
+  (§10).
+- **What the member read is what they pay.** The price and the first day go with the request; when either
+  has changed meanwhile nothing is bought and they see the new ones (`OnlinePayments.OfferChanged`).
+- **The same purchase sent twice is one plan.** Once it is written, the next plan would start on a later
+  day, so the same request can only mean the same plan, and it is answered with that one, before the bank
+  is asked anything. The app keeps a purchase with no answer for the tab, says so, and sends the very
+  same again when asked. If the gym has cancelled that plan meanwhile, the repeat does not buy it again:
+  the member reads that it was cancelled and its money is back (`OnlinePayments.BoughtPlanCancelled`).
+- **In the panel** its «ثبت توسط» reads **«خرید در اپ»**, on the payment and on the sale: no staff user
+  sold it, and «خرید آنلاین» (§17) is the bank's money, which this is not. Its cancelling is any other's:
+  the money goes back to the wallet (*Money back*).
 
 ### The SMS for a charge (پیامک شارژ)
 Accepted by the developer with 18.3's plan (1405/10/03, 2026-12-24).
