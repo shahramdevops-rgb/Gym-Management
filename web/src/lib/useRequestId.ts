@@ -136,7 +136,7 @@ function statusOf(problem: unknown): number | null {
  * The handler looked for the key and answered: entered already, or not entered and refused by a rule.
  * Either way nothing is in doubt any more.
  */
-function isAnswerAboutTheRequest(problem: unknown): boolean {
+export function isAnswerAboutTheRequest(problem: unknown): boolean {
   return [404, 409, 422].includes(statusOf(problem) ?? 0);
 }
 
@@ -144,7 +144,7 @@ function isAnswerAboutTheRequest(problem: unknown): boolean {
  * Turned away before the key was looked for (a wrong field, a sign-in that ended, too many requests).
  * This try is not written, but it says nothing of one before it.
  */
-function isRefusal(problem: unknown): boolean {
+export function isRefusal(problem: unknown): boolean {
   const status = statusOf(problem);
 
   return status !== null && status >= 400 && status < 500;

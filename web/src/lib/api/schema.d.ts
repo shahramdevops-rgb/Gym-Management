@@ -724,6 +724,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site/me/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMyWallet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/me/wallet/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListMyWalletMovements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/site/me/visits": {
         parameters: {
             query?: never;
@@ -814,6 +846,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["StartPlanPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/me/purchases/from-wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BuyPlanFromWallet"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3493,6 +3541,22 @@ export interface components {
             memberFullName: null | string;
             changes: components["schemas"]["AuditChangeResponse"][];
         };
+        BoughtFromWalletResponse: {
+            /** Format: uuid */
+            subscriptionId: string;
+            /** Format: int32 */
+            sessionCount: number | string;
+            /** Format: int32 */
+            durationDays: number | string;
+            /** Format: double */
+            amount: number | string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            /** Format: double */
+            balanceAfter: number | string;
+        };
         /** @enum {unknown} */
         BroadcastAudience: "ActiveMembers" | "MembersWithUsablePlan";
         BroadcastAudiencesResponse: {
@@ -3544,6 +3608,16 @@ export interface components {
         BroadcastStatus: "Sending" | "Finished" | "Stopped";
         /** @enum {unknown} */
         BroadcastStopReason: "CreditExhausted" | "OutsideSendingHours" | "TurnedOff" | "Error" | "TooLong" | null;
+        BuyPlanFromWalletCommand: {
+            /** Format: int32 */
+            sessionCount: number | string;
+            /** Format: double */
+            amount: number | string;
+            /** Format: date */
+            startDate: string;
+            /** @default false */
+            isRepeat: boolean;
+        };
         CafeOrderItemResponse: {
             /** Format: uuid */
             id: string;
@@ -4058,6 +4132,7 @@ export interface components {
             soldAt: string;
             recordedByFullName: null | string;
             boughtOnline: boolean;
+            boughtFromWallet: boolean;
             /** Format: date-time */
             undoneAt: null | string;
             undoReason: null | string;
@@ -4596,6 +4671,28 @@ export interface components {
             autoClosedAt: null | string;
             charges: components["schemas"]["MyVisitChargeResponse"][];
         };
+        MyWalletMovementResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["WalletMovementKind"];
+            /** Format: double */
+            amount: number | string;
+            /** Format: double */
+            balanceAfter: number | string;
+            targetKind: components["schemas"]["PaymentTargetKind"];
+            subscriptionPlan: null | components["schemas"]["PlanSummary"];
+            serviceKind: null | components["schemas"]["ServiceChargeKind"];
+            method: components["schemas"]["PaymentMethod"];
+            referenceNumber: null | string;
+            /** Format: date-time */
+            paidAt: string;
+        };
+        MyWalletResponse: {
+            isShown: boolean;
+            canBeCharged: boolean;
+            /** Format: double */
+            balance: number | string;
+        };
         NeedsAttentionResponse: {
             /** Format: date */
             today: string;
@@ -4781,6 +4878,15 @@ export interface components {
         };
         PagedResponseOfMyVisitResponse: {
             items: components["schemas"]["MyVisitResponse"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+        };
+        PagedResponseOfMyWalletMovementResponse: {
+            items: components["schemas"]["MyWalletMovementResponse"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -5042,6 +5148,8 @@ export interface components {
         };
         PlanOfferResponse: {
             refusal: null | string;
+            canPayOnline: boolean;
+            wallet: null | components["schemas"]["PlanOfferWallet"];
             /** Format: double */
             sessionPrice: null | number | string;
             /** Format: int32 */
@@ -5053,6 +5161,11 @@ export interface components {
             /** Format: date */
             startDate: string;
             durations: components["schemas"]["PlanDurationResponse"][];
+        };
+        PlanOfferWallet: {
+            /** Format: double */
+            balance: number | string;
+            canBeCharged: boolean;
         };
         PlanSummary: {
             /** Format: int32 */
@@ -8879,6 +8992,112 @@ export interface operations {
             };
         };
     };
+    GetMyWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWalletResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMyWalletMovements: {
+        parameters: {
+            query?: {
+                Page?: number | string;
+                PageSize?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResponseOfMyWalletMovementResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListMyVisits: {
         parameters: {
             query?: {
@@ -9217,6 +9436,93 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BuyPlanFromWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyPlanFromWalletCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoughtFromWalletResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

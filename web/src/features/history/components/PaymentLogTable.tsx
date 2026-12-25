@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { onlinePurchaseLabel, paymentMethodLabels } from "@/features/payments/api";
+import { paidByMemberLabel, paymentMethodLabels } from "@/features/payments/api";
 import { OnlineRefundNote } from "@/features/payments/components/OnlineRefundNote";
 import {
   SettlementHeading,
@@ -79,7 +79,7 @@ function PaymentRow({ item }: { item: HistoryPayment }) {
       <TableCell label="مبلغ">{formatMoney(item.amount)}</TableCell>
       <TableCell label="روش">{paymentMethodLabels[item.method]}</TableCell>
       <TableCell label="ثبت توسط">
-        {item.receivedByFullName ?? (item.method === "Online" ? onlinePurchaseLabel : emptyValue)}
+        {item.receivedByFullName ?? paidByMemberLabel(item.method) ?? emptyValue}
       </TableCell>
       <TableCell label="توضیح" className="text-muted-foreground">
         {/* One block, so on a phone the note stays under the reason instead of beside it. */}

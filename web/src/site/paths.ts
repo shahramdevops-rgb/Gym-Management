@@ -36,6 +36,8 @@ export const sitePaths = {
   myAttendance: "/my-attendance",
   /** «اشتراک و سوابق من»: the member's area of one who is also a trainer (15.7r). */
   membership: "/membership",
+  /** The member's «کیف پول من» (18.5): the balance and everything that moved it. */
+  wallet: "/wallet",
   /** «خرید پلن» (17.3); the public page's `/app/buy` leads here. */
   buy: "/buy",
   /** What became of one purchase (17.3): where the member lands when they are back from the bank. */

@@ -1,18 +1,16 @@
-import { CircleCheck, CircleX, Clock } from "lucide-react";
-import type { ReactNode } from "react";
+import { CircleX, Clock } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { errorMessage } from "@/lib/errors";
-import { formatDate, formatMoney, toPersianDigits } from "@/lib/format";
+import { formatMoney, toPersianDigits } from "@/lib/format";
 
 import { SiteFrame } from "../components/SiteFrame";
 import { sitePaths } from "../paths";
-import { planLabel } from "../records/labels";
 import { isUnknownPurchase, useMyPurchase, type MyPurchase } from "./api";
+import { HomeButton, Outcome, OutcomeRow, PlanBought } from "./Outcome";
 
 /**
  * What became of a purchase (BUSINESS_RULES.md §17, roadmap 17.3), where the member lands when they
@@ -92,30 +90,14 @@ function Purchase({ purchaseId }: { purchaseId: string }) {
 
 function Paid({ purchase }: { purchase: MyPurchase }) {
   return (
-    <>
-      <Outcome icon={<CircleCheck aria-hidden className="text-success" />} title="پلن شما ثبت شد">
-        {planLabel({
-          totalSessions: purchase.sessionCount,
-          durationDays: purchase.durationDays,
-          isSingleSession: false,
-        })}
-      </Outcome>
-      <Card accent={false} className="shadow-raised">
-        <CardContent>
-          <dl className="divide-y text-sm">
-            <Row term="شروع">{formatDate(purchase.startDate)}</Row>
-            <Row term="پایان">{formatDate(purchase.endDate)}</Row>
-            <Row term="پرداخت">{formatMoney(purchase.amount)}</Row>
-            {purchase.referenceNumber !== null && (
-              <Row term="شمارهٔ پیگیری">
-                <span dir="ltr">{toPersianDigits(purchase.referenceNumber)}</span>
-              </Row>
-            )}
-          </dl>
-        </CardContent>
-      </Card>
-      <HomeButton />
-    </>
+    <PlanBought plan={purchase}>
+      <OutcomeRow term="پرداخت">{formatMoney(purchase.amount)}</OutcomeRow>
+      {purchase.referenceNumber !== null && (
+        <OutcomeRow term="شمارهٔ پیگیری">
+          <span dir="ltr">{toPersianDigits(purchase.referenceNumber)}</span>
+        </OutcomeRow>
+      )}
+    </PlanBought>
   );
 }
 
@@ -199,41 +181,6 @@ function UnknownPurchase() {
       </p>
       <HomeButton />
     </>
-  );
-}
-
-function Outcome({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <div role="status" className="space-y-3 text-center [&_svg]:mx-auto [&_svg]:size-14">
-      {icon}
-      <h2 className="text-lg font-bold">{title}</h2>
-      <p className="leading-7 text-muted-foreground">{children}</p>
-    </div>
-  );
-}
-
-function Row({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd className="font-medium">{children}</dd>
-    </div>
-  );
-}
-
-function HomeButton({ quiet = false }: { quiet?: boolean }) {
-  return (
-    <Button asChild variant={quiet ? "ghost" : "default"} className="w-full">
-      <Link to={sitePaths.home}>صفحهٔ اول</Link>
-    </Button>
   );
 }
 

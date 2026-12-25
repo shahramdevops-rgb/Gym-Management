@@ -358,6 +358,9 @@ export const errorMessages: Record<string, string> = {
   "OnlinePayments.NotFound": "این خرید پیدا نشد.",
   "OnlinePayments.EarlierPaymentRecorded":
     "پرداخت قبلی شما رسیده بود و پلن آن همین حالا ثبت شد. آن را در «اشتراک من» ببینید؛ لازم نیست دوباره بخرید.",
+  // A purchase from the wallet whose answer was lost, sent again after the gym cancelled its plan (18.5)
+  "OnlinePayments.BoughtPlanCancelled":
+    "این خرید ثبت شده بود و باشگاه بعد از آن پلن را لغو کرده است؛ پولش به کیف پول شما برگشته و دوباره کم نشد. اگر پلن را می‌خواهید، دوباره بخرید.",
   // Money of a cancelled online plan, sent back to the member's card by the Owner (17.4)
   "OnlinePayments.NoRefundOwed": "برای این خرید پولی نیست که باید برگردد.",
   "OnlinePayments.RefundAlreadySent": "واریز این پول قبلاً ثبت شده است. صفحه را تازه کنید.",
@@ -365,7 +368,7 @@ export const errorMessages: Record<string, string> = {
   "OnlinePayments.RefundTrackingNumberTooLong": "شماره پیگیری واریز بیش از حد طولانی است.",
   "OnlinePayments.ChangedConcurrently":
     "این خرید همین حالا تغییر کرد. صفحه را تازه کنید و دوباره ببینید.",
-  // Raised by the buying page itself (web/src/site/purchases/api.ts), not by the API.
+  // From the API when paying from the wallet (18.5); at the bank the buying page raises it itself.
   "OnlinePayments.OfferChanged":
     "شرایط این خرید همین حالا عوض شد و برای این خرید چیزی پرداخت نکرده‌اید. مبلغ و روز شروع تازه را ببینید و اگر می‌خواهید، دوباره پرداخت را بزنید.",
 

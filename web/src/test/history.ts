@@ -223,6 +223,7 @@ export const planSale: HistorySale = {
   soldAt: "2026-10-02T06:00:00Z",
   recordedByFullName: "مریم کاظمی",
   boughtOnline: false,
+  boughtFromWallet: false,
   undoneAt: null,
   undoReason: null,
   netPaid: 200000,

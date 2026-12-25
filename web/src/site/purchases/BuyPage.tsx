@@ -1,4 +1,4 @@
-import { ArrowRight, Minus, Plus } from "lucide-react";
+import { ArrowRight, Clock, Minus, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 
@@ -16,15 +16,18 @@ import { gymSiteAddress, sitePaths } from "../paths";
 import { usePlanOffer, useStartPurchase, type PlanOffer } from "./api";
 import { leaveForPayment } from "./leave";
 import { commonSessions, daysFor, earlierPaymentRecorded, membersOnly, priceFor } from "./offer";
+import { HomeButton, Outcome, OutcomeRow, PlanBought } from "./Outcome";
+import { PayFromWallet } from "./PayFromWallet";
+import { useWalletPurchase, type WalletPurchase } from "./walletPurchase";
 
 /**
  * «خرید پلن» (BUSINESS_RULES.md §17, roadmap 17.3): the member picks the number of sessions, sees the
- * days, the first day and the price as they pick, and pays at the bank. Someone who cannot buy now
- * reads why instead. Opened from «اشتراک من» and from the public page's `/app/buy`, after signing in.
+ * days, the first day and the price as they pick, and pays at the bank or, when it holds enough, from
+ * their wallet (§18, roadmap 18.5). Someone who cannot buy now reads why instead. Opened from «اشتراک
+ * من» and from the public page's `/app/buy`, after signing in.
  */
 export function BuyPage() {
   const me = useSiteMe();
-  const offer = usePlanOffer();
 
   // A trainer who is no member has no plan to buy.
   if (me.data !== undefined && me.data.member === null) {
@@ -42,18 +45,90 @@ export function BuyPage() {
         <h1 className="text-xl font-bold">خرید پلن</h1>
       </div>
 
-      {offer.data === undefined ? (
-        offer.isError ? (
-          <Alert variant="destructive">{errorMessage(offer.error)}</Alert>
-        ) : (
-          <LoadingState />
-        )
-      ) : offer.data.refusal !== null ? (
-        <CannotBuy refusal={offer.data.refusal} />
+      {me.data?.member != null ? (
+        <Buying memberId={me.data.member.memberId} />
+      ) : me.isError ? (
+        <Alert variant="destructive">{errorMessage(me.error)}</Alert>
       ) : (
-        <PlanPicker offer={offer.data} />
+        <LoadingState />
       )}
     </SiteFrame>
+  );
+}
+
+/**
+ * What a purchase from the wallet has come to stands before the offer: once it is written, the offer is
+ * already about the next plan.
+ */
+function Buying({ memberId }: { memberId: string }) {
+  const offer = usePlanOffer();
+  const wallet = useWalletPurchase(memberId);
+
+  if (wallet.bought !== undefined) {
+    return (
+      <PlanBought plan={wallet.bought}>
+        <OutcomeRow term="پرداخت از کیف پول">{formatMoney(wallet.bought.amount)}</OutcomeRow>
+        <OutcomeRow term="مانده در کیف پول">{formatMoney(wallet.bought.balanceAfter)}</OutcomeRow>
+      </PlanBought>
+    );
+  }
+
+  if (wallet.unanswered !== null) {
+    return <Unanswered purchase={wallet.unanswered} wallet={wallet} />;
+  }
+
+  if (offer.data === undefined) {
+    return offer.isError ? (
+      <Alert variant="destructive">{errorMessage(offer.error)}</Alert>
+    ) : (
+      <LoadingState />
+    );
+  }
+
+  return offer.data.refusal !== null ? (
+    <CannotBuy refusal={offer.data.refusal} />
+  ) : (
+    <PlanPicker offer={offer.data} wallet={wallet} />
+  );
+}
+
+/**
+ * The answer of a purchase from the wallet was lost, so nobody here knows whether the plan is bought.
+ * Sending the very same again finds out, and buys it only if it is not (§18 *Paying from it*).
+ */
+function Unanswered({
+  purchase,
+  wallet,
+}: {
+  purchase: WalletPurchase;
+  wallet: ReturnType<typeof useWalletPurchase>;
+}) {
+  return (
+    <>
+      <Outcome
+        icon={<Clock aria-hidden className="text-muted-foreground" />}
+        title="نتیجهٔ خرید به گوشی شما نرسید"
+      >
+        خرید پلن {toPersianDigits(purchase.sessionCount)} جلسه با {formatMoney(purchase.amount)} از
+        کیف پول فرستاده شد، ولی جوابش نیامد. دوباره بفرستید: اگر ثبت شده باشد همان پلن را می‌بینید و
+        دو بار خریده نمی‌شود.
+      </Outcome>
+      {wallet.error !== null && !wallet.isPending && (
+        <Alert variant="destructive">{errorMessage(wallet.error)}</Alert>
+      )}
+      <Button className="w-full" disabled={wallet.isPending} onClick={() => wallet.buy(purchase)}>
+        {wallet.isPending ? "در حال پرسیدن…" : "دوباره بفرست"}
+      </Button>
+      <HomeButton quiet />
+      <Button
+        variant="ghost"
+        className="w-full text-muted-foreground"
+        disabled={wallet.isPending}
+        onClick={wallet.startNew}
+      >
+        خرید دیگری می‌خواهم
+      </Button>
+    </>
   );
 }
 
@@ -68,14 +143,18 @@ function CannotBuy({ refusal }: { refusal: string }) {
           </a>
         </Button>
       )}
-      <Button asChild variant="ghost" className="w-full">
-        <Link to={sitePaths.home}>صفحهٔ اول</Link>
-      </Button>
+      <HomeButton quiet />
     </>
   );
 }
 
-function PlanPicker({ offer }: { offer: PlanOffer }) {
+function PlanPicker({
+  offer,
+  wallet,
+}: {
+  offer: PlanOffer;
+  wallet: ReturnType<typeof useWalletPurchase>;
+}) {
   const min = Number(offer.minSessions);
   const max = Number(offer.maxSessions);
   const [sessions, setSessions] = useState(Number(offer.suggestedSessions));
@@ -111,16 +190,23 @@ function PlanPicker({ offer }: { offer: PlanOffer }) {
   const days = daysFor(offer, sessions);
   const price = priceFor(offer, sessions);
   const leaving = start.isPending || start.isSuccess;
+  const busy = leaving || wallet.isPending;
+  const balance = offer.wallet === null ? undefined : Number(offer.wallet.balance);
+  const walletHoldsIt = balance !== undefined && price !== undefined && balance >= price;
+  // The two ways to pay share the page, so the last one tried is the one it speaks about.
+  const problem = start.error ?? wallet.error;
 
-  const pay = () =>
+  const payAtTheBank = () => {
+    wallet.startNew();
     start.mutate(
       { sessionCount: sessions, amount: price, startDate: offer.startDate },
       { onSuccess: (purchase) => leaveForPayment(purchase.payUrl) },
     );
+  };
 
   // They have the plan they came for: no button here for a second one by mistake. Someone who does
   // want the next plan too finds «تمدید» on the home.
-  if ((start.error as { code?: string } | null)?.code === earlierPaymentRecorded) {
+  if ((problem as { code?: string } | null)?.code === earlierPaymentRecorded) {
     return <CannotBuy refusal={earlierPaymentRecorded} />;
   }
 
@@ -136,7 +222,7 @@ function PlanPicker({ offer }: { offer: PlanOffer }) {
           <div className="flex items-center justify-center gap-5">
             <Step
               label="یک جلسه کمتر"
-              disabled={leaving || sessions <= min}
+              disabled={busy || sessions <= min}
               onClick={() => setSessions(sessions - 1)}
             >
               <Minus aria-hidden />
@@ -147,7 +233,7 @@ function PlanPicker({ offer }: { offer: PlanOffer }) {
             </output>
             <Step
               label="یک جلسه بیشتر"
-              disabled={leaving || sessions >= max}
+              disabled={busy || sessions >= max}
               onClick={() => setSessions(sessions + 1)}
             >
               <Plus aria-hidden />
@@ -161,7 +247,7 @@ function PlanPicker({ offer }: { offer: PlanOffer }) {
                 type="button"
                 aria-label={`${toPersianDigits(count)} جلسه`}
                 aria-pressed={count === sessions}
-                disabled={leaving}
+                disabled={busy}
                 onClick={() => setSessions(count)}
                 className={cn(
                   "h-11 cursor-pointer rounded-lg border text-sm font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50",
@@ -183,15 +269,55 @@ function PlanPicker({ offer }: { offer: PlanOffer }) {
         </CardContent>
       </Card>
 
-      {start.isError && <Alert variant="destructive">{errorMessage(start.error)}</Alert>}
+      {problem !== null && !busy && <Alert variant="destructive">{errorMessage(problem)}</Alert>}
 
-      <Button className="h-12 w-full text-base max-lg:h-12" disabled={leaving} onClick={pay}>
-        {leaving ? "در حال رفتن به درگاه…" : `پرداخت ${formatMoney(price)}`}
-      </Button>
+      {balance !== undefined && (
+        <p className="text-center text-sm leading-7">
+          {walletHoldsIt || price === undefined
+            ? `موجودی کیف پول شما ${formatMoney(balance)} است.`
+            : `موجودی کیف پول شما ${formatMoney(balance)} است و برای این پلن ${formatMoney(price - balance)} کم دارد. ${whatToDoAboutTheRest(offer)}`}
+        </p>
+      )}
+
+      {walletHoldsIt &&
+        (wallet.isPending ? (
+          <Button className="h-12 w-full text-base max-lg:h-12" disabled>
+            در حال ثبت خرید…
+          </Button>
+        ) : (
+          <PayFromWallet
+            purchase={{ sessionCount: sessions, amount: price, startDate: offer.startDate }}
+            balance={balance}
+            disabled={busy}
+            onConfirm={() => {
+              start.reset();
+              wallet.buy({ sessionCount: sessions, amount: price, startDate: offer.startDate });
+            }}
+          />
+        ))}
+
+      {offer.canPayOnline && (
+        <Button
+          variant={walletHoldsIt ? "outline" : "default"}
+          className="h-12 w-full text-base max-lg:h-12"
+          disabled={busy}
+          onClick={payAtTheBank}
+        >
+          {leaving
+            ? "در حال رفتن به درگاه…"
+            : balance !== undefined
+              ? `پرداخت ${formatMoney(price)} در درگاه بانکی`
+              : `پرداخت ${formatMoney(price)}`}
+        </Button>
+      )}
 
       <p className="text-center text-xs leading-6 text-muted-foreground">
-        پرداخت در درگاه بانکی است و بعد از آن خودتان به اپ برمی‌گردید. تا از پلن استفاده نکرده‌اید
-        می‌توانید لغوش کنید:{" "}
+        {offer.canPayOnline &&
+          (walletHoldsIt
+            ? "درگاه بانکی بیرون از اپ است و بعد از پرداخت خودتان به اپ برمی‌گردید. "
+            : "پرداخت در درگاه بانکی است و بعد از آن خودتان به اپ برمی‌گردید. ")}
+        تا از پلن استفاده نکرده‌اید می‌توانید لغوش کنید
+        {walletHoldsIt && " و پولی که از کیف پول داده‌اید به همان برمی‌گردد"}:{" "}
         <a
           href={`${gymSiteAddress}returns/`}
           target="_blank"
@@ -228,6 +354,19 @@ function Step({
       {children}
     </Button>
   );
+}
+
+/**
+ * A wallet that holds too little for the plan picked: a purchase is never paid half from it and half at
+ * the bank (§18). It is charged at the desk, while the wallet is open; the bank has its own button.
+ */
+function whatToDoAboutTheRest(offer: PlanOffer): string {
+  const ways = [
+    ...(offer.wallet?.canBeCharged === true ? ["برای شارژ به پذیرش باشگاه بیایید"] : []),
+    ...(offer.canPayOnline ? [] : ["جلسه‌های کمتری انتخاب کنید"]),
+  ];
+
+  return ways.length === 0 ? "" : `${ways.join(" یا ")}.`;
 }
 
 /** One small box of the three, as «اشتراک من» has them. */

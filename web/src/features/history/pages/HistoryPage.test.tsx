@@ -588,6 +588,32 @@ describe("HistoryPage", () => {
     expect(screen.getByText("خرید آنلاین")).toBeInTheDocument();
   });
 
+  it("Sales_APlanBoughtInTheAppFromTheWallet_IsNotCalledAnOnlineOne", async () => {
+    // «خرید آنلاین» is the bank's money; no bank had a part in this one (§18, 18.5).
+    mockApi({
+      ...handlers(),
+      "GET /api/sales": () =>
+        historyPage([{ ...planSale, recordedByFullName: null, boughtFromWallet: true }]),
+    });
+    renderApp("/history?tab=sales", { session: session() });
+
+    expect(await screen.findByText("خرید در اپ")).toBeInTheDocument();
+    expect(screen.queryByText("خرید آنلاین")).not.toBeInTheDocument();
+  });
+
+  it("Payments_APlanBoughtInTheAppFromTheWallet_SaysSoInPlaceOfAName", async () => {
+    mockApi({
+      ...handlers(),
+      "GET /api/payments": () =>
+        historyPage([{ ...onlinePlanPayment, method: "Wallet", referenceNumber: null }]),
+    });
+    renderApp("/history?tab=payments", { session: session() });
+
+    const row = (await screen.findByText("خرید در اپ")).closest("tr")!;
+    expect(row).toHaveTextContent("کیف پول");
+    expect(row).not.toHaveTextContent("درگاه");
+  });
+
   it("Totals_SalesPaidFromWallets_SaysHowMuchOfWhatIsPaidTheyAre", async () => {
     // Without it the day's sales would not add up to the drawer (§18 *In the reports*).
     mockApi({

@@ -35,6 +35,17 @@ export const recordedPaymentMethods: PaymentMethod[] = [
 /** «ثبت توسط» of a plan a member bought on the site and of its payment: no staff member did (§17). */
 export const onlinePurchaseLabel = "خرید آنلاین";
 
+/** The same for a plan bought in the app from the member's wallet, where no bank had a part (§18). */
+export const appPurchaseLabel = "خرید در اپ";
+
+/**
+ * «ثبت توسط» of money nobody at the desk took, or `null` when somebody did: only what a member paid by
+ * themselves has no name.
+ */
+export function paidByMemberLabel(method: PaymentMethod): string | null {
+  return method === "Online" ? onlinePurchaseLabel : method === "Wallet" ? appPurchaseLabel : null;
+}
+
 export const paymentMethodLabels: Record<PaymentMethod, string> = {
   Cash: "نقدی",
   Card: "کارت",

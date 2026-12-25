@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { onlinePurchaseLabel } from "@/features/payments/api";
+import { appPurchaseLabel, onlinePurchaseLabel } from "@/features/payments/api";
 import { PaymentStatusBadge } from "@/features/payments/components/PaymentStatusBadge";
 import { serviceChargeLabel } from "@/features/serviceCharges/api";
 import { FreePlanBadge } from "@/features/subscriptions/components/FreePlanBadge";
@@ -78,7 +78,12 @@ export function SalesLogTable({ items }: { items: HistorySale[] }) {
               )}
             </TableCell>
             <TableCell label="ثبت توسط">
-              {item.recordedByFullName ?? (item.boughtOnline ? onlinePurchaseLabel : emptyValue)}
+              {item.recordedByFullName ??
+                (item.boughtOnline
+                  ? onlinePurchaseLabel
+                  : item.boughtFromWallet
+                    ? appPurchaseLabel
+                    : emptyValue)}
             </TableCell>
           </TableRow>
         ))}

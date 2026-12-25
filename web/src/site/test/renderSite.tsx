@@ -129,6 +129,8 @@ const emptyPage = { items: [], page: 1, pageSize: 10, totalCount: 0 };
 export function planOffer(changes: Record<string, unknown> = {}) {
   return {
     refusal: null,
+    canPayOnline: true,
+    wallet: null,
     sessionPrice: 90_000,
     minSessions: 5,
     maxSessions: 30,
@@ -143,7 +145,7 @@ export function planOffer(changes: Record<string, unknown> = {}) {
   };
 }
 
-/** The member's records with nothing in them (15.5) and buying closed, for a test about something else. */
+/** The member's records with nothing in them (15.5), no wallet and buying closed, for a test about something else. */
 export const emptyRecords = {
   "GET /api/site/me/purchases/offer": () =>
     json(200, planOffer({ refusal: "OnlinePayments.Closed" })),
@@ -157,6 +159,7 @@ export const emptyRecords = {
     }),
   "GET /api/site/me/plan": () => json(200, { current: null, next: null }),
   "GET /api/site/me/debt": () => json(200, { total: 0, items: [] }),
+  "GET /api/site/me/wallet": () => json(200, { isShown: false, canBeCharged: false, balance: 0 }),
   "GET /api/site/me/spending": () => json(200, { total: 0, parts: [] }),
   "GET /api/site/me/visits": () => json(200, emptyPage),
   "GET /api/site/me/plans": () => json(200, emptyPage),
