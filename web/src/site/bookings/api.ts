@@ -132,7 +132,7 @@ export function useCheckStudentSchedule(memberId: string) {
 
 /**
  * «ذخیره برنامه»: saved whole, or not at all when one of its dates has no room. It closes a pick the
- * student sent (15.6d), so «درخواست‌ها» in «شاگردان من» is read again.
+ * student sent (15.6d) and takes «بدون سانس» off the student (15.7u), so «شاگردان من» is read again.
  */
 export function useSetStudentSchedule(memberId: string) {
   return useBookingChange(
@@ -195,18 +195,25 @@ export function useSetCoachingDaysLeft(memberId: string) {
   );
 }
 
-/** «پایان برنامه»: from now; today's sessions that have started stay. */
+/**
+ * «پایان برنامه»: from now; today's sessions that have started stay. «شاگردان من» marks a student
+ * without a program (15.7u), so it is read again.
+ */
 export function useEndStudentSchedule(memberId: string) {
-  return useBookingChange(async () => {
-    const { data, error } = await siteApi.DELETE(
-      "/api/site/coaching/students/{memberId}/schedule",
-      { params: { path: { memberId } } },
-    );
-    if (error !== undefined) {
-      throw error;
-    }
-    return data;
-  }, studentScheduleKey(memberId));
+  return useBookingChange(
+    async () => {
+      const { data, error } = await siteApi.DELETE(
+        "/api/site/coaching/students/{memberId}/schedule",
+        { params: { path: { memberId } } },
+      );
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+    studentScheduleKey(memberId),
+    studentsQueryKey,
+  );
 }
 
 // ---- The student picks their sessions, the trainer confirms (roadmap 15.6d) ----
