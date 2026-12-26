@@ -62,6 +62,20 @@ public sealed partial class SitePricesPageTests
         // Only the API knows the price; one typed here would stay when the Owner changes it.
         ReadPage(path).ShouldNotContain("تومان");
 
+    [Theory]
+    [InlineData(PublicPagePath)]
+    [InlineData(PlansPagePath)]
+    public void Pages_BuyingIsOpen_LeadToTheBuyingPage(string path) =>
+        ReadPage(path).ShouldContain("<a class=\"btn btn--bronze\" href=\"/app/buy\">خرید پلن</a>");
+
+    [Theory]
+    [InlineData(PublicPagePath)]
+    [InlineData(PlansPagePath)]
+    [InlineData("web/public-site/terms/index.html")]
+    [InlineData("web/public-site/privacy/index.html")]
+    public void Pages_BuyingIsOpen_NoneSaysItIsStillToCome(string path) =>
+        ReadPage(path).ShouldNotContain("خرید آنلاین به\u200Cزودی");
+
     private static string ReadPage(string path) =>
         Whitespace().Replace(RepositoryFiles.ReadAllText(path), " ");
 
