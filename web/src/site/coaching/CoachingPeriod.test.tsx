@@ -164,7 +164,8 @@ describe("the coaching period", () => {
       "listitem",
     );
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveTextContent("دوره را مشخص کنید");
+    // Named on the home, not marked here (15.7u).
+    expect(rows[0]).not.toHaveTextContent("دوره را مشخص کنید");
     expect(rows[1]).toHaveTextContent("۲ روز");
     expect(rows[1]).not.toHaveTextContent("مانده");
     expect(rows[2]).not.toHaveTextContent(/روز|دوره/);

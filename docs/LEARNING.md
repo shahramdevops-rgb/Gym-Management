@@ -2866,3 +2866,12 @@ The question that started this was whether a gym that is entirely internal — I
 - **An allow list at the proxy.** Caddy opens two exact paths on the main domain and answers 404 to the rest of the API. A path that climbs out of an open folder (`photos/../../my-trainer`) is cleaned before it is matched, and the end-to-end test sends it raw, since a browser would clean it first and prove nothing.
 - **Redirect only what has the right shape.** `/app/trainers/{id}` goes on only when the id looks like an id, so the gym's address cannot be used to send people somewhere else.
 - **My notes:**
+
+## 15.7u «بدون سانس» in the trainer's list (شاگرد بدون سانس)
+
+- **Send the fact, not the verdict.** The API sends the program's last date, not `hasNoSessions: true`. The page already compares the period's last day with today, so both marks follow one clock, and a list left open past midnight is right on its next render.
+- **Reuse a definition that is already on a screen.** The student's own page had a rule for «هنوز برنامهٔ ثابتی ندارد». The list uses the same one; a second, slightly different rule would let the two pages contradict each other.
+- **A correlated subquery is not N+1.** `db.FixedSchedules.Where(...).Max(...)` inside the `Select` becomes part of one SQL statement. Asking for each student's program in a loop would have been thirty queries for thirty students.
+- **`Max` over nothing needs a nullable type.** `Max(schedule => (DateOnly?)schedule.EndsOn)` gives `null` for a student with no program; without the cast it would fail, since a `DateOnly` cannot be empty.
+- **A mark on every row says nothing.** The inactive students never have a program, so marking them would only add noise.
+- **My notes:**

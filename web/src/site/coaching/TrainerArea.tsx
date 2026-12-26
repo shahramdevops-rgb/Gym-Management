@@ -11,8 +11,8 @@ import { periodMark, periodState, soonDaysOf, studentsOf } from "./period";
  * page (`StudentsPage`), asked by the developer so the home stays short. Since 15.7l it counts the
  * active students only (§15 *«شاگردان من» in two parts*: the coaching runs, or the student is from
  * before the periods), those whose membership is inactive too. The active students whose coaching
- * period needs the trainer (ending within the SMS settings' days, 15.7n, or not given) are named
- * under it, since their marks are on the page:
+ * period needs the trainer (ending within the SMS settings' days, 15.7n, or not given, which the page
+ * does not mark since 15.7u) are named under it:
  * «دورهٔ مینا رضایی رسیدگی می‌خواهد.», two names at most, then only how many («دورهٔ ۳ شاگرد رسیدگی
  * می‌خواهد.»; the wording the developer's, 1405/08/20).
  *

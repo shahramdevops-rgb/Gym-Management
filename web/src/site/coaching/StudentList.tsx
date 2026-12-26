@@ -41,13 +41,14 @@ const emptyTexts: Record<Exclude<StudentPart, "active">, string> = {
  * «حضور» the student's attendance (15.7) and «برنامه» their «برنامهٔ ثابت», the fixed weekly
  * sessions (15.6b; the button's short name, the developer's, 1405/08/20). A search box finds a
  * student of this page by name or phone (15.7d). «پایان مربی‌گری» is at the foot of «برنامهٔ ثابت»
- * (15.7g). A student whose coaching period needs the trainer is marked: not given yet, ending within
+ * (15.7g). A student whose coaching period needs the trainer is marked: ending within
  * the SMS settings' days for the period's last days (15.7n), or over (15.7h). Since 15.7s a third
  * page, «شاگردان قبلی»: «به قبلی‌ها» under an inactive student's name moves them there, the ones the
  * trainer feels will not renew, and «بازگرداندن» takes one back (§15 *Past students*); neither asks
  * first, since each undoes the other. Since 15.7t «شاگردان من» has the filter «برترهای ماه» beside
  * the search box: pressed, the month's top three take the list's place (`TopStudentsPanel`, §15 *The
- * month's top students*); pressed again, the list comes back.
+ * month's top students*); pressed again, the list comes back. Since 15.7u an active student with no
+ * «برنامهٔ ثابت» is marked «بدون سانس».
  */
 export function StudentListPage({ part }: { part: StudentPart }) {
   const me = useSiteMe();
@@ -174,7 +175,9 @@ function StudentRows({
             <Person
               fullName={student.fullName}
               phoneNumber={student.phoneNumber}
-              detail={<StudentDetail student={student} today={today} soonDays={soonDays} />}
+              detail={
+                <StudentDetail part={part} student={student} today={today} soonDays={soonDays} />
+              }
               inactive={!student.isActive}
               to={sitePaths.studentProfile(student.memberId)}
             />
@@ -273,22 +276,41 @@ function PartAction({
   );
 }
 
-/** «از ۱ آبان», and the coaching period's mark when the trainer has something to do about it. */
+/**
+ * Whether the student has no «برنامهٔ ثابت» now, by the rule their own page uses: none was ever made,
+ * or the last one is over (BUSINESS_RULES.md §15 *«بدون سانس»*, 15.7u).
+ */
+function hasNoSessions(student: Student, today: string): boolean {
+  return student.scheduleEndsOn === null || student.scheduleEndsOn < today;
+}
+
+/**
+ * «از ۱ آبان», the coaching period's mark when the trainer has something to do about it, and
+ * «بدون سانس». Only the active students get the last one: the others' period is over, which takes
+ * no program until «تمدید», so it would be on every row. A period not given yet has no mark here since
+ * 15.7u (the developer, 1405/10/06, in place of «دوره را مشخص کنید»): the trainer's home names those
+ * students, and their «برنامهٔ ثابت» asks for the days.
+ */
 function StudentDetail({
+  part,
   student,
   today,
   soonDays,
 }: {
+  part: StudentPart;
   student: Student;
   today: string;
   soonDays: number;
 }) {
-  const mark = periodMark(periodState(student.periodEndsOn, today), soonDays);
+  const period = periodState(student.periodEndsOn, today);
+  const mark = period.kind === "unset" ? null : periodMark(period, soonDays);
+  const noSessions = part === "active" && hasNoSessions(student, today);
 
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       از {formatDate(student.since)}
       {mark !== null && <Badge variant="warning">{mark}</Badge>}
+      {noSessions && <Badge variant="destructive">بدون سانس</Badge>}
     </span>
   );
 }

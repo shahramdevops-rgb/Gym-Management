@@ -3076,20 +3076,21 @@ with the trainer in «مربیان», and the members see them in the app.
 - **The students who were already a trainer's on the release day** have no period: nothing is
   invented for them, and they work as before (the program's 8 weeks) **until the trainer types the
   days left** (*decided by the developer*, 1405/08/19, in place of giving them all 30 days). The
-  trainer is asked on the student's «برنامهٔ ثابت», and «شاگردان من» marks them «دوره را مشخص
-  کنید». The days left start today and may be as few as **1**. If the student's program runs past
+  trainer is asked on the student's «برنامهٔ ثابت», and the home names them («رسیدگی می‌خواهد»);
+  their mark in «شاگردان من», «دوره را مشخص کنید», went with 15.7u (*«بدون سانس»*
+  below). The days left start today and may be as few as **1**. If the student's program runs past
   them, the trainer is warned before saving, and the program then ends on the period's last day
   (one that starts after it goes, and so do the dates moved to after it). *Proposed by Claude,
   accepted.*
 - **Who sees it**: the trainer, on the student's «برنامهٔ ثابت» (the last day and the days left),
-  and in «شاگردان من» a mark only when there is something to do: «دوره را مشخص کنید», the last
-  *N* days, the SMS settings' number above (*decided by the developer*, 1405/08/24, in place of
-  three days, so the trainer sees it the day the student gets the SMS; «۷ روز», «روز آخر»),
+  and in «شاگردان من» a mark only when there is something to do: the last *N* days, the SMS
+  settings' number above (*decided by the developer*, 1405/08/24, in place of three days, so the
+  trainer sees it the day the student gets the SMS; «۷ روز», «روز آخر»),
   «دوره تمام شد». The member, under the trainer's name in «مربی من»: «دورهٔ مربی‌گری تا …، n روز
   مانده». *Proposed by Claude, accepted.*
 - **«شاگردان من» in two parts: active and inactive** (*decided by the developer*, 1405/08/24, so
   the trainer's list does not fill up):
-  - **Active**: the coaching runs, or the student is from before the periods («دوره را مشخص کنید»).
+  - **Active**: the coaching runs, or the student is from before the periods and has none yet.
   - **Inactive («غیرفعال»)**: the period is over and was not renewed. Still the trainer's student
     (the link stays, as above), with «دوره تمام شد».
   - **The page shows the active ones; below them a closed part «غیرفعال (n)»** opens on a tap, no
@@ -3109,6 +3110,21 @@ with the trainer in «مربیان», and the members see them in the app.
     page «شاگردان من» lists and searches the active ones only.
   - **Since 15.7s the trainer may move an inactive one to «شاگردان قبلی»**, those they feel will
     not renew (*Past students* below); the link stays.
+- **«بدون سانس»: a student with no program is marked in «شاگردان من»** (*asked by the developer*,
+  1405/10/06, 15.7u; the words theirs, in place of «بدون برنامه»):
+  - **No program** is what the student's own page calls «هنوز برنامهٔ ثابتی ندارد»: no «برنامهٔ
+    ثابت» was ever made under this coaching, or the last one ended before today. On its last date
+    it still counts, and one that starts later counts too. A pick the student sent (15.6d) is no
+    program until the trainer confirms it.
+  - **The active students only**: for the inactive and «شاگردان قبلی» the period is over, which
+    takes no program until «تمدید», so the mark would be on every row.
+  - **«دوره را مشخص کنید» is no longer in the list** (*decided by the developer*, 1405/10/06, in
+    its place): a student with no period yet is marked «بدون سانس» if they have no program, and not
+    at all if they have one. The home still names them, and «برنامهٔ ثابت» still asks for the days.
+  - **It is red** (*decided by the developer*, 1405/10/06: red or green, whichever is better; red,
+    since green reads as "all is well"), and stands beside the orange days left («۵ روز») when a
+    student has both. The home's «رسیدگی می‌خواهد» does not name these students. *Proposed by
+    Claude.*
 
 ### The member's own records (15.5)
 - **The member sees in the app everything the panel's profile holds about them, except the SMS
@@ -3555,7 +3571,7 @@ three proposals accepted as offered.
   is not.
 - **A student's name opens their profile**, a page of its own: name, phone (a tap calls them),
   «شاگرد از …», the coaching period with its last day and days left, its mark when there is
-  something to do («دوره را مشخص کنید», the last *N* days, «دوره تمام شد»), and the buttons «حضور»
+  something to do (no period yet, the last *N* days, «دوره تمام شد»), and the buttons «حضور»
   and «برنامهٔ ثابت». Only what the trainer sees today: nothing of the member's plan or debt. The
   name opens it in «شاگردان من», «شاگردان غیرفعال» and the day page (only for someone still the
   trainer's student); the rows keep their «حضور» and «برنامه» buttons. A student no longer the
@@ -3590,8 +3606,8 @@ three proposals accepted as offered.
   parts* above), since the trainer no longer needs to know when they came. Each day is read as it
   was (*proposed by Claude, accepted*): a visit on a day they were still active stays on that
   day's page after their period ends, and the days between a period's end and a late «تمدید» list
-  nothing of theirs. A student with no period yet («دوره را مشخص کنید») is active and stays. Their
-  own «حضور» page is unchanged.
+  nothing of theirs. A student with no period yet is active and stays. Their own «حضور» page is
+  unchanged.
 
 ### Past students (شاگردان قبلی, 15.7s)
 *Asked by the developer* (1405/09/25): a third group beside «شاگردان من» and «شاگردان غیرفعال», for
@@ -3602,7 +3618,7 @@ by the developer the same day («تو شروع کن»), unless marked otherwise.
   «تمدید» and «پایان مربی‌گری» work as before. To stop altogether the trainer still ends the
   coaching.
 - **Only an inactive student goes there**: one whose period is over and was not renewed. One whose
-  coaching runs, or who has no period yet («دوره را مشخص کنید»), cannot (`Coaching.StudentNotInactive`).
+  coaching runs, or who has no period yet, cannot (`Coaching.StudentNotInactive`).
 - **«به قبلی‌ها»** under each name in «شاگردان غیرفعال» moves the student; **«بازگرداندن»** under
   each name in «شاگردان قبلی» takes them back to «شاگردان غیرفعال». Neither asks first, since each
   undoes the other. The day they were moved is kept (and in the audit log, §11), shown nowhere.

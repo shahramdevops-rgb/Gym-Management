@@ -5863,6 +5863,18 @@ its own. The developer answered three questions and changed the third answer (be
     tables and columns
   - Afterwards (the developer): one period-end SMS test-sent through Kavenegar, now that it carries
     `app.pasargadgymplus.ir`
+- [x] **15.7u, «بدون سانس» in «شاگردان من»** (asked by the developer and built 1405/10/06,
+      2026-12-27, on `task/15.7u-no-program` from `main` `59178824`; not released). BUSINESS_RULES.md
+      §15 *The coaching period*: the active students with no «برنامهٔ ثابت» are marked in the
+      trainer's list
+  - **API**: `scheduleEndsOn` on each student of `GET /api/site/coaching/students`, the last date of
+    the link's latest program or null. No migration
+  - **Screen**: the badge in `StudentList.tsx`, compared with today there, as the period's mark is;
+    «پایان برنامه» reads the list again. Red, and in place of «دوره را مشخص کنید», which left the
+    list (the developer, the same day; the home still names those students). No «جدید» badge (site)
+  - **Tests**: integration `BookingTests` +3, Vitest `NoSessions.test.tsx` 6. The full run green:
+    backend 4630, Vitest 1721; lint, format and `tsc -b` clean. Screen walked at 390 px, light and
+    dark, over `dev:site` with a mocked API. `npm run e2e` comes before the release that takes it
 
 ### Release 3 — The monthly assessment (priority 2)
 

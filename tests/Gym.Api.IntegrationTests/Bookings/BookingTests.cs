@@ -234,6 +234,53 @@ public sealed class BookingTests(DatabaseFixture fixture) : DatabaseTestBase(fix
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    // ---- «بدون سانس» in «شاگردان من» (15.7u) ----
+
+    [Fact]
+    public async Task Students_ProgramMadeThenEnded_ItsLastDateComesAndGoes()
+    {
+        var gym = await GymAsync();
+        var lastDate = gym.Tomorrow.AddDays(27);
+
+        (await ProgramEndAsync(gym)).ShouldBeNull();
+
+        using var set = await SetScheduleAsync(gym, gym.MemberId, gym.Tomorrow, lastDate, Slot(DayOfWeek.Saturday, 13));
+        (await ProgramEndAsync(gym)).ShouldBe(Iso(lastDate));
+
+        using var ended = await gym.Client.SendAsync(Send(HttpMethod.Delete, SchedulePath(gym.MemberId), gym.TrainerToken), TestContext.Current.CancellationToken);
+        ended.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ProgramEndAsync(gym)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Students_ProgramWithEarlierDatesEnded_ItsLastDateIsBeforeToday()
+    {
+        await using var host = AfterSevenHost();
+        var gym = await GymAsync(client: DatabaseFixture.CreateClient(host));
+        var today = await StartedTodayAsync(gym);
+
+        using var ended = await gym.Client.SendAsync(Send(HttpMethod.Delete, SchedulePath(gym.MemberId), gym.TrainerToken), TestContext.Current.CancellationToken);
+
+        ended.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ProgramEndAsync(gym)).ShouldBe(Iso(today.AddDays(-1)));
+    }
+
+    [Fact]
+    public async Task Students_ProgramOfAnEarlierLink_DoesNotCount()
+    {
+        // The row of a link that ended stays; a student who comes back starts with no program.
+        var gym = await GymAsync();
+        using var set = await SetScheduleAsync(gym, gym.MemberId, gym.Tomorrow, gym.Tomorrow.AddDays(27), Slot(DayOfWeek.Saturday, 13));
+        set.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var left = await gym.Client.SendAsync(Send(HttpMethod.Post, "/api/site/coaching/my-trainer/end", gym.MemberToken), TestContext.Current.CancellationToken);
+        left.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await LinkAsync(gym, gym.MemberToken);
+
+        (await SchedulesAsync()).ShouldHaveSingleItem();
+        (await ProgramEndAsync(gym)).ShouldBeNull();
+    }
+
     // ---- The member's sessions ----
 
     [Fact]
@@ -690,6 +737,12 @@ public sealed class BookingTests(DatabaseFixture fixture) : DatabaseTestBase(fix
             Send(HttpMethod.Post, $"/api/site/coaching/requests/{requestId}/accept", gym.TrainerToken), TestContext.Current.CancellationToken);
         accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
+
+    /// <summary>The last date of the student's program as «شاگردان من» gets it; <c>null</c> when they have none.</summary>
+    private static async Task<string?> ProgramEndAsync(Gym gym) =>
+        (await GetJsonAsync(gym.Client, "/api/site/coaching/students", gym.TrainerToken))
+            .GetProperty("students").EnumerateArray().ShouldHaveSingleItem()
+            .GetProperty("scheduleEndsOn").GetString();
 
     private static string SchedulePath(Guid memberId) => $"/api/site/coaching/students/{memberId}/schedule";
 

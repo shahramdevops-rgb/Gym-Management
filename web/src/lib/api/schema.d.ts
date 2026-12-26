@@ -5861,6 +5861,8 @@ export interface components {
             periodEndsOn: null | string;
             /** Format: date */
             movedToPastOn: null | string;
+            /** Format: date */
+            scheduleEndsOn: null | string;
         };
         StudentScheduleResponse: {
             /** Format: date */
