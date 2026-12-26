@@ -4420,7 +4420,9 @@ item below), not released yet.
         `publicTrainers.spec.ts` (39, and the hidden showcase's 2 skipped)
       - **Before the release**: both trainers' photo and details are in «مربیان». With only one of
         them there, the other is not on the page. What the page said until now, to type there:
-        علی شریفی پور, «مربی بادی‌کراس», 12 years, «حجم، تفکیک و کاهش وزن» and on a second line
+        علی شریفی پور, «مربی بادی‌کراس», 12 years, «حجم، تفکیک و کاهش وزن», on a second line
+        «بدنسازی نچرال + فیزیکال فیتنس + اصلاحی و سلامتی» (asked by the developer, 1405/10/06; also on
+        the page's own card) and on a third
         «بادی‌کراس: تلفیق بدنسازی + کراس‌فیت + اصلاحی سلامتی», «مربیگری بدنسازی و پرورش اندام، تغذیه‌ی
         ورزشی، حرکات اصلاحی»; کیاوش رادور زنگنه, «مربی کلیستنیکس و کمک‌مربی بادی‌کراس», 5 years
       - **On the day of the release**: set `trainerCardNewUntil` to a week later again
