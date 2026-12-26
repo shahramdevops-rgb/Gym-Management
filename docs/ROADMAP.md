@@ -6586,12 +6586,27 @@ before Zarinpal's answer, as the developer decided that day, with its switch off
       approved by the Owner and put on the site when charging online opens
 
 ### 18.7 Merging (ادغام)
-- [ ] `main` merged in, every test and e2e green, and:
-  - [ ] with the switches off, nothing on any screen has changed, but for the wallet's own settings and
-        the card of its SMS on the Owner's settings pages;
-  - [ ] a copy of real-sized data gives the same figures before and after the migration;
-  - [ ] no wallet row can be written while the switch is off, so `./server.sh rollback` stays safe
-        until the Owner turns it on
+- [ ] `main` merged in, every test and e2e green, and (checked 1405/10/06, 2026-12-27, on 76b26635, which
+      holds all of `main` up to 59178824; to be done again if `main` has gone on by the day of the merge.
+      4930 backend tests, 1775 domain and 3155 integration, 1853 frontend and 45 end-to-end, the hidden
+      showcase's 2 skipped):
+  - [x] with the switches off, nothing on any screen has changed, but for the wallet's own settings and
+        the card of its SMS on the Owner's settings pages. 146 screens and forms of both versions, side by
+        side on the same demo gym (Owner at 1280 and 390 px, Staff, the app), their text and their pixels.
+        Three more things differ, all meant: «جدید» beside «تنظیمات» in the Owner's menu; the audit
+        screen's «خرید آنلاین» is «پرداخت آنلاین», since a charge is one too; and `/pay/return`'s page for
+        an outage says «نتیجه» where it said «پلن» (18.6)
+  - [x] a copy of real-sized data gives the same figures before and after the migration: three years,
+        55,000 payments, refunds, settlements and online purchases among them. All 864,982 rows of the 59
+        tables are the same after it, and 1,528 answers of the API (the reports by year, month and day,
+        the histories and their totals, 65 members) are the same but for the wallet's new fields, all zero
+  - [x] no wallet row can be written while the switch is off, so `./server.sh rollback` stays safe
+        until the Owner turns it on: every way tried, at the desk, in the app and in the database. The
+        older version was then run on the migrated database: the same 1,528 answers, and it sells, takes
+        and gives back money; migrating on after it works too
+  - [x] the server runs the migrations in another order than the tests do: three of the wallet's are dated
+        before 17.2's, which `main` will have run by then. Both orders give the same database (91
+        migrations, 754 constraints)
 - [ ] The developer tests all of it themselves, then decides whether it is merged at all
 - [ ] The lines written before it, that there is no wallet, brought up to date: §0's payment methods, and
       §5 and §7
