@@ -2869,7 +2869,8 @@ with the trainer in «مربیان», and the members see them in the app.
   - **The number of active students stays on it.** Claude proposed taking it off, for the reason
     above; *decided by the developer* (1405/10/04): it stays.
   - **Without an answer** (the API is down, or nobody has a photo) the page keeps two cards of its
-    own, with the name, photo and title only: no hours and no numbers, which would be old one day.
+    own, with the name, photo and title, and علی شریفی پور's specialty (asked by the developer,
+    1405/10/06): no hours and no numbers, which would be old one day.
 - **The Owner sees each trainer's number of active students beside their name** in «مربیان», or
   «بدون شاگرد فعال»; a stopped trainer has none to count. *Asked by the developer* (1405/10/04).
 
