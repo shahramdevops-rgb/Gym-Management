@@ -23,6 +23,7 @@ public sealed class GetMemberWalletHandler(IAppDbContext db)
 
         return new MemberWalletResponse(
             await WalletLedger.GetBalanceAsync(db, memberId, cancellationToken),
-            await WalletLedger.WasChargedOnlineAsync(db, memberId, cancellationToken));
+            await WalletLedger.WasChargedOnlineAsync(db, memberId, cancellationToken),
+            await AutomaticWallet.GetPayableDebtAsync(db, memberId, cancellationToken));
     }
 }

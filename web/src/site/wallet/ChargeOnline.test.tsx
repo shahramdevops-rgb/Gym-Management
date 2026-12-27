@@ -93,6 +93,32 @@ describe("charging on «کیف پول من»", () => {
     expect(requestsTo("POST", chargesPath)).toHaveLength(0);
   });
 
+  it.each([
+    ["500000", /که از همین شارژ تسویه می‌شود و ۷۱۵٬۰۰۰ تومان در کیف پولتان می‌ماند\.$/, 85_000],
+    ["500000", /؛ ۸۰۰٬۰۰۰ تومان آن الان و ۱۰۰٬۰۰۰ تومان هنوز بدهی می‌ماند\.$/, 900_000],
+  ])("Charge_%sWithADebt_SaysWhatPaysItBeforeTheBank %s", async (amount, words, payableDebt) => {
+    // §18 *By itself*: their debt comes first out of any charge, so it is said before they pay.
+    render("/wallet", {
+      "GET /api/site/me/wallet": () =>
+        json(200, {
+          isShown: true,
+          canBeCharged: true,
+          balance: 300_000,
+          payableDebt,
+          onlineCharge: range,
+        }),
+    });
+    const box = await form();
+    const said = within(box).getByText(/بدهی دارید/);
+    expect(said).toHaveTextContent(/و بقیه‌اش در کیف پولتان می‌ماند\.$/);
+
+    fireEvent.change(within(box).getByLabelText("مبلغ شارژ (تومان)"), {
+      target: { value: amount },
+    });
+
+    expect(said).toHaveTextContent(words);
+  });
+
   it("Charge_AnEarlierOneTurnsOutPaid_SaysSoAndShowsTheNewBalance", async () => {
     let balance = 300_000;
     render("/wallet", {
@@ -193,6 +219,24 @@ describe("charging what a plan is missing", () => {
     expect(screen.getByRole("button", { name: "پرداخت ۱٬۴۴۰٬۰۰۰ تومان از کیف پول" })).toBeEnabled();
   });
 
+  it("Missing_WithADebt_ChargesBothAndSaysSo", async () => {
+    // The debt is paid first, so a charge of the missing part alone would leave the plan short again.
+    render(
+      "/buy",
+      offerWith(range, {
+        wallet: { balance: 500_000, payableDebt: 85_000, canBeCharged: true, onlineCharge: range },
+      }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "شارژ کیف پول با ۶۶۵٬۰۰۰ تومان" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByText(/^۸۵٬۰۰۰ تومان آن بدهی‌ای است که دارید و اول از همین شارژ تسویه می‌شود\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/کمترین شارژ باشگاه است/)).not.toBeInTheDocument();
+  });
+
   it("Missing_LessThanTheSmallestCharge_ChargesTheSmallest", async () => {
     render("/buy", offerWith({ min: 700_000, max: 2_000_000 }));
 
@@ -234,6 +278,21 @@ describe("the result of a charge", () => {
     expect(screen.getByText("موجودی کیف پول").parentElement).toHaveTextContent("۸۰۰٬۰۰۰ تومان");
     expect(screen.getByText("۱۸۷۳۵۳۰۱")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "کیف پول من" })).toHaveAttribute("href", "/wallet");
+    expect(screen.queryByText(/بدهی/)).not.toBeInTheDocument();
+  });
+
+  it("Result_PaidWithADebt_SaysHowMuchOfItWasPaid", async () => {
+    render(at, {
+      [`GET ${resultPath}`]: () =>
+        json(200, { ...paid, settledDebt: 85_000, walletBalance: 715_000 }),
+    });
+
+    expect(await screen.findByRole("heading", { name: "کیف پولتان شارژ شد" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "از ۵۰۰٬۰۰۰ تومان شارژ، اول بدهی‌تان به باشگاه پرداخت شد.",
+    );
+    expect(screen.getByText("تسویهٔ بدهی").parentElement).toHaveTextContent("۸۵٬۰۰۰ تومان");
+    expect(screen.getByText("موجودی کیف پول").parentElement).toHaveTextContent("۷۱۵٬۰۰۰ تومان");
   });
 
   it.each([

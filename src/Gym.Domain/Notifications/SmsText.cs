@@ -420,16 +420,19 @@ public static class SmsText
     /// <summary>
     /// To the member whose wallet was charged at the desk (task 18.3, BUSINESS_RULES.md §18
     /// <i>The SMS for a charge</i>): the amount, and what the wallet held right after it (approved by the
-    /// developer, 1405/10/03; two parts).
+    /// developer, 1405/10/03; two parts). When the charge paid what the member owed (§18 <i>By itself</i>),
+    /// it says how much of it went there.
     /// </summary>
     /// <param name="amount">What was put on it, in Toman.</param>
+    /// <param name="settledDebt">What the charge paid at once of the member's debts; zero when they owed nothing.</param>
     /// <param name="balanceAfter">
     /// The balance just after this charge, not when the SMS goes: the text says «پس از شارژ», so it
     /// stays true for a message sent the next morning, whatever was spent since.
     /// </param>
-    public static string ForWalletCharge(string fullName, decimal amount, decimal balanceAfter) =>
-        WithOptOut(
-            $"{FirstName(fullName)} عزیز، کیف پول شما در باشگاه پاسارگاد {Amount(amount)} تومان شارژ شد. موجودی پس از شارژ: {Amount(balanceAfter)} تومان. سپاس!");
+    public static string ForWalletCharge(string fullName, decimal amount, decimal settledDebt, decimal balanceAfter) =>
+        WithOptOut(settledDebt > 0
+            ? $"{FirstName(fullName)} عزیز، کیف پول شما در باشگاه پاسارگاد {Amount(amount)} تومان شارژ و {Amount(settledDebt)} تومان بدهی شما تسویه شد. موجودی: {Amount(balanceAfter)} تومان."
+            : $"{FirstName(fullName)} عزیز، کیف پول شما در باشگاه پاسارگاد {Amount(amount)} تومان شارژ شد. موجودی پس از شارژ: {Amount(balanceAfter)} تومان. سپاس!");
 
     /// <summary><c>2026-11-07</c> → <c>شنبه</c>.</summary>
     public static string DayName(DateOnly date) => DayNames[(int)date.DayOfWeek];

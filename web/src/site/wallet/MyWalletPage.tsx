@@ -57,7 +57,11 @@ export function MyWalletPage() {
         <>
           <Balance wallet={wallet.data} />
           {wallet.data.onlineCharge !== null && (
-            <ChargeOnlineCard range={wallet.data.onlineCharge} />
+            <ChargeOnlineCard
+              range={wallet.data.onlineCharge}
+              balance={Number(wallet.data.balance)}
+              payableDebt={Number(wallet.data.payableDebt)}
+            />
           )}
           <Movements />
         </>
@@ -76,7 +80,10 @@ function Balance({ wallet }: { wallet: MyWallet }) {
         </p>
         <div className="text-sm leading-7 text-muted-foreground">
           <p>{howToCharge(wallet)}</p>
-          <p>برای پلن، تک‌جلسه‌ای، هوازی و بوفه است، نه فروشگاه، آنالیز و متفرقه.</p>
+          <p>
+            پلن، تک‌جلسه‌ای، هوازی و بوفه‌ای که باشگاه برایتان ثبت کند، خودکار از آن کم می‌شود؛
+            فروشگاه، آنالیز و متفرقه نه.
+          </p>
         </div>
       </CardContent>
     </Card>

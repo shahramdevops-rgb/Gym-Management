@@ -72,7 +72,8 @@ public sealed class StartWalletChargeHandler(
 
         var prices = await PriceLists.CurrentAsync(db, cancellationToken);
         var balance = await WalletLedger.GetBalanceAsync(db, member.Id, cancellationToken);
-        var allowed = settings.CheckCharge(command.Amount, balance, prices.LargestPlanPrice);
+        var debt = await AutomaticWallet.GetPayableDebtAsync(db, member.Id, cancellationToken);
+        var allowed = settings.CheckCharge(command.Amount, balance - debt, prices.LargestPlanPrice);
         if (allowed.IsFailure)
         {
             return Result.Failure<StartedChargeResponse>(allowed.Error);

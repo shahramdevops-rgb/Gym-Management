@@ -226,6 +226,7 @@ describe("SaleBox", () => {
     expect(await api.requestsTo("POST", chargePath(visit))[0]!.json()).toEqual({
       kind: "Analysis",
       amount: "200000",
+      leaveWallet: false,
     });
     expect(await screen.findByText("آنالیز ثبت شد")).toBeInTheDocument();
   });
@@ -247,6 +248,7 @@ describe("SaleBox", () => {
     expect(await api.requestsTo("POST", chargePath(visit))[0]!.json()).toEqual({
       kind: "Other",
       amount: "70000",
+      leaveWallet: false,
     });
     expect(await screen.findByText("متفرقه ثبت شد")).toBeInTheDocument();
   });

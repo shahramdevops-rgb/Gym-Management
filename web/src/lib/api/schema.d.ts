@@ -3435,6 +3435,8 @@ export interface components {
         AssignSubscriptionCommand: {
             /** Format: int32 */
             sessionCount: number | string;
+            /** @default false */
+            leaveWallet: boolean;
         };
         AttendanceDayResponse: {
             /** Format: date */
@@ -3510,6 +3512,11 @@ export interface components {
             memberDebt: number | string;
             /** Format: int32 */
             unfrozenDays?: null | number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            paidFromWallet: number | string;
         };
         AttendanceTotals: {
             /** Format: int32 */
@@ -3740,6 +3747,8 @@ export interface components {
             /** Format: int32 */
             sessionCount?: null | number | string;
             reason?: null | string;
+            /** @default false */
+            leaveWallet: boolean;
         };
         /** @enum {unknown} */
         CheckInSaleKind: "SingleVisit" | "Membership" | "FreeMembership";
@@ -3773,6 +3782,8 @@ export interface components {
             attendanceId?: null | string;
             /** Format: uuid */
             requestId?: null | string;
+            /** @default false */
+            leaveWallet: boolean;
         };
         CreateExpenseCategoryCommand: {
             name: string;
@@ -4456,6 +4467,8 @@ export interface components {
             /** Format: double */
             balance: number | string;
             wasChargedOnline: boolean;
+            /** Format: double */
+            payableDebt: number | string;
         };
         MoneyFlowResponse: {
             /** Format: double */
@@ -4592,6 +4605,8 @@ export interface components {
             endDate: null | string;
             /** Format: double */
             walletBalance: null | number | string;
+            /** Format: double */
+            settledDebt: null | number | string;
         };
         MySessionsResponse: {
             /** Format: date */
@@ -4712,6 +4727,8 @@ export interface components {
             /** Format: double */
             balance: number | string;
             onlineCharge: null | components["schemas"]["OnlineChargeRange"];
+            /** Format: double */
+            payableDebt: number | string;
         };
         NeedsAttentionResponse: {
             /** Format: date */
@@ -5193,6 +5210,8 @@ export interface components {
             balance: number | string;
             canBeCharged: boolean;
             onlineCharge: null | components["schemas"]["OnlineChargeRange"];
+            /** Format: double */
+            payableDebt: number | string;
         };
         PlanSummary: {
             /** Format: int32 */
@@ -5293,6 +5312,8 @@ export interface components {
             kind: components["schemas"]["ServiceChargeKind"];
             /** Format: double */
             amount: number | string;
+            /** @default false */
+            leaveWallet: boolean;
         };
         RecordShopSaleCommand: {
             items: components["schemas"]["ShopSaleItem"][];
@@ -5370,6 +5391,10 @@ export interface components {
         RenewCoachingPeriodCommand: {
             /** Format: int32 */
             days: number | string;
+        };
+        RenewSubscriptionCommand: {
+            /** @default false */
+            leaveWallet: boolean;
         };
         ReorderShopPhotosCommand: {
             photoIds: string[];
@@ -5518,6 +5543,10 @@ export interface components {
             /** Format: int32 */
             sessionCount: number | string;
             reason: string;
+        };
+        SellSingleVisitCommand: {
+            /** @default false */
+            leaveWallet: boolean;
         };
         SendBroadcastCommand: {
             text: string;
@@ -6594,6 +6623,8 @@ export interface components {
             paidAt: string;
             /** Format: double */
             balance: number | string;
+            /** Format: double */
+            settledDebt: number | string;
         };
         WalletChargeSettings: {
             enabled: boolean;
@@ -13991,7 +14022,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["RenewSubscriptionCommand"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
@@ -14058,7 +14093,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SellSingleVisitCommand"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {

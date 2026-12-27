@@ -160,7 +160,13 @@ export const emptyRecords = {
   "GET /api/site/me/plan": () => json(200, { current: null, waiting: [] }),
   "GET /api/site/me/debt": () => json(200, { total: 0, items: [] }),
   "GET /api/site/me/wallet": () =>
-    json(200, { isShown: false, canBeCharged: false, balance: 0, onlineCharge: null }),
+    json(200, {
+      isShown: false,
+      canBeCharged: false,
+      balance: 0,
+      onlineCharge: null,
+      payableDebt: 0,
+    }),
   "GET /api/site/me/spending": () => json(200, { total: 0, parts: [] }),
   "GET /api/site/me/visits": () => json(200, emptyPage),
   "GET /api/site/me/plans": () => json(200, emptyPage),

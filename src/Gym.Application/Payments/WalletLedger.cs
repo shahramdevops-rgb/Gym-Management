@@ -55,6 +55,16 @@ public static class WalletLedger
             .SumAsync(Movement, cancellationToken);
     }
 
+    /// <summary>What one charge paid at once of its member's debts (§18 <i>By itself</i>).</summary>
+    public static Task<decimal> GetSettledByAsync(IAppDbContext db, Guid chargeId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        return db.Payments
+            .Where(payment => payment.SettlementId == chargeId)
+            .SumAsync(payment => payment.Amount, cancellationToken);
+    }
+
     /// <summary>
     /// What the gym holds on every member's wallet now («موجودی کیف پول اعضا»): the balances added
     /// up. No balance is ever below zero, so none hides what is owed to another member.

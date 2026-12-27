@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { hasRole, useCurrentUser } from "@/features/auth/api";
 import { PaymentStatusBadge } from "@/features/payments/components/PaymentStatusBadge";
+import { walletTakenText } from "@/features/wallets/automatic";
 import { toneButton } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
@@ -22,6 +23,13 @@ import { RenewSubscriptionForm } from "./RenewSubscriptionForm";
 import { SubscriptionStatusBadge } from "./SubscriptionStatusBadge";
 
 type Panel = "assign" | "renew" | "free" | null;
+
+/** What was sold, and what of it came off the member's wallet by itself (§18). */
+function soldText(sold: string, plan: Subscription): string {
+  const fromWallet = walletTakenText(plan.price, plan.netPaid);
+
+  return fromWallet === null ? sold : `${sold} ${fromWallet}`;
+}
 
 /** What the Owner reads once a free plan is given: from today, or after the plan before it. */
 function freePlanGivenText(plan: Subscription): string {
@@ -181,7 +189,7 @@ export function CurrentSubscriptionCard({ memberId }: { memberId: string }) {
         {panel === "assign" && (
           <AssignSubscriptionForm
             memberId={memberId}
-            onDone={() => done("اشتراک فروخته شد.")}
+            onDone={(sold) => done(soldText("اشتراک فروخته شد.", sold))}
             onCancel={() => setPanel(null)}
           />
         )}
@@ -191,11 +199,14 @@ export function CurrentSubscriptionCard({ memberId }: { memberId: string }) {
             current={current}
             onDone={(renewed) =>
               done(
-                // Renew only queues behind a plan that is still running (§4), so an upcoming
-                // renewal always waits for it, and its dates move with it.
-                renewed.status === "Upcoming"
-                  ? `اشتراک تمدید شد؛ بعد از پایان پلن فعلی شروع می‌شود (فعلاً از ${formatDate(renewed.startDate)}) و ${formatNumber(Number(renewed.durationDays))} روز اعتبار دارد.`
-                  : `اشتراک تمدید شد و از همین امروز تا ${formatDate(renewed.endDate)} فعال است.`,
+                soldText(
+                  // Renew only queues behind a plan that is still running (§4), so an upcoming
+                  // renewal always waits for it, and its dates move with it.
+                  renewed.status === "Upcoming"
+                    ? `اشتراک تمدید شد؛ بعد از پایان پلن فعلی شروع می‌شود (فعلاً از ${formatDate(renewed.startDate)}) و ${formatNumber(Number(renewed.durationDays))} روز اعتبار دارد.`
+                    : `اشتراک تمدید شد و از همین امروز تا ${formatDate(renewed.endDate)} فعال است.`,
+                  renewed,
+                ),
               )
             }
             onCancel={() => setPanel(null)}

@@ -1,7 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { attendanceKeys } from "@/features/attendance/api";
+import { cafeKeys } from "@/features/cafe/api";
+import { lockerKeys } from "@/features/lockers/api";
 import { memberKeys } from "@/features/members/api";
 import { paymentKeys } from "@/features/payments/api";
+import { subscriptionKeys } from "@/features/subscriptions/api";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { isPositiveMoney } from "@/lib/money";
@@ -92,7 +96,12 @@ export function useMemberWallet(
       if (error !== undefined) {
         throw error;
       }
-      return { balance: String(data.balance), wasChargedOnline: data.wasChargedOnline };
+      return {
+        balance: String(data.balance),
+        /** What a charge would pay at once of what they owe (§18 *By itself*). */
+        payableDebt: String(data.payableDebt),
+        wasChargedOnline: data.wasChargedOnline,
+      };
     },
   });
 }
@@ -134,7 +143,8 @@ export function useWalletMovements(memberId: string, page: number) {
 
 /**
  * A charge or a giving back changes the member's balance, their payments, and whether the gym's
- * wallet was ever used. After a failure the wallet alone is asked again: when the answer was lost the
+ * wallet was ever used; and a charge pays what they owed, which their plans, visits, cafe orders and
+ * the map's «بدهکار» show. After a failure the wallet alone is asked again: when the answer was lost the
  * money may be written all the same, and the balance on screen is what tells the desk. Not the member
  * too, for a page whose own request fails in the same outage would put its error in the form's place.
  */
@@ -148,6 +158,10 @@ function useWalletMutation<TArgs>(request: (args: TArgs) => Promise<WalletChange
         queryClient.invalidateQueries({ queryKey: memberKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentKeys.all }),
         queryClient.invalidateQueries({ queryKey: walletSettingsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: subscriptionKeys.all }),
+        queryClient.invalidateQueries({ queryKey: attendanceKeys.all }),
+        queryClient.invalidateQueries({ queryKey: cafeKeys.all }),
+        queryClient.invalidateQueries({ queryKey: lockerKeys.all }),
       ]);
     },
     // Not waited for: the desk has to read what happened at once, not after these have failed too.

@@ -31,7 +31,7 @@ export function WalletBox({
     return null;
   }
 
-  const { balance } = wallet.data;
+  const { balance, payableDebt } = wallet.data;
   if (!settings.data.isEnabled && !isPositiveMoney(balance) && !charging) {
     return null;
   }
@@ -64,6 +64,7 @@ export function WalletBox({
         <ChargeWalletForm
           memberId={memberId}
           balance={balance}
+          payableDebt={payableDebt}
           settings={settings.data}
           onDone={(text) => {
             setCharging(false);

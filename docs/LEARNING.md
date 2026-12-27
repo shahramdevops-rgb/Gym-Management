@@ -2971,3 +2971,17 @@ The question that started this was whether a gym that is entirely internal — I
 - **A kept copy may be shown, never decided from.** The home's cached plans are fine to draw while fresh ones load, but a question asked only once must wait for the fresh answer (`isFetchedAfterMount`).
 - **A name is part of the interface.** «تمدید» led to the right page and nobody found it: to the reader it meant "the same plan again". The code was correct and the feature was still missing.
 - **My notes:**
+
+## 18.8 — The wallet pays by itself (کم شدن خودکار از کیف پول)
+
+- **A default is a decision made for someone.** The desk could always choose «کیف پول». Nobody would have, for a member who charged it exactly so as not to think about it. The feature is mostly the same payment as before; what changed is who has to remember it.
+- **An automatic action still needs a way out, before and not after.** «این بار از کیف پول کم نشود» sits on the form that records the item. Undoing it later is possible (void, record again), but costs far more than a tick.
+- **The sale and its payment belong in one transaction.** If the plan were saved first and the wallet charged in a second step, a crash between them would leave a debt that nobody meant. `AutomaticWallet.PayForAsync` runs inside the sale's own transaction, so both are written or neither is.
+- **Lock what you decide from.** The balance is a sum of rows, so two sales at once could both read 500,000 and both spend it. Each takes the member's lock before it reads. "Read, decide, write" is only correct when nobody else can write between the first and the last.
+- **One shared step instead of a copy per seller.** Selling, renewing, a single visit and a sale at the locker already went through `SubscriptionSeller`. The wallet was added there once. A place where four paths meet is worth more than the lines it saves.
+- **A repeated request must be compared by what was asked, not by what came of it.** The till sends an order again when an answer is lost. The first attempt may have been paid partly from the wallet, and by the second the wallet is empty. Comparing the payments would call them two orders; comparing the basket and the money handed over says rightly that they are one.
+- **Freeze what the form says while it is being sent.** The balance on screen refreshes by itself. If it changed in the middle of a doubtful order, the amount would change under the desk's hand and the resend would no longer be the same order. `useAutomaticWallet` keeps the balance it had.
+- **When a rule changes, its old tests are the list of what it touches.** Twenty-seven failed. Each was read before it was changed: most held "a sale is a debt until somebody pays it", which is no longer true, and one (the demo data) showed code that had to change too.
+- **A check constraint can be right and still be too narrow.** "Money with no receiver only comes from the gateway" was true until a charge at the gateway began to pay debts. The migration relaxes it to admit exactly that case, so every existing row still passes.
+- **Say it three times.** Before (what will come off), after (what did), and in the history (who). Money that moves by itself is only trusted when it is never a surprise.
+- **My notes:**

@@ -59,7 +59,11 @@ balance is their sum.**
 - **Money is counted once, on the day it arrives.** Figures that say what came in count charges and
   leave out the method `Wallet`; figures that say what is paid of a sale count the method `Wallet`
   and never see a charge. §18 *In the reports* lists which figure is which.
-- **Debt is never netted against a balance.** Both are shown; the desk or the member chooses to pay.
+- **Debt is never netted against a balance.** Both are shown, and what moves between them is always a
+  payment on an item. Until 1405/10/06 (2026-12-27) the desk or the member chose each one; since then the
+  wallet also pays by itself, as the developer asked: what the desk records for its member, and their open
+  debts when it is charged (§18 *By itself*, 18.8). It is still one ordinary row per item, so nothing in
+  this decision changes but who starts it.
 - **Charging online uses the payment core of ADR 0012** (roadmap 17.2): an attempt that pays for a
   charge instead of a plan. The wallet does not get a gateway path of its own. Built in 18.6 in the same
   table: an online payment with no number of sessions is a charge. It is never "not accepted", since the
@@ -112,5 +116,6 @@ balance is their sum.**
   Central Bank's 1399 rules left closed-loop wallets out, and its new draft (Aban 1405, still under
   consultation) sorts them as "operational" wallets, covered or not by four criteria without
   numbers. Zarinpal's terms do not mention charging a wallet. Read in the press (Mehr, 24 Azar
-  1405) and on Zarinpal's terms page, not in the draft itself. Charging online stays off until these
-  are asked (§18 *Before charging online opens*).
+  1405) and on Zarinpal's terms page, not in the draft itself. Charging online was to stay off until
+  Zarinpal had been asked; on 1405/10/06 the developer decided that it waits for nobody's leave (§18
+  *Before charging online opens*).

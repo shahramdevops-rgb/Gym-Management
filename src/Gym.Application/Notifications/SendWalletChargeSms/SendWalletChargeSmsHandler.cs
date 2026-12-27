@@ -21,7 +21,7 @@ namespace Gym.Application.Notifications.SendWalletChargeSms;
 /// <para>
 /// <b>The balance is the one right after the charge</b>, worked out from the wallet's own rows up to
 /// it, not the balance now: the text says «پس از شارژ», and money spent or given back since does not
-/// make it wrong.
+/// make it wrong. The debts the charge paid at once are part of it, and the text says how much they were.
 /// </para>
 /// <para>
 /// <b>Written, then sent.</b> The row is saved <c>Pending</c> before the request, and the unique index
@@ -116,7 +116,8 @@ public sealed partial class SendWalletChargeSmsHandler(
         }
 
         var before = await WalletLedger.GetBalanceBeforeAsync(db, memberId, charge.PaidAt, charge.Id, cancellationToken);
-        var text = SmsText.ForWalletCharge(member.FullName, charge.Amount, before + charge.Amount);
+        var settled = await WalletLedger.GetSettledByAsync(db, charge.Id, cancellationToken);
+        var text = SmsText.ForWalletCharge(member.FullName, charge.Amount, settled, before + charge.Amount - settled);
 
         return Notification.ForWalletCharge(memberId, charge.Id, member.PhoneNumber, text);
     }

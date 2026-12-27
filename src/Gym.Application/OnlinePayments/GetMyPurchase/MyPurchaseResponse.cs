@@ -16,6 +16,10 @@ namespace Gym.Application.OnlinePayments.GetMyPurchase;
 /// <param name="StartDate">The plan's first day, once paid: today, or after the plan the member has.</param>
 /// <param name="EndDate">Its last day, that day included.</param>
 /// <param name="WalletBalance">What is on the wallet now, once a charge is paid; <c>null</c> for a plan.</param>
+/// <param name="SettledDebt">
+/// What the charge paid at once of the member's debts (§18 <i>By itself</i>), once paid; <c>null</c> for a
+/// plan.
+/// </param>
 public sealed record MyPurchaseResponse(
     Guid Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<OnlinePaymentStatus>))] OnlinePaymentStatus Status,
@@ -27,4 +31,5 @@ public sealed record MyPurchaseResponse(
     string? ReferenceNumber,
     DateOnly? StartDate,
     DateOnly? EndDate,
-    decimal? WalletBalance);
+    decimal? WalletBalance,
+    decimal? SettledDebt);

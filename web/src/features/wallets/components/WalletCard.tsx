@@ -113,6 +113,7 @@ export function WalletCard({ memberId, isActive }: WalletCardProps) {
               <ChargeWalletForm
                 memberId={memberId}
                 balance={balance}
+                payableDebt={wallet.data?.payableDebt ?? "0"}
                 settings={settings.data}
                 onDone={done}
                 onCancel={() => setOpen(null)}

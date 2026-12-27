@@ -118,6 +118,14 @@ public abstract class OnlinePaymentTestBase(DatabaseFixture fixture) : DatabaseT
         return (member, client, token);
     }
 
+    protected static async Task<JsonElement> PostOkAsync(HttpClient client, string token, string path, object body)
+    {
+        using var response = await SendAsync(client, token, HttpMethod.Post, path, body);
+        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync(Ct));
+
+        return await response.ReadJsonAsync();
+    }
+
     protected static async Task<JsonElement> GetOkAsync(HttpClient client, string token, string path)
     {
         using var response = await SendAsync(client, token, HttpMethod.Get, path);
@@ -144,9 +152,11 @@ public abstract class OnlinePaymentTestBase(DatabaseFixture fixture) : DatabaseT
         return (client, await client.LoginForAccessTokenAsync("owner", TestUsers.Password), owner.Id);
     }
 
+    /// <summary>A plan the desk sold and nobody has paid: their wallet, if they have one, is left alone.</summary>
     protected static async Task<Guid> SellAtTheDeskAsync(HttpClient desk, string token, Guid memberId)
     {
-        using var response = await SendAsync(desk, token, HttpMethod.Post, $"/api/members/{memberId}/subscriptions", new { sessionCount = 10 });
+        using var response = await SendAsync(
+            desk, token, HttpMethod.Post, $"/api/members/{memberId}/subscriptions", new { sessionCount = 10, leaveWallet = true });
         response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync(Ct));
 
         return (await response.ReadJsonAsync()).GetProperty("id").GetGuid();

@@ -16,9 +16,9 @@ import { useMember } from "@/features/members/api";
 import type { PaymentMethod } from "@/features/payments/api";
 import { ConfirmPaymentDialog } from "@/features/payments/components/ConfirmPaymentDialog";
 import { PaymentMethodField } from "@/features/payments/components/PaymentMethodField";
-import { walletProblem } from "@/features/payments/fromWallet";
 import { amountProblem } from "@/features/payments/schemas";
-import { usePaymentWallet } from "@/features/wallets/api";
+import { useAutomaticWallet, walletShare } from "@/features/wallets/automatic";
+import { AutomaticWalletNote } from "@/features/wallets/components/AutomaticWalletNote";
 import { toneAction, toneButton } from "@/lib/edges";
 import { errorMessage, errorMessages, fieldErrors } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
@@ -38,6 +38,11 @@ import { CafeMemberPicker } from "../components/CafeMemberPicker";
 import { CartLines } from "../components/CartLines";
 import { ProductGrid } from "../components/ProductGrid";
 import { isOrderAlreadyEntered, useOrderRequest } from "../orderRequest";
+
+/** Blank or zero, as typed or as worked out. */
+function isNothing(amount: string): boolean {
+  return /^[0.]*$/.test(normalizeMoney(amount).trim());
+}
 
 /** `65000.00` → `65000`: the total as the money box would hold it, without a fraction of nothing. */
 function asTyped(amount: string): string {
@@ -61,16 +66,18 @@ function problemText(problem: unknown): string {
  * The money follows §8:
  * - a walk-in customer pays the whole total there and then, so the amount is the total and
  *   cannot be changed;
- * - a member may pay all of it, some of it, or none of it; whatever is not paid stays on their
- *   account. The amount starts at the total and follows it until somebody types in the box.
+ * - a member may pay all of it, some of it, or none of it; whatever is not paid comes off their
+ *   wallet by itself as far as that goes (§18), and the rest stays on their account. The amount starts
+ *   at what the wallet does not cover, the whole total without one, and follows it until somebody
+ *   types in the box.
  * - a guest who is inside (§7 *Guest visit*) is chosen from the guests listed under the search; the
  *   order goes on their visit under their name and, like a member's, may be left unpaid, to be
  *   settled in their locker's box before they leave.
  *
  * Whenever money is taken, the desk picks the method (none is chosen in advance) and answers "was
- * the money received?" before the order is sent (§5). An order left wholly on a member's account
- * takes no money, so it asks neither. A member with money on their wallet may pay from it (§18),
- * and is then asked about the wallet instead.
+ * the money received?" before the order is sent (§5). An order that takes no money, left on a
+ * member's account or paid by their wallet, asks neither: what comes off the wallet stands above the
+ * button.
  *
  * An order whose answer is lost in an outage may be written all the same. The cart stays, the desk is
  * told, and sending it again writes it once (`useOrderRequest`).
@@ -87,8 +94,10 @@ export function CafeTillPage() {
   const createOrder = useCreateCafeOrder();
 
   const [cart, setCart] = useState<CartLine[]>([]);
-  // Null: the box follows the total. A string: what somebody typed, blank included.
+  // Null: the box follows what is left to pay. A string: what somebody typed, blank included.
   const [amountText, setAmountText] = useState<string | null>(null);
+  // «این بار از کیف پول کم نشود».
+  const [leaveTicked, setLeaveTicked] = useState(false);
   // Empty until the desk picks one: no method is chosen in advance.
   const [method, setMethod] = useState<PaymentMethod | "">("");
   const [referenceNumber, setReferenceNumber] = useState("");
@@ -103,19 +112,38 @@ export function CafeTillPage() {
   const customer = memberId === "" ? null : (member.data ?? null);
   const isGuest = guestVisitId !== "";
   const isWalkIn = memberId === "" && !isGuest;
-  const wallet = usePaymentWallet(customer?.id ?? null);
   const order = useOrderRequest({
     memberId: memberId === "" ? null : memberId,
     attendanceId: isGuest ? guestVisitId : undefined,
   });
   // After a lost answer the wallet may be empty because of this very order, which is then sent again
-  // the way it was: the method stays on offer, and only the API can say whether the money is there.
+  // the way it was: so is what was said of the wallet, or the amount would no longer be the same.
   const inDoubt = order.unanswered !== null;
-  const offeredWallet = inDoubt && customer !== null ? (wallet ?? "0") : wallet;
+  const sentWith = order.unanswered?.wallet;
+  const wallet = useAutomaticWallet(
+    customer?.id ?? null,
+    createOrder.isPending || inDoubt,
+    sentWith?.balance,
+  );
+  const leaveWallet = sentWith?.leave ?? leaveTicked;
   // Who an unpaid balance goes under: the member's account, or the guest's visit.
   const buyerName = isGuest ? (guest?.guestName ?? "مهمان") : (customer?.fullName ?? "عضو");
   const total = cartTotal(cart);
-  const shownAmount = isWalkIn || amountText === null ? asTyped(total) : amountText;
+  const walletPays = leaveWallet ? "0" : (wallet ?? "0");
+  // The same cart rung up again after a reload: what was handed over the first time, not a new sum.
+  const isTheSentOrder = order.unanswered?.amount === total;
+  const shownAmount =
+    isWalkIn || amountText === null
+      ? isTheSentOrder && sentWith !== undefined
+        ? sentWith.handedOver
+        : asTyped(walletShare(total, walletPays).owed)
+      : amountText;
+  // Nothing is handed over then, so the desk is not asked how.
+  const walletPaysAll =
+    !isWalkIn &&
+    walletPays !== "0" &&
+    isNothing(shownAmount) &&
+    isNothing(walletShare(total, walletPays).owed);
   const inCart = new Map(cart.map((line) => [line.productId, line.quantity]));
 
   function chooseMember(id: string | null) {
@@ -128,11 +156,11 @@ export function CafeTillPage() {
     forgetAmount();
   }
 
-  /** The next buyer: their own amount, and never the wallet of the one before. */
+  /** The next buyer: their own amount, and their own wallet. */
   function forgetAmount() {
     setAmountText(null);
     setAmountError(undefined);
-    setMethod((current) => (current === "Wallet" ? "" : current));
+    setLeaveTicked(false);
   }
 
   /** The payment to send, null for "all of it on the account", or a reason to stop and its box. */
@@ -143,7 +171,7 @@ export function CafeTillPage() {
 
     if (!isWalkIn) {
       // Blank or zero: nothing handed over, the whole order goes on the account.
-      if (/^[0.]*$/.test(amount)) {
+      if (isNothing(amount)) {
         return { payment: null };
       }
 
@@ -158,11 +186,6 @@ export function CafeTillPage() {
 
     if (method === "") {
       return { problem: "روش پرداخت را انتخاب کنید.", field: "method" };
-    }
-
-    const notEnough = inDoubt ? null : walletProblem(method, amount, wallet);
-    if (notEnough !== null) {
-      return { problem: notEnough, field: "amount" };
     }
 
     return { payment: { amount, method, referenceNumber: reference } };
@@ -203,22 +226,35 @@ export function CafeTillPage() {
 
   async function send(payment: PaymentInput | null) {
     try {
-      const saved = await order.send({ amount: total, items: cartSummary(cart) }, (requestId) =>
+      const what = {
+        amount: total,
+        items: cartSummary(cart),
+        wallet: isWalkIn
+          ? undefined
+          : { balance: wallet, leave: leaveWallet, handedOver: shownAmount },
+      };
+      const saved = await order.send(what, (requestId) =>
         createOrder.mutateAsync({
           memberId: isWalkIn || isGuest ? null : memberId,
           attendanceId: isGuest ? guestVisitId : undefined,
           items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity })),
           payment,
           requestId,
+          leaveWallet,
         }),
       );
+
+      // All that is paid beyond what was handed over came off the member's wallet by itself.
+      const taken =
+        saved.memberId === null ? "0" : subtractMoney(saved.netPaid, payment?.amount ?? "0");
+      const offTheWallet = isPositiveMoney(taken) ? ` ${formatMoney(taken)} از کیف پول کم شد.` : "";
 
       const onAccount = isPositiveMoney(saved.outstanding)
         ? saved.guestName !== null
           ? ` ${formatMoney(saved.outstanding)} به نام ${saved.guestName} ماند و پیش از خروج تسویه می‌شود.`
           : ` ${formatMoney(saved.outstanding)} به حساب ${saved.memberFullName ?? "عضو"} رفت.`
         : "";
-      finish(`سفارش ${formatMoney(saved.totalAmount)} ثبت شد.${onAccount}`);
+      finish(`سفارش ${formatMoney(saved.totalAmount)} ثبت شد.${offTheWallet}${onAccount}`);
     } catch (problem) {
       if (isOrderAlreadyEntered(problem)) {
         finish(errorMessage(problem));
@@ -232,10 +268,13 @@ export function CafeTillPage() {
     }
   }
 
-  const remaining =
-    !isWalkIn && amountProblem(shownAmount) === null
-      ? subtractMoney(total, normalizeMoney(shownAmount))
-      : "";
+  // What is not handed over now. Blank or zero hands over nothing, which is no mistake here (§8).
+  const handedOver = isPositiveMoney(normalizeMoney(shownAmount)) ? shownAmount : "0";
+  const notHandedOver =
+    isWalkIn || (handedOver !== "0" && amountProblem(handedOver) !== null)
+      ? ""
+      : subtractMoney(total, normalizeMoney(handedOver));
+  const isUnderTheTotal = isPositiveMoney(notHandedOver);
 
   return (
     <div className="space-y-6">
@@ -360,30 +399,48 @@ export function CafeTillPage() {
                     مشتری آزاد باید همین حالا کامل پرداخت کند. برای ثبت به حساب، عضو را انتخاب کنید.
                   </p>
                 ) : (
-                  isPositiveMoney(remaining) && (
+                  // With a wallet to take it from, the note below says where each part goes.
+                  isUnderTheTotal &&
+                  handedOver !== "0" &&
+                  (wallet === null || leaveWallet) && (
                     <p className="text-sm">
-                      {formatMoney(remaining)}{" "}
+                      {formatMoney(notHandedOver)}{" "}
                       {isGuest ? `به نام ${buyerName} می‌ماند.` : `به حساب ${buyerName} می‌رود.`}
                     </p>
                   )
                 )}
-
-                <PaymentMethodField
-                  walletBalance={offeredWallet}
-                  value={method}
-                  error={methodError}
-                  onChange={(event) => {
-                    setMethod(event.target.value as PaymentMethod | "");
-                    setMethodError(undefined);
+                <AutomaticWalletNote
+                  balance={wallet}
+                  amount={isUnderTheTotal ? notHandedOver : "0"}
+                  leave={leaveWallet}
+                  isSent={inDoubt}
+                  onLeaveChange={(leave) => {
+                    setLeaveTicked(leave);
+                    // What is left to pay is another amount now.
+                    setAmountText(null);
+                    setAmountError(undefined);
                   }}
                 />
-                <FormField
-                  label="شماره پیگیری (اختیاری)"
-                  dir="ltr"
-                  autoComplete="off"
-                  value={referenceNumber}
-                  onChange={(event) => setReferenceNumber(event.target.value)}
-                />
+
+                {!walletPaysAll && (
+                  <>
+                    <PaymentMethodField
+                      value={method}
+                      error={methodError}
+                      onChange={(event) => {
+                        setMethod(event.target.value as PaymentMethod | "");
+                        setMethodError(undefined);
+                      }}
+                    />
+                    <FormField
+                      label="شماره پیگیری (اختیاری)"
+                      dir="ltr"
+                      autoComplete="off"
+                      value={referenceNumber}
+                      onChange={(event) => setReferenceNumber(event.target.value)}
+                    />
+                  </>
+                )}
 
                 <Button
                   type="submit"
@@ -410,7 +467,6 @@ export function CafeTillPage() {
 
       <ConfirmPaymentDialog
         payment={toConfirm}
-        walletBalance={inDoubt ? null : wallet}
         pending={createOrder.isPending}
         onConfirm={() => {
           if (toConfirm !== null) {

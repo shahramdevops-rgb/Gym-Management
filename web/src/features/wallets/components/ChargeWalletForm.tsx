@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { FormField, MoneyField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
@@ -14,9 +14,10 @@ import {
 } from "@/features/payments/schemas";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
 import { formatMoney } from "@/lib/format";
-import { normalizeMoney } from "@/lib/money";
+import { addMoney, isPositiveMoney, normalizeMoney } from "@/lib/money";
 
 import { useChargeWallet, type WalletSettings } from "../api";
+import { walletShare } from "../automatic";
 import { isAlreadyEntered, isAlreadyEnteredDifferently, useWalletRequest } from "../requestId";
 import { chargeLimitsText, chargeProblem } from "../schemas";
 
@@ -34,6 +35,8 @@ const codeFields = {
 interface ChargeWalletFormProps {
   memberId: string;
   balance: string;
+  /** What the member owes that this charge pays at once (§18 *By itself*). */
+  payableDebt: string;
   settings: WalletSettings;
   /** What happened, in one sentence for the desk: charged, or already charged by the first try. */
   onDone: (text: string) => void;
@@ -51,6 +54,7 @@ interface ChargeWalletFormProps {
 export function ChargeWalletForm({
   memberId,
   balance,
+  payableDebt,
   settings,
   onDone,
   onCancel,
@@ -67,7 +71,8 @@ export function ChargeWalletForm({
 
   const onSubmit = form.handleSubmit((values) => {
     // After a lost answer the balance may already hold this very charge, so the API alone can say.
-    const problem = unanswered === null ? chargeProblem(values.amount, balance, settings) : null;
+    const problem =
+      unanswered === null ? chargeProblem(values.amount, { balance, payableDebt }, settings) : null;
     if (problem !== null) {
       form.setError("amount", { type: "manual", message: problem });
       return;
@@ -88,7 +93,11 @@ export function ChargeWalletForm({
           requestId,
         }),
       );
-      onDone(`کیف پول ${formatMoney(change.amount)} شارژ شد.`);
+      onDone(
+        isPositiveMoney(change.settledDebt)
+          ? `کیف پول ${formatMoney(change.amount)} شارژ شد. ${formatMoney(change.settledDebt)} بدهی از آن تسویه شد و موجودی ${formatMoney(change.balance)} است.`
+          : `کیف پول ${formatMoney(change.amount)} شارژ شد.`,
+      );
     } catch (problem) {
       if (isAlreadyEntered(problem)) {
         onDone("این شارژ بار اول ثبت شده بود و دوباره ثبت نشد؛ موجودی را ببینید.");
@@ -105,6 +114,7 @@ export function ChargeWalletForm({
     }
   }
 
+  const amountText = useWatch({ control: form.control, name: "amount" });
   const { errors } = form.formState;
   const limits = chargeLimitsText(settings);
 
@@ -156,6 +166,13 @@ export function ChargeWalletForm({
           </div>
         </div>
         {limits !== null && <p className="text-xs text-muted-foreground">{limits}</p>}
+        {isPositiveMoney(payableDebt) && unanswered === null && (
+          <DebtNote
+            debt={payableDebt}
+            balance={balance}
+            amount={isPositiveMoney(normalizeMoney(amountText)) ? normalizeMoney(amountText) : null}
+          />
+        )}
 
         <div className="flex flex-wrap gap-2">
           <Button type="submit" size="sm" disabled={charge.isPending}>
@@ -188,5 +205,30 @@ export function ChargeWalletForm({
         onCancel={() => setToConfirm(null)}
       />
     </>
+  );
+}
+
+/** What this charge pays of the debt, before the money is taken: the member hears it from the desk. */
+function DebtNote({
+  debt,
+  balance,
+  amount,
+}: {
+  debt: string;
+  balance: string;
+  /** Null until an amount is typed. */
+  amount: string | null;
+}) {
+  const share = amount === null ? null : walletShare(debt, addMoney(balance, amount));
+
+  return (
+    <p aria-live="polite">
+      این عضو {formatMoney(debt)} بدهی دارد که از همین شارژ تسویه می‌شود
+      {share !== null &&
+        (isPositiveMoney(share.owed)
+          ? `؛ ${formatMoney(share.taken)} آن الان و ${formatMoney(share.owed)} هنوز می‌ماند`
+          : `؛ ${formatMoney(share.left)} در کیف پول می‌ماند`)}
+      .
+    </p>
   );
 }

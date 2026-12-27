@@ -72,9 +72,10 @@ public sealed class Payment : Entity
     public DateTimeOffset PaidAt { get; private set; }
 
     /// <summary>
-    /// The staff user who took the money or gave it back. <c>null</c> for what a member paid for a plan
-    /// by themselves, which nobody at the desk received: at the bank (BUSINESS_RULES.md §17), or from
-    /// their wallet in the app (§18). Giving that money back is a staff user's work and names them.
+    /// The staff user who took the money or gave it back. <c>null</c> for what a member paid by
+    /// themselves, which nobody at the desk received: at the bank (BUSINESS_RULES.md §17), a plan from
+    /// their wallet in the app, or a debt their online charge paid at once (§18). Giving that money back
+    /// is a staff user's work and names them.
     /// </summary>
     public Guid? ReceivedByUserId { get; private set; }
 
@@ -84,7 +85,8 @@ public sealed class Payment : Entity
     /// <summary>
     /// The «تسویه یکجا» this payment was written by (BUSINESS_RULES.md §5 <i>Settling several items
     /// at once</i>): every row of one handover of money carries the same id, so the history can
-    /// show them together. <c>null</c> for a payment taken on its own, and always for a refund.
+    /// show them together. The debts a wallet's charge paid at once (§18) carry the charge's own id.
+    /// <c>null</c> for a payment taken on its own, and always for a refund.
     /// </summary>
     public Guid? SettlementId { get; private set; }
 
@@ -197,6 +199,44 @@ public sealed class Payment : Entity
         method is PaymentMethod.Wallet or PaymentMethod.Online
             ? Result.Failure<Payment>(PaymentErrors.MethodInvalid)
             : CreateRefund(Target.Wallet(memberId, requestId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
+
+    /// <summary>
+    /// What this charge pays of a debt its member already had (BUSINESS_RULES.md §18 <i>By itself</i>):
+    /// an ordinary payment from the wallet, entered by whoever took the charge. Called on the charge
+    /// just written, never on input, so misuse is a bug and throws.
+    /// </summary>
+    /// <remarks>
+    /// It is dated a moment after the charge: the wallet's rows are read in order, and the money cannot
+    /// leave before it came. It carries the charge's id as its <see cref="SettlementId"/>, so what one
+    /// charge paid is known without a column of its own.
+    /// </remarks>
+    public Payment PayDebt(PaymentTargetKind kind, Guid itemId, decimal amount)
+    {
+        if (WalletMemberId is not { } memberId || WalletRules.MovementOf(Kind, Method) != WalletMovementKind.Charge)
+        {
+            throw new InvalidOperationException("Only a wallet's charge pays its member's debts.");
+        }
+
+        var target = kind switch
+        {
+            PaymentTargetKind.Subscription => Target.Subscription(itemId, memberId),
+            PaymentTargetKind.ServiceCharge => Target.ServiceCharge(itemId, memberId),
+            PaymentTargetKind.CafeOrder => Target.CafeOrder(itemId, memberId),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A wallet pays for an item."),
+        };
+
+        var paid = Create(
+            target, PaymentKind.Payment, amount, PaymentMethod.Wallet, referenceNumber: null, ReceivedByUserId,
+            PaidAt.AddMicroseconds(1), reason: null);
+        if (paid.IsFailure)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount), amount, paid.Error.Description);
+        }
+
+        paid.Value.JoinSettlement(Id);
+
+        return paid.Value;
+    }
 
     /// <summary>
     /// Marks this payment as one row of a «تسویه یکجا». Called by the settle handlers right after

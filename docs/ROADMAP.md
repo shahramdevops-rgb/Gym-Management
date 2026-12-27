@@ -75,8 +75,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   merged on 1405/10/06, not released
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
   merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments), 18.2 (the
-  figures), 18.3 (the desk's API), 18.4 (the panel), 18.5 (the members' app) and 18.6 (charging online,
-  its switch off until Zarinpal answers) done; next 18.7, the developer's own test and decision
+  figures), 18.3 (the desk's API), 18.4 (the panel), 18.5 (the members' app), 18.6 (charging online,
+  its switch off) and 18.8 (what it pays by itself) done; next 18.7, the developer's own test and decision
 
 ---
 
@@ -6597,10 +6597,9 @@ Built 1405/10/04 (2026-12-25) on `task/18.5-wallet-app`, on top of `task/18.4-wa
 - [x] e2e: `walletInApp.spec.ts`, on a phone
 
 ### 18.6 Charging online (شارژ آنلاین)
-Built 1405/10/05 (2026-12-26) on `task/18.6-wallet-online-charge`, on top of `task/18.5-wallet-app`. Built
-before Zarinpal's answer, as the developer decided that day, with its switch off: only opening it waits.
-- [ ] Before it is switched on: Zarinpal's answer about charging a wallet (§18 *Before charging online
-      opens*)
+Built 1405/10/05 (2026-12-26) on `task/18.6-wallet-online-charge`, on top of `task/18.5-wallet-app`, with
+its switch off. It was to wait for Zarinpal's answer about charging a wallet; the developer dropped that on
+1405/10/06: it waits for nobody's leave (§18 *Before charging online opens*).
 - [x] A charge as something an online payment can pay for, on 17.2's core: an `online_payments` row with
       no plan (`ck_online_payments_plan_or_charge`), started by `POST /api/site/me/wallet/charges`; its
       payment carries the online payment's id as its request id, so 18.4's unique index lets it in once
@@ -6649,6 +6648,20 @@ before Zarinpal's answer, as the developer decided that day, with its switch off
 - [ ] Released with both switches off; the wallet is turned on first, charging online later
 
 18.5's buying and 18.6 may be left for a second round: the rest is a working wallet without them.
+
+### 18.8 What it pays by itself (کم شدن خودکار)
+Asked by the developer on 1405/10/06 (2026-12-27), who answered the three questions the same day (§18 *By
+itself*). Built on `task/18.8-wallet-by-itself`, on top of 18.6 with `main` merged in (17.6). The
+technical half of 18.7 is to be run again with it.
+- [x] What the desk sells a member (plan, renewal, single visit, هوازی, cafe order) comes off their wallet
+      in the same transaction, as far as it goes; «این بار از کیف پول کم نشود» leaves it alone
+- [x] A charge, at the desk or at the gateway, pays the member's open debts at once
+      (`Payment.PayDebt`, `AutomaticWallet`), and its SMS, the desk's notice and the app's result page say so
+- [x] The migration `AllowSettledDebtWithoutReceiver`: a debt paid by an online charge has no staff
+      receiver. It relaxes a check, so no existing row can fail it
+- [x] The panel: the note with the tick on every sale's form, the till's amount, the charge form's note; the
+      app: the charge's form, what is missing for a plan with the debt on top, the result page
+- [ ] The text of the SMS when a debt was paid: the developer's to approve
 
 ---
 

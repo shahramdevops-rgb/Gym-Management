@@ -28,17 +28,18 @@ public sealed class GetMyWalletHandler(IAppDbContext db, IOnlinePaymentPolicy ga
             .AnyAsync(row => row.Id == member.Value.Id, cancellationToken);
         if (!hasWallet)
         {
-            return new MyWalletResponse(IsShown: false, CanBeCharged: false, Balance: 0m, OnlineCharge: null);
+            return new MyWalletResponse(IsShown: false, CanBeCharged: false, Balance: 0m, OnlineCharge: null, PayableDebt: 0m);
         }
 
         var settings = await WalletSettingsRow.CurrentAsync(db, cancellationToken);
         var balance = await WalletLedger.GetBalanceAsync(db, member.Value.Id, cancellationToken);
+        var debt = await AutomaticWallet.GetPayableDebtAsync(db, member.Value.Id, cancellationToken);
 
         var prices = await PriceLists.CurrentAsync(db, cancellationToken);
         var onlineCharge = gateway.IsOpen
-            ? settings.OnlineRangeFor(balance, prices.LargestPlanPrice)
+            ? settings.OnlineRangeFor(balance - debt, prices.LargestPlanPrice)
             : null;
 
-        return new MyWalletResponse(settings.IsEnabled || balance > 0, settings.IsEnabled, balance, onlineCharge);
+        return new MyWalletResponse(settings.IsEnabled || balance > 0, settings.IsEnabled, balance, onlineCharge, debt);
     }
 }

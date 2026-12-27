@@ -3,7 +3,7 @@
 What the terms and returns pages will say about the wallet (BUSINESS_RULES.md §18 *Before charging
 online opens*). Written in task 18.6, 1405/10/05 (2026-12-26). **Not on the site**: the wallet is not
 spoken of on the main domain while the eNamad is reviewed. It goes there when charging online opens,
-after the Owner has approved it.
+after the Owner has approved it. The two lines on what it pays by itself were added in 18.8 (1405/10/06).
 
 *Proposed by Claude, to be decided by the Owner:* the seven working days below. §17 has them for a
 cancelled plan; §18 says nothing about how soon a balance asked back is paid.
@@ -17,6 +17,10 @@ cancelled plan; §18 says nothing about how soon a balance asked back is paid.
   کیف پولتان دیده می‌شود. کمترین و بیشترین مبلغ شارژ همان‌جا نوشته شده است.
 - با آن می‌توانید پلن، تک‌جلسه، هوازی و بوفهٔ همین باشگاه را پرداخت کنید. بیرون از باشگاه خرج نمی‌شود و
   به کیف پول عضو دیگری منتقل نمی‌شود.
+- پلن، تک‌جلسه، هوازی و بوفه‌ای که باشگاه برایتان ثبت کند، تا جایی که موجودی داشته باشید خودکار از کیف
+  پولتان کم می‌شود. اگر نمی‌خواهید، پیش از ثبت به پذیرش بگویید.
+- اگر به باشگاه بدهی داشته باشید، هر شارژ اول همان بدهی را تسویه می‌کند و بقیه‌اش در کیف پولتان می‌ماند. پیش
+  از پرداخت به شما گفته می‌شود چه مبلغی از شارژ به بدهی می‌رسد.
 - موجودی تاریخ انقضا ندارد. به شارژ، هدیه یا سودی تعلق نمی‌گیرد.
 - هر وقت بخواهید می‌توانید موجودی‌تان را پس بگیرید؛ شرایطش در صفحهٔ «لغو و برگشت پول» آمده است.
 

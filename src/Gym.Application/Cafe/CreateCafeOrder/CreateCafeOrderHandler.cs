@@ -26,6 +26,10 @@ namespace Gym.Application.Cafe.CreateCafeOrder;
 /// full, an order on a member's account may be paid in part or not at all, and either way what is
 /// left is that member's debt (§5 <i>Member debt</i>) — there is no paid column to keep correct.
 /// </para>
+/// <para>
+/// What a member does not hand over comes off their wallet by itself, as far as it goes (§18 <i>By
+/// itself</i>), unless the desk chose the wallet and the amount, or chose to leave it alone.
+/// </para>
 /// </remarks>
 public sealed class CreateCafeOrderHandler(
     IAppDbContext db, IGymCalendar calendar, TimeProvider time, ICurrentUser currentUser)
@@ -178,24 +182,23 @@ public sealed class CreateCafeOrderHandler(
             }
         }
 
+        if (command.MemberId is { } walletMemberId)
+        {
+            // An order on a member's account may spend what is on their wallet, and another payment may be
+            // spending it at this moment.
+            await db.LockMemberAsync(walletMemberId, cancellationToken);
+
+            // Asked again under the lock: sent twice at once, the second waited here for the first,
+            // which may have emptied the wallet.
+            isNew = await CafeOrderRequests.CheckNewAsync(db, command, cancellationToken);
+            if (isNew.IsFailure)
+            {
+                return Result.Failure<CafeOrderResponse>(isNew.Error);
+            }
+        }
+
         if (command.Payment is { Method: PaymentMethod.Wallet } fromWallet)
         {
-            // The only order that takes a member's lock: it spends money that was already there, and
-            // another payment may be spending it at this moment. Money handed over at the till races
-            // nothing, since nobody can pay an order that does not exist yet.
-            if (command.MemberId is { } walletMemberId)
-            {
-                await db.LockMemberAsync(walletMemberId, cancellationToken);
-
-                // Asked again under the lock: sent twice at once, the second waited here for the first,
-                // which may have emptied the wallet.
-                isNew = await CafeOrderRequests.CheckNewAsync(db, command, cancellationToken);
-                if (isNew.IsFailure)
-                {
-                    return Result.Failure<CafeOrderResponse>(isNew.Error);
-                }
-            }
-
             var walletMayPay = await WalletSpending.CheckAsync(
                 db, fromWallet.Method, command.MemberId, fromWallet.Amount, [new PaidItem(PaymentTargetKind.CafeOrder)], cancellationToken);
             if (walletMayPay.IsFailure)
@@ -206,10 +209,11 @@ public sealed class CreateCafeOrderHandler(
 
         db.CafeOrders.Add(order);
 
+        var now = time.GetUtcNow();
         if (command.Payment is { } payment && payment.Amount > 0)
         {
             var registered = Payment.RegisterForCafeOrder(
-                order.Id, payment.Amount, payment.Method, payment.ReferenceNumber, userId, time.GetUtcNow(),
+                order.Id, payment.Amount, payment.Method, payment.ReferenceNumber, userId, now,
                 WalletSpending.WalletOf(payment.Method, command.MemberId));
             if (registered.IsFailure)
             {
@@ -217,6 +221,13 @@ public sealed class CreateCafeOrderHandler(
             }
 
             db.Payments.Add(registered.Value);
+        }
+
+        if (command.MemberId is { } payerId && !command.LeaveWallet && command.Payment?.Method != PaymentMethod.Wallet)
+        {
+            paid += await AutomaticWallet.PayForAsync(
+                db, payerId, new PaidItem(PaymentTargetKind.CafeOrder), order.Id, order.TotalAmount - paid,
+                userId, now, cancellationToken);
         }
 
         try

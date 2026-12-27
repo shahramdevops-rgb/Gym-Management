@@ -125,15 +125,29 @@ function useSubscriptionMutation<TArgs>(request: (args: TArgs) => Promise<Subscr
         queryClient.invalidateQueries({ queryKey: memberKeys.all }),
       ]);
     },
+    // The answer may have been lost though the sale was written, and paid from the wallet (§18): the
+    // desk should see the plan and the balance before it presses again. Not waited for, since the
+    // reason it failed is what they need first.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: subscriptionKeys.all });
+      void queryClient.invalidateQueries({ queryKey: memberKeys.all });
+    },
   });
 }
 
 export function useAssignSubscription() {
   return useSubscriptionMutation(
-    async ({ memberId, sessionCount }: { memberId: string; sessionCount: number }) => {
+    async ({
+      memberId,
+      ...body
+    }: {
+      memberId: string;
+      sessionCount: number;
+      leaveWallet: boolean;
+    }) => {
       const { data, error } = await api.POST("/api/members/{memberId}/subscriptions", {
         params: { path: { memberId } },
-        body: { sessionCount },
+        body,
       });
       if (error !== undefined) {
         throw error;
@@ -168,15 +182,18 @@ export function useSellFreeSubscription() {
 }
 
 export function useRenewSubscription() {
-  return useSubscriptionMutation(async ({ memberId }: { memberId: string }) => {
-    const { data, error } = await api.POST("/api/members/{memberId}/subscriptions/renew", {
-      params: { path: { memberId } },
-    });
-    if (error !== undefined) {
-      throw error;
-    }
-    return data;
-  });
+  return useSubscriptionMutation(
+    async ({ memberId, ...body }: { memberId: string; leaveWallet: boolean }) => {
+      const { data, error } = await api.POST("/api/members/{memberId}/subscriptions/renew", {
+        params: { path: { memberId } },
+        body,
+      });
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  );
 }
 
 export function useFreezeSubscription() {

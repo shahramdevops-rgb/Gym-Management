@@ -47,6 +47,47 @@ public sealed class WalletPaymentTests
         WalletRules.MovementOf(paid.Kind, paid.Method).ShouldBe(WalletMovementKind.Charge);
     }
 
+    // ---- A charge pays what was owed (18.8) ----
+
+    [Theory]
+    [InlineData(PaymentTargetKind.Subscription)]
+    [InlineData(PaymentTargetKind.ServiceCharge)]
+    [InlineData(PaymentTargetKind.CafeOrder)]
+    public void PayDebt_AnOpenItem_IsPaidFromTheWalletJustAfterTheCharge(PaymentTargetKind kind)
+    {
+        var charge = Payment.RegisterWalletCharge(MemberId, 1_000_000m, PaymentMethod.Card, "123", UserId, PaidAt, Guid.CreateVersion7()).Value;
+
+        var paid = charge.PayDebt(kind, ItemId, 85_000m);
+
+        (paid.SubscriptionId, paid.ServiceChargeId, paid.CafeOrderId).ShouldBe((
+            kind == PaymentTargetKind.Subscription ? ItemId : null,
+            kind == PaymentTargetKind.ServiceCharge ? ItemId : null,
+            kind == PaymentTargetKind.CafeOrder ? ItemId : null));
+        (paid.Kind, paid.Method, paid.Amount, paid.WalletMemberId).ShouldBe((PaymentKind.Payment, PaymentMethod.Wallet, 85_000m, MemberId));
+        paid.ReceivedByUserId.ShouldBe(UserId);
+        // One handover of money: the rows a charge paid stand together under it, and after it.
+        paid.SettlementId.ShouldBe(charge.Id);
+        paid.PaidAt.ShouldBeGreaterThan(charge.PaidAt);
+        paid.WalletRequestId.ShouldBeNull();
+        WalletRules.MovementOf(paid.Kind, paid.Method).ShouldBe(WalletMovementKind.Spent);
+    }
+
+    [Fact]
+    public void PayDebt_OfAChargeAtTheGateway_IsReceivedByNobody()
+    {
+        var charge = Payment.RegisterOnlineWalletCharge(MemberId, 500_000m, "1001", PaidAt, Guid.CreateVersion7()).Value;
+
+        charge.PayDebt(PaymentTargetKind.CafeOrder, ItemId, 85_000m).ReceivedByUserId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void PayDebt_OfAPaymentThatIsNoCharge_Throws()
+    {
+        var spent = Payment.RegisterFromWalletInApp(ItemId, 1_800_000m, PaidAt, MemberId).Value;
+
+        Should.Throw<InvalidOperationException>(() => spent.PayDebt(PaymentTargetKind.CafeOrder, ItemId, 85_000m));
+    }
+
     // ---- Charging ----
 
     [Fact]

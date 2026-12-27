@@ -138,10 +138,4 @@ public sealed class MyWalletTests(DatabaseFixture fixture) : OnlinePaymentTestBa
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
-
-    private static async Task PostOkAsync(HttpClient client, string token, string path, object body)
-    {
-        using var response = await SendAsync(client, token, HttpMethod.Post, path, body);
-        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync(Ct));
-    }
 }

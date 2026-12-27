@@ -249,9 +249,8 @@ public sealed class SiteRecordsTests(DatabaseFixture fixture) : DatabaseTestBase
         await TestWallets.ConfigureAsync(Fixture);
         var member = await AddMemberAsync(MemberPhone);
         var (owner, ownerToken) = await OwnerClientAsync();
-        await TestWallets.ChargeOkAsync(owner, ownerToken, member.Id, 1_000_000m);
-        var plan = await SellAsync(owner, ownerToken, member.Id, 900_000m);
-        await PostOkAsync(owner, ownerToken, $"/api/subscriptions/{plan.Id}/payments", new { amount = 300_000m, method = "Wallet" });
+        await TestWallets.ChargeOkAsync(owner, ownerToken, member.Id, 300_000m);
+        await SellAsync(owner, ownerToken, member.Id, 900_000m);
         await MovePaymentsAsync(InDey);
         using var client = Fixture.CreateClient();
         var token = await SignInAsync(client, MemberPhone);

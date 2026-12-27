@@ -15,6 +15,8 @@ import {
 import { dialogActionsClassName } from "@/components/ui/dialogActions";
 import { PurchaseTile, PurchaseTileSummary } from "@/features/attendance/components/PurchaseTile";
 import { PaymentStatusBadge } from "@/features/payments/components/PaymentStatusBadge";
+import { useAutomaticWallet, walletTakenText } from "@/features/wallets/automatic";
+import { AutomaticWalletNote } from "@/features/wallets/components/AutomaticWalletNote";
 import { errorMessage } from "@/lib/errors";
 import { formatMoney, toPersianDigits } from "@/lib/format";
 import { addMoney, isPositiveMoney } from "@/lib/money";
@@ -196,6 +198,8 @@ function SavedOrder({ order }: { order: CafeOrder }) {
         <span>جمع</span>
         <span>{formatMoney(order.totalAmount)}</span>
       </div>
+      {/* Nothing is handed over in this box, so whatever is paid came off the wallet (§18). */}
+      {isPositiveMoney(order.netPaid) && <p>{walletTakenText(order.totalAmount, order.netPaid)}</p>}
     </div>
   );
 }
@@ -211,9 +215,10 @@ interface VisitPurchaseFormProps {
 }
 
 /**
- * The till's grid and cart, for one member or guest inside the gym. Nothing is paid here: the order
- * goes on the account (`payment: null`), and the money is taken at check-out or whenever the member
- * settles, like a هوازی charge. A guest's order goes on the visit and is settled in their box.
+ * The till's grid and cart, for one member or guest inside the gym. No money is taken here: the order
+ * comes off the member's wallet by itself as far as that goes (§18), and the rest goes on the account
+ * (`payment: null`), to be taken at check-out or whenever the member settles, like a هوازی charge. A
+ * guest's order goes on the visit and is settled in their box.
  */
 function VisitPurchaseForm({
   attendanceId,
@@ -227,13 +232,23 @@ function VisitPurchaseForm({
   const request = useOrderRequest({ memberId, attendanceId });
   const [cart, setCart] = useState<CartLine[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [leaveTicked, setLeaveTicked] = useState(false);
+  // After a lost answer it is sent again as it was, whatever that order has done to the wallet (§8).
+  const inDoubt = request.unanswered !== null;
+  const sentWith = request.unanswered?.wallet;
+  const wallet = useAutomaticWallet(memberId, createOrder.isPending || inDoubt, sentWith?.balance);
+  const leaveWallet = sentWith?.leave ?? leaveTicked;
 
   const inCart = new Map(cart.map((line) => [line.productId, line.quantity]));
 
   async function submit() {
     setError(null);
     try {
-      const sent = { amount: cartTotal(cart), items: cartSummary(cart) };
+      const sent = {
+        amount: cartTotal(cart),
+        items: cartSummary(cart),
+        wallet: { balance: wallet, leave: leaveWallet, handedOver: "0" },
+      };
       const order = await request.send(sent, (requestId) =>
         createOrder.mutateAsync({
           memberId,
@@ -241,6 +256,7 @@ function VisitPurchaseForm({
           items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity })),
           payment: null,
           requestId,
+          leaveWallet,
         }),
       );
       onDone(order);
@@ -288,6 +304,15 @@ function VisitPurchaseForm({
             <span>جمع</span>
             <span>{formatMoney(cartTotal(cart))}</span>
           </div>
+          {cart.length > 0 && (
+            <AutomaticWalletNote
+              balance={wallet}
+              amount={cartTotal(cart)}
+              leave={leaveWallet}
+              onLeaveChange={setLeaveTicked}
+              isSent={inDoubt}
+            />
+          )}
           {error !== null && <Alert variant="destructive">{error}</Alert>}
           {request.unanswered !== null && (
             <UnansweredNotice

@@ -1,9 +1,11 @@
 using Gym.Application.Common;
+using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
 using Gym.Application.Payments;
 using Gym.Application.Pricing;
 using Gym.Domain.Common;
 using Gym.Domain.Members;
+using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
 
 using Microsoft.EntityFrameworkCore;
@@ -21,13 +23,17 @@ namespace Gym.Application.Subscriptions;
 /// takes the member's lock and commits. <c>Add…Async</c> is the same sale inside a transaction the
 /// caller already holds, for check-in, which sells and lets the member in as one operation
 /// (BUSINESS_RULES.md §7 <i>Confirming at the front desk</i>, roadmap 6.5.7). Only a sale on its
-/// own asks for the member's welcome; check-in asks after its own commit.
+/// own takes its money off the member's wallet (§18 <i>By itself</i>) and asks for the SMS it earns;
+/// check-in does both itself, with <see cref="PayFromWalletAsync"/> and after its own commit.
 /// </remarks>
-public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, Welcomes welcomes)
+public sealed class SubscriptionSeller(
+    IAppDbContext db, IGymCalendar calendar, TimeProvider time, ICurrentUser currentUser,
+    SubscriptionReceipts receipts, Welcomes welcomes)
 {
     /// <summary>A plan of so many sessions, for the days they give: assign and renew.</summary>
+    /// <param name="leaveWallet">The desk chose to leave the member's wallet alone this time (§18).</param>
     public async Task<Result<SubscriptionResponse>> SellMembershipAsync(
-        Member member, int sessionCount, CancellationToken cancellationToken)
+        Member member, int sessionCount, bool leaveWallet, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(member);
 
@@ -44,7 +50,7 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
             return Result.Failure<SubscriptionResponse>(added.Error);
         }
 
-        var saved = await SaveAsync(added.Value, transaction, today, cancellationToken);
+        var saved = await SaveAsync(added.Value, transaction, today, leaveWallet, cancellationToken);
 
         // After the commit (BUSINESS_RULES.md §10 The welcome): the member's first plan earns one.
         if (saved.IsSuccess)
@@ -79,7 +85,7 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
             return Result.Failure<SubscriptionResponse>(added.Error);
         }
 
-        var saved = await SaveAsync(added.Value, transaction, today, cancellationToken);
+        var saved = await SaveAsync(added.Value, transaction, today, leaveWallet: true, cancellationToken);
 
         if (saved.IsSuccess)
         {
@@ -95,7 +101,7 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
     /// membership sale's read and its write.
     /// </summary>
     public async Task<Result<SubscriptionResponse>> SellSingleVisitAsync(
-        Member member, CancellationToken cancellationToken)
+        Member member, bool leaveWallet, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(member);
 
@@ -109,7 +115,26 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
             return Result.Failure<SubscriptionResponse>(added.Error);
         }
 
-        return await SaveAsync(added.Value, transaction, today, cancellationToken);
+        return await SaveAsync(added.Value, transaction, today, leaveWallet, cancellationToken);
+    }
+
+    /// <summary>
+    /// Takes the price of a subscription just added to the context off its member's wallet, as far as it
+    /// goes (BUSINESS_RULES.md §18 <i>By itself</i>). The caller holds the member's lock and saves, and
+    /// after its commit asks for the receipt this may have earned.
+    /// </summary>
+    /// <returns>What was taken.</returns>
+    public Task<decimal> PayFromWalletAsync(Subscription subscription, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+
+        // The endpoint's policy requires an authenticated user, so this is a wiring bug if hit.
+        var userId = currentUser.UserId
+            ?? throw new InvalidOperationException("A sale at the desk was made without an authenticated user.");
+
+        return AutomaticWallet.PayForAsync(
+            db, subscription.MemberId, new PaidItem(PaymentTargetKind.Subscription), subscription.Id,
+            subscription.Price, userId, time.GetUtcNow(), cancellationToken);
     }
 
     /// <summary>
@@ -252,8 +277,11 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
         Subscription subscription,
         IDbContextTransaction transaction,
         DateOnly today,
+        bool leaveWallet,
         CancellationToken cancellationToken)
     {
+        var paid = leaveWallet ? 0m : await PayFromWalletAsync(subscription, cancellationToken);
+
         // The lock makes these unreachable in normal use. They remain for a writer that does not
         // take the lock: the exclusion constraint still refuses the overlap, and xmin a second
         // change to the same subscription.
@@ -271,7 +299,14 @@ public sealed class SubscriptionSeller(IAppDbContext db, IGymCalendar calendar, 
             return Result.Failure<SubscriptionResponse>(SubscriptionErrors.ChangedConcurrently);
         }
 
-        // A subscription just sold cannot have a payment against it yet.
-        return SubscriptionResponse.From(subscription, today, SubscriptionMoney.None);
+        // Not the request's token: the plan is sold and paid, so a browser that went away now must not
+        // cost the member the SMS that says so.
+        if (paid > 0)
+        {
+            await receipts.QueueIfEarnedAsync(
+                subscription.Id, owedBefore: subscription.Price, amount: paid, CancellationToken.None);
+        }
+
+        return SubscriptionResponse.From(subscription, today, new SubscriptionMoney(paid, BoughtOnline: false));
     }
 }

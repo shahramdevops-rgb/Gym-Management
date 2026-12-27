@@ -179,8 +179,10 @@ function PlanPicker({
   const walletHoldsIt = balance !== undefined && price !== undefined && balance >= price;
   const missing =
     balance === undefined || price === undefined || walletHoldsIt ? 0 : price - balance;
+  // A charge pays what they owe before anything is left on the wallet for the plan (§18 *By itself*).
+  const debt = Number(offer.wallet?.payableDebt ?? 0);
   const toCharge =
-    missing === 0 ? null : chargeForMissing(missing, offer.wallet?.onlineCharge ?? null);
+    missing === 0 ? null : chargeForMissing(missing + debt, offer.wallet?.onlineCharge ?? null);
   // The ways to pay share the page, so the last one tried is the one it speaks about.
   const problem = start.error ?? online.error ?? wallet.error;
 
@@ -287,7 +289,10 @@ function PlanPicker({
               : `شارژ کیف پول با ${formatMoney(toCharge)}`}
           </Button>
           <p className="text-center text-xs leading-6 text-muted-foreground">
-            {toCharge > missing && "این کمترین شارژ باشگاه است و بقیه‌اش در کیف پولتان می‌ماند. "}
+            {debt > 0 &&
+              `${formatMoney(debt)} آن بدهی‌ای است که دارید و اول از همین شارژ تسویه می‌شود. `}
+            {toCharge > missing + debt &&
+              "این کمترین شارژ باشگاه است و بقیه‌اش در کیف پولتان می‌ماند. "}
             بعد از شارژ به همین خرید برمی‌گردید و از کیف پول پرداخت می‌کنید.
           </p>
         </div>

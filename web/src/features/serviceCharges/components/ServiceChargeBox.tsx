@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { PurchaseTile, PurchaseTileSummary } from "@/features/attendance/components/PurchaseTile";
 import { PaymentStatusBadge } from "@/features/payments/components/PaymentStatusBadge";
+import { walletTakenText } from "@/features/wallets/automatic";
 import { formatMoney } from "@/lib/format";
 import { isPositiveMoney, subtractMoney } from "@/lib/money";
 
@@ -27,6 +28,8 @@ interface ServiceChargeBoxProps {
   /** False once the visit is closed: nothing new can be charged to a visit that is over. */
   visitIsOpen: boolean;
   disabled?: boolean;
+  /** The visit's member, whose wallet pays a charge recorded now by itself (§18); none for a guest. */
+  memberId?: string | null;
   /**
    * Shown as the locker box's coloured هوازی tile (task 6.5.29) rather than the one-line summary a
    * table cell needs.
@@ -69,6 +72,7 @@ export function ServiceChargeBox({
   charge,
   visitIsOpen,
   disabled = false,
+  memberId = null,
   tile = false,
 }: ServiceChargeBoxProps) {
   const [open, setOpen] = useState<"amount" | "payment" | "void" | "actions" | "done" | null>(null);
@@ -144,9 +148,17 @@ export function ServiceChargeBox({
               <ServiceChargeAmountForm
                 label={`مبلغ ${label}`}
                 target={{ attendanceId, kind }}
-                onDone={(amount) =>
-                  done({ title: `مبلغ ${label} ثبت شد`, detail: formatMoney(amount) })
-                }
+                walletMemberId={memberId}
+                onDone={(amount, fromWallet) => {
+                  const taken = walletTakenText(amount, fromWallet);
+                  done({
+                    title: `مبلغ ${label} ثبت شد`,
+                    detail:
+                      taken === null
+                        ? formatMoney(amount)
+                        : `مبلغ: ${formatMoney(amount)}. ${taken}`,
+                  });
+                }}
                 onCancel={() => setOpen(null)}
               />
             </>

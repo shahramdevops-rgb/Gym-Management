@@ -28,12 +28,17 @@ namespace Gym.Application.Cafe.CreateCafeOrder;
 /// written once (BUSINESS_RULES.md §8). Not required: a till opened before a release goes on selling
 /// with the page it has.
 /// </param>
+/// <param name="LeaveWallet">
+/// Whether the member's wallet is left alone this time. Otherwise what <paramref name="Payment"/> leaves
+/// of a member's order comes off it by itself, as far as it goes (§18 <i>By itself</i>).
+/// </param>
 public sealed record CreateCafeOrderCommand(
     Guid? MemberId,
     IReadOnlyList<CafeOrderLine> Items,
     CafeOrderPayment? Payment,
     Guid? AttendanceId = null,
-    Guid? RequestId = null);
+    Guid? RequestId = null,
+    bool LeaveWallet = false);
 
 public sealed record CafeOrderLine(Guid ProductId, int Quantity);
 

@@ -188,11 +188,16 @@ function Charged({ charge }: { charge: MyPurchase }) {
         icon={<CircleCheck aria-hidden className="text-success" />}
         title="کیف پولتان شارژ شد"
       >
-        {formatMoney(charge.amount)} به کیف پولتان اضافه شد.
+        {Number(charge.settledDebt ?? 0) > 0
+          ? `از ${formatMoney(charge.amount)} شارژ، اول بدهی‌تان به باشگاه پرداخت شد.`
+          : `${formatMoney(charge.amount)} به کیف پولتان اضافه شد.`}
       </Outcome>
       <Card accent={false} className="shadow-raised">
         <CardContent>
           <dl className="divide-y text-sm">
+            {Number(charge.settledDebt ?? 0) > 0 && (
+              <OutcomeRow term="تسویهٔ بدهی">{formatMoney(charge.settledDebt)}</OutcomeRow>
+            )}
             <OutcomeRow term="موجودی کیف پول">{formatMoney(charge.walletBalance)}</OutcomeRow>
             <ReferenceRow purchase={charge} />
           </dl>

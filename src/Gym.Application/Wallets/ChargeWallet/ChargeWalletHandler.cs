@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWalletChargeSms;
 using Gym.Application.Payments;
 using Gym.Application.Pricing;
@@ -15,11 +16,11 @@ namespace Gym.Application.Wallets.ChargeWallet;
 /// Owner and Staff.
 /// </summary>
 /// <remarks>
-/// A debt neither stops a charge nor is paid by it: the two are shown side by side and never taken
-/// off each other.
+/// A debt never stops a charge: what the member owes for things a wallet pays for is paid out of it at
+/// once, and the rest stays on the wallet (§18 <i>By itself</i>).
 /// </remarks>
 public sealed class ChargeWalletHandler(
-    IAppDbContext db, TimeProvider time, ICurrentUser currentUser, WalletChargeSms sms)
+    IAppDbContext db, TimeProvider time, ICurrentUser currentUser, WalletChargeSms sms, SubscriptionReceipts receipts)
 {
     public async Task<Result<WalletChangeResponse>> Handle(
         Guid memberId, ChargeWalletCommand command, CancellationToken cancellationToken)
@@ -58,7 +59,9 @@ public sealed class ChargeWalletHandler(
         var prices = await PriceLists.CurrentAsync(db, cancellationToken);
         var balance = await WalletLedger.GetBalanceAsync(db, memberId, cancellationToken);
 
-        var allowed = settings.CheckCharge(command.Amount, balance, prices.LargestPlanPrice);
+        // What the charge pays at once does not stay on the wallet, so it is not held against its limit.
+        var debt = await AutomaticWallet.GetPayableDebtAsync(db, memberId, cancellationToken);
+        var allowed = settings.CheckCharge(command.Amount, balance - debt, prices.LargestPlanPrice);
         if (allowed.IsFailure)
         {
             return Result.Failure<WalletChangeResponse>(allowed.Error);
@@ -76,7 +79,9 @@ public sealed class ChargeWalletHandler(
             return Result.Failure<WalletChangeResponse>(registered.Error);
         }
 
-        db.Payments.Add(registered.Value);
+        var charge = registered.Value;
+        db.Payments.Add(charge);
+        var settled = await AutomaticWallet.SettleDebtsAsync(db, charge, balance + charge.Amount, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -84,8 +89,11 @@ public sealed class ChargeWalletHandler(
         // The member's SMS, sent in the background and never able to fail this charge (§18). Not the
         // request's token: the charge is saved, so a browser that went away now must not cost the
         // member the SMS that proves it.
-        await sms.QueueAsync(registered.Value.Id, CancellationToken.None);
+        await sms.QueueAsync(charge.Id, CancellationToken.None);
+        await receipts.QueueForSettledAsync(settled, CancellationToken.None);
 
-        return WalletChangeResponse.From(registered.Value, balance + command.Amount);
+        var paid = settled.Sum(share => share.Amount);
+
+        return WalletChangeResponse.From(charge, balance + charge.Amount - paid, paid);
     }
 }

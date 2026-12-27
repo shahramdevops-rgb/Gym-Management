@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { currentlyInsidePage, insideRow, openVisit } from "@/test/attendance";
-import { cafePage, orderOnAccount, proteinShake } from "@/test/cafe";
+import { cafePage } from "@/test/cafe";
 import { allLockers, heldLocker, lockerId, lockersPage } from "@/test/lockers";
 import { cafeDebtItem, debtItem, memberDebt, reza, serviceChargeDebtItem } from "@/test/members";
 import {
@@ -185,60 +185,6 @@ describe("PayFromWallet", () => {
       expect(
         await within(form).findByText("موجودی کیف پول برای این مبلغ کافی نیست."),
       ).toBeInTheDocument();
-    });
-  });
-
-  describe("at the till", () => {
-    function till() {
-      const api = mockApi({
-        ...signedInHandlers(staffUser),
-        "GET /api/cafe/products": () => cafePage([proteinShake]),
-        [`GET /api/members/${reza.id}`]: () => json(200, reza),
-        ...walletHandlers(reza.id, 500000),
-        "POST /api/cafe/orders": () =>
-          json(201, { ...orderOnAccount, netPaid: 120000, outstanding: 0 }),
-      });
-      renderApp(`/cafe?member=${reza.id}`, { session: session() });
-
-      return api;
-    }
-
-    async function addShake() {
-      const drinks = await screen.findByRole("region", { name: "نوشیدنی" });
-      fireEvent.click(within(drinks).getByRole("button", { name: /شیک پروتئین/ }));
-      await screen.findByRole("option", { name: walletOption });
-    }
-
-    it("Till_MembersOrder_IsPaidFromTheirWallet", async () => {
-      const api = till();
-      await addShake();
-      pickMethod(document.body, "Wallet");
-      fireEvent.click(screen.getByRole("button", { name: "ثبت سفارش" }));
-
-      expect(await confirmFromWallet()).toContain("۳۸۰٬۰۰۰ تومان در آن می‌ماند");
-      await screen.findByRole("status");
-      const [request] = api.requestsTo("POST", "/api/cafe/orders");
-      expect(((await request!.clone().json()) as { payment: unknown }).payment).toEqual({
-        amount: "120000",
-        method: "Wallet",
-        referenceNumber: null,
-      });
-    });
-
-    it("Till_TheMemberTakenOff_LosesTheirWalletAndTheChoice", async () => {
-      const api = till();
-      await addShake();
-      pickMethod(document.body, "Wallet");
-
-      fireEvent.click(screen.getByRole("button", { name: "مشتری آزاد" }));
-
-      await waitFor(() =>
-        expect(screen.queryByRole("option", { name: walletOption })).not.toBeInTheDocument(),
-      );
-      expect(screen.getByLabelText("روش پرداخت")).toHaveValue("");
-      fireEvent.click(screen.getByRole("button", { name: "ثبت سفارش" }));
-      expect(await screen.findByText("روش پرداخت را انتخاب کنید.")).toBeInTheDocument();
-      expect(api.requestsTo("POST", "/api/cafe/orders")).toHaveLength(0);
     });
   });
 

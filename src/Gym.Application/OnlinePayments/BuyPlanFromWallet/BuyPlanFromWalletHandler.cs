@@ -135,7 +135,8 @@ public sealed class BuyPlanFromWalletHandler(
     /// <summary>
     /// The answer to a request that bought its plan before, or <c>null</c> when it has not. A member's
     /// plans never share a day, so at most one that is not cancelled starts on the day the request names;
-    /// it is this one's when it is the same plan at the same price, bought in the app from the wallet.
+    /// it is this one's when it is the same plan at the same price, bought in the app from the wallet: not
+    /// one the desk sold, whose debt an online charge paid (that payment is one of a settlement).
     /// </summary>
     private async Task<Result<BoughtFromWalletResponse>?> AnswerToRepeatAsync(
         Guid memberId, BuyPlanFromWalletCommand command, CancellationToken cancellationToken)
@@ -150,7 +151,8 @@ public sealed class BuyPlanFromWalletHandler(
                 payment.SubscriptionId == plan.Id
                 && payment.Kind == PaymentKind.Payment
                 && payment.Method == PaymentMethod.Wallet
-                && payment.ReceivedByUserId == null))
+                && payment.ReceivedByUserId == null
+                && payment.SettlementId == null))
             .ToListAsync(cancellationToken);
 
         if (same.SingleOrDefault(plan => plan.CancelledAt is null) is { } bought)

@@ -67,12 +67,14 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                     payment.SubscriptionId == subscription.Id &&
                     payment.Kind == PaymentKind.Payment &&
                     payment.Method == PaymentMethod.Online),
-                // At the desk the same payment names who entered it.
+                // At the desk the same payment names who entered it. A debt their online charge paid
+                // names nobody either (§18), and is one of a settlement.
                 BoughtFromWallet = db.Payments.Any(payment =>
                     payment.SubscriptionId == subscription.Id &&
                     payment.Kind == PaymentKind.Payment &&
                     payment.Method == PaymentMethod.Wallet &&
-                    payment.ReceivedByUserId == null),
+                    payment.ReceivedByUserId == null &&
+                    payment.SettlementId == null),
             })
             .ToDictionaryAsync(
                 subscription => subscription.Id,

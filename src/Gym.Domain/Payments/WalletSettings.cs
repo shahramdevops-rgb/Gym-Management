@@ -110,6 +110,10 @@ public sealed class WalletSettings : Entity
     /// now. Only a charge is asked: money a cancellation returns is the member's own and always goes
     /// back, however full the wallet is.
     /// </summary>
+    /// <param name="balance">
+    /// Less the debts the charge pays at once (§18 <i>By itself</i>), since that much does not stay on the
+    /// wallet; below zero when more is owed than it holds.
+    /// </param>
     public Result CheckCharge(decimal amount, decimal balance, decimal? largestPlanPrice)
     {
         if (!IsEnabled)
@@ -137,6 +141,7 @@ public sealed class WalletSettings : Entity
     /// the bank: the Owner's limits, what still fits on the wallet, and what the gateway takes at once.
     /// <see cref="CheckCharge"/> decides again when they start.
     /// </summary>
+    /// <param name="balance">As in <see cref="CheckCharge"/>.</param>
     /// <returns><c>null</c> while a wallet is not charged online.</returns>
     public OnlineChargeRange? OnlineRangeFor(decimal balance, decimal? largestPlanPrice)
     {

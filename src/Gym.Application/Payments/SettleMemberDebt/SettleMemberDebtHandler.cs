@@ -102,10 +102,7 @@ public sealed class SettleMemberDebtHandler(
         await transaction.CommitAsync(cancellationToken);
 
         // §10: each plan this settlement clears earns its member a receipt, as its own form would.
-        foreach (var share in allocated.Value.Where(share => share.Item.Kind == PaymentTargetKind.Subscription))
-        {
-            await receipts.QueueIfEarnedAsync(share.Item.Id, share.Item.Outstanding, share.Amount, cancellationToken);
-        }
+        await receipts.QueueForSettledAsync(allocated.Value, cancellationToken);
 
         var remainingDebt = debt.Sum(item => item.Outstanding) - command.Amount;
 

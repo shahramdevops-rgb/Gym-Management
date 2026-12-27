@@ -92,7 +92,7 @@ public sealed class WalletChargeSmsTests(DatabaseFixture fixture) : DatabaseTest
         var (client, token) = await OwnerClientAsync();
         var member = await AddMemberAsync();
         await TestWallets.ChargeOkAsync(client, token, member.Id, 1_500_000m);
-        var plan = await AssignOkAsync(client, token, member.Id);
+        var plan = await AssignOkAsync(client, token, member.Id, leaveWallet: true);
         var scheduler = Scheduler();
 
         await PostOkAsync(client, token, $"/api/members/{member.Id}/wallet/withdrawals", new { amount = 100_000m, method = "Cash", reason = "به درخواست عضو", requestId = Guid.CreateVersion7() });
@@ -109,7 +109,7 @@ public sealed class WalletChargeSmsTests(DatabaseFixture fixture) : DatabaseTest
         var (client, token) = await OwnerClientAsync();
         var member = await AddMemberAsync();
         await TestWallets.ChargeOkAsync(client, token, member.Id, 1_500_000m);
-        var plan = await AssignOkAsync(client, token, member.Id);
+        var plan = await AssignOkAsync(client, token, member.Id, leaveWallet: true);
         var receipts = Fixture.Services.GetRequiredService<ISubscriptionReceiptScheduler>()
             .ShouldBeOfType<RecordingSubscriptionReceiptScheduler>();
         receipts.Clear();
@@ -196,14 +196,29 @@ public sealed class WalletChargeSmsTests(DatabaseFixture fixture) : DatabaseTest
         var (client, token) = await OwnerClientAsync();
         var member = await AddMemberAsync("مریم کاظمی");
         var charge = await TestWallets.ChargeOkAsync(client, token, member.Id, 1_000_000m);
-        var plan = await AssignOkAsync(client, token, member.Id);
-        await PostOkAsync(client, token, $"/api/subscriptions/{plan.Id}/payments", new { amount = 900_000m, method = "Wallet" });
+        // The plan comes off the wallet by itself (§18).
+        await AssignOkAsync(client, token, member.Id);
         await TestWallets.ChargeOkAsync(client, token, member.Id, 200_000m);
 
         await HandleAsync(charge.PaymentId, new ScriptedSmsSender(), At(Today(), 12, 0));
 
         (await NotificationsAsync()).ShouldHaveSingleItem().Text
-            .ShouldBe(SmsText.ForWalletCharge(member.FullName, 1_000_000m, 1_000_000m));
+            .ShouldBe(SmsText.ForWalletCharge(member.FullName, 1_000_000m, settledDebt: 0m, 1_000_000m));
+    }
+
+    [Fact]
+    public async Task Handle_ChargeThatPaidADebt_SaysHowMuchWentThereAndWhatIsLeft()
+    {
+        await TurnOnAsync();
+        var (client, token) = await OwnerClientAsync();
+        var member = await AddMemberAsync("مریم کاظمی");
+        var plan = await AssignOkAsync(client, token, member.Id);
+        var charge = await TestWallets.ChargeOkAsync(client, token, member.Id, 1_500_000m);
+
+        await HandleAsync(charge.PaymentId, new ScriptedSmsSender(), At(Today(), 12, 0));
+
+        (await NotificationsAsync()).ShouldHaveSingleItem().Text
+            .ShouldBe(SmsText.ForWalletCharge(member.FullName, 1_500_000m, plan.Price, 1_500_000m - plan.Price));
     }
 
     [Fact]
@@ -480,10 +495,10 @@ public sealed class WalletChargeSmsTests(DatabaseFixture fixture) : DatabaseTest
     }
 
     /// <summary>A plan of 900,000, sold and not paid yet.</summary>
-    private async Task<SubscriptionResponse> AssignOkAsync(HttpClient client, string token, Guid memberId)
+    private async Task<SubscriptionResponse> AssignOkAsync(HttpClient client, string token, Guid memberId, bool leaveWallet = false)
     {
         var plan = await TestPlans.AddAsync(Fixture, price: 900_000m);
-        using var response = await PostAsync(client, token, $"/api/members/{memberId}/subscriptions", plan.Body);
+        using var response = await PostAsync(client, token, $"/api/members/{memberId}/subscriptions", leaveWallet ? plan.BodyLeavingWallet : plan.Body);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         return (await response.Content.ReadFromJsonAsync<SubscriptionResponse>(TestContext.Current.CancellationToken)).ShouldNotBeNull();

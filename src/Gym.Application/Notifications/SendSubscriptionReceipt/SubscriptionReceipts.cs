@@ -1,6 +1,7 @@
 using Gym.Application.Common;
 using Gym.Application.Common.Sms;
 using Gym.Domain.Notifications;
+using Gym.Domain.Payments;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -60,6 +61,20 @@ public sealed partial class SubscriptionReceipts(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             LogNotQueued(logger, exception, subscriptionId);
+        }
+    }
+
+    /// <summary>
+    /// The same for every plan of a settlement (§5), or of the debts a wallet's charge paid (§18): each one
+    /// it clears earns its member a receipt, as a payment of its own would.
+    /// </summary>
+    public async Task QueueForSettledAsync(IEnumerable<SettlementShare> shares, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(shares);
+
+        foreach (var share in shares.Where(share => share.Item.Kind == PaymentTargetKind.Subscription))
+        {
+            await QueueIfEarnedAsync(share.Item.Id, share.Item.Outstanding, share.Amount, cancellationToken);
         }
     }
 

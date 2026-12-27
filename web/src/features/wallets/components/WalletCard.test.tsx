@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import type { WalletSettings } from "@/features/wallets/api";
+import { attendanceHistoryPage } from "@/test/attendance";
 import { memberDebt, reza } from "@/test/members";
 import {
   json,
@@ -30,6 +31,7 @@ const change = {
   referenceNumber: null,
   paidAt: "2026-09-18T09:00:00Z",
   balance: 700000,
+  settledDebt: 0,
 };
 
 function profile({
@@ -38,6 +40,7 @@ function profile({
   user = staffUser,
   member = reza,
   wasChargedOnline = false,
+  payableDebt = 0,
   extra = {},
 }: {
   balance?: number;
@@ -45,6 +48,7 @@ function profile({
   user?: typeof owner;
   member?: typeof reza;
   wasChargedOnline?: boolean;
+  payableDebt?: number;
   extra?: Record<string, Handler>;
 } = {}) {
   const api = mockApi({
@@ -52,7 +56,9 @@ function profile({
     [`GET /api/members/${reza.id}`]: () => json(200, member),
     [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([]),
     [`GET /api/members/${reza.id}/debt`]: () => memberDebt(),
-    ...walletHandlers(reza.id, balance, settings, wasChargedOnline),
+    // Asked again after a charge, which may have paid something of a visit.
+    [`GET /api/members/${reza.id}/attendance`]: () => attendanceHistoryPage([]),
+    ...walletHandlers(reza.id, balance, settings, wasChargedOnline, payableDebt),
     ...extra,
   });
   renderApp(`/members/${reza.id}`, { session: session() });
@@ -341,6 +347,43 @@ describe("WalletCard", () => {
     expect(await screen.findByText(/بار اول ثبت شده بود و دوباره ثبت نشد/)).toBeInTheDocument();
     const [first, second] = await sentIds(api, withdrawalsPath);
     expect(second).toBe(first);
+  });
+
+  it("Charge_MemberWithADebt_SaysBeforeAndAfterHowMuchOfItIsPaid", async () => {
+    // §18 *By itself*: a charge pays what they owe first, so the desk tells them before taking the money.
+    profile({
+      balance: 0,
+      payableDebt: 85000,
+      extra: {
+        [`POST ${chargesPath}`]: () =>
+          json(201, { ...change, balance: 415000, settledDebt: 85000 }),
+      },
+    });
+    const form = await openCharge();
+    expect(
+      within(form).getByText("این عضو ۸۵٬۰۰۰ تومان بدهی دارد که از همین شارژ تسویه می‌شود."),
+    ).toBeInTheDocument();
+
+    typeAmount(form, "مبلغ شارژ (تومان)", "500000");
+    expect(within(form).getByText(/؛ ۴۱۵٬۰۰۰ تومان در کیف پول می‌ماند\./)).toBeInTheDocument();
+    pickMethod(form, "Cash");
+    fireEvent.click(within(form).getByRole("button", { name: "تأیید شارژ" }));
+    await confirmMoneyReceived();
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "کیف پول ۵۰۰٬۰۰۰ تومان شارژ شد. ۸۵٬۰۰۰ تومان بدهی از آن تسویه شد و موجودی ۴۱۵٬۰۰۰ تومان است.",
+    );
+  });
+
+  it("Charge_LessThanTheDebt_SaysHowMuchStaysOwed", async () => {
+    profile({ balance: 0, payableDebt: 900000 });
+    const form = await openCharge();
+
+    typeAmount(form, "مبلغ شارژ (تومان)", "500000");
+
+    expect(
+      within(form).getByText(/؛ ۵۰۰٬۰۰۰ تومان آن الان و ۴۰۰٬۰۰۰ تومان هنوز می‌ماند\./),
+    ).toBeInTheDocument();
   });
 
   it("Charge_FormOpenedAgain_IsANewChargeWithAnIdOfItsOwn", async () => {

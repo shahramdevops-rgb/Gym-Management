@@ -554,7 +554,7 @@ describe("MemberProfilePage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("اشتراک فروخته شد.");
     const sales = api.requestsTo("POST", `/api/members/${reza.id}/subscriptions`);
     expect(sales).toHaveLength(1);
-    expect(await sales[0]!.clone().json()).toEqual({ sessionCount: 12 });
+    expect(await sales[0]!.clone().json()).toEqual({ sessionCount: 12, leaveWallet: false });
   });
 
   it.each([

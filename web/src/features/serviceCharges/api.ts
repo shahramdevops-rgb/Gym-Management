@@ -89,6 +89,8 @@ export interface RecordServiceChargeInput {
   attendanceId: string;
   kind: ServiceChargeKind;
   amount: string;
+  /** «این بار از کیف پول کم نشود» (§18 *By itself*); a wallet pays هوازی only, whatever this says. */
+  leaveWallet: boolean;
 }
 
 export function useRecordServiceCharge() {

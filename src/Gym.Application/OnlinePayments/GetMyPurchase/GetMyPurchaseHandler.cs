@@ -39,9 +39,13 @@ public sealed class GetMyPurchaseHandler(IAppDbContext db)
                 .Select(row => new { row.StartDate, row.EndDate })
                 .SingleAsync(cancellationToken);
 
-        decimal? balance = purchase is { IsWalletCharge: true, Status: OnlinePaymentStatus.Paid }
-            ? await WalletLedger.GetBalanceAsync(db, purchase.MemberId, cancellationToken)
-            : null;
+        decimal? balance = null;
+        decimal? settledDebt = null;
+        if (purchase is { IsWalletCharge: true, PaymentId: { } chargeId })
+        {
+            balance = await WalletLedger.GetBalanceAsync(db, purchase.MemberId, cancellationToken);
+            settledDebt = await WalletLedger.GetSettledByAsync(db, chargeId, cancellationToken);
+        }
 
         return new MyPurchaseResponse(
             purchase.Id,
@@ -54,6 +58,7 @@ public sealed class GetMyPurchaseHandler(IAppDbContext db)
             purchase.ReferenceNumber,
             plan?.StartDate,
             plan?.EndDate,
-            balance);
+            balance,
+            settledDebt);
     }
 }

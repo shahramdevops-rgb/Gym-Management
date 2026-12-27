@@ -2,6 +2,7 @@ using Gym.Application.Common;
 using Gym.Application.Common.Gateway;
 using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
+using Gym.Application.Payments;
 using Gym.Application.Subscriptions;
 using Gym.Domain.Common;
 using Gym.Domain.Payments;
@@ -29,7 +30,7 @@ namespace Gym.Application.OnlinePayments;
 /// <para>
 /// <b>A charge is always accepted.</b> There is nothing that can no longer be sold: the money goes on
 /// its member's own wallet, also when they were deactivated or the wallet filled up while they were at
-/// the bank (§18 <i>Charging it</i>).
+/// the bank (§18 <i>Charging it</i>). What they owed is paid out of it at once, as at the desk.
 /// </para>
 /// <para>
 /// <b>Safe to repeat, and to do twice at once.</b> No lock is held while the gateway is asked, which
@@ -180,6 +181,7 @@ public sealed partial class OnlinePaymentSettler(
     private async Task RecordAsync(OnlinePayment payment, GatewayVerification verification, CancellationToken cancellationToken)
     {
         Guid? subscriptionId;
+        IReadOnlyList<SettlementShare> settled = [];
 
         await using (var transaction = await db.BeginTransactionAsync(cancellationToken))
         {
@@ -204,6 +206,12 @@ public sealed partial class OnlinePaymentSettler(
             }
 
             db.Payments.Add(money.Value);
+            if (row.IsWalletCharge)
+            {
+                var balance = await WalletLedger.GetBalanceAsync(db, row.MemberId, cancellationToken);
+                settled = await AutomaticWallet.SettleDebtsAsync(db, money.Value, balance + row.Amount, cancellationToken);
+            }
+
             row.MarkPaid(money.Value.Id, verification.ReferenceNumber, verification.CardNumber, now);
 
             await db.SaveChangesAsync(cancellationToken);
@@ -211,13 +219,15 @@ public sealed partial class OnlinePaymentSettler(
         }
 
         // After the commit, as at the desk (§10): the receipt of a plan now fully paid, and the
-        // welcome if it is the member's first. A charge sends nothing: §18's SMS is the proof of cash
-        // handed over at the desk, and here the bank sends its own.
+        // welcome if it is the member's first. A charge sends nothing of its own: §18's SMS is the proof of
+        // cash handed over at the desk, and here the bank sends its own. A plan it cleared earns its receipt.
         if (subscriptionId is { } sold)
         {
             await receipts.QueueIfEarnedAsync(sold, owedBefore: payment.Amount, amount: payment.Amount, cancellationToken);
             await welcomes.QueueIfFirstPlanAsync(sold, cancellationToken);
         }
+
+        await receipts.QueueForSettledAsync(settled, cancellationToken);
     }
 
     /// <returns>Whether it was given up.</returns>

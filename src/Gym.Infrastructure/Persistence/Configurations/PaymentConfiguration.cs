@@ -44,12 +44,13 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             table.HasCheckConstraint("ck_payments_refund_reason", "kind = 'Payment' OR reason IS NOT NULL");
 
             // Nobody at the desk received what a member paid by themselves: online, always (§17), and
-            // for a plan from their wallet when they bought it in the app (§18; at the desk the same
-            // row names who entered it). Every other row names a staff user, every refund included.
+            // from their wallet for a plan they bought in the app or a debt their online charge paid at
+            // once, which is one of a settlement (§18; at the desk the same row names who entered it).
+            // Every other row names a staff user, every refund included.
             table.HasCheckConstraint(
                 "ck_payments_received_by",
                 "CASE WHEN received_by_user_id IS NULL "
-                + "THEN kind = 'Payment' AND (method = 'Online' OR (method = 'Wallet' AND subscription_id IS NOT NULL)) "
+                + "THEN kind = 'Payment' AND (method = 'Online' OR (method = 'Wallet' AND (subscription_id IS NOT NULL OR settlement_id IS NOT NULL))) "
                 + "ELSE NOT (kind = 'Payment' AND method = 'Online') END");
 
             // A refund is never part of a «تسویه یکجا» (BUSINESS_RULES.md §5): each row of one is

@@ -18,9 +18,18 @@ import {
 
 /**
  * «شارژ آنلاین» on «کیف پول من» (BUSINESS_RULES.md §18 *Charging it*, roadmap 18.6): one amount, then the
- * bank. Shown only while the gym takes charges online; what fits is said before it is typed.
+ * bank. Shown only while the gym takes charges online; what fits is said before it is typed, and so is
+ * what of the charge pays a debt at once (18.8).
  */
-export function ChargeOnlineCard({ range }: { range: OnlineChargeRange }) {
+export function ChargeOnlineCard({
+  range,
+  balance,
+  payableDebt,
+}: {
+  range: OnlineChargeRange;
+  balance: number;
+  payableDebt: number;
+}) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const online = useChargeOnline();
@@ -55,6 +64,14 @@ export function ChargeOnlineCard({ range }: { range: OnlineChargeRange }) {
           </p>
         ) : (
           <form aria-label="شارژ آنلاین" className="space-y-4" onSubmit={submit} noValidate>
+            {payableDebt > 0 && (
+              <p className="text-sm leading-7">
+                {debtText(
+                  payableDebt,
+                  chargeProblem(text, range) === null ? balance + Number(amount) : null,
+                )}
+              </p>
+            )}
             <MoneyField
               label="مبلغ شارژ (تومان)"
               value={text}
@@ -86,4 +103,16 @@ export function ChargeOnlineCard({ range }: { range: OnlineChargeRange }) {
       </CardContent>
     </Card>
   );
+}
+
+/** The debt comes first out of any charge: said before the bank, and in figures once an amount is typed. */
+function debtText(debt: number, balanceThen: number | null): string {
+  const owes = `${formatMoney(debt)} بدهی دارید که از همین شارژ تسویه می‌شود`;
+  if (balanceThen === null) {
+    return `${owes} و بقیه‌اش در کیف پولتان می‌ماند.`;
+  }
+
+  return balanceThen >= debt
+    ? `${owes} و ${formatMoney(balanceThen - debt)} در کیف پولتان می‌ماند.`
+    : `${owes}؛ ${formatMoney(balanceThen)} آن الان و ${formatMoney(debt - balanceThen)} هنوز بدهی می‌ماند.`;
 }

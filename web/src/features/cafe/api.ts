@@ -368,6 +368,8 @@ export interface CreateCafeOrderInput {
   attendanceId?: string;
   /** The same one on every try of one order (`useOrderRequest`). */
   requestId: string;
+  /** «این بار از کیف پول کم نشود» (§18 *By itself*); says nothing for a guest or a walk-in. */
+  leaveWallet: boolean;
 }
 
 export function useCreateCafeOrder() {

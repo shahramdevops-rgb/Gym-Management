@@ -14,8 +14,11 @@ namespace Gym.Application.Subscriptions.RenewSubscription;
 /// </summary>
 public sealed class RenewSubscriptionHandler(IAppDbContext db, SubscriptionSeller seller)
 {
-    public async Task<Result<SubscriptionResponse>> Handle(Guid memberId, CancellationToken cancellationToken)
+    public async Task<Result<SubscriptionResponse>> Handle(
+        Guid memberId, RenewSubscriptionCommand command, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(command);
+
         var member = await db.Members.AsNoTracking().SingleOrDefaultAsync(m => m.Id == memberId, cancellationToken);
         if (member is null)
         {
@@ -50,6 +53,6 @@ public sealed class RenewSubscriptionHandler(IAppDbContext db, SubscriptionSelle
 
         // Only the sessions are reused, never the old price or days: the renewal costs what the plan
         // costs today and lasts what the table gives today.
-        return await seller.SellMembershipAsync(member, sessionCount, cancellationToken);
+        return await seller.SellMembershipAsync(member, sessionCount, command.LeaveWallet, cancellationToken);
     }
 }

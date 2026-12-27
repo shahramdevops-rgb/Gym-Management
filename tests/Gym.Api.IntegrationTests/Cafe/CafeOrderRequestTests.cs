@@ -105,8 +105,9 @@ public sealed class CafeOrderRequestTests(DatabaseFixture fixture) : DatabaseTes
             }
         }
 
-        (await CountAsync()).ShouldBe((1, method is null ? 0 : 1));
-        (await TestWallets.BalanceAsync(client, token, member.MemberId!.Value)).ShouldBe(method == "Wallet" ? 0m : Price);
+        // Left unpaid at the till, it came off the wallet by itself (§18), once as well.
+        (await CountAsync()).ShouldBe((1, 1));
+        (await TestWallets.BalanceAsync(client, token, member.MemberId!.Value)).ShouldBe(method == "Cash" ? Price : 0m);
     }
 
     [Theory]

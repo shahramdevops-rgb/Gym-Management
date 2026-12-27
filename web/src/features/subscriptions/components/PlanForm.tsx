@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { FormField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { usePrices } from "@/features/settings/api";
+import { useAutomaticWallet } from "@/features/wallets/automatic";
+import { AutomaticWalletNote } from "@/features/wallets/components/AutomaticWalletNote";
 import { errorMessage } from "@/lib/errors";
 import { formatMoney, toPersianDigits } from "@/lib/format";
 import { applyServerErrors, withPersianDigits, zodResolver } from "@/lib/forms";
@@ -24,9 +27,13 @@ const codeFields = {
 /** The plan the desk built: so many sessions; the days follow from them (BUSINESS_RULES.md §3). */
 export interface PlanChoice {
   sessionCount: number;
+  /** «این بار از کیف پول کم نشود» (§18 *By itself*). */
+  leaveWallet: boolean;
 }
 
 interface PlanFormProps {
+  /** Whose plan it is: it comes off their wallet by itself when there is money on it (§18). */
+  memberId: string;
   /** What the button says: selling from the profile, or selling and letting the member in. */
   submitLabel: string;
   /** Sends the sale. A rejection is a problem from the API; the form shows it where it belongs. */
@@ -46,7 +53,7 @@ interface PlanFormProps {
  * Used under the profile's subscription card, and in the check-in box on the locker map, where the
  * same press also lets the member in (roadmap 6.5.7).
  */
-export function PlanForm({ submitLabel, onSubmit, onCancel }: PlanFormProps) {
+export function PlanForm({ memberId, submitLabel, onSubmit, onCancel }: PlanFormProps) {
   const prices = usePrices();
 
   const form = useForm({
@@ -54,11 +61,13 @@ export function PlanForm({ submitLabel, onSubmit, onCancel }: PlanFormProps) {
     defaultValues: emptyAssignSubscriptionValues,
   });
   const sessionsText = useWatch({ control: form.control, name: "sessionCount" });
+  const [leaveWallet, setLeaveWallet] = useState(false);
+  const wallet = useAutomaticWallet(memberId, form.formState.isSubmitting);
 
   const submit = form.handleSubmit(async (values) => {
     try {
       // The schema has already checked it parses.
-      await onSubmit({ sessionCount: parseWholeNumber(values.sessionCount)! });
+      await onSubmit({ sessionCount: parseWholeNumber(values.sessionCount)!, leaveWallet });
     } catch (problem) {
       applyServerErrors(problem, form.setError, codeFields);
     }
@@ -115,6 +124,17 @@ export function PlanForm({ submitLabel, onSubmit, onCancel }: PlanFormProps) {
           )}
         </p>
       )}
+
+      <AutomaticWalletNote
+        balance={wallet}
+        amount={
+          sessionPrice === null || sessions === null || days === null
+            ? null
+            : multiplyMoney(sessionPrice, sessions)
+        }
+        leave={leaveWallet}
+        onLeaveChange={setLeaveWallet}
+      />
 
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={isSubmitting || !prices.isSuccess || priceNotSet}>

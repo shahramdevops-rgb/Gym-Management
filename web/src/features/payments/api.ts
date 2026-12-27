@@ -43,17 +43,23 @@ export const onlineChargeLabel = "شارژ آنلاین";
 
 /**
  * «ثبت توسط» of money nobody at the desk took, or `null` when somebody did: only what a member paid by
- * themselves has no name.
+ * themselves has no name. A debt that a charge at the gateway paid at once carries that charge's words
+ * (§18 *By itself*): `ofSettlement` tells it from a plan bought in the app.
  */
 export function paidByMemberLabel(
   method: PaymentMethod,
   source: components["schemas"]["PaymentTargetKind"],
+  ofSettlement = false,
 ): string | null {
   if (method === "Online") {
     return source === "Wallet" ? onlineChargeLabel : onlinePurchaseLabel;
   }
 
-  return method === "Wallet" ? appPurchaseLabel : null;
+  if (method === "Wallet") {
+    return ofSettlement ? onlineChargeLabel : appPurchaseLabel;
+  }
+
+  return null;
 }
 
 export const paymentMethodLabels: Record<PaymentMethod, string> = {

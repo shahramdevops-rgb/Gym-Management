@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/format";
 import { addMoney, normalizeMoney, subtractMoney } from "@/lib/money";
 
 import type { WalletSettings } from "./api";
+import { walletShare } from "./automatic";
 
 /** The Persian text for a code. Throws at import if the catalogue lacks it, so a typo fails every test. */
 function message(code: string): string {
@@ -44,11 +45,12 @@ export function maxBalanceNow(settings: WalletSettings): string | null {
 
 /**
  * Why this charge is refused, in Persian, or null when it may go on. The API holds the same limits;
- * asked here first, so the desk hears it before it is asked about the money.
+ * asked here first, so the desk hears it before it is asked about the money. What the charge pays of a
+ * debt at once does not stay on the wallet, so the most it may hold is not asked about that.
  */
 export function chargeProblem(
   amount: string,
-  balance: string,
+  { balance, payableDebt }: { balance: string; payableDebt: string },
   settings: WalletSettings,
 ): string | null {
   const charge = normalizeMoney(amount);
@@ -60,7 +62,7 @@ export function chargeProblem(
   }
 
   const most = maxBalanceNow(settings);
-  return most !== null && isMore(addMoney(balance, charge), most)
+  return most !== null && isMore(walletShare(payableDebt, addMoney(balance, charge)).left, most)
     ? message("Wallet.BalanceTooLarge")
     : null;
 }

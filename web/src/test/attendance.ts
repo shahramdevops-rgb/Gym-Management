@@ -24,6 +24,7 @@ export function openVisit(memberId: string): Attendance {
     createdAt: "2026-09-18T07:00:00Z",
     serviceCharges: [],
     memberDebt: 0,
+    paidFromWallet: 0,
   };
 }
 

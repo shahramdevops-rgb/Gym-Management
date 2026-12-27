@@ -56,6 +56,10 @@ namespace Gym.Application.Attendances;
 /// frozen and unfrozen on the same day. <c>null</c> when nothing was unfrozen, so the desk is told
 /// only when it happened.
 /// </param>
+/// <param name="PaidFromWallet">
+/// Set only by check-in: what came off the member's wallet for something sold with it (§18
+/// <i>By itself</i>), so the desk can tell them.
+/// </param>
 public sealed record AttendanceResponse(
     Guid Id,
     Guid? MemberId,
@@ -73,7 +77,8 @@ public sealed record AttendanceResponse(
     DateTimeOffset CreatedAt,
     IReadOnlyList<ServiceChargeResponse> ServiceCharges,
     decimal MemberDebt = 0,
-    int? UnfrozenDays = null)
+    int? UnfrozenDays = null,
+    decimal PaidFromWallet = 0)
 {
     /// <summary>
     /// The same mapping as <see cref="From"/>, as an expression EF Core translates to SQL. Takes

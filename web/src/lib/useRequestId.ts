@@ -7,6 +7,11 @@ export interface UnansweredRequest {
   amount: string;
   /** The goods, when it was a sale. */
   items?: string;
+  /**
+   * What the form had worked the money out from, for an order that a wallet pays by itself (§18): the
+   * wallet may be empty now because of this very order, and only the same figures are the same order.
+   */
+  wallet?: { balance: string | null; leave: boolean; handedOver: string };
   sentAt: string;
 }
 
@@ -97,7 +102,7 @@ export function useRequestId(key: string) {
   }
 
   async function send<T>(
-    what: Pick<UnansweredRequest, "amount" | "items">,
+    what: Pick<UnansweredRequest, "amount" | "items" | "wallet">,
     request: (requestId: string) => Promise<T>,
   ): Promise<T> {
     const sent = { id, ...what, sentAt: new Date().toISOString() };

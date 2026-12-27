@@ -23,7 +23,8 @@ namespace Gym.Api.IntegrationTests.Payments;
 /// <summary>
 /// Paying from a wallet and getting the money back on it (BUSINESS_RULES.md §18 <i>Paying from it</i>
 /// and <i>Money back</i>, roadmap 18.3): every way the desk pays, every way it cancels, and several of
-/// them at one moment.
+/// them at one moment. The helpers record each item with the wallet left alone, so there is something
+/// to pay by hand; what comes off it by itself is <see cref="AutomaticWalletTests"/>.
 /// </summary>
 [Collection(DatabaseCollectionDefinition.Name)]
 public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : DatabaseTestBase(fixture)
@@ -511,13 +512,13 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
         return member;
     }
 
-    /// <summary>A plan of ten sessions for <see cref="PlanPrice"/>, unpaid.</summary>
+    /// <summary>A plan of ten sessions for <see cref="PlanPrice"/>, unpaid: the wallet is left alone.</summary>
     private async Task<SubscriptionResponse> SellPlanAsync(HttpClient client, string token, Guid memberId)
     {
         var plan = await TestPlans.AddAsync(Fixture, price: PlanPrice);
 
         return await SendOkAsync<SubscriptionResponse>(
-            client, token, HttpMethod.Post, $"/api/members/{memberId}/subscriptions", plan.Body);
+            client, token, HttpMethod.Post, $"/api/members/{memberId}/subscriptions", plan.BodyLeavingWallet);
     }
 
     /// <summary>A visit on the member's plan; a member without one gets it paid for, so it is no debt.</summary>
@@ -543,7 +544,7 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
         if (kind != "Miscellaneous")
         {
             return await SendOkAsync<ServiceChargeResponse>(
-                client, token, HttpMethod.Post, $"/api/attendance/{attendanceId}/service-charges", new { kind, amount });
+                client, token, HttpMethod.Post, $"/api/attendance/{attendanceId}/service-charges", new { kind, amount, leaveWallet = true });
         }
 
         var sold = await SendOkAsync<List<ServiceChargeResponse>>(
@@ -564,7 +565,7 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
         return product.Id;
     }
 
-    /// <summary>One of a new product, on the member's account unless it is paid at the till.</summary>
+    /// <summary>One of a new product, on the member's account unless it is paid at the till; never paid by itself.</summary>
     private static async Task<HttpResponseMessage> OrderAsync(
         HttpClient client, string token, Guid? memberId, decimal price, Guid? attendanceId = null, object? payment = null) =>
             await OrderAsync(client, token, memberId, await AddProductAsync(client, token, price), attendanceId, payment);
@@ -572,7 +573,7 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
     private static Task<HttpResponseMessage> OrderAsync(
         HttpClient client, string token, Guid? memberId, Guid productId, Guid? attendanceId, object? payment) =>
             SendAsync(client, token, HttpMethod.Post, "/api/cafe/orders",
-                new { memberId, attendanceId, items = new[] { new { productId, quantity = 1 } }, payment });
+                new { memberId, attendanceId, items = new[] { new { productId, quantity = 1 } }, payment, leaveWallet = true });
 
     private static Task<HttpResponseMessage> PayPlanAsync(
         HttpClient client, string token, Guid subscriptionId, decimal amount, string method = "Wallet") =>

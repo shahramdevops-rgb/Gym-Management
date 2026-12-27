@@ -30,7 +30,12 @@ public sealed record PlanOfferResponse(
 
 /// <param name="CanBeCharged">The Owner's switch (§18): whether the desk takes a charge for what is missing.</param>
 /// <param name="OnlineCharge">What one charge in the app may be; <c>null</c> while that is closed.</param>
-public sealed record PlanOfferWallet(decimal Balance, bool CanBeCharged, OnlineChargeRange? OnlineCharge);
+/// <param name="PayableDebt">
+/// What a charge would pay at once of the member's debts (§18 <i>By itself</i>), so it has to be charged on
+/// top of what is missing for the plan.
+/// </param>
+public sealed record PlanOfferWallet(
+    decimal Balance, bool CanBeCharged, OnlineChargeRange? OnlineCharge, decimal PayableDebt);
 
 /// <param name="MaxSessions">Up to this many sessions, from the row before it.</param>
 /// <param name="Days">What a plan of so many lasts.</param>

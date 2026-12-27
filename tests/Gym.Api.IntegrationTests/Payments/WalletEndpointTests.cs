@@ -181,20 +181,6 @@ public sealed class WalletEndpointTests(DatabaseFixture fixture) : DatabaseTestB
     }
 
     [Fact]
-    public async Task Charge_MemberWithADebt_ChargesAndLeavesTheDebtAlone()
-    {
-        var (staff, token) = await SignInAsync("staff", Roles.Staff);
-        await TestWallets.ConfigureAsync(Fixture);
-        var (member, _) = await AddMemberWithPlanAsync();
-
-        await TestWallets.ChargeOkAsync(staff, token, member.Id, 2_000_000m);
-
-        using var debt = await SendAsync(staff, token, HttpMethod.Get, $"/api/members/{member.Id}/debt");
-        (await JsonAsync(debt)).RootElement.GetProperty("total").GetDecimal().ShouldBe(1_200_000m);
-        (await TestWallets.BalanceAsync(staff, token, member.Id)).ShouldBe(2_000_000m);
-    }
-
-    [Fact]
     public async Task Charge_BeforeTheOwnerSwitchesItOn_Returns422AndWritesNothing()
     {
         // What makes a rollback safe after the release (roadmap 18.7): with the switch off, no wallet

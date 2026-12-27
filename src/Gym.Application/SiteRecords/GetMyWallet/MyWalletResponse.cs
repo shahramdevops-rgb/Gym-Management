@@ -9,4 +9,6 @@ namespace Gym.Application.SiteRecords.GetMyWallet;
 /// </param>
 /// <param name="CanBeCharged">The Owner's switch: whether the desk takes a charge now.</param>
 /// <param name="OnlineCharge">What one charge in the app may be now; <c>null</c> while that is closed.</param>
-public sealed record MyWalletResponse(bool IsShown, bool CanBeCharged, decimal Balance, OnlineChargeRange? OnlineCharge);
+/// <param name="PayableDebt">What a charge would pay at once of the member's debts (§18 <i>By itself</i>).</param>
+public sealed record MyWalletResponse(
+    bool IsShown, bool CanBeCharged, decimal Balance, OnlineChargeRange? OnlineCharge, decimal PayableDebt);

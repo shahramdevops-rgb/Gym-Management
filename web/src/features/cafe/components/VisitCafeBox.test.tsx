@@ -179,6 +179,7 @@ describe("VisitCafeBox in the locker's box", () => {
       // Nothing is taken here: it is on the account until check-out or later.
       payment: null,
       requestId: expect.any(String),
+      leaveWallet: false,
     });
   });
 

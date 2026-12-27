@@ -79,7 +79,9 @@ function PaymentRow({ item }: { item: HistoryPayment }) {
       <TableCell label="مبلغ">{formatMoney(item.amount)}</TableCell>
       <TableCell label="روش">{paymentMethodLabels[item.method]}</TableCell>
       <TableCell label="ثبت توسط">
-        {item.receivedByFullName ?? paidByMemberLabel(item.method, item.source) ?? emptyValue}
+        {item.receivedByFullName ??
+          paidByMemberLabel(item.method, item.source, item.settlement !== null) ??
+          emptyValue}
       </TableCell>
       <TableCell label="توضیح" className="text-muted-foreground">
         {/* One block, so on a phone the note stays under the reason instead of beside it. */}
@@ -135,7 +137,9 @@ function SettlementRows({
           {paymentMethodLabels[first.method]}
         </TableCell>
         <TableCell label="ثبت توسط" className="pt-2 pb-1">
-          {first.receivedByFullName ?? emptyValue}
+          {first.receivedByFullName ??
+            paidByMemberLabel(first.method, first.source, true) ??
+            emptyValue}
         </TableCell>
         <TableCell label="توضیح" className="pt-2 pb-1 text-muted-foreground">
           {first.referenceNumber ?? emptyValue}

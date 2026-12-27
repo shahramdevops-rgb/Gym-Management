@@ -416,18 +416,19 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>A plan sold with the wallet left alone, so each test pays it as it needs.</summary>
     private async Task<SubscriptionResponse> AssignOkAsync(HttpClient client, string token, Guid memberId, decimal price)
     {
         var plan = await TestPlans.AddAsync(Fixture, price: price);
 
         return await SendOkAsync<SubscriptionResponse>(
-            client, token, HttpMethod.Post, $"/api/members/{memberId}/subscriptions", plan.Body);
+            client, token, HttpMethod.Post, $"/api/members/{memberId}/subscriptions", plan.BodyLeavingWallet);
     }
 
     private static Task<ServiceChargeResponse> RecordCardioOkAsync(
         HttpClient client, string token, Guid attendanceId, decimal amount) =>
             SendOkAsync<ServiceChargeResponse>(
-                client, token, HttpMethod.Post, $"/api/attendance/{attendanceId}/service-charges", new { kind = "Cardio", amount });
+                client, token, HttpMethod.Post, $"/api/attendance/{attendanceId}/service-charges", new { kind = "Cardio", amount, leaveWallet = true });
 
     /// <summary>A member's cafe order of one product, left on their account.</summary>
     private static async Task<CafeOrderResponse> OrderOkAsync(HttpClient client, string token, Guid memberId, decimal price)
@@ -448,6 +449,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
                 attendanceId = (Guid?)null,
                 items = new[] { new { productId = product.Id, quantity = 1 } },
                 payment = (object?)null,
+                leaveWallet = true,
             });
     }
 

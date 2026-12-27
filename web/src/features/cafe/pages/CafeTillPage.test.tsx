@@ -84,6 +84,7 @@ describe("CafeTillPage", () => {
       items: [{ productId: water.id, quantity: 2 }],
       payment: { amount: "50000.00", method: "Cash", referenceNumber: null },
       requestId: expect.any(String),
+      leaveWallet: false,
     });
     expect(screen.getByText("سبد خالی است. روی محصول‌ها بزنید.")).toBeInTheDocument();
   });
@@ -144,6 +145,7 @@ describe("CafeTillPage", () => {
       items: [{ productId: proteinShake.id, quantity: 1 }],
       payment: null,
       requestId: expect.any(String),
+      leaveWallet: false,
     });
   });
 
@@ -268,6 +270,7 @@ describe("CafeTillPage", () => {
       items: [{ productId: proteinShake.id, quantity: 1 }],
       payment: null,
       requestId: expect.any(String),
+      leaveWallet: false,
     });
   });
 });
@@ -425,14 +428,15 @@ describe("CafeTillPage when an answer is lost", () => {
     expect(await screen.findByText(inDoubt)).toBeInTheDocument();
   });
 
-  it("Till_PaidFromTheWalletAndTheAnswerLost_IsSentAgainThoughTheWalletIsEmptyNow", async () => {
-    let balance = 25000;
+  it("Till_WalletPaidPartAndTheAnswerLost_IsSentAgainAsItWasThoughTheWalletIsEmptyNow", async () => {
+    let balance = 10000;
     const lost = answerLost();
     const api = mockApi({
       ...menu,
       ...walletHandlers(reza.id, balance),
       [`GET /api/members/${reza.id}`]: () => json(200, reza),
-      [`GET /api/members/${reza.id}/wallet`]: () => json(200, { balance }),
+      [`GET /api/members/${reza.id}/wallet`]: () =>
+        json(200, { balance, payableDebt: 0, wasChargedOnline: false }),
       "POST /api/cafe/orders": () => {
         balance = 0;
         return lost["POST /api/cafe/orders"]();
@@ -441,27 +445,63 @@ describe("CafeTillPage when an answer is lost", () => {
     renderApp(`/cafe?member=${reza.id}`, { session: session() });
     await screen.findByText("رضا احمدی");
     await ringUp();
-    async function payFromWallet(button: string) {
-      await screen.findByRole("option", { name: /کیف پول/ });
-      fireEvent.change(screen.getByLabelText("روش پرداخت"), { target: { value: "Wallet" } });
-      fireEvent.click(screen.getByRole("button", { name: button }));
-      const dialog = await screen.findByRole("dialog");
-      const question = dialog.textContent;
-      fireEvent.click(within(dialog).getByRole("button", { name: "بله، از کیف پول کم شود" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const comesOff = "۱۰٬۰۰۰ تومان از کیف پول کم می‌شود و ۰ تومان در آن می‌ماند.";
+    await screen.findByText(comesOff);
+    await pay();
 
-      return question;
-    }
-
-    expect(await payFromWallet("ثبت سفارش")).toContain("در آن می‌ماند");
     await screen.findByText(inDoubt);
-    // The balance on screen may already be without this order, so nothing is worked out from it.
-    expect(await screen.findByRole("option", { name: "کیف پول (۰ تومان)" })).toBeInTheDocument();
-    expect(await payFromWallet(again)).not.toContain("در آن می‌ماند");
+    await waitFor(() =>
+      expect(api.requestsTo("GET", `/api/members/${reza.id}/wallet`).length).toBeGreaterThan(1),
+    );
+    // The balance on screen is already without this order. Worked out from it, the desk would ask for
+    // the whole price and the second would no longer be the same order.
+    expect(screen.getByText(comesOff)).toBeInTheDocument();
+    expect(screen.getByLabelText("مبلغ دریافتی (تومان)")).toHaveValue("۱۵٬۰۰۰");
+    // Ticked now it would be another order than the one that may be written already.
+    expect(screen.getByLabelText("این بار از کیف پول کم نشود")).toBeDisabled();
+
+    // The same after a reload, when the page itself remembers nothing: rung up again, it asks for
+    // what was handed over the first time.
+    cleanup();
+    renderApp(`/cafe?member=${reza.id}`, { session: session() });
+    await screen.findByText(inDoubt);
+    await screen.findByText("رضا احمدی");
+    await ringUp();
+    expect(await screen.findByText(comesOff)).toBeInTheDocument();
+    expect(screen.getByLabelText("مبلغ دریافتی (تومان)")).toHaveValue("۱۵٬۰۰۰");
+    await pay(again);
 
     await screen.findByText("این سفارش بار اول ثبت شده بود و دوباره ثبت نشد.");
-    const [first, second] = await sentIds(api);
-    expect(second).toBe(first);
+    const [first, second] = await Promise.all(
+      api.requestsTo("POST", "/api/cafe/orders").map((request) => request.clone().json()),
+    );
+    expect(second).toEqual(first);
+  });
+
+  it("Till_SentWithTheWalletLeftAlone_StaysSoUntilItIsAnotherOrder", async () => {
+    const api = mockApi({
+      ...menu,
+      ...walletHandlers(reza.id, 10000),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      ...answerLost(() => json(201, { ...orderOnAccount, netPaid: 0 })),
+    });
+    renderApp(`/cafe?member=${reza.id}`, { session: session() });
+    await ringUp();
+    const leave = await screen.findByLabelText("این بار از کیف پول کم نشود");
+    fireEvent.click(leave);
+    fireEvent.change(screen.getByLabelText("مبلغ دریافتی (تومان)"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت سفارش" }));
+
+    await screen.findByText(inDoubt);
+    expect(leave).toBeChecked();
+    expect(leave).toBeDisabled();
+    expect(screen.getByText(/^کیف پول دست نمی‌خورد/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "این یکی جدا از آن است" }));
+    expect(leave).toBeEnabled();
+    fireEvent.click(leave);
+    expect(leave).not.toBeChecked();
+    expect(api.requestsTo("POST", "/api/cafe/orders")).toHaveLength(1);
   });
 
   it("Till_RefusedByTheApi_LeavesNothingInDoubt", async () => {

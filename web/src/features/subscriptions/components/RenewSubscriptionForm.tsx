@@ -1,8 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { paymentKeys } from "@/features/payments/api";
 import { usePrices } from "@/features/settings/api";
+import { useAutomaticWallet } from "@/features/wallets/automatic";
+import { AutomaticWalletNote } from "@/features/wallets/components/AutomaticWalletNote";
 import { toneButton } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
@@ -33,13 +37,18 @@ export function RenewSubscriptionForm({
   onCancel,
 }: RenewSubscriptionFormProps) {
   const renew = useRenewSubscription();
+  const queryClient = useQueryClient();
   const prices = usePrices();
   const [error, setError] = useState<string | null>(null);
+  const [leaveWallet, setLeaveWallet] = useState(false);
+  const wallet = useAutomaticWallet(memberId, renew.isPending);
 
   async function confirm() {
     setError(null);
     try {
-      const renewed = await renew.mutateAsync({ memberId });
+      const renewed = await renew.mutateAsync({ memberId, leaveWallet });
+      // As at a new sale: what the wallet paid of it belongs in «پرداخت‌ها» too.
+      void queryClient.invalidateQueries({ queryKey: paymentKeys.all });
       onDone(renewed);
     } catch (problem) {
       setError(errorMessage(problem));
@@ -47,6 +56,11 @@ export function RenewSubscriptionForm({
   }
 
   const sessionPrice = prices.data?.sessionPrice ?? null;
+  // Unknown for a single visit: what is renewed is the plan before it.
+  const price =
+    !current.isSingleSession && sessionPrice !== null
+      ? multiplyMoney(sessionPrice, Number(current.totalSessions))
+      : null;
 
   return (
     <div className="space-y-3 rounded-md border p-3">
@@ -66,9 +80,7 @@ export function RenewSubscriptionForm({
         <div className="flex flex-wrap gap-x-2">
           <dt className="text-muted-foreground">مبلغ:</dt>
           <dd className="font-bold">
-            {!current.isSingleSession && sessionPrice !== null
-              ? formatMoney(multiplyMoney(sessionPrice, Number(current.totalSessions)))
-              : "با قیمت امروزِ هر جلسه"}
+            {price !== null ? formatMoney(price) : "با قیمت امروزِ هر جلسه"}
           </dd>
         </div>
         <div className="flex flex-wrap gap-x-2">
@@ -79,6 +91,12 @@ export function RenewSubscriptionForm({
           </dd>
         </div>
       </dl>
+      <AutomaticWalletNote
+        balance={wallet}
+        amount={price}
+        leave={leaveWallet}
+        onLeaveChange={setLeaveWallet}
+      />
       <div className="flex gap-2">
         <Button
           size="sm"

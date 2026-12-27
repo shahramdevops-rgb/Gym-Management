@@ -1,6 +1,7 @@
 using Gym.Application.Common;
 using Gym.Domain.Cafe;
 using Gym.Domain.Common;
+using Gym.Domain.Payments;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -52,9 +53,16 @@ internal static class CafeOrderRequests
         var sameBuyer = entered.MemberId == command.MemberId
             && (command.MemberId is not null || entered.AttendanceId == command.AttendanceId);
         var sameLines = entered.Lines.Count == command.Items.Count && entered.Lines.All(command.Items.Contains);
-        var samePayment = command.Payment is { Amount: > 0 } asked
-            ? payments.Count == 1 && payments[0].Amount == asked.Amount && payments[0].Method == asked.Method
-            : payments.Count == 0;
+        // What the wallet paid by itself is not in the request, so it is no difference, unless the desk
+        // has meanwhile chosen to leave the wallet alone.
+        var asked = command.Payment is { Amount: > 0 } payment ? payment : null;
+        var handedOver = asked?.Method == PaymentMethod.Wallet
+            ? payments
+            : payments.Where(row => row.Method != PaymentMethod.Wallet).ToList();
+        var samePayment = (asked is null
+                ? handedOver.Count == 0
+                : handedOver.Count == 1 && handedOver[0].Amount == asked.Amount && handedOver[0].Method == asked.Method)
+            && (!command.LeaveWallet || handedOver.Count == payments.Count);
 
         return Result.Failure(sameBuyer && sameLines && samePayment && entered.CancelledAt is null
             ? CafeOrderErrors.AlreadyEntered

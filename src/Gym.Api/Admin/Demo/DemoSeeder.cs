@@ -674,19 +674,27 @@ public sealed class DemoSeeder
     /// <summary>A member who moves away asks for the little left on their wallet, and the Owner gives it back in cash.</summary>
     private async Task GiveABalanceBackAsync()
     {
-        var member = _members.Where(m => m.Wallet > 0).MinBy(m => m.Wallet);
-        if (member is null)
+        (DemoMember Member, decimal Balance)? least = null;
+        foreach (var member in _members.Where(m => m.ChargedWallet))
+        {
+            var balance = await BalanceAsync(member);
+            if (balance > 0 && (least is null || balance < least.Value.Balance))
+            {
+                least = (member, balance);
+            }
+        }
+
+        if (least is not { } leaver)
         {
             return;
         }
 
         ActAsOwner();
         await MustAsync<WithdrawFromWalletHandler, WalletChangeResponse>(async h => await h.Handle(
-            member.Id,
+            leaver.Member.Id,
             await ValidAsync(new WithdrawFromWalletCommand(
-                member.Wallet, PaymentMethod.Cash, null, "به شهر دیگری می‌رود", Guid.CreateVersion7(_clock.GetUtcNow()))),
+                leaver.Balance, PaymentMethod.Cash, null, "به شهر دیگری می‌رود", Guid.CreateVersion7(_clock.GetUtcNow()))),
             _cancellationToken));
-        member.Wallet = 0;
     }
 
     /// <summary>The daily runs, as Hangfire would make them, on nobody's behalf. The report has its own time.</summary>
@@ -837,9 +845,9 @@ public sealed class DemoSeeder
         }
 
         ActAsDesk();
-        var sold = await MustAsync<AssignSubscriptionHandler, SubscriptionResponse>(
-            async h => await h.Handle(member.Id, await ValidAsync(new AssignSubscriptionCommand(member.Sessions)), _cancellationToken));
-        await PayAsync(sold.Id, sold.Price, PaymentMethod.Card);
+        var sold = await MustAsync<AssignSubscriptionHandler, SubscriptionResponse>(async h => await h.Handle(
+            member.Id, await ValidAsync(new AssignSubscriptionCommand(member.Sessions, LeaveWallet: true)), _cancellationToken));
+        await PayAsync(member, sold.Id, sold.Price, PaymentMethod.Card);
         _mistake = sold;
     }
 
@@ -961,7 +969,7 @@ public sealed class DemoSeeder
                 visit.AttendanceId!.Value, await ValidAsync(new RecordServiceChargeCommand(ServiceChargeKind.Cardio, CardioPrice)), _cancellationToken));
             if (_random.NextDouble() < 0.9)
             {
-                await PayChargeAsync(charge.Id, CardioPrice, MethodFor(member, CardioPrice));
+                await PayChargeAsync(member, charge.Id, CardioPrice, Method());
             }
             else
             {
@@ -976,7 +984,7 @@ public sealed class DemoSeeder
                 visit.AttendanceId!.Value, await ValidAsync(new RecordShopSaleCommand([new ShopSaleItem(description, 1, price)])), _cancellationToken));
             foreach (var charge in charges)
             {
-                await PayChargeAsync(charge.Id, price, Method());
+                await PayChargeAsync(member, charge.Id, price, Method());
             }
         }
     }
@@ -1016,10 +1024,13 @@ public sealed class DemoSeeder
             var lines = _products.OrderBy(_ => _random.Next()).Take(_random.Next(1, 3)).ToList();
             var total = lines.Sum(l => l.Price);
             var payNow = visit.Member is not null && _random.NextDouble() < 0.9;
+            var method = payNow ? Method() : default;
+            // Their wallet pays what it holds by itself, so the till asks for the rest only (§18).
+            var due = payNow ? total - Math.Min(total, await BalanceAsync(visit.Member!)) : 0m;
             var command = new CreateCafeOrderCommand(
                 visit.Member?.Id,
                 lines.Select(l => new CafeOrderLine(l.Id, 1)).ToList(),
-                payNow ? new CafeOrderPayment(total, MethodFor(visit.Member!, total), null) : null,
+                due > 0 ? new CafeOrderPayment(due, method, null) : null,
                 attendanceId);
             var created = await MustAsync<CreateCafeOrderHandler, CafeOrderResponse>(
                 async h => await h.Handle(await ValidAsync(command), _cancellationToken));
@@ -1072,7 +1083,7 @@ public sealed class DemoSeeder
 
         // Most pay in full; some pay half and the rest a week or so later.
         var now = member.Habit == Habit.PaysLater ? Math.Floor(price / 2 / 10_000m) * 10_000m : price;
-        await PayAsync(subscriptionId, now, Method());
+        await PayAsync(member, subscriptionId, now, Method());
 
         if (price > now)
         {
@@ -1099,14 +1110,14 @@ public sealed class DemoSeeder
             switch (owed.Kind)
             {
                 case OwedKind.Subscription:
-                    await PayAsync(owed.Id, owed.Amount, Method());
+                    await PayAsync(member, owed.Id, owed.Amount, Method());
                     break;
                 case OwedKind.ServiceCharge:
-                    await PayChargeAsync(owed.Id, owed.Amount, Method());
+                    await PayChargeAsync(member, owed.Id, owed.Amount, Method());
                     break;
                 case OwedKind.CafeOrder:
-                    await MustAsync<RegisterCafeOrderPaymentHandler, PaymentResponse>(async h => await h.Handle(
-                        owed.Id, await ValidAsync(new RegisterPaymentCommand(owed.Amount, Method(), null)), _cancellationToken));
+                    await PayWhatIsLeftAsync<RegisterCafeOrderPaymentHandler>(
+                        member, owed.Id, owed.Amount, Method(), (handler, command) => handler.Handle(owed.Id, command, _cancellationToken));
                     break;
             }
 
@@ -1134,18 +1145,43 @@ public sealed class DemoSeeder
         }
 
         var renewed = await MustAsync<RenewSubscriptionHandler, SubscriptionResponse>(
-            h => h.Handle(member.Id, _cancellationToken));
-        await PayAsync(renewed.Id, renewed.Price, Method());
+            h => h.Handle(member.Id, new RenewSubscriptionCommand(), _cancellationToken));
+        await PayAsync(member, renewed.Id, renewed.Price, Method());
     }
 
-    private async Task PayAsync(Guid subscriptionId, decimal amount, PaymentMethod method) =>
-        await MustAsync<RegisterPaymentHandler, PaymentResponse>(async h => await h.Handle(
-            subscriptionId, await ValidAsync(new RegisterPaymentCommand(amount, method, null)), _cancellationToken));
+    private Task PayAsync(DemoMember member, Guid subscriptionId, decimal amount, PaymentMethod method) =>
+        PayWhatIsLeftAsync<RegisterPaymentHandler>(
+            member, subscriptionId, amount, method, (handler, command) => handler.Handle(subscriptionId, command, _cancellationToken));
+
+    private Task PayChargeAsync(DemoMember member, Guid chargeId, decimal amount, PaymentMethod method) =>
+        PayWhatIsLeftAsync<RegisterServiceChargePaymentHandler>(
+            member, chargeId, amount, method, (handler, command) => handler.Handle(chargeId, command, _cancellationToken));
+
+    /// <summary>
+    /// Pays <paramref name="amount"/> of an item, or what is still owed on it when that is less: the
+    /// member's wallet may have paid some of it, or all, by itself (BUSINESS_RULES.md §18).
+    /// </summary>
+    private async Task PayWhatIsLeftAsync<THandler>(
+        DemoMember member, Guid itemId, decimal amount, PaymentMethod method,
+        Func<THandler, RegisterPaymentCommand, Task<Result<PaymentResponse>>> pay)
+        where THandler : notnull
+    {
+        var items = await ReadAsync(db => MemberDebt.GetItemsAsync(db, member.Id, _cancellationToken));
+        var left = Math.Min(amount, items.Where(item => item.Id == itemId).Sum(item => item.Outstanding));
+        if (left > 0)
+        {
+            await MustAsync<THandler, PaymentResponse>(
+                async h => await pay(h, await ValidAsync(new RegisterPaymentCommand(left, method, null))));
+        }
+    }
+
+    private Task<decimal> BalanceAsync(DemoMember member) =>
+        ReadAsync(db => WalletLedger.GetBalanceAsync(db, member.Id, _cancellationToken));
 
     /// <summary>Now and then someone who comes often leaves money on their wallet, for the cafe and هوازی.</summary>
     private async Task MaybeChargeWalletAsync(DemoMember member)
     {
-        if (!_walletOn || member.Habit != Habit.Regular || member.Wallet > 0 || _walletRandom.NextDouble() >= 0.08)
+        if (!_walletOn || member.Habit != Habit.Regular || _walletRandom.NextDouble() >= 0.08 || await BalanceAsync(member) > 0)
         {
             return;
         }
@@ -1156,29 +1192,8 @@ public sealed class DemoSeeder
             member.Id,
             await ValidAsync(new ChargeWalletCommand(amount, method, null, Guid.CreateVersion7(_clock.GetUtcNow()))),
             _cancellationToken));
-        member.Wallet += amount;
+        member.ChargedWallet = true;
     }
-
-    /// <summary>
-    /// From their wallet when it covers the whole amount, else as anyone pays. The dice are thrown either
-    /// way, so a wallet changes nobody else's payment.
-    /// </summary>
-    private PaymentMethod MethodFor(DemoMember member, decimal amount)
-    {
-        var method = Method();
-        if (member.Wallet < amount)
-        {
-            return method;
-        }
-
-        member.Wallet -= amount;
-
-        return PaymentMethod.Wallet;
-    }
-
-    private async Task PayChargeAsync(Guid chargeId, decimal amount, PaymentMethod method) =>
-        await MustAsync<RegisterServiceChargePaymentHandler, PaymentResponse>(async h => await h.Handle(
-            chargeId, await ValidAsync(new RegisterPaymentCommand(amount, method, null)), _cancellationToken));
 
     private Guid? TakeLocker()
     {
@@ -1328,8 +1343,8 @@ public sealed class DemoSeeder
 
         public bool IsInside { get; set; }
 
-        /// <summary>What is left on their wallet (§18).</summary>
-        public decimal Wallet { get; set; }
+        /// <summary>Whether they ever put money on their wallet (§18).</summary>
+        public bool ChargedWallet { get; set; }
 
         public List<Owed> Owed { get; } = [];
     }

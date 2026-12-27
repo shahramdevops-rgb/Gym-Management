@@ -210,12 +210,12 @@ export function LockerCheckInDialog({
     }
   }
 
-  async function sellSingleVisit(member: DeskMember) {
+  async function sellSingleVisit(member: DeskMember, leaveWallet: boolean) {
     try {
       const attendance = await checkIn.mutateAsync({
         memberId: member.id,
         lockerId,
-        sale: { kind: "SingleVisit" },
+        sale: { kind: "SingleVisit", leaveWallet },
       });
       setStep({ kind: "checkedIn", member, attendance, sold: "singleVisit" });
     } catch (problem) {
@@ -238,7 +238,7 @@ export function LockerCheckInDialog({
       const attendance = await checkIn.mutateAsync({
         memberId: member.id,
         lockerId,
-        sale: { kind: "FreeMembership", ...choice },
+        sale: { kind: "FreeMembership", ...choice, leaveWallet: true },
       });
       setStep({ kind: "checkedIn", member, attendance, sold: "freePlan" });
     } catch (problem) {
@@ -531,6 +531,12 @@ export function LockerCheckInDialog({
               step.attendance.unfrozenDays !== null && (
                 <Alert role="status">{unfrozenNotice(Number(step.attendance.unfrozenDays))}</Alert>
               )}
+            {/* What stays owed of it is in the summary's debt, with whatever they owed before. */}
+            {isPositiveMoney(step.attendance.paidFromWallet) && (
+              <Alert role="status">
+                {formatMoney(step.attendance.paidFromWallet)} از کیف پول کم شد.
+              </Alert>
+            )}
             <VisitSummary
               memberId={step.member.id}
               visitSubscriptionId={step.attendance.subscriptionId ?? null}
@@ -549,7 +555,7 @@ export function LockerCheckInDialog({
               memberId={step.member.id}
               planHere={step.planHere}
               selling={sellingSingleVisit}
-              onSellSingleVisit={() => void sellSingleVisit(step.member)}
+              onSellSingleVisit={(leaveWallet) => void sellSingleVisit(step.member, leaveWallet)}
               onSellPlan={(plan) => sellPlan(step.member, plan)}
               onGiveFreePlan={
                 isOwner

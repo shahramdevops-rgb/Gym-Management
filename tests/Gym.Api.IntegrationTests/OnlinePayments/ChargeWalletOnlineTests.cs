@@ -94,6 +94,99 @@ public sealed class ChargeWalletOnlineTests(DatabaseFixture fixture) : OnlinePay
         paid.GetProperty("startDate").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
+    /// <summary>§18 <i>By itself</i>: nobody is at the desk, and what they owe is paid all the same.</summary>
+    [Fact]
+    public async Task Charge_PaidByAMemberWithADebt_PaysItAtOnceAndSaysSo()
+    {
+        var (member, client, token) = await ChargerAsync();
+        var (desk, deskToken, _) = await DeskAsync();
+        var plan = await SellAtTheDeskAsync(desk, deskToken, member.Id);
+        var before = await GetOkAsync(client, token, WalletPath);
+        var (id, authority) = await StartChargeAsync(client, token, 2_000_000m);
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+
+        await ReturnAsync(client, authority);
+        await ReturnAsync(client, authority);
+
+        before.GetProperty("payableDebt").GetDecimal().ShouldBe(1_500_000m);
+        (await BalanceAsync(client, token)).ShouldBe(500_000m);
+        var payments = await PaymentsAsync();
+        payments.Count.ShouldBe(2);
+        var charge = payments.Single(payment => payment.Method == PaymentMethod.Online);
+        var paid = payments.Single(payment => payment.Method == PaymentMethod.Wallet);
+        (paid.SubscriptionId, paid.Amount, paid.SettlementId, paid.ReceivedByUserId, paid.WalletMemberId)
+            .ShouldBe((plan, 1_500_000m, charge.Id, null, member.Id));
+        paid.PaidAt.ShouldBeGreaterThan(charge.PaidAt);
+
+        var result = await PurchaseAsync(client, token, id);
+        result.GetProperty("amount").GetDecimal().ShouldBe(2_000_000m);
+        result.GetProperty("settledDebt").GetDecimal().ShouldBe(1_500_000m);
+        result.GetProperty("walletBalance").GetDecimal().ShouldBe(500_000m);
+
+        // Not a plan bought in the app: the desk sold it, and the history says who.
+        var today = Today;
+        var sale = (await GetOkAsync(desk, deskToken, $"/api/sales?From={today}&To={today}&Page=1&PageSize=10"))
+            .GetProperty("items").EnumerateArray().ShouldHaveSingleItem();
+        sale.GetProperty("boughtFromWallet").GetBoolean().ShouldBeFalse();
+        sale.GetProperty("recordedByFullName").GetString().ShouldNotBeNullOrEmpty();
+    }
+
+    /// <summary>The kinds the desk sells beside a plan: with nobody at the desk, their payment has no receiver either.</summary>
+    [Fact]
+    public async Task Charge_PaidByAMemberWhoOwesTheCafeAndCardio_PaysBoth()
+    {
+        var (member, client, token) = await ChargerAsync();
+        var (desk, deskToken, _) = await DeskAsync();
+        await SellAtTheDeskAsync(desk, deskToken, member.Id);
+        var visit = await TestLockers.CheckInOkAsync(desk, deskToken, member.Id);
+        var category = await PostOkAsync(desk, deskToken, "/api/cafe/categories", new { name = "نوشیدنی" });
+        var product = await PostOkAsync(
+            desk, deskToken, "/api/cafe/products",
+            new { name = "شیک", categoryId = category.GetProperty("id").GetGuid(), price = 60_000m });
+        var cardio = await PostOkAsync(
+            desk, deskToken, $"/api/attendance/{visit.Id}/service-charges", new { kind = "Cardio", amount = 40_000m });
+        var order = await PostOkAsync(
+            desk, deskToken, "/api/cafe/orders",
+            new { memberId = member.Id, items = new[] { new { productId = product.GetProperty("id").GetGuid(), quantity = 1 } } });
+        var (id, authority) = await StartChargeAsync(client, token, 150_000m);
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+
+        await ReturnAsync(client, authority);
+
+        var paid = (await PaymentsAsync()).Where(payment => payment.Method == PaymentMethod.Wallet).ToList();
+        paid.ToDictionary(payment => payment.CafeOrderId ?? payment.ServiceChargeId ?? payment.SubscriptionId!.Value, payment => payment.Amount)
+            .ShouldBe(
+                new Dictionary<Guid, decimal>
+                {
+                    [order.GetProperty("id").GetGuid()] = 60_000m,
+                    [cardio.GetProperty("id").GetGuid()] = 40_000m,
+                    [paid.Single(payment => payment.SubscriptionId is not null).SubscriptionId!.Value] = 50_000m,
+                },
+                ignoreOrder: true);
+        paid.ShouldAllBe(payment => payment.ReceivedByUserId == null && payment.SettlementId != null);
+        (await PurchaseAsync(client, token, id)).GetProperty("settledDebt").GetDecimal().ShouldBe(150_000m);
+        (await BalanceAsync(client, token)).ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task Charge_PastTheLimitOnlyByWhatADebtTakes_IsLetThrough()
+    {
+        var (member, client, token) = await ChargerAsync();
+        var (desk, deskToken, _) = await DeskAsync();
+        await TestWallets.ChargeOkAsync(desk, deskToken, member.Id, 1_550_000m);
+        await SellAtTheDeskAsync(desk, deskToken, member.Id);
+        await TestPlans.SetPricesAsync(Fixture, sessionPrice: 10_000m);
+        await TestWallets.ConfigureAsync(Fixture, maxCharge: 1_600_000m, maxBalance: 1_600_000m, isOnlineEnabled: true);
+
+        using var tooMuch = await SendAsync(client, token, HttpMethod.Post, ChargesPath, new { amount = 1_550_001m });
+        var (_, authority) = await StartChargeAsync(client, token, 1_550_000m);
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+        await ReturnAsync(client, authority);
+
+        await ShouldFailAsync(tooMuch, HttpStatusCode.UnprocessableEntity, "Wallet.BalanceTooLarge");
+        (await BalanceAsync(client, token)).ShouldBe(1_600_000m);
+    }
+
     [Theory]
     [InlineData("the member was deactivated")]
     [InlineData("the wallet filled up")]
