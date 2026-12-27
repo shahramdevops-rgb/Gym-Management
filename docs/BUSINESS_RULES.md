@@ -22,7 +22,8 @@ Decided values:
   "تومان" when it formats money (`web/src/lib/format.ts`).
 - Payment methods = Cash, Card, BankTransfer (decided with the developer in task 4.4). A fourth,
   Online («درگاه»), is written only by buying a plan online and never chosen at the desk (§17, task 17.2).
-  A fifth, Wallet («کیف پول»), comes with the wallet (§18, not on the server yet).
+  A fifth, Wallet («کیف پول»), takes the money from the member's own wallet and never from their hand
+  (§18, not on the server yet).
 - `Gym:CancelCheckInWindowMinutes` = 30
 - `Gym:PhoneDefaultRegion` = `IR` (Iran: a local `09…` number becomes `+989…`)
 - `Gym:TimeZone` = `Asia/Tehran`. Defines "today" for every business date (decided in task 4.1).
@@ -517,9 +518,9 @@ still be a member: someone who checks in on their own sessions and can be a trai
 
 ## 5. Payments
 
-- A payment belongs to exactly one of: a Subscription, a CafeOrder or a ServiceCharge (§7 *Gym services*), enforced by a check constraint. The service charge target arrived in task 5.7 and the cafe order target in task 7.2.
+- A payment belongs to exactly one of: a Subscription, a CafeOrder, a ServiceCharge (§7 *Gym services*) or, for money put on a wallet or given back from it, the wallet itself (§18), enforced by a check constraint. The service charge target arrived in task 5.7, the cafe order target in task 7.2 and the wallet in 18.1.
 - Fields: `Kind` (Payment or Refund), `Amount` (> 0), `Method`, `ReferenceNumber` (optional), `PaidAt` (UTC), `ReceivedByUserId`, `Reason` (required for refunds).
-  - `ReceivedByUserId` is empty for a payment made online, and only for that: no one at the desk took it (§17, task 17.2). A refund always names the staff user who gave it, that of an online plan too. The database enforces both.
+  - `ReceivedByUserId` is empty only when no one at the desk took part: a payment made online (§17, task 17.2), a plan bought in the app from the wallet, and a debt that a charge at the gateway paid (§18). A refund always names the staff user who gave it, that of an online plan too. The database enforces both.
 - A subscription cannot be overpaid.
 - Payments are never edited or deleted. A mistaken entry is fixed by undoing what it paid for, which refunds it: cancelling the subscription (§4 *Cancel*) or the cafe order (§8), voiding the charge (§7).
 - A refund cannot exceed the current net paid amount.
@@ -564,9 +565,9 @@ charges in 5.7; cafe orders join the same total in Phase 7.
 - Debt is **calculated, never stored**, the same way subscription status and payment status are: there is no balance column to keep correct, and no nightly job to recompute one.
 - A member's debt = what is still owed on their non-cancelled subscriptions, plus what is still owed on their non-voided service charges (§7 *Gym services*), plus (from Phase 7) what is still owed on their non-cancelled cafe orders. Per item that is `Price − net paid`, never below zero.
 - Cancelled items owe nothing. A subscription can only be cancelled while nobody has used it (§4), and money already paid on one comes back as refunds written by the cancellation itself (§4 *Cancel*), not as a debt that quietly disappears. A voided service charge owes nothing for the same reason.
-- **There is no wallet and no credit balance.** Every payment still belongs to exactly one subscription, service charge or cafe order (§5 above), so the total is always the sum of named items and never a figure nobody can account for. A member who hands over a lump sum for several things has it entered against each of those items.
+- **A wallet's balance is not part of the debt** (§18, since Phase 18; until then the rule here was "there is no wallet and no credit balance"). What pays for something still belongs to exactly one subscription, service charge or cafe order (§5 above), also when it comes from a wallet, so the total is always the sum of named items and never a figure nobody can account for. A member who hands over a lump sum for several things has it entered against each of those items.
   - Reviewed with the developer on 1405/07/01, who proposed a wallet so that money taken at the desk would not have to be tied to a named item, and then decided against it. The reasons, recorded so the question does not have to be reopened from scratch: a wallet splits "money arrived" from "money earned", so the revenue figure in §12 would have to choose between the deposit date and the allocation date; debt would become a net figure rather than the sum of items the breakdown can point at; and refunds would gain a destination. *If the gym later wants one, the balance must be calculated from a deposit/allocation ledger, never stored in a column, like every other figure here.*
-  - *Reopened by the developer on 1405/10/03 (2026-12-24)*, who now wants one, charged on the site too: §18, ADR 0013. Until it is built, there is no wallet and this section holds as it is.
+  - *Reopened by the developer on 1405/10/03 (2026-12-24)*, who now wants one, charged on the site too: §18, ADR 0013, which answers each of the reasons above. The balance is calculated from its movements, as this asked.
 - The total is never shown on its own: opening it shows the breakdown item by item — what it is (subscription, service charge or cafe order), its date, its price, what has been paid and what is left. The developer's requirement is that "جزء به جزء" is always one click from the number.
 - **Debt outlives the thing that created it.** An `Exhausted`, `Expired` or otherwise finished subscription keeps its outstanding balance and keeps accepting payments: the front desk can register a payment whenever anything is left to pay, whatever the subscription's status. Sessions running out settles nothing.
 - Paying in instalments is ordinary, not a special case: several payments against the same item, each its own row with its own moment, method, reference number and the staff member who took it. The existing payment rules already allow this; nothing new is needed for it.
@@ -582,9 +583,10 @@ entries for one handover of money.
   ticked to begin with, and any item can be unticked or ticked again), types one amount and one
   payment method, and the system writes one ordinary `Payment` per item, all in one transaction.
   This is the "lump sum entered against each of those items" above, done by the system instead of
-  by hand: there is still no wallet, and every payment still belongs to exactly one item.
-- **The payment methods are the usual ones** (Cash, Card, BankTransfer), and a settlement uses one
-  of them. The gym does not split one handover between cash and card.
+  by hand: every payment still belongs to exactly one item, and nothing of it goes on a wallet (§18).
+- **The payment methods are the usual ones** (Cash, Card, BankTransfer, and «کیف پول» when it can pay
+  for every ticked item, §18 *Paying from it*), and a settlement uses one of them. The gym does not
+  split one handover between cash and card.
 - **Less than the ticked total is allowed, and it is spent in a fixed order: cafe first, then
   هوازی (service charges), then the subscription.** Each item is paid in full before the next one
   gets anything; the last one reached may be part-paid, and the rest stays owed as usual.
@@ -1272,7 +1274,7 @@ Decided with the developer, 1405/06/31. Implemented in task 5.7.
 - **A guest visit too** (decided by the developer, 1405/07/12, roadmap 6.5.31; replaces "never on a guest visit, a guest uses the treadmill for free"): the charge goes under the guest's name on their visit, never on any member's account, and must be paid before the guest checks out (§7 *Guest visit*). Whether the treadmill is charged to a guest at all is the desk's call, as it is for a member.
 - One non-voided هوازی per visit (a visit may have any number of sales, *Sale at the desk*). While the visit is open and nothing has been paid against it, staff can change the amount or remove it — nothing has been settled yet. After check-out, or after the first payment, it is a financial record: it is corrected with a **void plus a reason**, and a fresh charge if one is due (§5: financial records are never edited or deleted).
 - Cancelling a check-in voids the visit's هوازی only when the desk ticks it (§7 *Cancel check-in*), with the reason that the check-in was cancelled. Left unticked, the charge stays owed on a visit that is now closed, and is corrected like any closed visit's charge: void plus a reason. *Replaces "cancelling always voids it", decided by Claude in task 5.7; decided by the Owner, 1405/07/06, roadmap 6.5.8.*
-- **Voiding a charge that has been paid gives the money back**, as refunds written in the same transaction, one per payment method that is in credit — cash taken at the desk comes back as cash, a card payment is reversed on the card. §5 says there is no wallet, so the money cannot simply sit against the member's name, and neither the void screen nor cancel check-in has to ask which method to use (decided with the developer, 1405/07/01).
+- **Voiding a charge that has been paid gives the money back**, as refunds written in the same transaction, one per payment method that is in credit — cash taken at the desk comes back as cash, a card payment is reversed on the card, and what came from the member's wallet goes back to it (§18 *Money back*). Money paid any other way is never put on a wallet instead, and neither the void screen nor cancel check-in has to ask which method to use (decided with the developer, 1405/07/01).
 - **Recording, changing and voiding a charge are all Staff or Owner** (decided with the developer, 1405/07/01). This is a deliberate exception to §1's permissions table, which puts "refunds, voids" with the Owner: the amount is typed at the desk and the desk has to be able to take back its own mistake while the member is still standing there. The controls are that the reason is required and the audit log records who did it.
 - There is no separate refund endpoint for a service charge. A charge that needs correcting is voided with a reason and re-entered at the right amount; a partial refund of a treadmill amount is that, not a refund.
 
@@ -4278,8 +4280,8 @@ who decided it:
 
 Its base (18.1), its figures (18.2), the desk's API (18.3), the panel's screens (18.4), the
 members' app (18.5), charging it online (18.6) and what it pays by itself (18.8) are built, and
-nothing of it is on the server. Until it is, §5's "there is no wallet" is the rule. Charging online has a
-switch of its own, off at first.
+nothing of it is on the server yet: until it is released there is no wallet at the gym. Charging online has
+a switch of its own, off at first.
 
 ### What it is
 - **A member keeps money ready with the gym and pays from it later.** *Decided by the developer*,
