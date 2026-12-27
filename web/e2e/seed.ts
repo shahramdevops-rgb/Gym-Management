@@ -230,6 +230,17 @@ export async function openWallets(api: APIRequestContext, { online = false } = {
   });
 }
 
+/** A discount code of 20% for anyone, good for a month (roadmap 17.8). */
+export async function seedDiscountCode(api: APIRequestContext, code: string) {
+  const lastDay = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  await send(api, await ownerToken(api), "POST", "/api/discount-codes", {
+    code,
+    kind: "Percent",
+    value: 20,
+    lastDay,
+  });
+}
+
 /** A member the desk has just registered, with this much charged on their wallet by card (18.5). */
 export async function seedMemberWithWallet(
   api: APIRequestContext,

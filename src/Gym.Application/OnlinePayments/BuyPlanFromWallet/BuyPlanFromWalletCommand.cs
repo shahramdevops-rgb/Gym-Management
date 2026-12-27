@@ -11,4 +11,9 @@ namespace Gym.Application.OnlinePayments.BuyPlanFromWallet;
 /// cancelled since the answer too: its day is free again, and nothing else tells the repeat of a purchase
 /// from a new one like it.
 /// </param>
-public sealed record BuyPlanFromWalletCommand(int SessionCount, decimal Amount, DateOnly StartDate, bool IsRepeat = false);
+/// <param name="DiscountCode">
+/// As the member typed it; <c>null</c> without one (§3 <i>Discount codes</i>). Already taken off
+/// <paramref name="Amount"/>.
+/// </param>
+public sealed record BuyPlanFromWalletCommand(
+    int SessionCount, decimal Amount, DateOnly StartDate, bool IsRepeat = false, string? DiscountCode = null);

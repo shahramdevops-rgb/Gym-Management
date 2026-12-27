@@ -24,3 +24,8 @@ services:
       # (four sign-ins on the screen). Raised for this throwaway stack only, as the integration
       # tests raise it; LoginRateLimitTests proves the real limit, and the server keeps 10.
       RateLimiting__Login__PermitLimit: "100"
+      # The same for the app: 20 one-time codes in 10 minutes from one address, which the specs, all
+      # members of one machine, passed with the 21st sign-in (the discount code in walletOnline).
+      # SiteCodeEndpointTests proves that the limit works, and the server keeps its own.
+      RateLimiting__SiteCode__PermitLimit: "200"
+      RateLimiting__SiteSignIn__PermitLimit: "200"

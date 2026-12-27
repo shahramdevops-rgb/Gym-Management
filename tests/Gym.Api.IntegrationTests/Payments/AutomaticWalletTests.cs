@@ -60,6 +60,22 @@ public sealed class AutomaticWalletTests(DatabaseFixture fixture) : DatabaseTest
     }
 
     [Fact]
+    public async Task SellPlan_WithADiscountCode_TakesOnlyWhatIsLeftOffTheWallet()
+    {
+        var (client, token) = await SignInAsync();
+        var member = await AddMemberAsync(client, token, balance: 1_000_000m);
+        var plan = await TestPlans.AddAsync(Fixture, price: PlanPrice);
+        await TestDiscounts.AddAsync(Fixture);
+
+        var sold = await PostAsync<SubscriptionResponse>(
+            client, token, $"/api/members/{member.Id}/subscriptions", new { sessionCount = plan.SessionCount, discountCode = "YALDA" });
+
+        (sold.Price, sold.DiscountAmount, sold.NetPaid).ShouldBe((720_000m, 180_000m, 720_000m));
+        (await TestWallets.BalanceAsync(client, token, member.Id)).ShouldBe(280_000m);
+        (await DebtAsync(client, token, member.Id)).Total.ShouldBe(0m);
+    }
+
+    [Fact]
     public async Task SellPlan_PaidByTheWallet_IsAnOrdinaryPaymentTheSellerTook()
     {
         var (client, token) = await SignInAsync();

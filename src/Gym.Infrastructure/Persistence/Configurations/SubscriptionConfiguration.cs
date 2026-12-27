@@ -1,3 +1,5 @@
+using Gym.Application.Discounts;
+using Gym.Domain.Discounts;
 using Gym.Domain.Members;
 using Gym.Domain.Pricing;
 using Gym.Domain.Subscriptions;
@@ -72,15 +74,32 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
                 "ck_subscriptions_free",
                 "(is_free AND price = 0 AND NOT is_single_session AND free_reason IS NOT NULL AND btrim(free_reason) <> '')"
                 + " OR (NOT is_free AND free_reason IS NULL)");
+
+            // BUSINESS_RULES.md §3 Discount codes (task 17.8): what was taken off always names its code,
+            // and only a plan that is sold has one. The price is what is left, so it is never 0.
+            table.HasCheckConstraint(
+                "ck_subscriptions_discount",
+                "(discount_code_id IS NULL AND discount_amount = 0)"
+                + " OR (discount_code_id IS NOT NULL AND discount_amount > 0 AND price > 0 AND NOT is_free AND NOT is_single_session)");
         });
 
         builder.Property(s => s.Price).HasPrecision(18, PriceList.PriceDecimals);
+        builder.Property(s => s.DiscountAmount).HasPrecision(18, PriceList.PriceDecimals);
         builder.Property(s => s.CancellationReason).HasMaxLength(Subscription.CancellationReasonMaxLength);
         builder.Property(s => s.FreeReason).HasMaxLength(Subscription.FreeReasonMaxLength);
 
         // Restrict: members are deactivated, never deleted, and a sale is a financial record that
         // must never disappear with them.
         builder.HasOne<Member>().WithMany().HasForeignKey(s => s.MemberId).OnDelete(DeleteBehavior.Restrict);
+
+        // Restrict: the code is part of what the sale was.
+        builder.HasOne<DiscountCode>().WithMany().HasForeignKey(s => s.DiscountCodeId).OnDelete(DeleteBehavior.Restrict);
+
+        // A member uses a code once (§3); a cancelled plan has given its code back.
+        builder.HasIndex(s => new { s.DiscountCodeId, s.MemberId })
+            .IsUnique()
+            .HasFilter("discount_code_id IS NOT NULL AND cancelled_at IS NULL")
+            .HasDatabaseName(DiscountConstraints.OneUsePerMember);
 
         // A member's subscriptions by date: the sale's calendar lookup and, later, the history.
         builder.HasIndex(s => new { s.MemberId, s.EndDate });
@@ -90,6 +109,7 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
         builder.HasIndex(s => s.CreatedAt);
 
         builder.Ignore(s => s.RemainingSessions);
+        builder.Ignore(s => s.FullPrice);
 
         builder.Property(s => s.Version).IsRowVersion();
     }

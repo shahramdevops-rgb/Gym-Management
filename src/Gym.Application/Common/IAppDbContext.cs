@@ -4,6 +4,7 @@ using Gym.Domain.Auth;
 using Gym.Domain.Bookings;
 using Gym.Domain.Cafe;
 using Gym.Domain.Coaching;
+using Gym.Domain.Discounts;
 using Gym.Domain.Expenses;
 using Gym.Domain.Lockers;
 using Gym.Domain.Members;
@@ -52,6 +53,8 @@ public interface IAppDbContext
     DbSet<Member> Members { get; }
 
     DbSet<PriceList> PriceLists { get; }
+
+    DbSet<DiscountCode> DiscountCodes { get; }
 
     DbSet<Subscription> Subscriptions { get; }
 
@@ -157,6 +160,14 @@ public interface IAppDbContext
     /// what the first saved. Must be called inside <see cref="BeginTransactionAsync"/>.
     /// </summary>
     Task LockMemberAsync(Guid memberId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Locks one discount code's row until the current transaction ends, so its uses are counted by one
+    /// sale at a time (BUSINESS_RULES.md §3 <i>Discount codes</i>). Always taken after
+    /// <see cref="LockMemberAsync"/>, never before. Letters nobody has made a code of lock nothing. Must
+    /// be called inside <see cref="BeginTransactionAsync"/>.
+    /// </summary>
+    Task LockDiscountCodeAsync(string code, CancellationToken cancellationToken);
 
     /// <summary>
     /// Locks one visit's row until the current transaction ends. A guest's visit has no member row

@@ -24,6 +24,7 @@ public sealed class AssignSubscriptionHandler(IAppDbContext db, SubscriptionSell
             return Result.Failure<SubscriptionResponse>(MemberErrors.NotFound);
         }
 
-        return await seller.SellMembershipAsync(member, command.SessionCount, command.LeaveWallet, cancellationToken);
+        return await seller.SellMembershipAsync(
+            member, command.SessionCount, command.DiscountCode, command.LeaveWallet, cancellationToken);
     }
 }

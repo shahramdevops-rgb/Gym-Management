@@ -13,6 +13,8 @@ namespace Gym.Application.Subscriptions;
 /// <param name="IsFree">Given free by the Owner (BUSINESS_RULES.md §4 <i>Free plan</i>, task 6.5.39);
 /// the profile shows «رایگان» instead of what is paid.</param>
 /// <param name="FreeReason">The Owner's reason for a free plan; <c>null</c> for any other.</param>
+/// <param name="Price">What is asked for it, a discount code's already taken off (§3 <i>Discount codes</i>).</param>
+/// <param name="DiscountAmount">What the code took off; the full price is this and <see cref="Price"/> together. 0 without one.</param>
 /// <param name="NetPaid">Payments minus refunds for this subscription (BUSINESS_RULES.md §4).</param>
 /// <param name="BoughtOnline">Its member paid for it online (BUSINESS_RULES.md §17), so cancelling it leaves money to
 /// send back to their card.</param>
@@ -35,6 +37,7 @@ public sealed record SubscriptionResponse(
     bool IsSingleSession,
     bool IsFree,
     string? FreeReason,
+    decimal DiscountAmount,
     uint Version,
     DateTimeOffset CreatedAt,
     decimal NetPaid,
@@ -64,6 +67,7 @@ public sealed record SubscriptionResponse(
             subscription.IsSingleSession,
             subscription.IsFree,
             subscription.FreeReason,
+            subscription.DiscountAmount,
             subscription.Version,
             subscription.CreatedAt,
             money.NetPaid,

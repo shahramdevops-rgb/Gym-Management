@@ -487,6 +487,22 @@ describe("HistoryPage", () => {
     expect(within(row).getByText(formatMoney(0))).toBeInTheDocument();
   });
 
+  it("Sales_PlanSoldWithACode_SaysWhatItTookOffAndWhichCode", async () => {
+    const discountedSale = {
+      ...planSale,
+      amount: 960000,
+      discountAmount: 240000,
+      discountCode: "YALDA",
+    };
+    mockApi({ ...handlers(), "GET /api/sales": () => historyPage([discountedSale]) });
+    renderApp("/history?tab=sales", { session: session() });
+
+    await screen.findByText("پلن ۱۲ جلسه - ۳۰ روزه");
+    const row = rowWith("پلن ۱۲ جلسه - ۳۰ روزه");
+    expect(row).toHaveTextContent("۲۴۰٬۰۰۰ تومان تخفیف با کد YALDA");
+    expect(within(row).getByText(formatMoney(960000))).toBeInTheDocument();
+  });
+
   it("Sales_EachTab_AsksForItsOwnKind", async () => {
     const api = mockApi(handlers());
     renderApp("/history?tab=sales", { session: session() });

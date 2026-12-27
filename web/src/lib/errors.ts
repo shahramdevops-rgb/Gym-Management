@@ -343,6 +343,24 @@ export const errorMessages: Record<string, string> = {
   "Subscriptions.FreeReasonTooLong": "دلیل پلن رایگان بیش از حد طولانی است.",
   "Subscriptions.FreeOwnerOnly": "فقط مدیر باشگاه می‌تواند پلن رایگان بدهد.",
 
+  // Discount codes (17.8): the first ones are the Owner's form, the rest why a typed code takes nothing off
+  "Discounts.CodeInvalid": "کد باید ۳ تا ۲۰ حرف انگلیسی یا عدد باشد، بدون فاصله.",
+  "Discounts.KindInvalid": "نوع تخفیف را انتخاب کنید.",
+  "Discounts.PercentInvalid": "درصد باید عددی از ۱ تا ۹۹ باشد.",
+  "Discounts.AmountInvalid": "مبلغ تخفیف باید از ۱ تا ۱۰۰٬۰۰۰٬۰۰۰ تومان و بدون اعشار باشد.",
+  "Discounts.LastDayInPast": "آخرین روز نمی‌تواند پیش از امروز باشد.",
+  "Discounts.MaxUsesInvalid": "تعداد باید از ۱ تا ۱۰۰٬۰۰۰ باشد.",
+  "Discounts.CodeAlreadyExists": "این کد قبلاً ساخته شده است. کد دیگری بنویسید.",
+  "Discounts.CodeNotFound": "این کد تخفیف پیدا نشد. صفحه را تازه کنید.",
+  "Discounts.NotFound": "چنین کد تخفیفی نیست. حروف و عددهایش را دوباره نگاه کنید.",
+  "Discounts.Stopped": "این کد تخفیف دیگر فعال نیست.",
+  "Discounts.Expired": "مهلت این کد تخفیف تمام شده است.",
+  "Discounts.NotForThisMember": "این کد تخفیف برای عضو دیگری است.",
+  "Discounts.AlreadyUsed": "از این کد تخفیف قبلاً استفاده شده است. هر عضو یک بار می‌تواند.",
+  "Discounts.UsedUp": "ظرفیت این کد تخفیف پر شده است.",
+  "Discounts.CoversTheWholePrice":
+    "این تخفیف به اندازهٔ قیمت این پلن یا بیشتر از آن است. برای پلنی با جلسات بیشتر می‌شود از آن استفاده کرد.",
+
   // Buying a plan on the site (17.2)
   "OnlinePayments.Closed": "خرید آنلاین هنوز باز نشده است. برای خرید پلن به باشگاه مراجعه کنید.",
   "OnlinePayments.MembersOnly":

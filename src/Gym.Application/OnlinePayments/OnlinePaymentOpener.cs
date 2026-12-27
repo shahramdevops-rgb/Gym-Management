@@ -11,15 +11,14 @@ namespace Gym.Application.OnlinePayments;
 /// </summary>
 public sealed class OnlinePaymentOpener(IAppDbContext db, IPaymentGateway gateway, TimeProvider time)
 {
+    /// <param name="payment">
+    /// Already saved by the caller, so there is no payment at the gateway the gym has no row for.
+    /// </param>
     /// <param name="description">What the member reads on the gateway's page. Nothing about who they are goes with it.</param>
     /// <returns>Where the member's browser goes to pay.</returns>
     public async Task<Result<string>> OpenAsync(OnlinePayment payment, string description, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(payment);
-
-        // Saved before the gateway hears of it, so there is no payment there the gym has no row for.
-        db.OnlinePayments.Add(payment);
-        await db.SaveChangesAsync(cancellationToken);
 
         var opened = await gateway.StartAsync(
             new GatewayPaymentRequest(payment.Id, payment.Amount, description), cancellationToken);

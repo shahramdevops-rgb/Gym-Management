@@ -126,10 +126,12 @@ test("PublicTrainers_SeveralWithHours_AreTheDeckAndSayTheirWeek", async ({ page 
   await first.click();
   await expect(first.getByText("روزهای زوج: ۱۰ تا ۱۲ و ۱۷ تا ۲۰")).toBeVisible();
   await expect(first.getByText("سه‌شنبه: ۱۹ تا ۲۱:۳۰")).toBeVisible();
-  // The button is on the card however long its text is.
-  const box = (await first.boundingBox())!;
-  const button = (await first.getByRole("link", { name: "انتخاب این مربی" }).boundingBox())!;
-  expect(button.y + button.height).toBeLessThan(box.y + box.height);
+  // The button is on the card however long its text is, once the card has stopped turning.
+  await expect(async () => {
+    const box = (await first.boundingBox())!;
+    const button = (await first.getByRole("link", { name: "انتخاب این مربی" }).boundingBox())!;
+    expect(button.y + button.height).toBeLessThan(box.y + box.height);
+  }).toPass({ timeout: 5_000 });
 
   // The same answer again turns no card back; a changed one is shown at once.
   await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");

@@ -40,8 +40,12 @@ export const sitePaths = {
   wallet: "/wallet",
   /** «خرید پلن» (17.3); the public page's `/app/buy` leads here. */
   buy: "/buy",
-  /** The same, opened on a number of sessions: back from charging the wallet for that plan (18.6). */
-  buySessions: (sessions: number) => `/buy?sessions=${sessions}`,
+  /**
+   * The same, opened on a number of sessions, and on the discount code typed for them (17.8): back from
+   * charging the wallet for that plan (18.6).
+   */
+  buySessions: (sessions: number, code?: string) =>
+    `/buy?sessions=${sessions}${code === undefined ? "" : `&code=${encodeURIComponent(code)}`}`,
   /** What became of one purchase (17.3): where the member lands when they are back from the bank. */
   purchase: (purchaseId: string) => `/purchases/${purchaseId}`,
   purchasePattern: "/purchases/:purchaseId",

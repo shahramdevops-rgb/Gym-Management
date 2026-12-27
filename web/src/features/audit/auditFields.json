@@ -16,6 +16,7 @@
     "Cheque": "چک",
     "Locker": "کمد",
     "PriceList": "قیمت‌ها",
+    "DiscountCode": "کد تخفیف",
     "LastEntrySchedule": "آخرین ورود",
     "WalletSettings": "تنظیمات کیف پول",
     "Notification": "پیامک",
@@ -89,6 +90,8 @@
     "UnitPrice": { "label": "قیمت واحد", "format": "money" },
     "LineTotal": { "label": "جمع", "format": "money" },
     "SessionPrice": { "label": "قیمت هر جلسه", "format": "money" },
+    "DiscountAmount": { "label": "تخفیف", "format": "money" },
+    "DiscountCodeId": { "label": "کد تخفیف", "format": "reference" },
     "SingleVisitPrice": { "label": "قیمت تک‌جلسه", "format": "money" },
     "CostRial": { "label": "هزینه", "format": "rial" },
 
@@ -296,6 +299,14 @@
       "RefundTrackingNumber": { "label": "شماره پیگیری واریز به عضو" },
       "RefundSentAt": { "label": "زمان ثبت واریز به عضو" },
       "RefundSentByUserId": { "label": "ثبت‌کنندهٔ واریز به عضو", "format": "user" }
+    },
+    "DiscountCode": {
+      "Code": { "label": "کد" },
+      "Kind": { "label": "نوع", "format": "discountKind" },
+      "Value": { "label": "درصد یا مبلغ" },
+      "LastDay": { "label": "آخرین روز" },
+      "MaxUses": { "label": "حداکثر استفاده" },
+      "StoppedAt": { "label": "زمان توقف" }
     },
     "Payable": { "Kind": { "label": "نوع", "format": "payableKind" } },
     "ServiceCharge": { "Kind": { "label": "نوع", "format": "serviceChargeKind" } },

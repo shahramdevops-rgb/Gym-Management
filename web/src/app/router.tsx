@@ -207,6 +207,14 @@ export const routes: RouteObject[] = [
                     true,
                   ),
                   lazyPage(
+                    paths.discountCodes,
+                    () =>
+                      import("@/features/discounts/pages/DiscountCodesPage").then(
+                        (m) => m.DiscountCodesPage,
+                      ),
+                    true,
+                  ),
+                  lazyPage(
                     paths.staff,
                     () => import("@/features/staff/pages/StaffPage").then((m) => m.StaffPage),
                     true,

@@ -6,7 +6,7 @@ import { isAnswerAboutTheRequest, isRefusal } from "@/lib/useRequestId";
 
 import { siteApi } from "../api/client";
 import { myRecordsQueryKey } from "../records/api";
-import { purchasesQueryKey } from "./api";
+import { discountQueryKey, purchasesQueryKey } from "./api";
 
 export type BoughtFromWallet = components["schemas"]["BoughtFromWalletResponse"];
 
@@ -55,8 +55,12 @@ export function useWalletPurchase(memberId: string) {
   const queryClient = useQueryClient();
   const [unanswered, setUnanswered] = useState(() => readUnanswered(memberId));
 
+  // What a code takes off goes with it: a refused purchase may have been refused over the code.
   const refreshOffer = () =>
-    queryClient.invalidateQueries({ queryKey: [...purchasesQueryKey, "offer"], exact: true });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [...purchasesQueryKey, "offer"], exact: true }),
+      queryClient.invalidateQueries({ queryKey: discountQueryKey }),
+    ]);
 
   const settle = () => {
     forget(memberId);

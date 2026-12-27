@@ -2985,3 +2985,17 @@ The question that started this was whether a gym that is entirely internal — I
 - **A check constraint can be right and still be too narrow.** "Money with no receiver only comes from the gateway" was true until a charge at the gateway began to pay debts. The migration relaxes it to admit exactly that case, so every existing row still passes.
 - **Say it three times.** Before (what will come off), after (what did), and in the history (who). Money that moves by itself is only trusted when it is never a surprise.
 - **My notes:**
+
+## 17.8 Discount codes (کد تخفیف)
+
+- **Keep the figures that were true at the moment.** A plan stores the full price, the discount and what was asked, not only a link to the code. The code may be stopped later; what this member paid, and why, must still add up. The database checks it: a discount without its code, or a code without a discount, is refused.
+- **Let one column mean one thing.** `Price` stayed "what is asked for". Debt, payments, refunds and income already read it, so none of them had to learn about discounts. Storing the full price there would have changed every one of them.
+- **A partial unique index says "once, unless it was given back".** One plan per member and code, `WHERE cancelled_at IS NULL`: cancelling frees the code without any code of ours doing it.
+- **A count cannot be a unique index, so it needs a lock.** "At most ten uses" is a question about many rows. The code's own row is locked before counting, so two people asking for the last use wait for each other. Every caller locks the member first and the code second; the same order everywhere is what keeps two of them from waiting for each other forever.
+- **A preview promises nothing.** The price with the code is asked before the sale and once more inside it. The screen shows the first answer; the sale trusts only the second.
+- **Money that has come is never refused over a code.** The discount is written on the payment as it starts, like the session price. Whatever becomes of the code while the member is at the bank, the plan is written at the price they read.
+- **"No code" is not a value.** The first version returned a success holding `null` for a sale without a code, and `Result` refuses that: every ordinary sale failed. The test that caught it was the one that sold a plan without a code, the case nobody was thinking about. Now a sale without a code does not ask at all.
+- **Send back what the person read.** «تمدید» sells the last plan in the line, and the screen priced the one on the card. Showing the right plan was half of the fix; the other half is that the screen sends the number of sessions it showed, and the server refuses when it would sell another. It is the same idea as a version number, said in the user's own terms.
+- **Silence is the worst answer.** A code typed but not applied could have been left out and the plan sold at the full price. The button waits instead, and says what to do.
+- **A merge can compile and still be wrong.** The wallet (18.8) and the codes (17.8) each changed the same sale. Taking both sides of every conflict built cleanly, and yet the opener would have added a payment that was already saved, and the desk's note would have announced the full price while the wallet paid the discounted one. After a merge, ask what the two features mean together, and write the test that needs both.
+- **My notes:**
