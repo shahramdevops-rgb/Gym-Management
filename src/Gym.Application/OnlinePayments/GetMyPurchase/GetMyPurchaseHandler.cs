@@ -44,6 +44,7 @@ public sealed class GetMyPurchaseHandler(IAppDbContext db)
             purchase.SessionCount,
             Subscription.DurationDaysFor(purchase.SessionCount).Value,
             purchase.Amount,
+            purchase.DiscountAmount,
             purchase.StartedAt,
             purchase.ReferenceNumber,
             plan?.StartDate,

@@ -14,8 +14,10 @@ import { useSiteMe } from "../auth/api";
 import { SiteFrame } from "../components/SiteFrame";
 import { gymSiteAddress, sitePaths } from "../paths";
 import { usePlanOffer, useStartPurchase, type PlanOffer } from "./api";
+import { DiscountCode } from "./DiscountCode";
 import { leaveForPayment } from "./leave";
 import { AskAboutTheNextPlan } from "./NextPlanQuestion";
+import { useDiscountCode } from "./useDiscountCode";
 import { commonSessions, daysFor, earlierPaymentRecorded, membersOnly, priceFor } from "./offer";
 
 /**
@@ -113,12 +115,18 @@ function PlanPicker({ offer }: { offer: PlanOffer }) {
   }, [purchaseId, navigate]);
 
   const days = daysFor(offer, sessions);
-  const price = priceFor(offer, sessions);
+  const discount = useDiscountCode(sessions);
+  const price = discount.price === null ? priceFor(offer, sessions) : Number(discount.price.price);
   const leaving = start.isPending || start.isSuccess;
 
   const pay = () =>
     start.mutate(
-      { sessionCount: sessions, amount: price, startDate: offer.startDate },
+      {
+        sessionCount: sessions,
+        amount: price,
+        startDate: offer.startDate,
+        discountCode: discount.price?.code,
+      },
       { onSuccess: (purchase) => leaveForPayment(purchase.payUrl) },
     );
 
@@ -187,9 +195,15 @@ function PlanPicker({ offer }: { offer: PlanOffer }) {
         </CardContent>
       </Card>
 
+      <DiscountCode discount={discount} disabled={leaving} />
+
       {start.isError && <Alert variant="destructive">{errorMessage(start.error)}</Alert>}
 
-      <Button className="h-12 w-full text-base max-lg:h-12" disabled={leaving} onClick={pay}>
+      <Button
+        className="h-12 w-full text-base max-lg:h-12"
+        disabled={leaving || !discount.isSettled}
+        onClick={pay}
+      >
         {leaving ? "در حال رفتن به درگاه…" : `پرداخت ${formatMoney(price)}`}
       </Button>
 

@@ -1076,7 +1076,7 @@ public sealed class DemoSeeder
         }
 
         var renewed = await MustAsync<RenewSubscriptionHandler, SubscriptionResponse>(
-            h => h.Handle(member.Id, _cancellationToken));
+            h => h.Handle(member.Id, new RenewSubscriptionCommand(), _cancellationToken));
         await PayAsync(renewed.Id, renewed.Price, Method());
     }
 

@@ -20,12 +20,14 @@ import {
   Settings,
   Store,
   Tags,
+  TicketPercent,
   Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 
 import { gymRoles, type Role } from "@/features/auth/api";
+import { discountCodesNewUntil } from "@/features/discounts/api";
 import { lastEntryNewUntil } from "@/features/settings/lastEntry";
 import { trainerCardNewUntil } from "@/features/trainers/trainerCard";
 import type { Tone } from "@/lib/tone";
@@ -122,6 +124,13 @@ export const navigation: NavigationGroup[] = [
         icon: Dumbbell,
         roles: ["Owner"],
         newUntil: trainerCardNewUntil,
+      },
+      {
+        to: paths.discountCodes,
+        label: "کدهای تخفیف",
+        icon: TicketPercent,
+        roles: ["Owner"],
+        newUntil: discountCodesNewUntil,
       },
       {
         to: paths.settings,

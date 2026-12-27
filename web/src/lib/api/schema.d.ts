@@ -100,6 +100,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/{memberId}/discounted-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDiscountedPrice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/me/purchases/discounted-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMyDiscountedPrice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trainers/photos/{photoId}/{size}": {
         parameters: {
             query?: never;
@@ -2532,6 +2564,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discount-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListDiscountCodes"];
+        put?: never;
+        post: operations["CreateDiscountCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discount-codes/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StopDiscountCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discount-codes/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ResumeDiscountCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/expenses": {
         parameters: {
             query?: never;
@@ -3275,6 +3355,7 @@ export interface components {
         AssignSubscriptionCommand: {
             /** Format: int32 */
             sessionCount: number | string;
+            discountCode?: null | string;
         };
         AttendanceDayResponse: {
             /** Format: date */
@@ -3546,6 +3627,7 @@ export interface components {
             /** Format: int32 */
             sessionCount?: null | number | string;
             reason?: null | string;
+            discountCode?: null | string;
         };
         /** @enum {unknown} */
         CheckInSaleKind: "SingleVisit" | "Membership" | "FreeMembership";
@@ -3577,6 +3659,18 @@ export interface components {
             payment: null | components["schemas"]["CafeOrderPayment"];
             /** Format: uuid */
             attendanceId?: null | string;
+        };
+        CreateDiscountCodeCommand: {
+            code: string;
+            kind: components["schemas"]["DiscountKind"];
+            /** Format: double */
+            value: number | string;
+            /** Format: date */
+            lastDay: string;
+            /** Format: int32 */
+            maxUses?: null | number | string;
+            /** Format: uuid */
+            memberId?: null | string;
         };
         CreateExpenseCategoryCommand: {
             name: string;
@@ -3734,6 +3828,41 @@ export interface components {
         DevelopmentCodeResponse: {
             code: string;
         };
+        DiscountCodeResponse: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            kind: components["schemas"]["DiscountKind"];
+            /** Format: double */
+            value: number | string;
+            /** Format: date */
+            lastDay: string;
+            /** Format: int32 */
+            maxUses: null | number | string;
+            /** Format: uuid */
+            memberId: null | string;
+            memberFullName: null | string;
+            state: components["schemas"]["DiscountCodeState"];
+            /** Format: int32 */
+            uses: number | string;
+            /** Format: double */
+            totalDiscount: number | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {unknown} */
+        DiscountCodeState: "Stopped" | "Expired" | "UsedUp" | "Active";
+        DiscountedPriceResponse: {
+            code: string;
+            /** Format: double */
+            fullPrice: number | string;
+            /** Format: double */
+            discountAmount: number | string;
+            /** Format: double */
+            price: number | string;
+        };
+        /** @enum {unknown} */
+        DiscountKind: "Percent" | "Amount";
         ExpenseCategoryResponse: {
             /** Format: uuid */
             id: string;
@@ -3942,6 +4071,9 @@ export interface components {
             plan: null | components["schemas"]["PlanSummary"];
             isFreePlan: boolean;
             freeReason: null | string;
+            /** Format: double */
+            discountAmount: number | string;
+            discountCode: null | string;
             description: null | string;
             /** Format: int32 */
             quantity: null | number | string;
@@ -4381,6 +4513,8 @@ export interface components {
             durationDays: number | string;
             /** Format: double */
             amount: number | string;
+            /** Format: double */
+            discountAmount: number | string;
             /** Format: date-time */
             startedAt: string;
             referenceNumber: null | string;
@@ -4581,6 +4715,15 @@ export interface components {
         };
         PagedResponseOfCurrentlyInsideResponse: {
             items: components["schemas"]["CurrentlyInsideResponse"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+        };
+        PagedResponseOfDiscountCodeResponse: {
+            items: components["schemas"]["DiscountCodeResponse"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -5109,6 +5252,11 @@ export interface components {
         RenewCoachingPeriodCommand: {
             /** Format: int32 */
             days: number | string;
+        };
+        RenewSubscriptionCommand: {
+            discountCode?: null | string;
+            /** Format: int32 */
+            sessionCount?: null | number | string;
         };
         ReorderShopPhotosCommand: {
             photoIds: string[];
@@ -5827,6 +5975,7 @@ export interface components {
         StartPlanPurchaseCommand: {
             /** Format: int32 */
             sessionCount: number | string;
+            discountCode?: null | string;
         };
         StudentAttendanceResponse: {
             /** Format: uuid */
@@ -5931,6 +6080,8 @@ export interface components {
             isSingleSession: boolean;
             isFree: boolean;
             freeReason: null | string;
+            /** Format: double */
+            discountAmount: number | string;
             /** Format: uint32 */
             version: number | string;
             /** Format: date-time */
@@ -6560,6 +6711,153 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicTrainerResponse"][];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDiscountedPrice: {
+        parameters: {
+            query: {
+                Code: string;
+                SessionCount: number | string;
+            };
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountedPriceResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyDiscountedPrice: {
+        parameters: {
+            query: {
+                Code: string;
+                SessionCount: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountedPriceResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Too Many Requests */
@@ -13355,7 +13653,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["RenewSubscriptionCommand"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
@@ -16774,6 +17076,223 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListDiscountCodes: {
+        parameters: {
+            query?: {
+                Page?: number | string;
+                PageSize?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResponseOfDiscountCodeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateDiscountCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDiscountCodeCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountCodeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StopDiscountCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountCodeResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ResumeDiscountCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountCodeResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

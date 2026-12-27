@@ -48,8 +48,9 @@ public static class SubscriptionsEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        sales.MapPost("/renew", async (Guid memberId, RenewSubscriptionHandler handler, CancellationToken ct) =>
-                (await handler.Handle(memberId, ct)).ToHttpResult(Created))
+        // The body is optional: a page opened before discount codes sends none (task 17.8).
+        sales.MapPost("/renew", async (Guid memberId, RenewSubscriptionCommand? command, RenewSubscriptionHandler handler, CancellationToken ct) =>
+                (await handler.Handle(memberId, command ?? new RenewSubscriptionCommand(), ct)).ToHttpResult(Created))
             .WithName("RenewSubscription")
             .Produces<SubscriptionResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound)

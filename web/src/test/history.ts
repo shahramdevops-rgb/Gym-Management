@@ -196,6 +196,8 @@ export const planSale: HistorySale = {
   plan: { durationDays: 30, totalSessions: 12, isSingleSession: false },
   isFreePlan: false,
   freeReason: null,
+  discountAmount: 0,
+  discountCode: null,
   description: null,
   quantity: null,
   cafeItems: null,

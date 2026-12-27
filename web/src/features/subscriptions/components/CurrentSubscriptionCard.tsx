@@ -11,6 +11,7 @@ import { PaymentStatusBadge } from "@/features/payments/components/PaymentStatus
 import { toneButton } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { isPositiveMoney } from "@/lib/money";
 
 import { useCurrentSubscription, useSellFreeSubscription, type Subscription } from "../api";
 import { freePlanNewUntil } from "../freePlan";
@@ -137,6 +138,11 @@ export function CurrentSubscriptionCard({ memberId }: { memberId: string }) {
                 <span className="text-muted-foreground">
                   {formatMoney(current.netPaid)} از {formatMoney(current.price)}
                 </span>
+                {isPositiveMoney(current.discountAmount) && (
+                  <span className="text-muted-foreground">
+                    ({formatMoney(current.discountAmount)} تخفیف)
+                  </span>
+                )}
               </dd>
             )}
           </dl>
@@ -188,7 +194,6 @@ export function CurrentSubscriptionCard({ memberId }: { memberId: string }) {
         {panel === "renew" && current !== null && (
           <RenewSubscriptionForm
             memberId={memberId}
-            current={current}
             onDone={(renewed) =>
               done(
                 // Renew only queues behind a plan that is still running (§4), so an upcoming

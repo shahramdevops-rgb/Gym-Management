@@ -22,6 +22,8 @@ interface MemberFilterProps {
   /** The chosen member's id, from the URL, or undefined for everyone. */
   memberId: string | undefined;
   onChange: (memberId: string | undefined) => void;
+  /** What the box is for, where it is not a filter: the member a discount code is made for (17.8). */
+  label?: string;
 }
 
 /**
@@ -29,7 +31,7 @@ interface MemberFilterProps {
  * one (BUSINESS_RULES.md §12 History). Only the id is kept in the URL, so the chosen member's name
  * is read back from the API after a reload.
  */
-export function MemberFilter({ memberId, onChange }: MemberFilterProps) {
+export function MemberFilter({ memberId, onChange, label = "عضو" }: MemberFilterProps) {
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedCallback(
@@ -44,7 +46,7 @@ export function MemberFilter({ memberId, onChange }: MemberFilterProps) {
   if (memberId !== undefined) {
     return (
       <div className="space-y-2">
-        <Label>عضو</Label>
+        <Label>{label}</Label>
         <div
           className={cn(
             "flex h-9 items-center justify-between gap-3 rounded-md border px-3",
@@ -73,7 +75,7 @@ export function MemberFilter({ memberId, onChange }: MemberFilterProps) {
 
   return (
     <div className="relative space-y-2">
-      <Label htmlFor="history-member">عضو</Label>
+      <Label htmlFor="history-member">{label}</Label>
       <div className="relative">
         <Search
           className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"

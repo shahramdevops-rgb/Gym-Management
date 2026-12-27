@@ -105,6 +105,9 @@ function Paid({ purchase }: { purchase: MyPurchase }) {
           <dl className="divide-y text-sm">
             <Row term="شروع">{formatDate(purchase.startDate)}</Row>
             <Row term="پایان">{formatDate(purchase.endDate)}</Row>
+            {Number(purchase.discountAmount) > 0 && (
+              <Row term="تخفیف">{formatMoney(purchase.discountAmount)}</Row>
+            )}
             <Row term="پرداخت">{formatMoney(purchase.amount)}</Row>
             {purchase.referenceNumber !== null && (
               <Row term="شمارهٔ پیگیری">
