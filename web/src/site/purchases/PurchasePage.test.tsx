@@ -10,6 +10,7 @@ const path = `/api/site/me/purchases/${purchaseId}`;
 
 const open = {
   id: purchaseId,
+  purpose: "Plan",
   status: "Open",
   isBeingVerified: false,
   sessionCount: 12,

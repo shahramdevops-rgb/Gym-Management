@@ -1,9 +1,8 @@
 using Gym.Application.Common;
+using Gym.Application.OnlinePayments;
 using Gym.Application.Payments;
 using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
-
-using Microsoft.EntityFrameworkCore;
 
 namespace Gym.Application.Subscriptions;
 
@@ -53,28 +52,9 @@ public static class SubscriptionRefunder
             db.Payments.Add(refund.Value);
             refunded += row.NetPaid;
 
-            if (row.Method == PaymentMethod.Online)
-            {
-                await OweOnlineRefundAsync(db, subscription.Id, refund.Value.Id, cancellationToken);
-            }
+            await OnlineRefunds.OweAsync(db, refund.Value, row.GatewayPaymentId, cancellationToken);
         }
 
         return refunded;
-    }
-
-    /// <summary>
-    /// Nobody at the desk can hand back what was paid at the bank: the Owner sends it to the member's
-    /// card afterwards (BUSINESS_RULES.md §17 <i>Cancelling and giving the money back</i>). The purchase
-    /// keeps the refund until then, which is what «نیاز به اقدام» lists.
-    /// </summary>
-    private static async Task OweOnlineRefundAsync(
-        IAppDbContext db, Guid subscriptionId, Guid refundId, CancellationToken cancellationToken)
-    {
-        // Exactly one: a plan bought online is paid whole by its one purchase (§17).
-        var purchase = await db.OnlinePayments.SingleAsync(
-            online => db.Payments.Any(payment => payment.Id == online.PaymentId && payment.SubscriptionId == subscriptionId),
-            cancellationToken);
-
-        purchase.OweRefund(refundId);
     }
 }

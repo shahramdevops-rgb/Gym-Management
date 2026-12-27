@@ -112,6 +112,19 @@ describe("ServiceChargeBox", () => {
     expect(await screen.findByText(/خودکار به همان کیف پول برمی‌گردد/)).toBeInTheDocument();
   });
 
+  it("Box_VoidingACardioPaidOnline_SaysTheDeskGivesNoneOfItBack", async () => {
+    // Or it goes back twice: from the drawer now, and to the card by the Owner's transfer (§17).
+    const visit = onLocker(openVisit(reza.id));
+    await renderLocker(() => withCharge(visit, { netPaid: 10000, paidOnline: 10000 }));
+
+    await openChargeDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "ابطال" }));
+
+    expect(await screen.findByText(/عضو آنلاین پرداخت کرده است/)).toHaveTextContent(
+      "۱۰٬۰۰۰ تومان آن را عضو آنلاین پرداخت کرده است؛ آن را به عضو ندهید",
+    );
+  });
+
   it("Box_VoidingAPaidCardioInAGymWithoutWallets_SaysNothingOfOne", async () => {
     const visit = onLocker(openVisit(reza.id));
     await renderLocker(() => withCharge(visit, { netPaid: 10000 }));

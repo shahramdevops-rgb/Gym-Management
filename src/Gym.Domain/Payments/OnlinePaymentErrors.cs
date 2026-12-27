@@ -46,6 +46,35 @@ public static class OnlinePaymentErrors
         "OnlinePayments.EarlierPaymentRecorded",
         "An earlier online payment of this member was found paid and its plan has just been recorded, so another was not started.");
 
+    /// <summary>§17 <i>Paying a debt</i>: the gateway is closed, as for a plan. The desk takes the money meanwhile.</summary>
+    public static readonly Error DebtClosed = Error.BusinessRule(
+        "OnlinePayments.DebtClosed",
+        "Paying a debt online is not open.");
+
+    /// <summary>
+    /// §17 <i>Paying a debt</i>: فروشگاه, آنالیز and متفرقه are someone else's money, so neither the gateway
+    /// nor a wallet pays them.
+    /// </summary>
+    public static readonly Error DebtOnlyAtTheDesk = Error.BusinessRule(
+        "OnlinePayments.DebtOnlyAtTheDesk",
+        "One of these items is paid at the desk only.");
+
+    /// <summary>
+    /// The bank, asked as the member started to pay a debt, said an earlier payment of theirs was paid. What
+    /// it was for is no longer owed, so what is left has to be read again.
+    /// </summary>
+    public static readonly Error EarlierDebtPaymentRecorded = Error.BusinessRule(
+        "OnlinePayments.EarlierDebtPaymentRecorded",
+        "An earlier online payment of this member's debt was found paid and has just been recorded, so another was not started.");
+
+    /// <summary>
+    /// An earlier payment of a debt was paid and accepted, and the bank's last word on it has not been heard.
+    /// Another one now could take the money for the same thing twice.
+    /// </summary>
+    public static readonly Error EarlierDebtPaymentUnsettled = Error.BusinessRule(
+        "OnlinePayments.EarlierDebtPaymentUnsettled",
+        "An earlier online payment of this member's debt is still being verified, so another cannot be started.");
+
     /// <summary>
     /// What the member read before saying yes is no longer so: the Owner changed the price, or another
     /// plan of theirs moved the first day. Nothing is sold at other numbers than the ones they saw (§18).
@@ -72,11 +101,6 @@ public static class OnlinePaymentErrors
         "OnlinePayments.GatewayUnavailable",
         "The payment gateway could not start the payment.");
 
-    /// <summary>§17 <i>Cancelling and giving the money back</i>: only a cancelled plan's money is sent back.</summary>
-    public static readonly Error NoRefundOwed = Error.BusinessRule(
-        "OnlinePayments.NoRefundOwed",
-        "The plan of this online payment is not cancelled, so there is no money to send back.");
-
     /// <summary>The transfer is recorded once and not changed afterwards.</summary>
     public static readonly Error RefundAlreadySent = Error.BusinessRule(
         "OnlinePayments.RefundAlreadySent",
@@ -98,4 +122,9 @@ public static class OnlinePaymentErrors
     public static readonly Error NotFound = Error.NotFound(
         "OnlinePayments.NotFound",
         "Online payment not found.");
+
+    /// <summary>§17 <i>Cancelling and giving the money back</i>: there is one only once something was cancelled.</summary>
+    public static readonly Error RefundNotFound = Error.NotFound(
+        "OnlinePayments.RefundNotFound",
+        "There is no such online refund to send back.");
 }

@@ -217,7 +217,7 @@ test("Cancel_PlanBoughtOnline_MoneyIsSentByTheOwnerAndReadInTheApp", async ({ br
   // Money of the gateway has a line of its own, and the drawer check says how much of it there is.
   await panel.goto("/dashboard");
   await expect(panel.getByText("درگاه", { exact: true }).first()).toBeVisible();
-  await expect(panel.getByText("پول برگشتی خرید آنلاین")).toHaveCount(0);
+  await expect(panel.getByText("پول برگشتی پرداخت آنلاین")).toHaveCount(0);
   await shot(panel, "1-dashboard-online", panel.getByText("درگاه", { exact: true }).first());
   await panel.goto("/history?tab=sales");
   await expect(panel.getByText("خرید آنلاین").first()).toBeVisible();
@@ -241,9 +241,9 @@ test("Cancel_PlanBoughtOnline_MoneyIsSentByTheOwnerAndReadInTheApp", async ({ br
   await shot(app, "5-app-waiting");
 
   await panel.goto("/dashboard");
-  const waiting = panel.getByRole("region", { name: "پول برگشتی خرید آنلاین" });
+  const waiting = panel.getByRole("region", { name: "پول برگشتی پرداخت آنلاین" });
   await expect(waiting).toContainText("۱٬۴۴۰٬۰۰۰ تومان");
-  await expect(waiting).toContainText("امروز لغو شد");
+  await expect(waiting).toContainText("پلن، امروز لغو شد");
   await waiting.getByRole("button", { name: `ثبت واریز به ${refunded.fullName}` }).click();
   await waiting.getByLabel("شماره پیگیری واریز").fill("۱۴۰۵۱۰۰۴");
   await shot(panel, "6-refund-to-send");

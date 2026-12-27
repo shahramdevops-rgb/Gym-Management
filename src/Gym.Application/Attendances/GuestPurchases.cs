@@ -49,11 +49,11 @@ public static class GuestPurchases
             return [];
         }
 
-        var netPaidByOrder = await PaymentLedger.GetNetPaidForCafeOrdersAsync(
+        var moneyByOrder = await PaymentLedger.GetMoneyForCafeOrdersAsync(
             db, orders.Select(order => order.Id).ToList(), cancellationToken);
 
         return orders
-            .Select(order => new UnpaidOrder(order, order.Outstanding(netPaidByOrder.GetValueOrDefault(order.Id))))
+            .Select(order => new UnpaidOrder(order, order.Outstanding(moneyByOrder.GetValueOrDefault(order.Id)?.NetPaid ?? 0m)))
             .Where(unpaid => unpaid.Outstanding > 0)
             .ToList();
     }
@@ -72,11 +72,11 @@ public static class GuestPurchases
             return [];
         }
 
-        var netPaidByCharge = await PaymentLedger.GetNetPaidForServiceChargesAsync(
+        var moneyByCharge = await PaymentLedger.GetMoneyForServiceChargesAsync(
             db, charges.Select(charge => charge.Id).ToList(), cancellationToken);
 
         return charges
-            .Select(charge => new UnpaidCharge(charge, charge.Amount - netPaidByCharge.GetValueOrDefault(charge.Id)))
+            .Select(charge => new UnpaidCharge(charge, charge.Amount - (moneyByCharge.GetValueOrDefault(charge.Id)?.NetPaid ?? 0m)))
             .Where(unpaid => unpaid.Outstanding > 0)
             .ToList();
     }

@@ -1,5 +1,5 @@
 using Gym.Application.Common;
-using Gym.Domain.Payments;
+using Gym.Application.Payments;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -41,17 +41,8 @@ public static class VisitServiceCharges
             return [];
         }
 
-        var chargeIds = charges.Select(charge => charge.Id).ToList();
-
-        var netPaidById = await db.Payments.AsNoTracking()
-            .Where(payment => payment.ServiceChargeId != null && chargeIds.Contains(payment.ServiceChargeId!.Value))
-            .GroupBy(payment => payment.ServiceChargeId!.Value)
-            .Select(group => new
-            {
-                ServiceChargeId = group.Key,
-                NetPaid = group.Sum(payment => payment.Kind == PaymentKind.Payment ? payment.Amount : -payment.Amount),
-            })
-            .ToDictionaryAsync(row => row.ServiceChargeId, row => row.NetPaid, cancellationToken);
+        var moneyById = await PaymentLedger.GetMoneyForServiceChargesAsync(
+            db, charges.Select(charge => charge.Id).ToList(), cancellationToken);
 
         var openVisits = await db.Attendances.AsNoTracking()
             .Where(attendance => attendanceIds.Contains(attendance.Id) && attendance.CheckedOutAt == null)
@@ -65,8 +56,13 @@ public static class VisitServiceCharges
             .ToDictionary(
                 group => group.Key,
                 group => group
-                    .Select(charge => ServiceChargeResponse.From(
-                        charge, netPaidById.GetValueOrDefault(charge.Id), openVisitIds.Contains(charge.AttendanceId)))
+                    .Select(charge =>
+                    {
+                        var money = moneyById.GetValueOrDefault(charge.Id) ?? ItemMoney.None;
+
+                        return ServiceChargeResponse.From(
+                            charge, money.NetPaid, openVisitIds.Contains(charge.AttendanceId), money.PaidOnline);
+                    })
                     .OrderBy(charge => charge.Kind)
                     .ThenBy(charge => charge.CreatedAt)
                     .ToList());

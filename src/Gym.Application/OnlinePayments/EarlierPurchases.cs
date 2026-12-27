@@ -7,9 +7,10 @@ using Microsoft.Extensions.Logging;
 namespace Gym.Application.OnlinePayments;
 
 /// <summary>
-/// Asks the bank about the payments a member started before, as they start to buy or to charge again
-/// (BUSINESS_RULES.md §17 <i>The payment</i>, §18 <i>Charging it</i>). Someone who paid and closed the
-/// browser sees no plan and no new balance until the gym has asked, and would pay again by mistake.
+/// Asks the bank about the payments a member started before, as they start to buy, to charge or to pay a
+/// debt again (BUSINESS_RULES.md §17 <i>The payment</i> and <i>Paying a debt</i>, §18 <i>Charging it</i>).
+/// Someone who paid and closed the browser sees no plan, no new balance and the old debt until the gym has
+/// asked, and would pay again by mistake.
 /// </summary>
 public sealed partial class EarlierPurchases(
     IAppDbContext db, OnlinePaymentSettler settler, TimeProvider time, ILogger<EarlierPurchases> logger)
@@ -35,11 +36,15 @@ public sealed partial class EarlierPurchases(
     /// (§17), and a purchase from the wallet goes on (§18 <i>In the app</i>).
     /// </returns>
     public Task<bool> WasPlanPaidAsync(Guid memberId, CancellationToken cancellationToken) =>
-        WasOnePaidAsync(db.OnlinePayments.Where(row => row.MemberId == memberId && row.SessionCount != null), cancellationToken);
+        WasOnePaidAsync(db.OnlinePayments.Where(row => row.MemberId == memberId && row.Purpose == OnlinePaymentPurpose.Plan), cancellationToken);
 
     /// <summary>The same for the charges of their wallet that are still at the bank.</summary>
     public Task<bool> WasChargePaidAsync(Guid memberId, CancellationToken cancellationToken) =>
-        WasOnePaidAsync(db.OnlinePayments.Where(row => row.MemberId == memberId && row.SessionCount == null), cancellationToken);
+        WasOnePaidAsync(db.OnlinePayments.Where(row => row.MemberId == memberId && row.Purpose == OnlinePaymentPurpose.WalletCharge), cancellationToken);
+
+    /// <summary>The same for what they owe, whichever items an earlier payment was for.</summary>
+    public Task<bool> WasDebtPaidAsync(Guid memberId, CancellationToken cancellationToken) =>
+        WasOnePaidAsync(db.OnlinePayments.Where(row => row.MemberId == memberId && row.Purpose == OnlinePaymentPurpose.Debt), cancellationToken);
 
     private async Task<bool> WasOnePaidAsync(IQueryable<OnlinePayment> payments, CancellationToken cancellationToken)
     {

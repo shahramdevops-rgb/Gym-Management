@@ -381,8 +381,17 @@ export const errorMessages: Record<string, string> = {
   // A purchase from the wallet whose answer was lost, sent again after the gym cancelled its plan (18.5)
   "OnlinePayments.BoughtPlanCancelled":
     "این خرید ثبت شده بود و باشگاه بعد از آن پلن را لغو کرده است؛ پولش به کیف پول شما برگشته و دوباره کم نشد. اگر پلن را می‌خواهید، دوباره بخرید.",
-  // Money of a cancelled online plan, sent back to the member's card by the Owner (17.4)
-  "OnlinePayments.NoRefundOwed": "برای این خرید پولی نیست که باید برگردد.",
+  // Paying a debt in the app (17.7)
+  "OnlinePayments.DebtClosed":
+    "پرداخت آنلاین بدهی فعلاً بسته است. بدهی‌تان را در پذیرش باشگاه پرداخت کنید.",
+  "OnlinePayments.DebtOnlyAtTheDesk":
+    "یکی از این موارد فقط در پذیرش باشگاه پرداخت می‌شود. تیک آن را بردارید و دوباره بزنید.",
+  "OnlinePayments.EarlierDebtPaymentRecorded":
+    "پرداخت قبلی شما رسیده بود و همین حالا ثبت شد؛ لازم نیست دوباره بپردازید. آنچه هنوز مانده در همین فهرست است.",
+  "OnlinePayments.EarlierDebtPaymentUnsettled":
+    "پرداخت قبلی شما به باشگاه رسیده و در حال تأیید بانک است. تا روشن شدن آن دوباره پرداخت نکنید.",
+  // Money paid online for something cancelled since, sent back to the member's card by the Owner (17.4)
+  "OnlinePayments.RefundNotFound": "این پول برگشتی پیدا نشد. صفحه را تازه کنید.",
   "OnlinePayments.RefundAlreadySent": "واریز این پول قبلاً ثبت شده است. صفحه را تازه کنید.",
   "OnlinePayments.RefundTrackingNumberRequired": "شماره پیگیری واریز را وارد کنید.",
   "OnlinePayments.RefundTrackingNumberTooLong": "شماره پیگیری واریز بیش از حد طولانی است.",

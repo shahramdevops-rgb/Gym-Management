@@ -219,6 +219,7 @@ export function ServiceChargeBox({
                 <VoidServiceChargeForm
                   serviceChargeId={charge.id}
                   refundWarning={isPositiveMoney(charge.netPaid)}
+                  paidOnline={charge.paidOnline}
                   walletMemberId={charge.kind === "Cardio" ? charge.memberId : null}
                   onDone={() => done({ title: `مبلغ ${label} ابطال شد` })}
                   onCancel={() => setOpen("actions")}

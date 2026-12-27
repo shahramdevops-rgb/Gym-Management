@@ -512,9 +512,8 @@ public sealed class ChargeWalletOnlineTests(DatabaseFixture fixture) : OnlinePay
     // ---- The database's own guards ----
 
     [Theory]
-    [InlineData("session_count = 12", "ck_online_payments_plan_or_charge")]
-    [InlineData("session_price = 1000", "ck_online_payments_plan_or_charge")]
-    [InlineData("refund_payment_id = '0199a000-0000-7000-8000-000000000001'", "ck_online_payments_plan_or_charge")]
+    [InlineData("session_count = 12", "ck_online_payments_purpose")]
+    [InlineData("session_price = 1000", "ck_online_payments_purpose")]
     public async Task Database_AChargeWithAPlansParts_IsRefused(string change, string constraint)
     {
         var (_, client, token) = await ChargerAsync();

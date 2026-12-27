@@ -38,6 +38,8 @@ export const sitePaths = {
   membership: "/membership",
   /** The member's «کیف پول من» (18.5): the balance and everything that moved it. */
   wallet: "/wallet",
+  /** «پرداخت بدهی» (17.7), opened from «بدهی من». */
+  debt: "/debt",
   /** «خرید پلن» (17.3); the public page's `/app/buy` leads here. */
   buy: "/buy",
   /**
@@ -51,6 +53,8 @@ export const sitePaths = {
   purchasePattern: "/purchases/:purchaseId",
   /** The same of a charge of the wallet (18.6): the word tells the page what it is before the gym does. */
   charge: (chargeId: string) => `/purchases/${chargeId}?charge=1`,
+  /** The same of a debt paid at the bank (17.7). */
+  debtPayment: (paymentId: string) => `/purchases/${paymentId}?debt=1`,
   /** The same for a return that names no payment of the gym (`OnlinePayments:ResultUrl`). */
   purchases: "/purchases",
 } as const;

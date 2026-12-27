@@ -1,5 +1,6 @@
 using Gym.Application.Coaching;
 using Gym.Application.Common;
+using Gym.Application.Members;
 using Gym.Application.Payments;
 using Gym.Domain.Common;
 using Gym.Domain.Payments;
@@ -10,8 +11,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Gym.Application.OnlinePayments.GetMyPurchase;
 
 /// <summary>
-/// What became of one of the signed-in member's own purchases (BUSINESS_RULES.md §17), or of a charge of
-/// their wallet (§18): the bank sends the browser back to the same page for both. It reads the
+/// What became of one of the signed-in member's own purchases or debts paid online (BUSINESS_RULES.md §17),
+/// or of a charge of their wallet (§18): the bank sends the browser back to the same page for all three. It reads the
 /// gym's record only: the return from the bank and the background job are what ask the gateway.
 /// </summary>
 public sealed class GetMyPurchaseHandler(IAppDbContext db)
@@ -32,7 +33,7 @@ public sealed class GetMyPurchaseHandler(IAppDbContext db)
             return Result.Failure<MyPurchaseResponse>(OnlinePaymentErrors.NotFound);
         }
 
-        var plan = purchase.PaymentId is null || purchase.IsWalletCharge
+        var plan = purchase.PaymentId is null || purchase.Purpose != OnlinePaymentPurpose.Plan
             ? null
             : await db.Subscriptions.AsNoTracking()
                 .Where(row => db.Payments.Any(payment => payment.Id == purchase.PaymentId && payment.SubscriptionId == row.Id))
@@ -41,14 +42,21 @@ public sealed class GetMyPurchaseHandler(IAppDbContext db)
 
         decimal? balance = null;
         decimal? settledDebt = null;
-        if (purchase is { IsWalletCharge: true, PaymentId: { } chargeId })
+        decimal? remainingDebt = null;
+        if (purchase is { Purpose: OnlinePaymentPurpose.WalletCharge, PaymentId: { } chargeId })
         {
             balance = await WalletLedger.GetBalanceAsync(db, purchase.MemberId, cancellationToken);
-            settledDebt = await WalletLedger.GetSettledByAsync(db, chargeId, cancellationToken);
+            settledDebt = await PaymentLedger.GetSettledByAsync(db, chargeId, cancellationToken);
+        }
+        else if (purchase is { Purpose: OnlinePaymentPurpose.Debt, PaymentId: not null })
+        {
+            settledDebt = await PaymentLedger.GetSettledByAsync(db, purchase.Id, cancellationToken);
+            remainingDebt = await MemberDebt.GetTotalAsync(db, purchase.MemberId, cancellationToken);
         }
 
         return new MyPurchaseResponse(
             purchase.Id,
+            purchase.Purpose,
             purchase.Status,
             purchase is { Status: OnlinePaymentStatus.Open, AcceptedAt: not null },
             purchase.SessionCount,
@@ -60,6 +68,7 @@ public sealed class GetMyPurchaseHandler(IAppDbContext db)
             plan?.StartDate,
             plan?.EndDate,
             balance,
-            settledDebt);
+            settledDebt,
+            remainingDebt);
     }
 }

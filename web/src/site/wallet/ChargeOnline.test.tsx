@@ -18,6 +18,7 @@ const range = { min: 100_000, max: 2_000_000 };
 
 const open = {
   id: chargeId,
+  purpose: "WalletCharge",
   status: "Open",
   isBeingVerified: false,
   sessionCount: null,

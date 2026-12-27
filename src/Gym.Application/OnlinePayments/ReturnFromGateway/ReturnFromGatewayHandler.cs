@@ -27,7 +27,7 @@ public sealed partial class ReturnFromGatewayHandler(
 
         var returned = await db.OnlinePayments.AsNoTracking()
             .Where(row => row.Authority == authority)
-            .Select(row => new ReturnedPayment(row.Id, row.SessionCount == null))
+            .Select(row => new ReturnedPayment(row.Id, row.Purpose))
             .SingleOrDefaultAsync(cancellationToken);
         if (returned is not null)
         {

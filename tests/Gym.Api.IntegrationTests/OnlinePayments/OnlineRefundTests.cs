@@ -6,8 +6,10 @@ using Gym.Api.IntegrationTests.Infrastructure;
 using Gym.Domain.Payments;
 using Gym.Infrastructure.Identity;
 using Gym.Infrastructure.OnlinePayments;
+using Gym.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
@@ -33,7 +35,7 @@ public sealed class OnlineRefundTests(DatabaseFixture fixture) : OnlinePaymentTe
 
         var owed = (await RefundsToSendAsync(desk, deskToken)).ShouldHaveSingleItem();
         var purchase = await ThePurchaseAsync();
-        owed.GetProperty("onlinePaymentId").GetGuid().ShouldBe(purchase.Id);
+        owed.GetProperty("source").GetString().ShouldBe("Subscription");
         owed.GetProperty("memberId").GetGuid().ShouldBe(member.Id);
         owed.GetProperty("fullName").GetString().ShouldBe("علی کریمی");
         owed.GetProperty("phoneNumber").GetString().ShouldBe(MemberPhone);
@@ -42,7 +44,9 @@ public sealed class OnlineRefundTests(DatabaseFixture fixture) : OnlinePaymentTe
         owed.GetProperty("referenceNumber").GetString().ShouldBe(purchase.ReferenceNumber);
         owed.GetProperty("daysSince").GetInt32().ShouldBe(0);
         var refund = (await PaymentsAsync()).Single(payment => payment.Kind == PaymentKind.Refund);
-        purchase.RefundPaymentId.ShouldBe(refund.Id);
+        var row = await TheRefundAsync();
+        owed.GetProperty("onlineRefundId").GetGuid().ShouldBe(row.Id);
+        (row.OnlinePaymentId, row.PaymentId, row.RefundPaymentId).ShouldBe((purchase.Id, purchase.PaymentId!.Value, refund.Id));
     }
 
     [Fact]
@@ -104,21 +108,21 @@ public sealed class OnlineRefundTests(DatabaseFixture fixture) : OnlinePaymentTe
         var (desk, deskToken, ownerId) = await DeskAsync();
         await CancelThePlanAsync(desk, deskToken);
         var before = await PaymentsAsync();
-        var purchase = await ThePurchaseAsync();
+        var owed = await TheRefundAsync();
 
         (await RefundRowAsync(desk, deskToken, "/api/payments?Page=1&PageSize=10"))
             .GetProperty("onlineRefund").GetProperty("sentAt").ValueKind.ShouldBe(JsonValueKind.Null);
         (await RefundRowAsync(site, siteToken, "/api/site/me/payments?Page=1&PageSize=10"))
             .GetProperty("onlineRefund").GetProperty("sentAt").ValueKind.ShouldBe(JsonValueKind.Null);
 
-        using var response = await RecordAsync(desk, deskToken, purchase.Id, " 140510041234 ");
+        using var response = await RecordAsync(desk, deskToken, owed.Id, " 140510041234 ");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Ct));
         (await RefundsToSendAsync(desk, deskToken)).ShouldBeEmpty();
-        var row = await ThePurchaseAsync();
-        row.RefundTrackingNumber.ShouldBe("140510041234");
-        row.RefundSentByUserId.ShouldBe(ownerId);
-        row.RefundSentAt.ShouldNotBeNull();
+        var row = await TheRefundAsync();
+        row.TrackingNumber.ShouldBe("140510041234");
+        row.SentByUserId.ShouldBe(ownerId);
+        row.SentAt.ShouldNotBeNull();
 
         // The gym's history, the member's profile and the member's own app read it beside the refund.
         foreach (var (client, token, path) in new[]
@@ -138,21 +142,19 @@ public sealed class OnlineRefundTests(DatabaseFixture fixture) : OnlinePaymentTe
     }
 
     [Fact]
-    public async Task RecordRefundSent_NotCancelledOrASecondTime_IsRefused()
+    public async Task RecordRefundSent_ASecondTime_IsRefusedAndKeepsTheFirst()
     {
         await BuyOnlineAsync();
         var (desk, deskToken, _) = await DeskAsync();
-        var purchase = await ThePurchaseAsync();
-
-        using var early = await RecordAsync(desk, deskToken, purchase.Id, "123");
         await CancelThePlanAsync(desk, deskToken);
-        using var first = await RecordAsync(desk, deskToken, purchase.Id, "123");
-        using var second = await RecordAsync(desk, deskToken, purchase.Id, "456");
+        var owed = await TheRefundAsync();
 
-        await ShouldFailAsync(early, HttpStatusCode.UnprocessableEntity, "OnlinePayments.NoRefundOwed");
+        using var first = await RecordAsync(desk, deskToken, owed.Id, "123");
+        using var second = await RecordAsync(desk, deskToken, owed.Id, "456");
+
         first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         await ShouldFailAsync(second, HttpStatusCode.UnprocessableEntity, "OnlinePayments.RefundAlreadySent");
-        (await ThePurchaseAsync()).RefundTrackingNumber.ShouldBe("123");
+        (await TheRefundAsync()).TrackingNumber.ShouldBe("123");
     }
 
     [Fact]
@@ -161,10 +163,10 @@ public sealed class OnlineRefundTests(DatabaseFixture fixture) : OnlinePaymentTe
         await BuyOnlineAsync();
         var (desk, deskToken, _) = await DeskAsync();
         await CancelThePlanAsync(desk, deskToken);
-        var purchase = await ThePurchaseAsync();
+        var owed = await TheRefundAsync();
 
         var responses = await Task.WhenAll(
-            Enumerable.Range(1, 5).Select(number => RecordAsync(desk, deskToken, purchase.Id, $"{number}")));
+            Enumerable.Range(1, 5).Select(number => RecordAsync(desk, deskToken, owed.Id, $"{number}")));
 
         responses.Count(response => response.StatusCode == HttpStatusCode.NoContent).ShouldBe(1);
         responses.Where(response => response.StatusCode != HttpStatusCode.NoContent)
@@ -176,22 +178,22 @@ public sealed class OnlineRefundTests(DatabaseFixture fixture) : OnlinePaymentTe
     }
 
     [Fact]
-    public async Task RecordRefundSent_BlankNumberOrUnknownPurchase_IsRefused()
+    public async Task RecordRefundSent_BlankNumberOrUnknownRefund_IsRefused()
     {
         await BuyOnlineAsync();
         var (desk, deskToken, _) = await DeskAsync();
         await CancelThePlanAsync(desk, deskToken);
-        var purchase = await ThePurchaseAsync();
+        var owed = await TheRefundAsync();
 
-        using var blank = await RecordAsync(desk, deskToken, purchase.Id, "  ");
-        using var tooLong = await RecordAsync(desk, deskToken, purchase.Id, new string('1', Payment.ReferenceNumberMaxLength + 1));
-        using var unknown = await RecordAsync(desk, deskToken, Guid.CreateVersion7(), "123");
+        using var blank = await RecordAsync(desk, deskToken, owed.Id, "  ");
+        using var tooLong = await RecordAsync(desk, deskToken, owed.Id, new string('1', Payment.ReferenceNumberMaxLength + 1));
+        using var ofThePurchase = await RecordAsync(desk, deskToken, owed.OnlinePaymentId, "123");
 
         blank.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await blank.Content.ReadAsStringAsync(Ct)).ShouldContain("OnlinePayments.RefundTrackingNumberRequired");
         tooLong.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await tooLong.Content.ReadAsStringAsync(Ct)).ShouldContain("OnlinePayments.RefundTrackingNumberTooLong");
-        await ShouldFailAsync(unknown, HttpStatusCode.NotFound, "OnlinePayments.NotFound");
+        await ShouldFailAsync(ofThePurchase, HttpStatusCode.NotFound, "OnlinePayments.RefundNotFound");
     }
 
     [Fact]
@@ -200,33 +202,32 @@ public sealed class OnlineRefundTests(DatabaseFixture fixture) : OnlinePaymentTe
         var (_, site, siteToken) = await BuyOnlineAsync();
         var (desk, deskToken, _) = await DeskAsync();
         await CancelThePlanAsync(desk, deskToken);
-        var purchase = await ThePurchaseAsync();
+        var owed = await TheRefundAsync();
         await TestUsers.CreateWithOwnPasswordAsync(Fixture, userName: "sara", role: Roles.Staff);
         var staff = Fixture.CreateClient();
         var staffToken = await staff.LoginForAccessTokenAsync("sara", TestUsers.Password);
 
-        using var byStaff = await RecordAsync(staff, staffToken, purchase.Id, "123");
-        using var byMember = await RecordAsync(site, siteToken, purchase.Id, "123");
+        using var byStaff = await RecordAsync(staff, staffToken, owed.Id, "123");
+        using var byMember = await RecordAsync(site, siteToken, owed.Id, "123");
 
         byStaff.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         byMember.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await ThePurchaseAsync()).RefundSentAt.ShouldBeNull();
+        (await TheRefundAsync()).SentAt.ShouldBeNull();
     }
 
     // ---- The database's own guards ----
 
     [Theory]
-    [InlineData("UPDATE online_payments SET refund_sent_at = NULL", "ck_online_payments_refund_sent")]
-    [InlineData("UPDATE online_payments SET refund_tracking_number = NULL", "ck_online_payments_refund_sent")]
-    [InlineData("UPDATE online_payments SET refund_payment_id = NULL", "ck_online_payments_refund_sent")]
-    [InlineData("UPDATE online_payments SET status = 'Failed', payment_id = NULL, accepted_at = NULL", "ck_online_payments_refund_of_paid")]
-    [InlineData("UPDATE online_payments SET refund_payment_id = payment_id", "ck_online_payments_refund_of_paid")]
+    [InlineData("UPDATE online_refunds SET sent_at = NULL", "ck_online_refunds_sent")]
+    [InlineData("UPDATE online_refunds SET tracking_number = NULL", "ck_online_refunds_sent")]
+    [InlineData("UPDATE online_refunds SET refund_payment_id = payment_id", "ck_online_refunds_two_payments")]
+    [InlineData("INSERT INTO online_refunds (id, online_payment_id, payment_id, refund_payment_id, created_at) SELECT gen_random_uuid(), online_payment_id, payment_id, refund_payment_id, now() FROM online_refunds", "ix_online_refunds_payment_id")]
     public async Task Database_ABrokenTransfer_IsRefused(string sql, string constraint)
     {
         await BuyOnlineAsync();
         var (desk, deskToken, _) = await DeskAsync();
         await CancelThePlanAsync(desk, deskToken);
-        using var recorded = await RecordAsync(desk, deskToken, (await ThePurchaseAsync()).Id, "123");
+        using var recorded = await RecordAsync(desk, deskToken, (await TheRefundAsync()).Id, "123");
         recorded.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var exception = await Should.ThrowAsync<PostgresException>(() => ExecuteAsync(sql));
@@ -246,8 +247,8 @@ public sealed class OnlineRefundTests(DatabaseFixture fixture) : OnlinePaymentTe
         response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync(Ct));
     }
 
-    private static Task<HttpResponseMessage> RecordAsync(HttpClient client, string token, Guid onlinePaymentId, string trackingNumber) =>
-        SendAsync(client, token, HttpMethod.Post, $"/api/online-payments/{onlinePaymentId}/refund-sent", new { trackingNumber });
+    private static Task<HttpResponseMessage> RecordAsync(HttpClient client, string token, Guid onlineRefundId, string trackingNumber) =>
+        SendAsync(client, token, HttpMethod.Post, $"/api/online-refunds/{onlineRefundId}/sent", new { trackingNumber });
 
     private static async Task<List<JsonElement>> RefundsToSendAsync(HttpClient desk, string token) =>
         [.. (await GetOkAsync(desk, token, "/api/reports/needs-attention")).GetProperty("refundsToSend").EnumerateArray()];
@@ -260,6 +261,13 @@ public sealed class OnlineRefundTests(DatabaseFixture fixture) : OnlinePaymentTe
             .GetProperty("onlineRefund").ValueKind.ShouldBe(JsonValueKind.Null);
 
         return rows.Single(row => row.GetProperty("kind").GetString() == "Refund");
+    }
+
+    private async Task<OnlineRefund> TheRefundAsync()
+    {
+        await using var scope = Fixture.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().OnlineRefunds.AsNoTracking().SingleAsync(Ct);
     }
 
     private async Task<OnlinePayment> ThePurchaseAsync()

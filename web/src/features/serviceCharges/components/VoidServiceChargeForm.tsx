@@ -4,6 +4,7 @@ import { FormField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { dialogActionsClassName } from "@/components/ui/dialogActions";
+import { OnlineReturnNote } from "@/features/payments/components/OnlineReturnNote";
 import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,8 @@ interface VoidServiceChargeFormProps {
   serviceChargeId: string;
   /** True when money has been taken against this charge, so the void will give it back. */
   refundWarning: boolean;
+  /** What of it its member paid at the gateway, which the desk does not hand back (§17). */
+  paidOnline: number | string;
   /** Whose wallet may have paid for it; null for a guest's, and for what no wallet pays for (§18). */
   walletMemberId: string | null;
   onDone: () => void;
@@ -34,6 +37,7 @@ interface VoidServiceChargeFormProps {
 export function VoidServiceChargeForm({
   serviceChargeId,
   refundWarning,
+  paidOnline,
   walletMemberId,
   onDone,
   onCancel,
@@ -66,6 +70,7 @@ export function VoidServiceChargeForm({
         <Alert>
           مبلغی که برای این مورد پرداخت شده است، با همین دلیل به عضو بازگردانده می‌شود.
           <WalletReturnNote memberId={walletMemberId} />
+          <OnlineReturnNote paidOnline={paidOnline} />
         </Alert>
       )}
 

@@ -48,7 +48,7 @@ public sealed class ListMemberSubscriptionsHandler(IAppDbContext db, IGymCalenda
         var moneyById = await PaymentLedger.GetMoneyForSubscriptionsAsync(db, subscriptionIds, cancellationToken);
 
         var responses = items
-            .Select(s => SubscriptionResponse.From(s, today, moneyById.GetValueOrDefault(s.Id) ?? SubscriptionMoney.None))
+            .Select(s => SubscriptionResponse.From(s, today, moneyById.GetValueOrDefault(s.Id) ?? ItemMoney.None))
             .ToList();
 
         return new PagedResponse<SubscriptionResponse>(responses, query.Page, query.PageSize, totalCount);
