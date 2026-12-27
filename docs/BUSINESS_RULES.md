@@ -4341,10 +4341,10 @@ a switch of its own, off at first.
 - **The site has the wallet, and a member who wants to can charge it from there.** *Decided by the
   developer.* It is in the members' app (`app.pasargadgymplus.ir`), the installed app included, as
   buying a plan is (§17); the main domain gets no sign-in for it. *Where it is: accepted.*
-- **It is built on a branch of its own and merged only when it does not disturb the main program.**
-  *Decided by the developer.* What has to be true first is roadmap 18.7. Nothing is merged or
-  released before the developer has tried all of it themselves and given the final word, and the
-  word may be no (said again on 1405/10/03).
+- **It was built on a branch of its own, to be merged only when it does not disturb the main program.**
+  *Decided by the developer.* What had to be true first is roadmap 18.7. It was merged on 1405/10/06
+  (2026-12-27), on the developer's word after trying it. Releasing it and turning its switches on are
+  steps of their own.
 
 All accepted:
 - **One wallet per member of the gym.** A guest and a walk-in have none, as they have no account
