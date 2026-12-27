@@ -316,10 +316,10 @@ public sealed class ReturnFromGatewayTests(DatabaseFixture fixture) : OnlinePaym
     }
 
     [Fact]
-    public async Task Return_TwoPurchasesPaidWithNoPlanBefore_TheSecondIsTheNextPlan()
+    public async Task Return_TwoPurchasesPaidWithNoPlanBefore_OnlyTheFirstIsTaken()
     {
         // Both at the bank before either was paid, so starting the second could not find the first paid.
-        // The first starts today, so no plan is waiting when the second is asked about (§17).
+        // The first starts today and no plan is waiting, but it was written after the second one began.
         var (_, client, token) = await BuyerAsync();
         var first = await StartOkAsync(client, token);
         var second = await StartOkAsync(client, token);
@@ -330,11 +330,68 @@ public sealed class ReturnFromGatewayTests(DatabaseFixture fixture) : OnlinePaym
         await ReturnAsync(client, second.Authority);
 
         (await RowAsync(first.Id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
-        (await RowAsync(second.Id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
-        var plans = (await PlansAsync()).OrderBy(plan => plan.StartDate).ToList();
-        plans.Count.ShouldBe(2);
-        plans[1].StartDate.ShouldBeGreaterThan(plans[0].EndDate);
-        (await PaymentsAsync()).Count.ShouldBe(2);
+        await ShouldBeLeftUnverifiedAsync(second.Id, second.Authority);
+        (await PlansAsync()).ShouldHaveSingleItem();
+        (await PaymentsAsync()).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task Return_BoughtOneAfterAnotherOnPurpose_EachWaitsForTheOneBefore()
+    {
+        var (_, client, token) = await BuyerAsync();
+
+        for (var i = 0; i < 1 + OnlinePayment.MaxWaitingPlans; i++)
+        {
+            var (id, authority) = await StartOkAsync(client, token);
+            Bank.Tell(authority, GatewayPaymentState.Paid);
+            await ReturnAsync(client, authority);
+            (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        }
+
+        var plans = await PlansAsync();
+        plans.Count.ShouldBe(4);
+        plans.Zip(plans.Skip(1)).ShouldAllBe(pair => pair.Second.StartDate == pair.First.EndDate.AddDays(1));
+        using var oneMore = await StartAsync(client, token);
+        await ShouldFailAsync(oneMore, HttpStatusCode.UnprocessableEntity, "OnlinePayments.TooManyPlansWaiting");
+    }
+
+    [Fact]
+    public async Task Return_PaidAfterTheDeskSoldAndCancelledAPlan_IsTaken()
+    {
+        var (member, client, token) = await BuyerAsync();
+        var (desk, deskToken, _) = await DeskAsync();
+        var (id, authority) = await StartOkAsync(client, token);
+        var planId = await SellAtTheDeskAsync(desk, deskToken, member.Id);
+        using (var cancelled = await SendAsync(desk, deskToken, HttpMethod.Post, $"/api/subscriptions/{planId}/cancel", new { reason = "اشتباه" }))
+        {
+            cancelled.IsSuccessStatusCode.ShouldBeTrue(await cancelled.Content.ReadAsStringAsync(Ct));
+        }
+
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+        await ReturnAsync(client, authority);
+
+        (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        (await PlansAsync()).Count(plan => plan.CancelledAt is null).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Return_PaidAfterTheDeskSoldASingleVisit_IsTaken()
+    {
+        // One day for one visit, not a plan in between (§17).
+        await TestPlans.SetPricesAsync(Fixture, singleVisitPrice: 150_000m);
+        var (member, client, token) = await BuyerAsync();
+        var (desk, deskToken, _) = await DeskAsync();
+        var (id, authority) = await StartOkAsync(client, token);
+        using (var sold = await SendAsync(desk, deskToken, HttpMethod.Post, $"/api/members/{member.Id}/subscriptions/single-visit"))
+        {
+            sold.IsSuccessStatusCode.ShouldBeTrue(await sold.Content.ReadAsStringAsync(Ct));
+        }
+
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+        await ReturnAsync(client, authority);
+
+        (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        (await PlansAsync()).Count(plan => !plan.IsSingleSession).ShouldBe(1);
     }
 
     [Fact]

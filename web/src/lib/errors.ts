@@ -349,8 +349,10 @@ export const errorMessages: Record<string, string> = {
     "برای اولین خرید به پذیرش باشگاه بیایید. بعد از آن پلن‌های بعدی را همین‌جا می‌خرید.",
   "OnlinePayments.EarlierPaymentUnsettled":
     "پرداخت قبلی شما به باشگاه رسیده و در حال تأیید بانک است. تا روشن شدن آن دوباره نخرید.",
-  "OnlinePayments.PlanAlreadyWaiting":
-    "یک پلن دیگر منتظر شروع است. تا شروع نشود، پلن تازه‌ای نمی‌توانید بخرید.",
+  "OnlinePayments.TooManyPlansWaiting":
+    "۳ پلن در صف دارید و فعلاً بیشتر از این نمی‌شود خرید. وقتی یکی از آن‌ها شروع شد، دوباره می‌توانید پلن بخرید.",
+  "OnlinePayments.PlanRecordedMeanwhile":
+    "بعد از شروع این پرداخت، پلن دیگری برایتان ثبت شد. این خرید ثبت نشد و پول آن به کارتتان برمی‌گردد.",
   "OnlinePayments.AmountNotPayable":
     "این مبلغ را نمی‌شود آنلاین پرداخت کرد. با باشگاه تماس بگیرید.",
   "OnlinePayments.GatewayUnavailable":

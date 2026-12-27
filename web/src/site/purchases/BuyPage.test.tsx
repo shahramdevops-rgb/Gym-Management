@@ -11,6 +11,25 @@ vi.mock("./leave", () => ({ leaveForPayment: vi.fn() }));
 const purchaseId = "0199a000-0000-7000-8000-000000000901";
 const payUrl = "https://gym.test/pay/#A1";
 
+const plan = {
+  id: "0199a000-0000-7000-8000-000000000401",
+  price: 1_080_000,
+  durationDays: 45,
+  totalSessions: 12,
+  usedSessions: 4,
+  remainingSessions: 8,
+  startDate: "2026-10-10",
+  endDate: "2026-11-23",
+  status: "Active",
+  frozenSince: null,
+  totalFrozenDays: 0,
+  cancelledAt: null,
+  isSingleSession: false,
+  isFree: false,
+  netPaid: 1_080_000,
+  paymentStatus: "Paid",
+};
+
 function renderBuy(handlers: Record<string, Handler> = {}) {
   const api = mockApi({
     ...emptyHome,
@@ -188,22 +207,22 @@ describe("BuyPage", () => {
     let refusal: string | null = null;
     renderBuy({
       "GET /api/site/me/purchases/offer": () => json(200, planOffer({ refusal })),
-      "POST /api/site/me/purchases": () => problem(409, "OnlinePayments.PlanAlreadyWaiting"),
+      "POST /api/site/me/purchases": () => problem(409, "OnlinePayments.TooManyPlansWaiting"),
     });
     const pay = await screen.findByRole("button", { name: /^پرداخت/ });
 
     // The desk sold them a plan while this page was open.
-    refusal = "OnlinePayments.PlanAlreadyWaiting";
+    refusal = "OnlinePayments.TooManyPlansWaiting";
     fireEvent.click(pay);
 
     expect(await screen.findByRole("link", { name: "صفحهٔ اول" })).toBeInTheDocument();
-    expect(screen.getByText(/یک پلن دیگر منتظر شروع است/)).toBeInTheDocument();
+    expect(screen.getByText(/۳ پلن در صف دارید/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^پرداخت/ })).not.toBeInTheDocument();
   });
 
   it.each([
     ["OnlinePayments.Closed", "خرید آنلاین هنوز باز نشده است"],
-    ["OnlinePayments.PlanAlreadyWaiting", "یک پلن دیگر منتظر شروع است"],
+    ["OnlinePayments.TooManyPlansWaiting", "۳ پلن در صف دارید"],
     ["OnlinePayments.EarlierPaymentUnsettled", "در حال تأیید بانک است"],
     ["OnlinePayments.MembersOnly", "برای اولین خرید به پذیرش باشگاه بیایید"],
   ])("Buy_WhenRefused_SaysWhyWithoutAPayButton: %s", async (refusal, message) => {
@@ -214,6 +233,91 @@ describe("BuyPage", () => {
     expect(screen.queryAllByRole("link", { name: "آدرس و تلفن باشگاه" })).toHaveLength(
       refusal === "OnlinePayments.MembersOnly" ? 1 : 0,
     );
+  });
+
+  // ---- «می‌خواهید پلن بعدی را هم بخرید؟» ----
+
+  const waiting = (id: string, totalSessions: number) => ({
+    ...plan,
+    id,
+    totalSessions,
+    usedSessions: 0,
+    remainingSessions: totalSessions,
+    startDate: "2026-11-24",
+    endDate: "2027-01-07",
+    status: "Upcoming",
+  });
+
+  it("Buy_WithAPlanInTheLine_SaysWhatTheyHaveAndAsksFirst", async () => {
+    renderBuy({
+      "GET /api/site/me/plan": () => json(200, { current: plan, waiting: [waiting("w1", 16)] }),
+    });
+
+    expect(await screen.findByRole("heading", { name: "یک پلن در صف دارید" })).toBeInTheDocument();
+    const rows = within(screen.getByRole("list", { name: "پلن‌های شما" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("پلن باز");
+    expect(rows[0]).toHaveTextContent("۸ جلسه مانده، تا ۱۴۰۵/۰۹/۰۲");
+    expect(rows[1]).toHaveTextContent("۱۶ جلسه - ۴۵ روزه");
+    expect(rows[1]).toHaveTextContent("بعد از تمام شدن پلن قبلی شروع می‌شود");
+    expect(screen.getByText("می‌خواهید پلن بعدی را هم بخرید؟")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^پرداخت/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "نه، صفحهٔ اول" })).toHaveAttribute("href", "/");
+
+    fireEvent.click(screen.getByRole("button", { name: "ادامه" }));
+    fireEvent.click(screen.getByRole("button", { name: /^پرداخت/ }));
+    await waitFor(() => expect(leaveForPayment).toHaveBeenCalledExactlyOnceWith(payUrl));
+  });
+
+  it("Buy_WithNoPlanRunningAndTwoInTheLine_SaysWhenTheFirstStarts", async () => {
+    renderBuy({
+      "GET /api/site/me/plan": () =>
+        json(200, { current: waiting("w1", 16), waiting: [waiting("w2", 8)] }),
+    });
+
+    expect(await screen.findByRole("heading", { name: "۲ پلن در صف دارید" })).toBeInTheDocument();
+    const rows = within(screen.getByRole("list", { name: "پلن‌های شما" })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("از ۱۴۰۵/۰۹/۰۳ شروع می‌شود");
+    expect(rows[1]).toHaveTextContent("بعد از تمام شدن پلن قبلی شروع می‌شود");
+    expect(screen.queryByText("پلن باز")).not.toBeInTheDocument();
+  });
+
+  it("Buy_WithOnlyAPlanRunning_AsksNothing", async () => {
+    renderBuy({ "GET /api/site/me/plan": () => json(200, { current: plan, waiting: [] }) });
+
+    expect(await screen.findByRole("button", { name: /^پرداخت/ })).toBeEnabled();
+    expect(screen.queryByText(/پلن بعدی را هم بخرید/)).not.toBeInTheDocument();
+  });
+
+  it("Buy_APlanBoughtSinceTheHomeWasRead_IsAskedAbout", async () => {
+    let inTheLine: unknown[] = [];
+    const { router } = renderBuy({
+      "GET /api/site/me/plan": () => json(200, { current: plan, waiting: inTheLine }),
+    });
+    await screen.findByRole("button", { name: /^پرداخت/ });
+
+    // The copy kept from before says there is nothing in the line.
+    await act(() => router.navigate("/"));
+    await screen.findByRole("link", { name: "خرید پلن جدید" });
+    inTheLine = [waiting("w1", 16)];
+    await act(() => router.navigate("/buy"));
+
+    expect(await screen.findByRole("heading", { name: "یک پلن در صف دارید" })).toBeInTheDocument();
+  });
+
+  it("Buy_ThePlanIsWrittenWhileTheyAreAtTheBank_StillAsksWhatBecameOfThePurchase", async () => {
+    // The plans are read again as the page is seen again; the question must not take its place.
+    let inTheLine: unknown[] = [];
+    const { router } = renderBuy({
+      "GET /api/site/me/plan": () => json(200, { current: plan, waiting: inTheLine }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^پرداخت/ }));
+    await waitFor(() => expect(leaveForPayment).toHaveBeenCalled());
+
+    inTheLine = [waiting("w1", 12)];
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/purchases/${purchaseId}`));
   });
 
   it("Buy_ATrainerWhoIsNoMember_GoesHome", async () => {
@@ -235,30 +339,11 @@ describe("BuyPage", () => {
 });
 
 describe("the way to the buying page, on «اشتراک من»", () => {
-  const plan = {
-    id: "0199a000-0000-7000-8000-000000000401",
-    price: 1_080_000,
-    durationDays: 45,
-    totalSessions: 12,
-    usedSessions: 4,
-    remainingSessions: 8,
-    startDate: "2026-10-10",
-    endDate: "2026-11-23",
-    status: "Active",
-    frozenSince: null,
-    totalFrozenDays: 0,
-    cancelledAt: null,
-    isSingleSession: false,
-    isFree: false,
-    netPaid: 1_080_000,
-    paymentStatus: "Paid",
-  };
-
   async function planCard(refusal: string | null, current: unknown) {
     const { requestsTo } = mockApi({
       ...emptyHome,
       "GET /api/site/me": () => json(200, siteAccess().me),
-      "GET /api/site/me/plan": () => json(200, { current, next: null }),
+      "GET /api/site/me/plan": () => json(200, { current, waiting: [] }),
       "GET /api/site/me/purchases/offer": () => json(200, planOffer({ refusal })),
     });
     renderSite("/", { access: siteAccess() });
@@ -269,10 +354,13 @@ describe("the way to the buying page, on «اشتراک من»", () => {
     return within(heading.closest<HTMLElement>("[data-slot='card']")!);
   }
 
-  it("MyPlan_WithAPlan_OffersToRenew", async () => {
+  it("MyPlan_WithAPlan_OffersToBuyANewOne", async () => {
     const card = await planCard(null, plan);
 
-    expect(await card.findByRole("link", { name: "تمدید" })).toHaveAttribute("href", "/buy");
+    expect(await card.findByRole("link", { name: "خرید پلن جدید" })).toHaveAttribute(
+      "href",
+      "/buy",
+    );
   });
 
   it.each([null, { ...plan, isSingleSession: true }])(
@@ -295,6 +383,13 @@ describe("the way to the buying page, on «اشتراک من»", () => {
     const card = await planCard("OnlinePayments.EarlierPaymentUnsettled", null);
 
     expect(await card.findByText(/پرداخت قبلی شما به باشگاه رسیده/)).toBeInTheDocument();
+    expect(card.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("MyPlan_WithAFullLine_SaysWhyThereIsNoButton", async () => {
+    const card = await planCard("OnlinePayments.TooManyPlansWaiting", plan);
+
+    expect(await card.findByText(/۳ پلن در صف دارید/)).toBeInTheDocument();
     expect(card.queryByRole("link")).not.toBeInTheDocument();
   });
 

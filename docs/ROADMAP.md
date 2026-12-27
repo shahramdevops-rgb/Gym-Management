@@ -71,7 +71,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   built the same day on `task/17.2-payment-core`, 17.3, buying in the app, on
   `task/17.3-buy-in-app` on top of it, and 17.4, online plans in the panel, on
   `task/17.4-online-in-panel` on top of that; the three merged on 1405/10/04, with buying closed, not
-  released; then 17.5, which waits for the eNamad and the gateway
+  released; then 17.5, which waits for the eNamad and the gateway. 17.6, several plans in the line,
+  merged on 1405/10/06, not released
 
 ---
 
@@ -6363,7 +6364,7 @@ it yet.
 ### 17.3 Buying in the app (خرید در اپ)
 Built 1405/10/03 on `task/17.3-buy-in-app`, which starts from `task/17.2-payment-core`: the two merge
 and release together. No migration of its own (17.2 has one). Buying stays closed on the server.
-- [x] The buying page (sessions 5 to 30, days and price as they are picked, «تمدید»), the pay page
+- [x] The buying page (sessions 5 to 30, days and price as they are picked, «خرید پلن جدید»), the pay page
       on the main domain, the result page; the texts for a site user, a plan already waiting, a
       cancelled or failed payment
 - [x] A gap of 17.2 closed: the server did not refuse a site user (§17 *What is sold, to whom*)
@@ -6432,7 +6433,28 @@ merge and release together. One migration (`AddOnlineRefunds`): empty columns on
 - [ ] Once the gateway is there, the eNamad's proof file `web/public-site/44048360.txt` may go (the
       developer, 1405/10/03)
 
-Later, not in this phase: paying a debt online; the shop's own payment (16.6).
+### 17.6 Several plans in the line (چند پلن در صف)
+Asked by the developer on 1405/10/06, after trying the app: one waiting plan was too strict, and
+«تمدید» did not read as buying. Built the same day on `task/17.3-buy-another-plan`, no migration.
+- [x] «خرید پلن جدید» in place of «تمدید»
+- [x] Up to three plans waiting instead of one; a payment is not accepted once another plan was recorded
+      after it started, so paying twice by mistake still gives one plan
+- [x] The question before buying with a plan in the line; every waiting plan on the home, and why there is
+      no button when the line is full
+- [x] When the running plan's sessions run out early, every plan waiting behind it moves earlier, not
+      only the first (found by the review; before, a member could stand between two paid plans with
+      nothing to come in with)
+- [x] The full test run and e2e, before it was merged: backend 4637, frontend 1728, e2e 41
+
+### 17.7 Paying a debt in the app (پرداخت بدهی در اپ)
+The developer's word on 1405/10/06: in its own turn, not now. Accepted that day:
+- [ ] «پرداخت بدهی» under «بدهی من»: the member ticks the items and pays each in full, from the gateway,
+      or from the wallet when there is one (§18)
+- [ ] Plans, single visits, هوازی and the cafe; فروشگاه, آنالیز and متفرقه stay at the desk
+- [ ] An item paid or cancelled at the desk meanwhile: the payment is not accepted, and nothing is taken
+      twice
+
+Later, not in this phase: the shop's own payment (16.6).
 
 ---
 
