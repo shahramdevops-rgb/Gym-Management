@@ -9,10 +9,21 @@ public static class OnlinePaymentErrors
         "OnlinePayments.Closed",
         "Buying online is not open.");
 
-    /// <summary>§17 <i>What is sold, to whom</i>: one plan waiting at most. The desk may still sell one.</summary>
-    public static readonly Error PlanAlreadyWaiting = Error.BusinessRule(
-        "OnlinePayments.PlanAlreadyWaiting",
-        "The member already has a plan that has not started, so another cannot be bought online.");
+    /// <summary>
+    /// §17 <i>What is sold, to whom</i>: at most <see cref="OnlinePayment.MaxWaitingPlans"/> plans waiting
+    /// to start. The desk may still sell one.
+    /// </summary>
+    public static readonly Error TooManyPlansWaiting = Error.BusinessRule(
+        "OnlinePayments.TooManyPlansWaiting",
+        "The member has as many plans waiting to start as can be bought online, so another cannot be until one of them starts.");
+
+    /// <summary>
+    /// §17 <i>The payment</i>: another plan of the member's was recorded after this payment started, so
+    /// this one was most likely paid by mistake. Its money goes back.
+    /// </summary>
+    public static readonly Error PlanRecordedMeanwhile = Error.BusinessRule(
+        "OnlinePayments.PlanRecordedMeanwhile",
+        "Another plan was recorded for this member after this payment started, so the payment was not accepted.");
 
     /// <summary>§17 <i>What is sold, to whom</i>: a site user (§16) buys their first plan at the desk.</summary>
     public static readonly Error MembersOnly = Error.BusinessRule(

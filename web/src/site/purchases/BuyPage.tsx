@@ -17,6 +17,7 @@ import { chargeForMissing, isFull, useChargeOnline } from "../wallet/onlineCharg
 import { usePlanOffer, useStartPurchase, type PlanOffer } from "./api";
 import { useBackFromTheBank } from "./backFromTheBank";
 import { leaveForPayment } from "./leave";
+import { AskAboutTheNextPlan } from "./NextPlanQuestion";
 import { commonSessions, daysFor, earlierPaymentRecorded, membersOnly, priceFor } from "./offer";
 import { HomeButton, Outcome, OutcomeRow, PlanBought } from "./Outcome";
 import { PayFromWallet } from "./PayFromWallet";
@@ -26,8 +27,8 @@ import { useWalletPurchase, type WalletPurchase } from "./walletPurchase";
  * «خرید پلن» (BUSINESS_RULES.md §17, roadmap 17.3): the member picks the number of sessions, sees the
  * days, the first day and the price as they pick, and pays at the bank or, when it holds enough, from
  * their wallet (§18, roadmap 18.5); one that holds too little can be charged with what is missing, and
- * the member comes back here (18.6). Someone who cannot buy now reads why instead. Opened from «اشتراک
- * من» and from the public page's `/app/buy`, after signing in.
+ * the member comes back here (18.6). Someone who cannot buy now reads why instead, and someone with a
+ * plan in the line is asked first whether they want the next one too (17.6). Opened from «اشتراک من» and from the public page's `/app/buy`, after signing in.
  */
 export function BuyPage() {
   const me = useSiteMe();
@@ -66,6 +67,7 @@ export function BuyPage() {
 function Buying({ memberId }: { memberId: string }) {
   const offer = usePlanOffer();
   const wallet = useWalletPurchase(memberId);
+  const [search] = useSearchParams();
 
   if (wallet.bought !== undefined) {
     return (
@@ -91,7 +93,10 @@ function Buying({ memberId }: { memberId: string }) {
   return offer.data.refusal !== null ? (
     <CannotBuy refusal={offer.data.refusal} />
   ) : (
-    <PlanPicker offer={offer.data} wallet={wallet} />
+    // Back from charging the wallet for a plan, the question was answered before they left (18.6).
+    <AskAboutTheNextPlan isAnswered={search.has("sessions")}>
+      <PlanPicker offer={offer.data} wallet={wallet} />
+    </AskAboutTheNextPlan>
   );
 }
 
@@ -195,7 +200,7 @@ function PlanPicker({
   };
 
   // They have the plan they came for: no button here for a second one by mistake. Someone who does
-  // want the next plan too finds «تمدید» on the home.
+  // want the next plan too finds «خرید پلن جدید» on the home.
   if ((problem as { code?: string } | null)?.code === earlierPaymentRecorded) {
     return <CannotBuy refusal={earlierPaymentRecorded} />;
   }

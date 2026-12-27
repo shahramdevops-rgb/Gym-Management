@@ -286,20 +286,20 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
         }));
 
     [Fact]
-    public async Task Start_WithAPlanWaitingToStart_IsRefused()
+    public async Task Start_WithThreePlansWaitingToStart_IsRefused()
     {
         var (member, client, token) = await BuyerAsync();
         var (desk, deskToken, _) = await DeskAsync();
-        await SellAtTheDeskAsync(desk, deskToken, member.Id);
-        using (var withOneRunning = await StartAsync(client, token))
+        await SellWithWaitingAsync(desk, deskToken, member.Id, waiting: 2);
+        using (var withTwoWaiting = await StartAsync(client, token))
         {
-            withOneRunning.StatusCode.ShouldBe(HttpStatusCode.OK, "a plan running now does not stop buying the next one.");
+            withTwoWaiting.StatusCode.ShouldBe(HttpStatusCode.OK, "one running and two waiting leave room for one more.");
         }
 
         await SellAtTheDeskAsync(desk, deskToken, member.Id);
         using var response = await StartAsync(client, token);
 
-        await ShouldFailAsync(response, HttpStatusCode.UnprocessableEntity, "OnlinePayments.PlanAlreadyWaiting");
+        await ShouldFailAsync(response, HttpStatusCode.UnprocessableEntity, "OnlinePayments.TooManyPlansWaiting");
     }
 
     [Fact]

@@ -152,6 +152,15 @@ public abstract class OnlinePaymentTestBase(DatabaseFixture fixture) : DatabaseT
         return (await response.ReadJsonAsync()).GetProperty("id").GetGuid();
     }
 
+    /// <summary>A plan running now and so many more in the line behind it.</summary>
+    protected static async Task SellWithWaitingAsync(HttpClient desk, string token, Guid memberId, int waiting)
+    {
+        for (var i = 0; i <= waiting; i++)
+        {
+            await SellAtTheDeskAsync(desk, token, memberId);
+        }
+    }
+
     protected static Task<HttpResponseMessage> SendAsync(HttpClient client, string token, HttpMethod method, string path, object? body = null)
     {
         ArgumentNullException.ThrowIfNull(client);

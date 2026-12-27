@@ -14,7 +14,7 @@ namespace Gym.Application.OnlinePayments.GetPlanOffer;
 
 /// <summary>
 /// Whether the signed-in member can buy a plan in the app now, how they may pay for it, and what it would
-/// be: the price of a session, the days, the first day, and the number of sessions «تمدید» starts from
+/// be: the price of a session, the days, the first day, and the number of sessions the page starts from
 /// (BUSINESS_RULES.md §17, §18). It promises nothing: buying checks everything again.
 /// </summary>
 public sealed class GetPlanOfferHandler(IAppDbContext db, IOnlinePaymentPolicy policy, IGymCalendar calendar)
@@ -80,7 +80,7 @@ public sealed class GetPlanOfferHandler(IAppDbContext db, IOnlinePaymentPolicy p
             return OnlinePaymentErrors.Closed;
         }
 
-        var allowed = await PlanPurchaseRules.CheckAsync(db, memberId, today, purchaseId: null, cancellationToken);
+        var allowed = await PlanPurchaseRules.CheckAsync(db, memberId, today, paid: null, cancellationToken);
         if (allowed.IsFailure)
         {
             return allowed.Error;

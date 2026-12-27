@@ -32,6 +32,12 @@ public sealed class OnlinePayment : Entity
 
     public const decimal MaxAmount = 100_000_000m;
 
+    /// <summary>
+    /// With this many plans waiting to start, a member buys no other online (§17 <i>What is sold, to
+    /// whom</i>): plans are bought at today's price, so without a limit a year of them could be.
+    /// </summary>
+    public const int MaxWaitingPlans = 3;
+
     /// <summary>Zarinpal's authority has 36 characters.</summary>
     public const int AuthorityMaxLength = 50;
 

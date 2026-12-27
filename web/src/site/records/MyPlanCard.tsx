@@ -11,14 +11,14 @@ import { formatDate, formatMoney, toPersianDigits } from "@/lib/format";
 
 import { sitePaths } from "../paths";
 import { usePlanOffer } from "../purchases/api";
-import { earlierPaymentUnsettled, membersOnly } from "../purchases/offer";
+import { earlierPaymentUnsettled, membersOnly, tooManyPlansWaiting } from "../purchases/offer";
 import { useMyPlan, type SitePlan } from "./api";
 import { paymentStatus, planLabel, planStatus } from "./labels";
 
 /**
  * «اشتراک من» (BUSINESS_RULES.md §15 *The member's own records*, roadmap 15.5b): the plan now as
  * three small boxes, what a member looks for first (sessions left, the last day, what is paid),
- * and under it the plan bought for later, if any. «خرید پلن», or «تمدید» for one who has had a plan,
+ * and under it the plans bought for later, if any. «خرید پلن», or «خرید پلن جدید» for one who has had a plan,
  * opens the buying page (§17, roadmap 17.3).
  */
 export function MyPlanCard() {
@@ -44,11 +44,19 @@ export function MyPlanCard() {
           <CurrentPlan plan={plan.data.current} />
         )}
 
-        {plan.data?.next != null && (
-          <p className="rounded-lg border border-dashed p-3 text-sm">
-            پلن بعدی: <strong className="font-semibold">{planLabel(plan.data.next)}</strong>، از{" "}
-            {formatDate(plan.data.next.startDate)}
-          </p>
+        {plan.data !== undefined && plan.data.waiting.length > 0 && (
+          <ul
+            aria-label="پلن‌های در صف"
+            className="space-y-2 rounded-lg border border-dashed p-3 text-sm"
+          >
+            {plan.data.waiting.map((waiting, index) => (
+              <li key={waiting.id}>
+                {index === 0 ? "پلن بعدی" : "بعد از آن"}:{" "}
+                <strong className="font-semibold">{planLabel(waiting)}</strong>، از{" "}
+                {formatDate(waiting.startDate)}
+              </li>
+            ))}
+          </ul>
         )}
 
         {plan.data !== undefined && (
@@ -61,9 +69,9 @@ export function MyPlanCard() {
 
 /**
  * The way to the buying page, only while there is something behind it: nothing while buying is
- * closed, a plan is already waiting or the answer has not come. Two read why instead: a site user
- * (§16), whose first plan is bought at the desk, and a member whose money has come and whose plan is
- * not here yet, who would otherwise find nothing of it.
+ * closed or the answer has not come. Three read why instead: a site user (§16), whose first plan is
+ * bought at the desk, a member whose money has come and whose plan is not here yet, who would
+ * otherwise find nothing of it, and one with as many plans in the line as can be bought.
  */
 function BuyLink({ hasPlan }: { hasPlan: boolean }) {
   const offer = usePlanOffer();
@@ -72,7 +80,11 @@ function BuyLink({ hasPlan }: { hasPlan: boolean }) {
     return null;
   }
 
-  if (offer.data.refusal === membersOnly || offer.data.refusal === earlierPaymentUnsettled) {
+  if (
+    offer.data.refusal === membersOnly ||
+    offer.data.refusal === earlierPaymentUnsettled ||
+    offer.data.refusal === tooManyPlansWaiting
+  ) {
     return (
       <p className="text-sm text-muted-foreground">{errorMessage({ code: offer.data.refusal })}</p>
     );
@@ -81,7 +93,7 @@ function BuyLink({ hasPlan }: { hasPlan: boolean }) {
   return (
     offer.data.refusal === null && (
       <Button asChild className="w-full">
-        <Link to={sitePaths.buy}>{hasPlan ? "تمدید" : "خرید پلن"}</Link>
+        <Link to={sitePaths.buy}>{hasPlan ? "خرید پلن جدید" : "خرید پلن"}</Link>
       </Button>
     )
   );

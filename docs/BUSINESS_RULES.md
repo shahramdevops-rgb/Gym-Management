@@ -308,7 +308,7 @@ from.** Each member's plan is built for them at the desk, and every session cost
   - Both follow the same start-date rule, and both are refused for an inactive member (`Members.Inactive`).
   - A cancelled subscription covers no dates: it neither delays a new sale nor counts as an overlap.
   - If the latest subscription is `Exhausted` (all sessions used before its `EndDate`), the new one does not wait: the exhausted one ends yesterday and the new one starts today. If the exhausted one started today, it ends today and the new one starts tomorrow, so two subscriptions never cover the same date.
-  - The same applies when the sale came first and the sessions ran out afterwards: if the current subscription becomes `Exhausted` while a queued one is waiting, the next check-in closes the exhausted one early and moves the queued one forward to start today, keeping its full duration. The same edge case holds — an exhausted subscription that only started today still covers today, so the queued one starts tomorrow and the member cannot check in until then.
+  - The same applies when the sale came first and the sessions ran out afterwards: if the current subscription becomes `Exhausted` while a queued one is waiting, the next check-in closes the exhausted one early and moves the queued one forward to start today, keeping its full duration. The plans waiting directly behind it move earlier by the same days, so each still starts the day after the one before it (roadmap 17.6, when a member could first have several waiting). The same edge case holds — an exhausted subscription that only started today still covers today, so the queued one starts tomorrow and the member cannot check in until then.
   - Two sales for the same member at the same moment are handled one after the other: the second waits for the first and is queued after it. Both succeed.
   - A queued subscription's stored dates are where it stands today, not a promise: they move earlier if the plan before it runs out of sessions, and later if that plan is frozen. Only its length in days is fixed. So the member's subscription history shows its start as «بعد از پلن قبلی» with the stored date beside it as «فعلاً …», and its end as «N روز از شروع» (decided with the developer, 1405/07/10, roadmap 6.5.23). An upcoming subscription with no live membership right before it (the one it waited for was cancelled) does not move, and shows its plain dates.
 - The history also shows when each subscription was sold («تاریخ فروش», the moment it was created), whether or not anything was paid; each payment keeps its own time (§5). Who sold it is the subscription's `CreatedBy`, whoever was logged in; the sales history shows it as «ثبت توسط» (developer, 1405/07/15, replacing "not needed for now" of 1405/07/10).
@@ -2892,7 +2892,8 @@ with the trainer in «مربیان», and the members see them in the app.
   - **The number of active students stays on it.** Claude proposed taking it off, for the reason
     above; *decided by the developer* (1405/10/04): it stays.
   - **Without an answer** (the API is down, or nobody has a photo) the page keeps two cards of its
-    own, with the name, photo and title only: no hours and no numbers, which would be old one day.
+    own, with the name, photo and title, and علی شریفی پور's specialty (asked by the developer,
+    1405/10/06): no hours and no numbers, which would be old one day.
 - **The Owner sees each trainer's number of active students beside their name** in «مربیان», or
   «بدون شاگرد فعال»; a stopped trainer has none to count. *Asked by the developer* (1405/10/04).
 
@@ -3099,20 +3100,21 @@ with the trainer in «مربیان», and the members see them in the app.
 - **The students who were already a trainer's on the release day** have no period: nothing is
   invented for them, and they work as before (the program's 8 weeks) **until the trainer types the
   days left** (*decided by the developer*, 1405/08/19, in place of giving them all 30 days). The
-  trainer is asked on the student's «برنامهٔ ثابت», and «شاگردان من» marks them «دوره را مشخص
-  کنید». The days left start today and may be as few as **1**. If the student's program runs past
+  trainer is asked on the student's «برنامهٔ ثابت», and the home names them («رسیدگی می‌خواهد»);
+  their mark in «شاگردان من», «دوره را مشخص کنید», went with 15.7u (*«بدون سانس»*
+  below). The days left start today and may be as few as **1**. If the student's program runs past
   them, the trainer is warned before saving, and the program then ends on the period's last day
   (one that starts after it goes, and so do the dates moved to after it). *Proposed by Claude,
   accepted.*
 - **Who sees it**: the trainer, on the student's «برنامهٔ ثابت» (the last day and the days left),
-  and in «شاگردان من» a mark only when there is something to do: «دوره را مشخص کنید», the last
-  *N* days, the SMS settings' number above (*decided by the developer*, 1405/08/24, in place of
-  three days, so the trainer sees it the day the student gets the SMS; «۷ روز», «روز آخر»),
+  and in «شاگردان من» a mark only when there is something to do: the last *N* days, the SMS
+  settings' number above (*decided by the developer*, 1405/08/24, in place of three days, so the
+  trainer sees it the day the student gets the SMS; «۷ روز», «روز آخر»),
   «دوره تمام شد». The member, under the trainer's name in «مربی من»: «دورهٔ مربی‌گری تا …، n روز
   مانده». *Proposed by Claude, accepted.*
 - **«شاگردان من» in two parts: active and inactive** (*decided by the developer*, 1405/08/24, so
   the trainer's list does not fill up):
-  - **Active**: the coaching runs, or the student is from before the periods («دوره را مشخص کنید»).
+  - **Active**: the coaching runs, or the student is from before the periods and has none yet.
   - **Inactive («غیرفعال»)**: the period is over and was not renewed. Still the trainer's student
     (the link stays, as above), with «دوره تمام شد».
   - **The page shows the active ones; below them a closed part «غیرفعال (n)»** opens on a tap, no
@@ -3132,6 +3134,21 @@ with the trainer in «مربیان», and the members see them in the app.
     page «شاگردان من» lists and searches the active ones only.
   - **Since 15.7s the trainer may move an inactive one to «شاگردان قبلی»**, those they feel will
     not renew (*Past students* below); the link stays.
+- **«بدون سانس»: a student with no program is marked in «شاگردان من»** (*asked by the developer*,
+  1405/10/06, 15.7u; the words theirs, in place of «بدون برنامه»):
+  - **No program** is what the student's own page calls «هنوز برنامهٔ ثابتی ندارد»: no «برنامهٔ
+    ثابت» was ever made under this coaching, or the last one ended before today. On its last date
+    it still counts, and one that starts later counts too. A pick the student sent (15.6d) is no
+    program until the trainer confirms it.
+  - **The active students only**: for the inactive and «شاگردان قبلی» the period is over, which
+    takes no program until «تمدید», so the mark would be on every row.
+  - **«دوره را مشخص کنید» is no longer in the list** (*decided by the developer*, 1405/10/06, in
+    its place): a student with no period yet is marked «بدون سانس» if they have no program, and not
+    at all if they have one. The home still names them, and «برنامهٔ ثابت» still asks for the days.
+  - **It is red** (*decided by the developer*, 1405/10/06: red or green, whichever is better; red,
+    since green reads as "all is well"), and stands beside the orange days left («۵ روز») when a
+    student has both. The home's «رسیدگی می‌خواهد» does not name these students. *Proposed by
+    Claude.*
 
 ### The member's own records (15.5)
 - **The member sees in the app everything the panel's profile holds about them, except the SMS
@@ -3578,7 +3595,7 @@ three proposals accepted as offered.
   is not.
 - **A student's name opens their profile**, a page of its own: name, phone (a tap calls them),
   «شاگرد از …», the coaching period with its last day and days left, its mark when there is
-  something to do («دوره را مشخص کنید», the last *N* days, «دوره تمام شد»), and the buttons «حضور»
+  something to do (no period yet, the last *N* days, «دوره تمام شد»), and the buttons «حضور»
   and «برنامهٔ ثابت». Only what the trainer sees today: nothing of the member's plan or debt. The
   name opens it in «شاگردان من», «شاگردان غیرفعال» and the day page (only for someone still the
   trainer's student); the rows keep their «حضور» and «برنامه» buttons. A student no longer the
@@ -3613,8 +3630,8 @@ three proposals accepted as offered.
   parts* above), since the trainer no longer needs to know when they came. Each day is read as it
   was (*proposed by Claude, accepted*): a visit on a day they were still active stays on that
   day's page after their period ends, and the days between a period's end and a late «تمدید» list
-  nothing of theirs. A student with no period yet («دوره را مشخص کنید») is active and stays. Their
-  own «حضور» page is unchanged.
+  nothing of theirs. A student with no period yet is active and stays. Their own «حضور» page is
+  unchanged.
 
 ### Past students (شاگردان قبلی, 15.7s)
 *Asked by the developer* (1405/09/25): a third group beside «شاگردان من» and «شاگردان غیرفعال», for
@@ -3625,7 +3642,7 @@ by the developer the same day («تو شروع کن»), unless marked otherwise.
   «تمدید» and «پایان مربی‌گری» work as before. To stop altogether the trainer still ends the
   coaching.
 - **Only an inactive student goes there**: one whose period is over and was not renewed. One whose
-  coaching runs, or who has no period yet («دوره را مشخص کنید»), cannot (`Coaching.StudentNotInactive`).
+  coaching runs, or who has no period yet, cannot (`Coaching.StudentNotInactive`).
 - **«به قبلی‌ها»** under each name in «شاگردان غیرفعال» moves the student; **«بازگرداندن»** under
   each name in «شاگردان قبلی» takes them back to «شاگردان غیرفعال». Neither asks first, since each
   undoes the other. The day they were moved is kept (and in the audit log, §11), shown nowhere.
@@ -4063,10 +4080,16 @@ released, with buying closed.
 
 ### In the app
 Proposed by Claude and accepted by the developer with 17.3's plan (1405/10/03).
-- **«اشتراک من» on the home leads to buying**: «خرید پلن», or «تمدید» for a member who has had a plan.
-  The button is there only when they can buy now: not while buying is closed or a plan is waiting. A
-  site user reads where the first plan is bought in its place, and a member whose money has come and
-  is still being verified reads that.
+- **«اشتراک من» on the home leads to buying**: «خرید پلن», or «خرید پلن جدید» for a member who has had
+  a plan (*asked by the developer*, 1405/10/06: «تمدید» read as the same plan again, not as any plan).
+  The button is there only when they can buy now, not while buying is closed. In its place a site user
+  reads where the first plan is bought, a member whose money has come and is still being verified reads
+  that, and one with three plans waiting reads that they can buy again once one of them starts.
+- **Every plan waiting is on the home, in turn**, with the day each starts as it stands today (§4).
+- **Someone with a plan waiting is asked before they buy another** (*asked by the developer*,
+  1405/10/06): the page first says which plan is open, with what is left of it, and which are waiting,
+  that one in the line starts only when the one before it is over and loses none of its days until
+  then, and asks «می‌خواهید پلن بعدی را هم بخرید؟». «ادامه» opens the buying page.
 - **The buying page shows the days, the first day and the price as the sessions are picked.** Someone
   who cannot buy now reads why instead of a button.
   A member with enough money on their wallet may pay from it instead, also while the gateway is closed
@@ -4091,15 +4114,19 @@ Proposed by Claude and accepted by the developer with 17.3's plan (1405/10/03).
 ### What is sold, to whom
 All proposed by Claude and accepted by the developer (1405/10/03).
 - **The member picks the number of sessions, 5 to 30**; the days and the price follow §3 exactly as
-  at the desk, at the desk's price. «تمدید» offers the sessions of their latest plan. A single visit
-  is not sold online.
+  at the desk, at the desk's price. «خرید پلن جدید» starts from the sessions of their latest plan. A
+  single visit is not sold online.
 - **Only a member of the gym buys online.** A site user (§16) reads «برای اولین خرید به پذیرش
   بیایید» instead. A deactivated member cannot buy, as at the desk (`Members.Inactive`).
 - **The plan starts as one sold at the desk does** (§4): today, or after the plan the member has.
-- **One plan waiting at most**: a member who already has an upcoming plan cannot buy another online.
-  It stops a second purchase by mistake; the desk may still sell one.
+- **Up to three plans waiting**: a member buys the next plan while others wait, each starting after the
+  one before it, until three are waiting (`OnlinePayments.TooManyPlansWaiting`). There is a limit since
+  each is bought at today's price. The desk may still sell one. *Asked by the developer, the number
+  proposed by Claude and accepted* (1405/10/06), replacing "one plan waiting at most" of 1405/10/03,
+  which was there to stop a second purchase by mistake: the question above and the check below do that
+  now.
 - **A debt does not stop the purchase** and is not touched by it (§5 *Member debt*). Paying a debt
-  online is a later task of its own.
+  online is a later task of its own (roadmap 17.7).
 - **The full price is paid at once**; no part payment online.
 
 ### The payment
@@ -4115,10 +4142,14 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   does not reach that payment. *Proposed by Claude, accepted by the developer* (1405/10/03, with
   17.2's plan).
 - **The member's right to buy is checked twice**: when the payment starts, and again when the bank
-  says it is paid, just before the gym accepts it. If the member was deactivated or got a waiting
-  plan in between (from the desk, or from a second purchase of their own), the payment is **not
+  says it is paid, just before the gym accepts it. If the member was deactivated or got another plan
+  in between (from the desk, or from a second purchase of their own), the payment is **not
   verified**: no plan, no debt, and the member is told that the money goes back to their card.
   *Proposed by Claude, accepted by the developer* (1405/10/03, with 17.2's plan).
+  - "In between" is since this payment started, whether the other plan runs already or waits
+    (`OnlinePayments.PlanRecordedMeanwhile`); a plan cancelled again and a single visit do not count.
+    *Accepted by the developer* (1405/10/06): with several plans waiting, this is what tells the next
+    plan bought on purpose from the same one paid twice.
 - **Once a payment is verified, its plan is always written**, even for a member deactivated in that
   very moment: the money is the gym's by then, and money with no plan behind it would be seen by
   nobody. The desk cancels it and gives the money back (*Cancelling* below). *Proposed by Claude,
@@ -4135,9 +4166,8 @@ All proposed by Claude and accepted by the developer (1405/10/03).
     (paid at the bank, not accepted by the gym). A failed one that is paid after all, on a second
     try in the same bank page, becomes `Paid`.
   - A member may have several purchases open at once, as after closing the bank's page and starting
-    again. If two are paid, the first gives the plan; the second passes the check above or is not
-    accepted. Two plans are still possible for a member with no plan who had two bank pages open
-    before paying either, and paid both.
+    again. If two are paid, the first gives the plan and the second is not accepted, by the check
+    above.
   - The gym's yes to a payment is saved before the gateway is asked to verify it. From then on
     nothing but the bank's own «no» closes it: not a lost answer, nor a plan the desk sells or a
     member it deactivates in those seconds.
@@ -4480,9 +4510,10 @@ All accepted with 18.5's plan (1405/10/04, 2026-12-25).
 - **The gym's earlier open payments at the bank are asked about first**, as before any purchase (§17): a
   member who has just paid there gets that plan and not a second one.
   - When the bank does not answer, the purchase from the wallet goes on, as one at the bank does in §17,
-    so an outage of the gateway does not close the wallet too. The price of it: a member who did pay there
-    a moment before, and whose payment the bank confirms only later, ends up with two plans, and the
-    Owner cancels one. *Decided by Claude during task 18.5; pending review.*
+    so an outage of the gateway does not close the wallet too. *Decided by Claude during task 18.5;
+    pending review.* A member who did pay there a moment before, and whose payment the bank confirms only
+    later, keeps the plan bought from the wallet, and the bank's money goes back to their card: another
+    plan was recorded after that payment started (§17 *The payment*, 1405/10/06).
 - **The plan is recorded at once and paid in full**, with the receipt and the welcome SMS of any purchase
   (§10).
 - **What the member read is what they pay.** The price and the first day go with the request; when either

@@ -132,7 +132,7 @@ public sealed partial class OnlinePaymentSettler(
         // Decided once: after a yes the verification may have reached the gateway, answer or not.
         var allowed = isVerified || row.AcceptedAt is not null || row.IsWalletCharge
             ? Result.Success()
-            : await PlanPurchaseRules.CheckAsync(db, row.MemberId, calendar.Today(), purchaseId: row.Id, cancellationToken);
+            : await PlanPurchaseRules.CheckAsync(db, row.MemberId, calendar.Today(), paid: row, cancellationToken);
 
         if (allowed.IsSuccess)
         {

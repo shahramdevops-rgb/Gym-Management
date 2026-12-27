@@ -14,7 +14,7 @@ namespace Gym.Application.OnlinePayments.GetPlanOffer;
 /// it. A plan is paid from it whole or not at all.
 /// </param>
 /// <param name="SessionPrice">One session, in Toman; <c>null</c> until the Owner sets it.</param>
-/// <param name="SuggestedSessions">The sessions of their latest plan, which «تمدید» offers.</param>
+/// <param name="SuggestedSessions">The sessions of their latest plan, which the page starts from.</param>
 /// <param name="StartDate">The first day of a plan bought now: today, or after the plan they have.</param>
 /// <param name="Durations">§3's table, so the page never holds a copy of it.</param>
 public sealed record PlanOfferResponse(

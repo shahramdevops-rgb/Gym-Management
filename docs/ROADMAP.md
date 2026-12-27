@@ -71,7 +71,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   built the same day on `task/17.2-payment-core`, 17.3, buying in the app, on
   `task/17.3-buy-in-app` on top of it, and 17.4, online plans in the panel, on
   `task/17.4-online-in-panel` on top of that; the three merged on 1405/10/04, with buying closed, not
-  released; then 17.5, which waits for the eNamad and the gateway
+  released; then 17.5, which waits for the eNamad and the gateway. 17.6, several plans in the line,
+  merged on 1405/10/06, not released
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
   merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments), 18.2 (the
   figures), 18.3 (the desk's API), 18.4 (the panel), 18.5 (the members' app) and 18.6 (charging online,
@@ -4424,7 +4425,9 @@ item below), not released yet.
         `publicTrainers.spec.ts` (39, and the hidden showcase's 2 skipped)
       - **Before the release**: both trainers' photo and details are in «مربیان». With only one of
         them there, the other is not on the page. What the page said until now, to type there:
-        علی شریفی پور, «مربی بادی‌کراس», 12 years, «حجم، تفکیک و کاهش وزن» and on a second line
+        علی شریفی پور, «مربی بادی‌کراس», 12 years, «حجم، تفکیک و کاهش وزن», on a second line
+        «بدنسازی نچرال + فیزیکال فیتنس + اصلاحی و سلامتی» (asked by the developer, 1405/10/06; also on
+        the page's own card) and on a third
         «بادی‌کراس: تلفیق بدنسازی + کراس‌فیت + اصلاحی سلامتی», «مربیگری بدنسازی و پرورش اندام، تغذیه‌ی
         ورزشی، حرکات اصلاحی»; کیاوش رادور زنگنه, «مربی کلیستنیکس و کمک‌مربی بادی‌کراس», 5 years
       - **On the day of the release**: set `trainerCardNewUntil` to a week later again
@@ -5867,6 +5870,18 @@ its own. The developer answered three questions and changed the third answer (be
     tables and columns
   - Afterwards (the developer): one period-end SMS test-sent through Kavenegar, now that it carries
     `app.pasargadgymplus.ir`
+- [x] **15.7u, «بدون سانس» in «شاگردان من»** (asked by the developer and built 1405/10/06,
+      2026-12-27, on `task/15.7u-no-program` from `main` `59178824`; not released). BUSINESS_RULES.md
+      §15 *The coaching period*: the active students with no «برنامهٔ ثابت» are marked in the
+      trainer's list
+  - **API**: `scheduleEndsOn` on each student of `GET /api/site/coaching/students`, the last date of
+    the link's latest program or null. No migration
+  - **Screen**: the badge in `StudentList.tsx`, compared with today there, as the period's mark is;
+    «پایان برنامه» reads the list again. Red, and in place of «دوره را مشخص کنید», which left the
+    list (the developer, the same day; the home still names those students). No «جدید» badge (site)
+  - **Tests**: integration `BookingTests` +3, Vitest `NoSessions.test.tsx` 6. The full run green:
+    backend 4630, Vitest 1721; lint, format and `tsc -b` clean. Screen walked at 390 px, light and
+    dark, over `dev:site` with a mocked API. `npm run e2e` comes before the release that takes it
 
 ### Release 3 — The monthly assessment (priority 2)
 
@@ -6353,7 +6368,7 @@ it yet.
 ### 17.3 Buying in the app (خرید در اپ)
 Built 1405/10/03 on `task/17.3-buy-in-app`, which starts from `task/17.2-payment-core`: the two merge
 and release together. No migration of its own (17.2 has one). Buying stays closed on the server.
-- [x] The buying page (sessions 5 to 30, days and price as they are picked, «تمدید»), the pay page
+- [x] The buying page (sessions 5 to 30, days and price as they are picked, «خرید پلن جدید»), the pay page
       on the main domain, the result page; the texts for a site user, a plan already waiting, a
       cancelled or failed payment
 - [x] A gap of 17.2 closed: the server did not refuse a site user (§17 *What is sold, to whom*)
@@ -6422,7 +6437,28 @@ merge and release together. One migration (`AddOnlineRefunds`): empty columns on
 - [ ] Once the gateway is there, the eNamad's proof file `web/public-site/44048360.txt` may go (the
       developer, 1405/10/03)
 
-Later, not in this phase: paying a debt online; the shop's own payment (16.6).
+### 17.6 Several plans in the line (چند پلن در صف)
+Asked by the developer on 1405/10/06, after trying the app: one waiting plan was too strict, and
+«تمدید» did not read as buying. Built the same day on `task/17.3-buy-another-plan`, no migration.
+- [x] «خرید پلن جدید» in place of «تمدید»
+- [x] Up to three plans waiting instead of one; a payment is not accepted once another plan was recorded
+      after it started, so paying twice by mistake still gives one plan
+- [x] The question before buying with a plan in the line; every waiting plan on the home, and why there is
+      no button when the line is full
+- [x] When the running plan's sessions run out early, every plan waiting behind it moves earlier, not
+      only the first (found by the review; before, a member could stand between two paid plans with
+      nothing to come in with)
+- [x] The full test run and e2e, before it was merged: backend 4637, frontend 1728, e2e 41
+
+### 17.7 Paying a debt in the app (پرداخت بدهی در اپ)
+The developer's word on 1405/10/06: in its own turn, not now. Accepted that day:
+- [ ] «پرداخت بدهی» under «بدهی من»: the member ticks the items and pays each in full, from the gateway,
+      or from the wallet when there is one (§18)
+- [ ] Plans, single visits, هوازی and the cafe; فروشگاه, آنالیز and متفرقه stay at the desk
+- [ ] An item paid or cancelled at the desk meanwhile: the payment is not accepted, and nothing is taken
+      twice
+
+Later, not in this phase: the shop's own payment (16.6).
 
 ---
 

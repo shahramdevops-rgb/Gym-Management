@@ -64,20 +64,23 @@ public sealed class BuyPlanFromWalletTests(DatabaseFixture fixture) : OnlinePaym
     }
 
     [Fact]
-    public async Task Buy_WithAPlanRunning_StartsAfterItAndThenOneIsWaiting()
+    public async Task Buy_WithAPlanRunning_EachWaitsForTheOneBeforeUntilThreeWait()
     {
-        var shop = await BuyerWithBalanceAsync(5_000_000m);
+        var shop = await BuyerWithBalanceAsync(4 * TwelvePrice);
         await SellAtTheDeskAsync(shop.Desk, shop.DeskToken, shop.Member.Id);
-        var next = (await PlansAsync()).ShouldHaveSingleItem().EndDate.AddDays(1);
 
-        using var bought = await BuyAsync(shop, startDate: next);
-        bought.StatusCode.ShouldBe(HttpStatusCode.OK, await bought.Content.ReadAsStringAsync(Ct));
-        var waiting = (await PlansAsync())[^1];
-        waiting.StartDate.ShouldBe(next);
+        for (var waiting = 1; waiting <= OnlinePayment.MaxWaitingPlans; waiting++)
+        {
+            var next = (await PlansAsync())[^1].EndDate.AddDays(1);
+            using var bought = await BuyAsync(shop, startDate: next);
+            bought.StatusCode.ShouldBe(HttpStatusCode.OK, await bought.Content.ReadAsStringAsync(Ct));
+            (await PlansAsync())[^1].StartDate.ShouldBe(next);
+        }
 
-        using var another = await BuyAsync(shop, startDate: waiting.EndDate.AddDays(1));
-        await ShouldFailAsync(another, HttpStatusCode.UnprocessableEntity, "OnlinePayments.PlanAlreadyWaiting");
-        (await PlansAsync()).Count.ShouldBe(2);
+        using var another = await BuyAsync(shop, startDate: (await PlansAsync())[^1].EndDate.AddDays(1));
+        await ShouldFailAsync(another, HttpStatusCode.UnprocessableEntity, "OnlinePayments.TooManyPlansWaiting");
+        (await PlansAsync()).Count.ShouldBe(4);
+        (await TestWallets.BalanceAsync(shop.Desk, shop.DeskToken, shop.Member.Id)).ShouldBe(TwelvePrice);
     }
 
     [Fact]
@@ -369,13 +372,19 @@ public sealed class BuyPlanFromWalletTests(DatabaseFixture fixture) : OnlinePaym
     {
         // Given up at the bank or paid, nobody can say. The wallet does not wait for the gateway.
         var shop = await BuyerWithBalanceAsync(TwelvePrice);
-        var (_, authority) = await StartOkAsync(shop.Client, shop.Token, sessions: 16);
+        var (id, authority) = await StartOkAsync(shop.Client, shop.Token, sessions: 16);
         Bank.Tell(authority, GatewayPaymentState.Unknown);
 
         using var response = await BuyAsync(shop);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         (await PlansAsync()).ShouldHaveSingleItem().TotalSessions.ShouldBe(12);
+
+        // It had been paid after all: the plan from the wallet stays the only one, and that money goes back.
+        Bank.Tell(authority, GatewayPaymentState.Paid);
+        await ReturnAsync(shop.Client, authority);
+        (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.NotAccepted);
+        (await PlansAsync()).ShouldHaveSingleItem();
     }
 
     [Fact]

@@ -73,7 +73,7 @@ public sealed class BuyPlanFromWalletHandler(
         }
 
         var today = calendar.Today();
-        var allowed = await PlanPurchaseRules.CheckAsync(db, memberId, today, purchaseId: null, cancellationToken);
+        var allowed = await PlanPurchaseRules.CheckAsync(db, memberId, today, paid: null, cancellationToken);
         if (allowed.IsFailure)
         {
             return Result.Failure<BoughtFromWalletResponse>(allowed.Error);

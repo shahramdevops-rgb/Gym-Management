@@ -78,14 +78,26 @@ public sealed class GetPlanOfferTests(DatabaseFixture fixture) : OnlinePaymentTe
     }
 
     [Fact]
-    public async Task Offer_WithAPlanWaitingToStart_SaysWhyNot()
+    public async Task Offer_WithPlansWaitingToStart_StartsAfterTheLastOfThem()
     {
         var (member, client, token) = await BuyerAsync();
         var (desk, deskToken, _) = await DeskAsync();
-        await SellAtTheDeskAsync(desk, deskToken, member.Id);
-        await SellAtTheDeskAsync(desk, deskToken, member.Id);
+        await SellWithWaitingAsync(desk, deskToken, member.Id, waiting: 2);
 
-        Refusal(await OfferAsync(client, token)).ShouldBe("OnlinePayments.PlanAlreadyWaiting");
+        var offer = await OfferAsync(client, token);
+
+        Refusal(offer).ShouldBeNull();
+        offer.GetProperty("startDate").GetString().ShouldBe(Iso((await PlansAsync())[^1].EndDate.AddDays(1)));
+    }
+
+    [Fact]
+    public async Task Offer_WithThreePlansWaitingToStart_SaysWhyNot()
+    {
+        var (member, client, token) = await BuyerAsync();
+        var (desk, deskToken, _) = await DeskAsync();
+        await SellWithWaitingAsync(desk, deskToken, member.Id, waiting: 3);
+
+        Refusal(await OfferAsync(client, token)).ShouldBe("OnlinePayments.TooManyPlansWaiting");
     }
 
     [Fact]

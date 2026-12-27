@@ -67,13 +67,13 @@ public static class SubscriptionSchedule
     /// </para>
     /// <para>
     /// When nothing is active but the current membership is <c>Exhausted</c> with a renewal
-    /// queued behind it, the queue moves up: the exhausted one is closed early and the soonest
-    /// queued one starts today. This is the same principle <see cref="NextStartDate"/> applies at
-    /// the moment of sale — an exhausted subscription should not make anyone wait — extended to
-    /// the case where the sale happened first and the sessions ran out afterwards. A used
-    /// single-session subscription is never the "exhausted" one here: it is exhausted by design,
-    /// and letting it trigger the promotion would drag a membership queued for next week into
-    /// starting today.
+    /// queued behind it, the queue moves up: the exhausted one is closed early, the soonest queued
+    /// one starts today, and the ones waiting directly behind it follow. This is the same principle
+    /// <see cref="NextStartDate"/> applies at the moment of sale — an exhausted subscription should
+    /// not make anyone wait — extended to the case where the sale happened first and the sessions ran
+    /// out afterwards. A used single-session subscription is never the "exhausted" one here: it is
+    /// exhausted by design, and letting it trigger the promotion would drag a membership queued for
+    /// next week into starting today.
     /// </para>
     /// <para>
     /// Like <see cref="NextStartDate"/>, this changes the entities it is given and the caller
@@ -120,9 +120,37 @@ public static class SubscriptionSchedule
             return null;
         }
 
+        var formerStart = queued.StartDate;
+        var formerEnd = queued.EndDate;
         queued.StartEarly(today);
+        BringTheLineForward(memberships, formerEnd, formerStart.DayNumber - today.DayNumber);
 
         return queued;
+    }
+
+    /// <summary>
+    /// The plans waiting directly behind the one that has just started early move earlier by the same
+    /// days, so each still starts the day after the one before it (BUSINESS_RULES.md §4). Left where
+    /// they were, the member would have days of nothing between two plans they paid for.
+    /// </summary>
+    /// <remarks>
+    /// The line stops at the first gap: a plan whose predecessor was cancelled keeps its dates (§4).
+    /// </remarks>
+    private static void BringTheLineForward(List<Subscription> memberships, DateOnly formerEnd, int days)
+    {
+        foreach (var next in memberships
+            .Where(subscription => subscription.StartDate > formerEnd)
+            .OrderBy(subscription => subscription.StartDate)
+            .ToList())
+        {
+            if (next.StartDate != formerEnd.AddDays(1))
+            {
+                return;
+            }
+
+            formerEnd = next.EndDate;
+            next.BringForward(days);
+        }
     }
 
     /// <summary>

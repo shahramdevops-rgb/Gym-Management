@@ -2952,4 +2952,22 @@ The question that started this was whether a gym that is entirely internal — I
 - **A cache can offer yesterday's button.** The app keeps the last answer and shows it while it asks again. After a charge that answer said "940,000 is missing", with a button to charge it again. When you know an answer has become wrong, remove it, do not only refresh it.
 - **A test of a report must name the figure.** "The report contains 500000" passes when the money is under the wrong source or counted as a sale. The test now asks each figure by its name.
 - **Remember the errand.** Someone who charges in the middle of buying wants to go back to that plan. The tab keeps it in `sessionStorage`, which survives the trip to the bank and is gone with the tab. It is a convenience: when it is lost the member only picks the number again.
+## 15.7u «بدون سانس» in the trainer's list (شاگرد بدون سانس)
+
+- **Send the fact, not the verdict.** The API sends the program's last date, not `hasNoSessions: true`. The page already compares the period's last day with today, so both marks follow one clock, and a list left open past midnight is right on its next render.
+- **Reuse a definition that is already on a screen.** The student's own page had a rule for «هنوز برنامهٔ ثابتی ندارد». The list uses the same one; a second, slightly different rule would let the two pages contradict each other.
+- **A correlated subquery is not N+1.** `db.FixedSchedules.Where(...).Max(...)` inside the `Select` becomes part of one SQL statement. Asking for each student's program in a loop would have been thirty queries for thirty students.
+- **`Max` over nothing needs a nullable type.** `Max(schedule => (DateOnly?)schedule.EndsOn)` gives `null` for a student with no program; without the cast it would fail, since a `DateOnly` cannot be empty.
+- **A mark on every row says nothing.** The inactive students never have a program, so marking them would only add noise.
+- **My notes:**
+
+## 17.6 Several plans in the line (چند پلن در صف)
+
+- **A limit can be doing two jobs.** "One waiting plan at most" was a business limit and also the only thing that stopped a second payment made by mistake. Raising the number alone would have opened that door. Each job got its own rule: a number (three), and a check for the mistake.
+- **Tell a mistake from a wish by what the person knew.** A plan written after the member left for the bank is one they had not seen when they decided. Comparing two moments (`CreatedAt > StartedAt`) says it in one line, with no new column and no migration.
+- **A tighter rule can also fix an old gap.** Two bank pages opened before the first plan used to give two plans, a case the rules admitted. The same comparison closes it, and the test that recorded the gap now asserts the opposite.
+- **Ask once, when the page opens.** The plans are read again each time the page is seen again, as after the bank. If the question followed that data, it would appear in the middle of a payment and remove the page that was waiting for its result. `useState(() => …)` keeps the first answer.
+- **Raising a limit makes rare cases ordinary.** Moving the queue up always moved only the first plan in it. With one plan waiting that was the whole queue; with three, the others stayed on their old dates and left days of nothing between two paid plans. The code that had to change was not in the feature at all.
+- **A kept copy may be shown, never decided from.** The home's cached plans are fine to draw while fresh ones load, but a question asked only once must wait for the fresh answer (`isFetchedAfterMount`).
+- **A name is part of the interface.** «تمدید» led to the right page and nobody found it: to the reader it meant "the same plan again". The code was correct and the feature was still missing.
 - **My notes:**

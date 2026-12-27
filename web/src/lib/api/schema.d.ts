@@ -4570,7 +4570,7 @@ export interface components {
         };
         MyPlanResponse: {
             current: null | components["schemas"]["SitePlanResponse"];
-            next: null | components["schemas"]["SitePlanResponse"];
+            waiting: components["schemas"]["SitePlanResponse"][];
         };
         MyPurchaseResponse: {
             /** Format: uuid */
@@ -6139,6 +6139,8 @@ export interface components {
             periodEndsOn: null | string;
             /** Format: date */
             movedToPastOn: null | string;
+            /** Format: date */
+            scheduleEndsOn: null | string;
         };
         StudentScheduleResponse: {
             /** Format: date */
