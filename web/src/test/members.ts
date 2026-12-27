@@ -17,6 +17,7 @@ export const reza: Member = {
   lastVisitWasSingleSession: false,
   planEnded: false,
   onFreePlan: false,
+  walletBalance: 0,
   plan: null,
 };
 
@@ -35,6 +36,7 @@ export const ali: Member = {
   lastVisitWasSingleSession: false,
   planEnded: false,
   onFreePlan: false,
+  walletBalance: 0,
   plan: null,
 };
 

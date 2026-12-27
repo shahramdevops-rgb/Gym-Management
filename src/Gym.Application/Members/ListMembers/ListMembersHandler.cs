@@ -71,6 +71,11 @@ public sealed class ListMembersHandler(IAppDbContext db, MemberSearch search, IG
             rows = rows.Where(row => row.OnFreePlan);
         }
 
+        if (query.WalletOnly)
+        {
+            rows = rows.Where(row => row.WalletBalance > 0);
+        }
+
         var totalCount = await rows.CountAsync(cancellationToken);
 
         // The latest visit first (BUSINESS_RULES.md §2): the people the desk sees are at the top. A
@@ -84,7 +89,7 @@ public sealed class ListMembersHandler(IAppDbContext db, MemberSearch search, IG
             .ThenBy(row => row.Member.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(row => new { row.Member, row.LastVisitWasSingleSession, row.PlanEnded, row.OnFreePlan })
+            .Select(row => new { row.Member, row.LastVisitWasSingleSession, row.PlanEnded, row.OnFreePlan, row.WalletBalance })
             .ToListAsync(cancellationToken);
 
         // Batched for the whole page (MemberDebt), not one query per row.
@@ -140,6 +145,7 @@ public sealed class ListMembersHandler(IAppDbContext db, MemberSearch search, IG
                     LastVisitWasSingleSession = row.LastVisitWasSingleSession,
                     PlanEnded = row.PlanEnded,
                     OnFreePlan = row.OnFreePlan,
+                    WalletBalance = row.WalletBalance,
                     Plan = plan is null ? null : new MemberPlanSessions(plan.TotalSessions, plan.UsedSessions, plan.RemainingSessions),
                 };
             })

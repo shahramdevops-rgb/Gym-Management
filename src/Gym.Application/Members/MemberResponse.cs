@@ -57,6 +57,12 @@ namespace Gym.Application.Members;
 /// (BUSINESS_RULES.md §15), for the profile. Computed only by
 /// <see cref="GetMember.GetMemberHandler"/>; every other path leaves it <c>null</c>.
 /// </param>
+/// <param name="WalletBalance">
+/// What is on the member's wallet now (BUSINESS_RULES.md §18), so the list can show it beside the debt;
+/// neither is taken off the other. Like <paramref name="Debt"/>, computed only by
+/// <see cref="ListMembers.ListMembersHandler"/>; a single member's has its own endpoint
+/// (<see cref="Wallets.GetMemberWallet.GetMemberWalletHandler"/>).
+/// </param>
 public sealed record MemberResponse(
     Guid Id,
     string FullName,
@@ -74,7 +80,8 @@ public sealed record MemberResponse(
     bool PlanEnded = false,
     MemberPlanSessions? Plan = null,
     MemberSiteAccount? SiteAccount = null,
-    bool OnFreePlan = false)
+    bool OnFreePlan = false,
+    decimal WalletBalance = 0)
 {
     /// <summary>
     /// The same mapping as <see cref="From"/>, as an expression EF Core translates to SQL, so a

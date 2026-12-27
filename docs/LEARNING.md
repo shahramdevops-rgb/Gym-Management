@@ -2985,3 +2985,11 @@ The question that started this was whether a gym that is entirely internal — I
 - **A check constraint can be right and still be too narrow.** "Money with no receiver only comes from the gateway" was true until a charge at the gateway began to pay debts. The migration relaxes it to admit exactly that case, so every existing row still passes.
 - **Say it three times.** Before (what will come off), after (what did), and in the history (who). Money that moves by itself is only trusted when it is never a surprise.
 - **My notes:**
+
+## 18.10 — The wallet in the members' list (کیف پول در فهرست اعضا)
+
+- **Filter and show the same value.** The column and the filter both read `MemberListRow.WalletBalance`. With two separate queries, one day a member would be listed by the filter and show an empty cell.
+- **An expression can be shared, a method cannot.** `WalletLedger.Movement` is an `Expression<Func<Payment, decimal>>`, so EF Core puts its content into the list's SQL. An ordinary C# method with the same rule could not be translated: the database cannot call it.
+- **A filter runs before the count.** Taking 50 rows and then dropping the empty wallets would leave short pages and a wrong total beside the title.
+- **A colour is a word.** On this page red is a debt, green is inside, amber is an ended plan and orange is a free one. The wallet got a colour none of them uses, under its own name (`--wallet`), so changing it later changes nothing else.
+- **My notes:**

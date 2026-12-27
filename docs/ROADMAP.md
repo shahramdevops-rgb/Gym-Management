@@ -76,7 +76,7 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
 - **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
   merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments), 18.2 (the
   figures), 18.3 (the desk's API), 18.4 (the panel), 18.5 (the members' app), 18.6 (charging online,
-  its switch off) and 18.8 (what it pays by itself) done; next 18.7, the developer's own test and decision
+  its switch off), 18.8 (what it pays by itself) and 18.10 (in the members' list) done; next 18.7, the developer's own test and decision
 
 ---
 
@@ -6662,6 +6662,13 @@ technical half of 18.7 is to be run again with it.
 - [x] The panel: the note with the tick on every sale's form, the till's amount, the charge form's note; the
       app: the charge's form, what is missing for a plan with the debt on top, the result page
 - [ ] The text of the SMS when a debt was paid: the developer's to approve
+
+### 18.10 The wallet in the members' list (کیف پول در فهرست اعضا)
+Asked by the developer on 1405/10/06 (2026-12-27). Built on `task/18.10-wallet-in-members`, on top of 18.8.
+- [x] `GET /api/members`: `walletBalance` on every row and `walletOnly=true`, worked out in the list's own
+      query from `WalletLedger`'s sum, before the count and the paging. No migration
+- [x] The page: the «کیف پول» column in a violet of its own and the filter with «جدید», both only while the
+      wallet is in use; on a phone the filters go to a second line when they do not fit
 
 ---
 

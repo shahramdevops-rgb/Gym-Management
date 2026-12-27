@@ -40,6 +40,8 @@ export interface MemberListFilter {
   frozenOnly?: boolean;
   /** Only members whose plan is a free one still running (BUSINESS_RULES.md §2, «پلن رایگان»). */
   freePlanOnly?: boolean;
+  /** Only members with money on their wallet (BUSINESS_RULES.md §2, §18, «کیف پول»). */
+  walletOnly?: boolean;
   page: number;
 }
 
@@ -62,6 +64,7 @@ export function useMemberList(filter: MemberListFilter, { enabled = true } = {})
             PlanEndedOnly: filter.planEndedOnly,
             FrozenOnly: filter.frozenOnly,
             FreePlanOnly: filter.freePlanOnly,
+            WalletOnly: filter.walletOnly,
             Page: filter.page,
             PageSize: membersPageSize,
           },

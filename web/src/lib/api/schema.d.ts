@@ -4423,6 +4423,11 @@ export interface components {
             siteAccount?: null | components["schemas"]["MemberSiteAccount"];
             /** @default false */
             onFreePlan: boolean;
+            /**
+             * Format: double
+             * @default 0
+             */
+            walletBalance: number | string;
         };
         MembersDayResponse: {
             /** Format: date */
@@ -12208,6 +12213,7 @@ export interface operations {
                 PlanEndedOnly?: boolean;
                 FrozenOnly?: boolean;
                 FreePlanOnly?: boolean;
+                WalletOnly?: boolean;
                 Page?: number | string;
                 PageSize?: number | string;
             };

@@ -19,9 +19,10 @@ public static class WalletLedger
     /// outside: a charge (payment) adds, giving it back (refund) takes off. The method Wallet is the
     /// other side of the same wallet: paying an item from it takes off, and the refund that returns
     /// that money adds. <see cref="WalletRules.MovementOf"/> says the same for a row already read; the
-    /// database cannot call it.
+    /// database cannot call it. Not private, for the member list's own query
+    /// (<see cref="Members.ListMembers.MemberListRows"/>), which works a balance out beside its other columns.
     /// </summary>
-    private static readonly Expression<Func<Payment, decimal>> Movement = payment =>
+    internal static readonly Expression<Func<Payment, decimal>> Movement = payment =>
         (payment.Method == PaymentMethod.Wallet) == (payment.Kind == PaymentKind.Refund)
             ? payment.Amount
             : -payment.Amount;

@@ -226,6 +226,13 @@ signing out) and «وضعیت سیستم» (the server's health, open to anyone)
     and combines like the others. Eight no longer fit one line at a phone's 360px, so on a phone the
     statuses take one line and the five filters the line under it (asked by the developer,
     1405/08/29); the computer's screen keeps them on one line.
+  - **«کیف پول» column and filter** (asked by the developer, 1405/10/06, 2026-12-27, roadmap 18.10):
+    after «بدهی», what is on the member's wallet now (§18), in a violet of its own, since red, amber,
+    orange and green already mean something else on this page. An empty wallet shows nothing, as a debt
+    of nothing does, and neither figure is taken off the other. The filter lists the members with money
+    on their wallet, deactivated ones included, and combines like the others. Neither is there until the
+    wallet is switched on (§18 *In the panel*). On a phone the filter goes to a line of its own when the
+    others leave it no room.
   - **«پلن تمام‌شده» tag:** the member's plan is over, by its dates (`Expired`) or its sessions (`Exhausted`), and they have no active, frozen or queued plan after it. Single visits are not plans: one bought after the plan ended does not clear the tag, and a member who only ever bought single visits never gets it. Deactivated members never get it (the gym has let them go, as in §9 *Needs attention*).
   - **«جلسات» column:** the sessions bar of the «داخل باشگاه» board (§7: used of total, marked at 3 or fewer left) for the member's plan: the active one, else the frozen one, else the soonest queued one, else the one that ended last. Nothing for a member with no plan.
 - Deactivating an inactive member, or reactivating an active one, succeeds and changes nothing.
@@ -4511,6 +4518,7 @@ All accepted with 18.4's plan (1405/10/04, 2026-12-25).
   movement, the newest first, each with what was left after it) and, for the Owner, «پس دادن موجودی».
 - **In the locker's box**, one line under the debt: the balance and «شارژ». Giving back is on the
   profile only.
+- **In the members' list**, the «کیف پول» column and filter (§2 *Search and list*, 18.10).
 - **«کیف پول» as a way to pay** stands with its balance beside it in the forms that take money for a
   plan, هوازی, a cafe order and «تسویه یکجا», only for a member who has a balance. A settlement of
   nothing but فروشگاه, آنالیز or متفرقه does not list it. The till has its own way (*By itself*).

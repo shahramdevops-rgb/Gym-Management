@@ -7,6 +7,7 @@ import { json, mockApi, session, signedInHandlers, staffUser, type Handler } fro
 import { ali, memberDebt, membersPage, queryOf, reza, serviceChargeDebtItem } from "@/test/members";
 import { renderApp } from "@/test/renderApp";
 import { activeSubscription, subscriptionsPage } from "@/test/subscriptions";
+import { walletOn } from "@/test/wallets";
 
 function searchBox() {
   return screen.getByRole("searchbox", { name: "نام یا شماره موبایل" });
@@ -243,6 +244,76 @@ describe("MembersPage", () => {
     expect(within(rezaRow).getByText("پلن رایگان")).toHaveClass("bg-free-plan");
     const aliRow = screen.getByRole("link", { name: "علی رضایی" }).closest("tr")!;
     expect(within(aliRow).queryByText("پلن رایگان")).not.toBeInTheDocument();
+  });
+
+  // ---- The wallet (18.10) ----
+
+  it("MembersPage_WalletInUse_ShowsWhatIsOnEachWalletInItsOwnColour", async () => {
+    mockApi({
+      ...signedInHandlers(staffUser),
+      "GET /api/wallet-settings": () => json(200, walletOn),
+      "GET /api/members": () =>
+        membersPage([{ ...reza, debt: 600000, walletBalance: 250000 }, ali]),
+    });
+
+    renderApp("/members", { session: session() });
+
+    expect(await screen.findByRole("columnheader", { name: "کیف پول" })).toBeInTheDocument();
+    const rezaRow = screen.getByRole("link", { name: "رضا احمدی" }).closest("tr")!;
+    // Beside the debt and not taken off it (BUSINESS_RULES.md §18).
+    expect(within(rezaRow).getByText("۲۵۰٬۰۰۰ تومان")).toHaveClass("bg-wallet");
+    expect(within(rezaRow).getByText("۶۰۰٬۰۰۰ تومان")).toHaveClass("bg-destructive");
+    const aliRow = screen.getByRole("link", { name: "علی رضایی" }).closest("tr")!;
+    expect(within(aliRow).queryByText(/تومان/)).not.toBeInTheDocument();
+  });
+
+  it("MembersPage_WalletNeverSwitchedOn_SaysNothingOfIt", async () => {
+    // BUSINESS_RULES.md §18 In the panel: no column and no filter until the Owner switches it on.
+    const api = mockApi({
+      ...signedInHandlers(staffUser),
+      "GET /api/members": () => membersPage([reza]),
+    });
+
+    renderApp("/members", { session: session() });
+
+    await screen.findByRole("link", { name: "رضا احمدی" });
+    await waitFor(() => expect(api.requestsTo("GET", "/api/wallet-settings")).not.toHaveLength(0));
+    expect(screen.queryByText("کیف پول")).not.toBeInTheDocument();
+  });
+
+  it("MembersPage_WalletFilter_AsksTheApiAndKeepsItInTheUrl", async () => {
+    const api = mockApi({
+      ...signedInHandlers(staffUser),
+      "GET /api/wallet-settings": () => json(200, walletOn),
+      "GET /api/members": (request) =>
+        membersPage(
+          queryOf(request).get("WalletOnly") === "true"
+            ? [{ ...reza, walletBalance: 250000 }]
+            : [ali, { ...reza, walletBalance: 250000 }],
+        ),
+    });
+    const { router } = renderApp("/members?debt=1", { session: session() });
+
+    fireEvent.click(await screen.findByRole("button", { name: "کیف پول" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "علی رضایی" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("button", { name: "کیف پول" })).toHaveAttribute("aria-pressed", "true");
+    expect(router.state.location.search).toBe("?debt=1&wallet=1");
+    const last = queryOf(api.requestsTo("GET", "/api/members").at(-1)!);
+    expect(last.get("WalletOnly")).toBe("true");
+    expect(last.get("DebtorsOnly")).toBe("true");
+  });
+
+  it("MembersPage_WalletFilterInALinkWhileTheWalletIsOff_CanBeTurnedOff", async () => {
+    mockApi({ ...signedInHandlers(staffUser), "GET /api/members": () => membersPage([]) });
+    const { router } = renderApp("/members?wallet=1", { session: session() });
+
+    expect(await screen.findByText("عضوی با موجودی کیف پول نیست.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "کیف پول" }));
+
+    await waitFor(() => expect(router.state.location.search).toBe(""));
   });
 
   it("MembersPage_NoEndedPlans_SaysSo", async () => {

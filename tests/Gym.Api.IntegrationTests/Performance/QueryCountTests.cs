@@ -106,6 +106,7 @@ public sealed class QueryCountTests(DatabaseFixture fixture) : DatabaseTestBase(
             "/api/members",
             "/api/members?search=عضو",
             "/api/members?debtorsOnly=true",
+            "/api/members?walletOnly=true",
             $"/api/members/{member.MemberId}",
             $"/api/members/{member.MemberId}/debt",
             $"/api/members/{member.MemberId}/attendance",

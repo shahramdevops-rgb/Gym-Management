@@ -30,6 +30,10 @@ namespace Gym.Application.Members.ListMembers;
 /// Only members tagged «پلن رایگان» (BUSINESS_RULES.md §2, §4 <i>Free plan</i>,
 /// <see cref="MemberListRow.OnFreePlan"/>). Combines with the other filters.
 /// </param>
+/// <param name="WalletOnly">
+/// Only members with money on their wallet (BUSINESS_RULES.md §2, §18,
+/// <see cref="MemberListRow.WalletBalance"/>). Combines with the other filters.
+/// </param>
 public sealed record ListMembersQuery(
     string? Search = null,
     bool? IsActive = null,
@@ -38,5 +42,6 @@ public sealed record ListMembersQuery(
     bool PlanEndedOnly = false,
     bool FrozenOnly = false,
     bool FreePlanOnly = false,
+    bool WalletOnly = false,
     int Page = 1,
     int PageSize = PagingRules.DefaultPageSize);

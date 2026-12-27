@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useDeskDialog } from "@/features/attendance/components/useDeskDialog";
 import { freePlanNewUntil } from "@/features/subscriptions/freePlan";
+import { useIsWalletInUse, walletNewUntil } from "@/features/wallets/api";
 import { choiceClass, filterEdge, toneAction } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { toPersianDigits } from "@/lib/format";
@@ -48,7 +49,13 @@ function statusFromParams(params: URLSearchParams): StatusFilter {
  * Filters that each narrow the list on their own and combine with the status and with each other
  * (BUSINESS_RULES.md §2). Each is kept in the URL as `<param>=1`.
  */
-type Toggle = "debtorsOnly" | "singleSessionOnly" | "planEndedOnly" | "frozenOnly" | "freePlanOnly";
+type Toggle =
+  | "debtorsOnly"
+  | "singleSessionOnly"
+  | "planEndedOnly"
+  | "frozenOnly"
+  | "freePlanOnly"
+  | "walletOnly";
 
 /** `newUntil`: the filter carries «جدید» until that day (`NewBadge`). */
 const toggles: { value: Toggle; param: string; label: string; newUntil?: string }[] = [
@@ -57,12 +64,14 @@ const toggles: { value: Toggle; param: string; label: string; newUntil?: string 
   { value: "planEndedOnly", param: "ended", label: "پلن تمام‌شده" },
   { value: "frozenOnly", param: "frozen", label: "فریز" },
   { value: "freePlanOnly", param: "free", label: "پلن رایگان", newUntil: freePlanNewUntil },
+  { value: "walletOnly", param: "wallet", label: "کیف پول", newUntil: walletNewUntil },
 ];
 
 /**
  * A filter button on a phone: small (13.1b). The statuses take one line and the five filters the
  * line under it since «پلن رایگان» made eight, which no longer fit one line at 360px (asked by the
  * developer, 1405/08/29); before, all seven shared one line, tightened for «فریز» (1405/08/12).
+ * «کیف پول», the sixth, goes to a line of its own where the screen is too narrow for it (18.10).
  */
 const phoneChoice = "max-lg:h-7 max-lg:px-1 max-lg:text-xs";
 
@@ -75,6 +84,7 @@ function togglesFromParams(params: URLSearchParams): ToggleState {
     planEndedOnly: params.get("ended") === "1",
     frozenOnly: params.get("frozen") === "1",
     freePlanOnly: params.get("free") === "1",
+    walletOnly: params.get("wallet") === "1",
   };
 }
 
@@ -91,6 +101,9 @@ function emptyToggleMessage(on: ToggleState): string | null {
   }
   if (on.freePlanOnly) {
     return "عضوی با پلن رایگان نیست.";
+  }
+  if (on.walletOnly) {
+    return "عضوی با موجودی کیف پول نیست.";
   }
   if (on.debtorsOnly) {
     return "عضو بدهکاری نیست.";
@@ -111,9 +124,9 @@ function emptyToggleMessage(on: ToggleState): string | null {
  * the link all return to the same list. The box updates the URL once typing pauses, and the query
  * reads the URL.
  *
- * «بدهکار», «تک‌جلسه», «پلن تمام‌شده», «فریز» and «پلن رایگان» are toggles rather than more statuses, so they combine
- * with the status and with each other: inactive members who still owe is a list the desk chases.
- * The API filters before paging (roadmap 6.5.20, 6.5.34).
+ * «بدهکار», «تک‌جلسه», «پلن تمام‌شده», «فریز», «پلن رایگان» and «کیف پول» are toggles rather than more
+ * statuses, so they combine with the status and with each other: inactive members who still owe is a
+ * list the desk chases. The API filters before paging (roadmap 6.5.20, 6.5.34).
  */
 export function MembersPage() {
   const [params, setParams] = useSearchParams();
@@ -121,6 +134,13 @@ export function MembersPage() {
   const status = statusFromParams(params);
   const on = togglesFromParams(params);
   const page = pageFromParams(params);
+
+  // Nothing here names the wallet until the gym uses it (BUSINESS_RULES.md §18 *In the panel*). A
+  // link that already chose the filter keeps its button, or nothing on the page could undo it.
+  const walletInUse = useIsWalletInUse();
+  const shownToggles = toggles.filter(
+    (toggle) => toggle.value !== "walletOnly" || walletInUse || on.walletOnly,
+  );
 
   // What is in the box. It runs ahead of `q` while the user types.
   const [text, setText] = useState(q);
@@ -146,6 +166,7 @@ export function MembersPage() {
     planEndedOnly: on.planEndedOnly || undefined,
     frozenOnly: on.frozenOnly || undefined,
     freePlanOnly: on.freePlanOnly || undefined,
+    walletOnly: on.walletOnly || undefined,
     page,
   });
 
@@ -296,12 +317,8 @@ export function MembersPage() {
               ))}
             </div>
             <span className="h-5 w-px bg-border max-lg:hidden" aria-hidden />
-            <div
-              role="group"
-              aria-label="فیلترها"
-              className="flex flex-wrap gap-1 max-lg:flex-nowrap max-lg:gap-px"
-            >
-              {toggles.map((toggle) => (
+            <div role="group" aria-label="فیلترها" className="flex flex-wrap gap-1 max-lg:gap-px">
+              {shownToggles.map((toggle) => (
                 <Button
                   key={toggle.value}
                   size="sm"
@@ -354,6 +371,7 @@ export function MembersPage() {
             <>
               <MembersTable
                 members={members.data.items}
+                showWallet={walletInUse}
                 deskActions={{
                   onCheckOut: (member) =>
                     desk.open({ kind: "checkOut", member, visit: member.currentVisit ?? null }),
