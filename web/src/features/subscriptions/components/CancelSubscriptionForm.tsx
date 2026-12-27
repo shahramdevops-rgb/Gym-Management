@@ -5,6 +5,7 @@ import { TextareaField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { paymentKeys } from "@/features/payments/api";
+import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
 import { formatMoney } from "@/lib/format";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
 import { isPositiveMoney } from "@/lib/money";
@@ -20,6 +21,7 @@ const codeFields = {
 
 interface CancelSubscriptionFormProps {
   subscriptionId: string;
+  memberId: string;
   /** What has been paid on it, all of which the cancel gives back. */
   netPaid: number | string;
   /** Bought on the site (§17): the money goes back by a transfer the Owner makes, not by the gateway. */
@@ -35,6 +37,7 @@ interface CancelSubscriptionFormProps {
  */
 export function CancelSubscriptionForm({
   subscriptionId,
+  memberId,
   netPaid,
   boughtOnline,
   onDone,
@@ -83,6 +86,7 @@ export function CancelSubscriptionForm({
             <>
               {formatMoney(netPaid)} پرداخت‌شده برای این اشتراک، به همان روشی که پرداخت شده بود
               بازگردانده می‌شود.
+              <WalletReturnNote memberId={memberId} />
             </>
           )}
         </Alert>

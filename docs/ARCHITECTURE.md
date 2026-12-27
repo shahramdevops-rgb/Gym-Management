@@ -261,6 +261,12 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   `Zarinpal:Sandbox`). `OnlinePayments:Enabled` opens buying; in Production the app does not start with it on and the
   fake gateway or the sandbox. A gateway that is unreachable or unreadable is an answer (`Unknown`, `NotVerified`),
   never an exception, so an outage leaves a payment open for the job's next run.
+- **Charging a wallet online is the same core (roadmap 18.6, ADR 0013):** an `OnlinePayment` without a `SessionCount` is
+  a charge (`IsWalletCharge`; in a query `SessionCount == null`), opened by the same `OnlinePaymentOpener` as a plan. The
+  settler always accepts one and writes a `Payment` on the wallet whose `WalletRequestId` is the online payment's id, so
+  the wallet's own unique index is the last guard against writing it twice. Its result redirect carries `?charge=1`,
+  words for the page like `?cancelled=1`; the gym's record says what it really is. `WalletSettings.OnlineRangeFor` is
+  the one place that says what may be charged now, for the app's form and for the buying page.
 - **The way to the bank and back crosses three addresses (roadmap 17.3, ADR 0012).** `POST /api/site/me/purchases`
   answers with a `payUrl`, which the gateway makes and the app only follows. With Zarinpal it is
   `OnlinePayments:PayUrl#authority`: `web/public-site/pay/` on the main domain, whose `pay.js` goes on to Zarinpal, so the

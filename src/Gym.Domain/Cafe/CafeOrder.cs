@@ -62,6 +62,12 @@ public sealed class CafeOrder : Entity
 
     public Guid PlacedByUserId { get; private set; }
 
+    /// <summary>
+    /// The key the desk's screen gave this order, so sending it again writes it once
+    /// (BUSINESS_RULES.md §8). <c>null</c> on the orders from before there was one.
+    /// </summary>
+    public Guid? RequestId { get; private set; }
+
     /// <summary>A moment (UTC); <c>null</c> while the order still stands.</summary>
     public DateTimeOffset? CancelledAt { get; private set; }
 
@@ -87,12 +93,14 @@ public sealed class CafeOrder : Entity
     /// The open visit it was bought during, or <c>null</c>. The caller has checked that the visit is
     /// open and is <paramref name="memberId"/>'s; this only refuses a visit with no member at all.
     /// </param>
+    /// <param name="requestId">The desk's key for this order (<see cref="RequestId"/>).</param>
     public static Result<CafeOrder> Create(
         Guid? memberId,
         IReadOnlyList<(Product Product, int Quantity)> lines,
         DateOnly orderedOn,
         Guid placedByUserId,
-        Guid? attendanceId = null)
+        Guid? attendanceId = null,
+        Guid? requestId = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
 
@@ -101,7 +109,7 @@ public sealed class CafeOrder : Entity
             return Result.Failure<CafeOrder>(CafeOrderErrors.VisitOfAnotherMember);
         }
 
-        return Build(memberId, attendanceId, lines, orderedOn, placedByUserId);
+        return Build(memberId, attendanceId, lines, orderedOn, placedByUserId, requestId);
     }
 
     /// <summary>
@@ -114,11 +122,12 @@ public sealed class CafeOrder : Entity
         Guid attendanceId,
         IReadOnlyList<(Product Product, int Quantity)> lines,
         DateOnly orderedOn,
-        Guid placedByUserId)
+        Guid placedByUserId,
+        Guid? requestId = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
 
-        return Build(memberId: null, attendanceId, lines, orderedOn, placedByUserId);
+        return Build(memberId: null, attendanceId, lines, orderedOn, placedByUserId, requestId);
     }
 
     private static Result<CafeOrder> Build(
@@ -126,7 +135,8 @@ public sealed class CafeOrder : Entity
         Guid? attendanceId,
         IReadOnlyList<(Product Product, int Quantity)> lines,
         DateOnly orderedOn,
-        Guid placedByUserId)
+        Guid placedByUserId,
+        Guid? requestId)
     {
         if (lines.Count == 0)
         {
@@ -152,6 +162,7 @@ public sealed class CafeOrder : Entity
             AttendanceId = attendanceId,
             OrderedOn = orderedOn,
             PlacedByUserId = placedByUserId,
+            RequestId = requestId,
         };
 
         foreach (var (product, quantity) in lines)

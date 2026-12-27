@@ -46,6 +46,22 @@ public static class OnlinePaymentErrors
         "OnlinePayments.EarlierPaymentRecorded",
         "An earlier online payment of this member was found paid and its plan has just been recorded, so another was not started.");
 
+    /// <summary>
+    /// What the member read before saying yes is no longer so: the Owner changed the price, or another
+    /// plan of theirs moved the first day. Nothing is sold at other numbers than the ones they saw (§18).
+    /// </summary>
+    public static readonly Error OfferChanged = Error.Conflict(
+        "OnlinePayments.OfferChanged",
+        "The price or the first day of this plan changed since it was shown; nothing was sold.");
+
+    /// <summary>
+    /// A purchase from the wallet whose answer was lost, asked about again after the gym cancelled its plan
+    /// (§18 <i>In the app</i>). The money is back on the wallet; buying it again is for the member to say.
+    /// </summary>
+    public static readonly Error BoughtPlanCancelled = Error.BusinessRule(
+        "OnlinePayments.BoughtPlanCancelled",
+        "This purchase was recorded and its plan has been cancelled since, so it was not bought again.");
+
     /// <summary>The gateway takes whole Rials between its own two limits.</summary>
     public static readonly Error AmountNotPayable = Error.BusinessRule(
         "OnlinePayments.AmountNotPayable",

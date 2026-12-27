@@ -59,6 +59,7 @@ public sealed class RenewSubscriptionHandler(IAppDbContext db, SubscriptionSelle
 
         // Only the sessions are reused, never the old price or days: the renewal costs what the plan
         // costs today and lasts what the table gives today.
-        return await seller.SellMembershipAsync(member, sessionCount, command.DiscountCode, cancellationToken);
+        return await seller.SellMembershipAsync(
+            member, sessionCount, command.DiscountCode, command.LeaveWallet, cancellationToken);
     }
 }

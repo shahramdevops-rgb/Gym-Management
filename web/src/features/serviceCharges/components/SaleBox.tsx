@@ -199,6 +199,7 @@ export function SaleBox({ attendanceId, kind, memberName, isGuest = false, sales
           {step?.kind === "pay" && (
             <ServiceChargePaymentForm
               serviceChargeId={step.sale.id}
+              walletMemberId={null}
               onDone={() => setStep({ kind: "done", title: `پرداخت ${label} ثبت شد` })}
               onCancel={back}
             />
@@ -208,6 +209,7 @@ export function SaleBox({ attendanceId, kind, memberName, isGuest = false, sales
             <VoidServiceChargeForm
               serviceChargeId={step.sale.id}
               refundWarning={isPositiveMoney(step.sale.netPaid)}
+              walletMemberId={null}
               onDone={() => setStep({ kind: "done", title: `فروش ${label} ابطال شد` })}
               onCancel={back}
             />

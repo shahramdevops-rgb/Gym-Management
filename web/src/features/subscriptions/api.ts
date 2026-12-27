@@ -153,6 +153,13 @@ function useSubscriptionMutation<TArgs>(request: (args: TArgs) => Promise<Subscr
         queryClient.invalidateQueries({ queryKey: memberKeys.all }),
       ]);
     },
+    // The answer may have been lost though the sale was written, and paid from the wallet (§18): the
+    // desk should see the plan and the balance before it presses again. Not waited for, since the
+    // reason it failed is what they need first.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: subscriptionKeys.all });
+      void queryClient.invalidateQueries({ queryKey: memberKeys.all });
+    },
   });
 }
 
@@ -199,17 +206,17 @@ export function useRenewSubscription() {
   return useSubscriptionMutation(
     async ({
       memberId,
-      sessionCount,
-      discountCode,
+      ...body
     }: {
       memberId: string;
       /** The plan on the screen; the server refuses when it would sell another. */
       sessionCount?: number;
       discountCode?: string;
+      leaveWallet: boolean;
     }) => {
       const { data, error } = await api.POST("/api/members/{memberId}/subscriptions/renew", {
         params: { path: { memberId } },
-        body: { sessionCount, discountCode },
+        body,
       });
       if (error !== undefined) {
         throw error;

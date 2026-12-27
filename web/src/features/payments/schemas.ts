@@ -62,9 +62,13 @@ const amountField = z.string().superRefine((text, context) => {
 
 /**
  * No method is chosen in advance (BUSINESS_RULES.md §5): the list starts on an empty option, and
- * leaving it there is refused here, before anything is sent.
+ * leaving it there is refused here, before anything is sent. «کیف پول» passes because the list
+ * offers it to a member with a balance (§18); whether it may pay for this is the form's to say
+ * (`walletProblem`).
  */
-const methodField = z.enum(paymentMethods, { error: "روش پرداخت را انتخاب کنید." });
+const methodField = z.enum([...paymentMethods, "Wallet"], {
+  error: "روش پرداخت را انتخاب کنید.",
+});
 
 const referenceNumberField = z.string().max(100, message("Payments.ReferenceNumberTooLong"));
 

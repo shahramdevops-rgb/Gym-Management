@@ -17,8 +17,19 @@ import { planLabel } from "../records/labels";
  * they have, that a plan in the line starts only after the one before it, and whether they want the
  * next one too. Everyone else goes straight to the buying page behind it.
  */
-export function AskAboutTheNextPlan({ children }: { children: ReactNode }) {
+export function AskAboutTheNextPlan({
+  isAnswered,
+  children,
+}: {
+  /** They said yes a moment ago, and are back on the same purchase. */
+  isAnswered: boolean;
+  children: ReactNode;
+}) {
   const plan = useMyPlan();
+
+  if (isAnswered) {
+    return children;
+  }
 
   // Never from the copy the home page left behind: a plan bought a moment ago is not in it, and the
   // question is asked only once.

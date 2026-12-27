@@ -244,6 +244,10 @@ export const smsSettingsSchema = z
     topStudent: z.object({
       enabled: z.boolean(),
     }),
+    /** The member's SMS when their wallet is charged at the desk (task 18.3): only a switch. */
+    walletCharge: z.object({
+      enabled: z.boolean(),
+    }),
   })
   .superRefine((values, context) => {
     for (const kind of smsKinds) {
@@ -424,6 +428,7 @@ export function toFormValues(settings: SmsSettings): SmsSettingsValues {
     renewalWelcome: { enabled: settings.renewalWelcome.enabled },
     scheduleRequest: { enabled: settings.scheduleRequest.enabled },
     topStudent: { enabled: settings.topStudent.enabled },
+    walletCharge: { enabled: settings.walletCharge.enabled },
   };
 }
 
@@ -491,6 +496,7 @@ export function toInput(
     renewalWelcome: { enabled: values.renewalWelcome.enabled },
     scheduleRequest: { enabled: values.scheduleRequest.enabled },
     topStudent: { enabled: values.topStudent.enabled },
+    walletCharge: { enabled: values.walletCharge.enabled },
     version,
   };
 }

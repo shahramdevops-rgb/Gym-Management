@@ -18,6 +18,11 @@ export const memberKeys = {
   list: (filter: MemberListFilter) => [...memberKeys.all, "list", filter] as const,
   detail: (id: string) => [...memberKeys.all, "detail", id] as const,
   debt: (id: string) => [...memberKeys.all, "debt", id] as const,
+  /** Under "members" like the debt: whatever refreshes one after money moved refreshes the other. */
+  wallets: ["members", "wallet"] as const,
+  wallet: (id: string) => [...memberKeys.wallets, id] as const,
+  walletMovements: (id: string, page: number) =>
+    [...memberKeys.wallet(id), "movements", page] as const,
 };
 
 export interface MemberListFilter {
@@ -35,6 +40,8 @@ export interface MemberListFilter {
   frozenOnly?: boolean;
   /** Only members whose plan is a free one still running (BUSINESS_RULES.md §2, «پلن رایگان»). */
   freePlanOnly?: boolean;
+  /** Only members with money on their wallet (BUSINESS_RULES.md §2, §18, «کیف پول»). */
+  walletOnly?: boolean;
   page: number;
 }
 
@@ -57,6 +64,7 @@ export function useMemberList(filter: MemberListFilter, { enabled = true } = {})
             PlanEndedOnly: filter.planEndedOnly,
             FrozenOnly: filter.frozenOnly,
             FreePlanOnly: filter.freePlanOnly,
+            WalletOnly: filter.walletOnly,
             Page: filter.page,
             PageSize: membersPageSize,
           },

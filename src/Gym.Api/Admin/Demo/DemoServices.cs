@@ -40,10 +40,12 @@ public static class DemoServices
         services.RemoveAll<ISubscriptionReceiptScheduler>();
         services.RemoveAll<IWelcomeScheduler>();
         services.RemoveAll<IWelcomeBackScheduler>();
+        services.RemoveAll<IWalletChargeSmsScheduler>();
         services.AddSingleton<DemoSmsJobs>();
         services.AddSingleton<ISubscriptionReceiptScheduler>(provider => provider.GetRequiredService<DemoSmsJobs>());
         services.AddSingleton<IWelcomeScheduler>(provider => provider.GetRequiredService<DemoSmsJobs>());
         services.AddSingleton<IWelcomeBackScheduler>(provider => provider.GetRequiredService<DemoSmsJobs>());
+        services.AddSingleton<IWalletChargeSmsScheduler>(provider => provider.GetRequiredService<DemoSmsJobs>());
 
         return services;
     }

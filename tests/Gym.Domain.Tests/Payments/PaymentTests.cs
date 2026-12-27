@@ -11,7 +11,7 @@ public sealed class PaymentTests
     [Fact]
     public void RegisterForSubscription_PositiveAmount_SucceedsAsAPayment()
     {
-        var registered = Payment.RegisterForSubscription(SubscriptionId, 500_000m, PaymentMethod.Cash, null, UserId, PaidAt);
+        var registered = Payment.RegisterForSubscription(SubscriptionId, 500_000m, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null);
 
         registered.IsSuccess.ShouldBeTrue();
         var payment = registered.Value;
@@ -28,7 +28,7 @@ public sealed class PaymentTests
     [Fact]
     public void RegisterForSubscription_BlankReferenceNumber_IsStoredAsNull()
     {
-        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Card, "   ", UserId, PaidAt).Value;
+        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Card, "   ", UserId, PaidAt, walletMemberId: null).Value;
 
         payment.ReferenceNumber.ShouldBeNull();
     }
@@ -36,7 +36,7 @@ public sealed class PaymentTests
     [Fact]
     public void RegisterForSubscription_ReferenceNumberWithSurroundingSpaces_IsTrimmed()
     {
-        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Card, "  ABC123  ", UserId, PaidAt).Value;
+        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Card, "  ABC123  ", UserId, PaidAt, walletMemberId: null).Value;
 
         payment.ReferenceNumber.ShouldBe("ABC123");
     }
@@ -46,21 +46,21 @@ public sealed class PaymentTests
     [InlineData(-1)]
     public void RegisterForSubscription_ZeroOrNegativeAmount_FailsWithAmountNotPositive(decimal amount)
     {
-        Payment.RegisterForSubscription(SubscriptionId, amount, PaymentMethod.Cash, null, UserId, PaidAt)
+        Payment.RegisterForSubscription(SubscriptionId, amount, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null)
             .Error.ShouldBe(PaymentErrors.AmountNotPositive);
     }
 
     [Fact]
     public void RegisterForSubscription_AmountAboveTheColumnLimit_FailsWithAmountTooLarge()
     {
-        Payment.RegisterForSubscription(SubscriptionId, Payment.MaxAmount + 0.01m, PaymentMethod.Cash, null, UserId, PaidAt)
+        Payment.RegisterForSubscription(SubscriptionId, Payment.MaxAmount + 0.01m, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null)
             .Error.ShouldBe(PaymentErrors.AmountTooLarge);
     }
 
     [Fact]
     public void RegisterForSubscription_AmountWithThreeDecimals_FailsInsteadOfRounding()
     {
-        Payment.RegisterForSubscription(SubscriptionId, 100.005m, PaymentMethod.Cash, null, UserId, PaidAt)
+        Payment.RegisterForSubscription(SubscriptionId, 100.005m, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null)
             .Error.ShouldBe(PaymentErrors.AmountTooManyDecimals);
     }
 
@@ -69,7 +69,7 @@ public sealed class PaymentTests
     {
         var referenceNumber = new string('1', Payment.ReferenceNumberMaxLength + 1);
 
-        Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Card, referenceNumber, UserId, PaidAt)
+        Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Card, referenceNumber, UserId, PaidAt, walletMemberId: null)
             .Error.ShouldBe(PaymentErrors.ReferenceNumberTooLong);
     }
 
@@ -92,16 +92,16 @@ public sealed class PaymentTests
     {
         var id = Guid.CreateVersion7();
 
-        Payment.RegisterForSubscription(id, 100m, PaymentMethod.Online, null, UserId, PaidAt).Error.ShouldBe(PaymentErrors.MethodInvalid);
-        Payment.RegisterForCafeOrder(id, 100m, PaymentMethod.Online, null, UserId, PaidAt).Error.ShouldBe(PaymentErrors.MethodInvalid);
-        Payment.RegisterForServiceCharge(id, 100m, PaymentMethod.Online, null, UserId, PaidAt).Error.ShouldBe(PaymentErrors.MethodInvalid);
+        Payment.RegisterForSubscription(id, 100m, PaymentMethod.Online, null, UserId, PaidAt, walletMemberId: null).Error.ShouldBe(PaymentErrors.MethodInvalid);
+        Payment.RegisterForCafeOrder(id, 100m, PaymentMethod.Online, null, UserId, PaidAt, walletMemberId: null).Error.ShouldBe(PaymentErrors.MethodInvalid);
+        Payment.RegisterForServiceCharge(id, 100m, PaymentMethod.Online, null, UserId, PaidAt, walletMemberId: null).Error.ShouldBe(PaymentErrors.MethodInvalid);
     }
 
     [Fact]
     public void RegisterRefundForSubscription_OfAnOnlinePayment_NamesTheStaffUser()
     {
         var refund = Payment.RegisterRefundForSubscription(
-            SubscriptionId, 1_800_000m, PaymentMethod.Online, null, "انصراف", UserId, PaidAt).Value;
+            SubscriptionId, 1_800_000m, PaymentMethod.Online, null, "انصراف", UserId, PaidAt, walletMemberId: null).Value;
 
         refund.Method.ShouldBe(PaymentMethod.Online);
         refund.ReceivedByUserId.ShouldBe(UserId);
@@ -113,7 +113,7 @@ public sealed class PaymentTests
     public void RegisterRefundForSubscription_PositiveAmountWithReason_SucceedsAsARefund()
     {
         var registered = Payment.RegisterRefundForSubscription(
-            SubscriptionId, 300_000m, PaymentMethod.Cash, null, "اشتباه در ثبت مبلغ", UserId, PaidAt);
+            SubscriptionId, 300_000m, PaymentMethod.Cash, null, "اشتباه در ثبت مبلغ", UserId, PaidAt, walletMemberId: null);
 
         registered.IsSuccess.ShouldBeTrue();
         var refund = registered.Value;
@@ -127,7 +127,7 @@ public sealed class PaymentTests
     [InlineData("   ")]
     public void RegisterRefundForSubscription_BlankReason_FailsWithRefundReasonRequired(string reason)
     {
-        Payment.RegisterRefundForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, reason, UserId, PaidAt)
+        Payment.RegisterRefundForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, reason, UserId, PaidAt, walletMemberId: null)
             .Error.ShouldBe(PaymentErrors.RefundReasonRequired);
     }
 
@@ -136,7 +136,7 @@ public sealed class PaymentTests
     {
         var reason = new string('د', Payment.ReasonMaxLength + 1);
 
-        Payment.RegisterRefundForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, reason, UserId, PaidAt)
+        Payment.RegisterRefundForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, reason, UserId, PaidAt, walletMemberId: null)
             .Error.ShouldBe(PaymentErrors.RefundReasonTooLong);
     }
 
@@ -145,21 +145,21 @@ public sealed class PaymentTests
     {
         // The amount and reference-number checks are shared with RegisterForSubscription
         // through the entity's private Create; one case here is enough to prove that.
-        Payment.RegisterRefundForSubscription(SubscriptionId, 0m, PaymentMethod.Cash, null, "دلیل", UserId, PaidAt)
+        Payment.RegisterRefundForSubscription(SubscriptionId, 0m, PaymentMethod.Cash, null, "دلیل", UserId, PaidAt, walletMemberId: null)
             .Error.ShouldBe(PaymentErrors.AmountNotPositive);
     }
 
     [Fact]
     public void RegisterForSubscription_OnItsOwn_IsPartOfNoSettlement()
     {
-        Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, UserId, PaidAt)
+        Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null)
             .Value.SettlementId.ShouldBeNull();
     }
 
     [Fact]
     public void JoinSettlement_APayment_RecordsTheSettlement()
     {
-        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, UserId, PaidAt).Value;
+        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null).Value;
         var settlementId = Guid.CreateVersion7();
 
         payment.JoinSettlement(settlementId);
@@ -171,7 +171,7 @@ public sealed class PaymentTests
     public void JoinSettlement_ARefund_Throws()
     {
         var refund = Payment.RegisterRefundForSubscription(
-            SubscriptionId, 100m, PaymentMethod.Cash, null, "mistake", UserId, PaidAt).Value;
+            SubscriptionId, 100m, PaymentMethod.Cash, null, "mistake", UserId, PaidAt, walletMemberId: null).Value;
 
         Should.Throw<InvalidOperationException>(() => refund.JoinSettlement(Guid.CreateVersion7()));
         refund.SettlementId.ShouldBeNull();
@@ -180,7 +180,7 @@ public sealed class PaymentTests
     [Fact]
     public void JoinSettlement_AlreadyInASettlement_Throws()
     {
-        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, UserId, PaidAt).Value;
+        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null).Value;
         var first = Guid.CreateVersion7();
         payment.JoinSettlement(first);
 
@@ -191,7 +191,7 @@ public sealed class PaymentTests
     [Fact]
     public void JoinSettlement_EmptyId_Throws()
     {
-        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, UserId, PaidAt).Value;
+        var payment = Payment.RegisterForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null).Value;
 
         Should.Throw<ArgumentException>(() => payment.JoinSettlement(Guid.Empty));
     }

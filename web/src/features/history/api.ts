@@ -8,7 +8,7 @@ import type { components } from "@/lib/api/schema";
 export type HistoryAttendance = components["schemas"]["HistoryAttendanceResponse"];
 export type HistoryPayment = components["schemas"]["HistoryPaymentResponse"];
 export type HistoryServiceCharge = components["schemas"]["HistoryServiceChargeResponse"];
-/** What a payment was for: a subscription, هوازی or the cafe. */
+/** What a payment was for: a subscription, هوازی, the cafe or the member's wallet. */
 export type PaymentSource = components["schemas"]["PaymentTargetKind"];
 
 export const historyPageSize = 50;
@@ -20,6 +20,7 @@ export const paymentSourceLabels: Record<PaymentSource, string> = {
   Subscription: "اشتراک",
   ServiceCharge: "هوازی",
   CafeOrder: "بوفه",
+  Wallet: "شارژ کیف پول",
 };
 
 /**
@@ -28,7 +29,7 @@ export const paymentSourceLabels: Record<PaymentSource, string> = {
  * them apart and `paymentSourceQuery` turns the choice back into the API's two parameters.
  */
 export type PaymentSourceFilter =
-  "Subscription" | "Cardio" | "Miscellaneous" | "Analysis" | "Other" | "CafeOrder";
+  "Subscription" | "Cardio" | "Miscellaneous" | "Analysis" | "Other" | "CafeOrder" | "Wallet";
 
 export const paymentSourceFilters: PaymentSourceFilter[] = [
   "Subscription",
@@ -37,6 +38,8 @@ export const paymentSourceFilters: PaymentSourceFilter[] = [
   "Analysis",
   "Other",
   "CafeOrder",
+  // Listed only while the wallet is in use (§18), or when a link already names it.
+  "Wallet",
 ];
 
 export const paymentSourceFilterLabels: Record<PaymentSourceFilter, string> = {
@@ -46,6 +49,7 @@ export const paymentSourceFilterLabels: Record<PaymentSourceFilter, string> = {
   Analysis: "آنالیز",
   Other: "متفرقه",
   CafeOrder: "بوفه",
+  Wallet: "شارژ کیف پول",
 };
 
 export function paymentSourceQuery(source: PaymentSourceFilter | undefined): {

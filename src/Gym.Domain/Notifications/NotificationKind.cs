@@ -1,6 +1,6 @@
 namespace Gym.Domain.Notifications;
 
-/// <summary>The SMS the gym sends (BUSINESS_RULES.md §10 <i>The four kinds</i>, <i>The daily report</i>, <i>The subscription receipt</i>, <i>The welcome</i>, <i>The debt reminder</i>, <i>The absence SMS</i>, <i>The welcome back</i>, <i>The broadcast</i>; §15 <i>A member and their trainer</i>, <i>Timetable and attendance</i>, <i>The coaching period</i>).</summary>
+/// <summary>The SMS the gym sends (BUSINESS_RULES.md §10 <i>The four kinds</i>, <i>The daily report</i>, <i>The subscription receipt</i>, <i>The welcome</i>, <i>The debt reminder</i>, <i>The absence SMS</i>, <i>The welcome back</i>, <i>The broadcast</i>; §15 <i>A member and their trainer</i>, <i>Timetable and attendance</i>, <i>The coaching period</i>; §18 <i>The SMS for a charge</i>).</summary>
 public enum NotificationKind
 {
     /// <summary>To the member: an active subscription's end date is near.</summary>
@@ -76,4 +76,10 @@ public enum NotificationKind
     /// are told in the app only.
     /// </summary>
     TopStudent,
+
+    /// <summary>
+    /// To the member: money was put on their wallet at the desk (task 18.3, BUSINESS_RULES.md §18
+    /// <i>The SMS for a charge</i>), sent at once, one per charge.
+    /// </summary>
+    WalletCharge,
 }

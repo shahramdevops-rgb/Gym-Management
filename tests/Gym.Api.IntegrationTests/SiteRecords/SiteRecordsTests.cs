@@ -41,9 +41,11 @@ public sealed class SiteRecordsTests(DatabaseFixture fixture) : DatabaseTestBase
     private const string PlansPath = "/api/site/me/plans";
     private const string PaymentsPath = "/api/site/me/payments";
     private const string CafeOrdersPath = "/api/site/me/cafe-orders";
+    private const string WalletPath = "/api/site/me/wallet";
+    private const string WalletMovementsPath = "/api/site/me/wallet/movements";
 
     public static TheoryData<string> AllPaths =>
-        [DetailsPath, PlanPath, DebtPath, SpendingPath, VisitsPath, PlansPath, PaymentsPath, CafeOrdersPath];
+        [DetailsPath, PlanPath, DebtPath, SpendingPath, VisitsPath, PlansPath, PaymentsPath, CafeOrdersPath, WalletPath, WalletMovementsPath];
 
     // ---- Details ----
 
@@ -238,6 +240,28 @@ public sealed class SiteRecordsTests(DatabaseFixture fixture) : DatabaseTestBase
 
         body.GetProperty("total").GetDecimal().ShouldBe(0m);
         PartsOf(body).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Spending_WalletChargedAndPartOfItSpent_CountsOnlyWhatItPaidFor()
+    {
+        // §18: counted when charged and again when spent, the same money would be a cost twice.
+        await TestWallets.ConfigureAsync(Fixture);
+        var member = await AddMemberAsync(MemberPhone);
+        var (owner, ownerToken) = await OwnerClientAsync();
+        await TestWallets.ChargeOkAsync(owner, ownerToken, member.Id, 300_000m);
+        await SellAsync(owner, ownerToken, member.Id, 900_000m);
+        await MovePaymentsAsync(InDey);
+        using var client = Fixture.CreateClient();
+        var token = await SignInAsync(client, MemberPhone);
+
+        var body = await GetOkAsync(client, SpendingPath, token);
+        var history = await GetOkAsync(client, PaymentsPath, token);
+
+        body.GetProperty("total").GetDecimal().ShouldBe(300_000m);
+        PartsOf(body).ShouldBe([("Membership", 300_000m)]);
+        // The history keeps both rows: the charge and what it paid for.
+        history.GetProperty("totalCount").GetInt32().ShouldBe(2);
     }
 
     [Fact]

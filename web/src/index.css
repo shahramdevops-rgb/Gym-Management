@@ -80,6 +80,10 @@
      members' list tag. The same orange as `--tone-orange`; dark text on it, as on the cardio yellow. */
   --free-plan: oklch(0.66 0.18 45);
   --door-free-plan: oklch(0.94 0.05 50);
+  /* What is on a member's wallet, in the members' list (BUSINESS_RULES.md §2, §18): a violet of its
+     own, since red, amber, orange and green already say something else on that page (asked by the
+     developer, 1405/10/06). */
+  --wallet: oklch(0.53 0.2 295);
   /* A cardio-only visit's door (BUSINESS_RULES.md §6, §7 *Cardio-only visit*): a yellow of its own, no
      session was taken and the treadmill is still to be charged. Lighter and greener than the
      usage view's unused amber, which is never on the same map. */
@@ -213,6 +217,7 @@
   --door-guest: oklch(0.28 0.05 235);
   --free-plan: oklch(0.74 0.16 50);
   --door-free-plan: oklch(0.3 0.06 50);
+  --wallet: oklch(0.74 0.15 295);
   --cardio: oklch(0.86 0.15 100);
   --door-cardio: oklch(0.3 0.06 100);
   --early: oklch(0.76 0.11 195);
@@ -570,6 +575,7 @@
   --color-door-guest: var(--door-guest);
   --color-free-plan: var(--free-plan);
   --color-door-free-plan: var(--door-free-plan);
+  --color-wallet: var(--wallet);
   --color-cardio: var(--cardio);
   --color-early: var(--early);
   --color-early-ink: var(--early-ink);

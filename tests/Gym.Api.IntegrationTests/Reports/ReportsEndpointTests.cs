@@ -80,10 +80,11 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
         Money(current, RevenueSource.Cafe).ShouldBe(new MoneyFlowResponse(60_000m, 0m, 60_000m));
 
         // In the desk's order, card, bank transfer, cash (§5), with «درگاه» among them (§17). Every method
-        // there is: money by one left out would be missing from «دریافتی» and the daily report.
+        // money arrives by, so all but the wallet, whose money came in with its charge (§18): one left out
+        // would be missing from «دریافتی» and the daily report.
         current.ByMethod.Select(row => row.Method)
             .ShouldBe([PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Online, PaymentMethod.Cash]);
-        current.ByMethod.Select(row => row.Method).ShouldBe(Enum.GetValues<PaymentMethod>(), ignoreOrder: true);
+        current.ByMethod.Select(row => row.Method).ShouldBe(Enum.GetValues<PaymentMethod>().Except([PaymentMethod.Wallet]), ignoreOrder: true);
         current.ByMethod[0].Money.ShouldBe(new MoneyFlowResponse(380_000m, 100_000m, 280_000m));
         current.ByMethod[1].Money.ShouldBe(new MoneyFlowResponse(200_000m, 0m, 200_000m));
         current.ByMethod[2].Money.ShouldBe(new MoneyFlowResponse(0m, 0m, 0m));

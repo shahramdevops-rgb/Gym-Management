@@ -6,6 +6,7 @@ import {
   Sigma,
   Undo2,
   Wallet,
+  WalletCards,
 } from "lucide-react";
 import { useSearchParams } from "react-router";
 
@@ -24,6 +25,7 @@ import {
   type PaymentMethod,
 } from "@/features/payments/api";
 import { onlinePlansNewUntil } from "@/features/payments/onlinePlans";
+import { useIsWalletInUse, walletNewUntil } from "@/features/wallets/api";
 import { errorMessage, errorMessages } from "@/lib/errors";
 import { formatMoney, gymToday, toPersianDigits } from "@/lib/format";
 import { isPositiveMoney } from "@/lib/money";
@@ -58,6 +60,11 @@ import { staffEarliestPaymentDay, staffPaymentDaysBeforeToday } from "../range";
 /** «… آن از درگاه است» under «دریافتی با بدهی قبلی», so the drawer is not looked at for it; nothing when none is. */
 function onlinePart(amount: number | string): string | undefined {
   return Number(amount) === 0 ? undefined : `${formatMoney(amount)} آن از درگاه است`;
+}
+
+/** «… آن از کیف پول است» under the sales' «دریافتی»: that part came in when the wallet was charged (§18). */
+function walletPart(amount: number | string): string | undefined {
+  return Number(amount) === 0 ? undefined : `${formatMoney(amount)} آن از کیف پول است`;
 }
 
 type SalesTab =
@@ -171,6 +178,7 @@ export function HistoryPage() {
   const isOwner = hasRole(currentUser.data, "Owner");
   const tabs = isOwner ? ownerTabs : staffTabs;
   const today = gymToday();
+  const walletInUse = useIsWalletInUse();
 
   const state: PageState = {
     // Until the role is known, any section's link is kept rather than sent back to the check-ins.
@@ -199,6 +207,14 @@ export function HistoryPage() {
     if (merged.page > 1) query.page = String(merged.page);
     setParams(query, { replace: next.page === undefined });
   }
+
+  // The wallet's choices only while there is one (§18), or when the link already chose them.
+  const methods = recordedPaymentMethods.filter(
+    (method) => method !== "Wallet" || walletInUse || state.method === "Wallet",
+  );
+  const sources = paymentSourceFilters.filter(
+    (source) => source !== "Wallet" || walletInUse || state.source === "Wallet",
+  );
 
   const rangeIsValid = state.from === undefined || state.to === undefined || state.from <= state.to;
   const staffEarliest = staffEarliestPaymentDay(today);
@@ -329,7 +345,7 @@ export function HistoryPage() {
                       }
                     >
                       <option value="">همه</option>
-                      {recordedPaymentMethods.map((method) => (
+                      {methods.map((method) => (
                         <option key={method} value={method}>
                           {paymentMethodLabels[method]}
                         </option>
@@ -339,6 +355,7 @@ export function HistoryPage() {
                   <div className="w-full sm:w-48">
                     <SelectField
                       label="بابت"
+                      badge={walletInUse && <NewBadge until={walletNewUntil} />}
                       className={filterEdge}
                       value={state.source ?? ""}
                       onChange={(event) =>
@@ -346,7 +363,7 @@ export function HistoryPage() {
                       }
                     >
                       <option value="">همه</option>
-                      {paymentSourceFilters.map((source) => (
+                      {sources.map((source) => (
                         <option key={source} value={source}>
                           {paymentSourceFilterLabels[source]}
                         </option>
@@ -422,6 +439,17 @@ export function HistoryPage() {
                         },
                         { label: "بازگشت", amount: paymentTotals.data.refunded, icon: Undo2 },
                         { label: "خالص", amount: paymentTotals.data.net, icon: Sigma },
+                        // The rows paid from a wallet, which are in none of the three (§18).
+                        ...(Number(paymentTotals.data.fromWallet) === 0
+                          ? []
+                          : [
+                              {
+                                label: "از کیف پول",
+                                amount: paymentTotals.data.fromWallet,
+                                icon: WalletCards,
+                                newUntil: walletNewUntil,
+                              },
+                            ]),
                       ]}
                     />
                   )}
@@ -445,6 +473,7 @@ export function HistoryPage() {
                           label: "دریافتی",
                           amount: salesTotals.data.netPaid,
                           icon: BanknoteArrowDown,
+                          note: walletPart(salesTotals.data.fromWallet),
                         },
                         { label: "مانده", amount: salesTotals.data.remaining, icon: Hourglass },
                         // The second row, each under the tile it goes with (§12 Totals, 6.5.41).

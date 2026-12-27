@@ -35,6 +35,10 @@ namespace Gym.Application.History.ListSales;
 /// <param name="BoughtOnline">
 /// A plan its member bought online (§17): no staff user sold it, and «ثبت توسط» says «خرید آنلاین».
 /// </param>
+/// <param name="BoughtFromWallet">
+/// A plan its member bought in the app from their wallet (§18): no staff user sold it either, and
+/// «ثبت توسط» says «خرید در اپ».
+/// </param>
 /// <param name="UndoneAt">When it was cancelled (a subscription or cafe order) or voided (a charge).</param>
 /// <param name="UndoReason">Why it was cancelled or voided.</param>
 /// <param name="NetPaid">Payments minus refunds against it.</param>
@@ -56,6 +60,7 @@ public sealed record HistorySaleResponse(
     DateTimeOffset SoldAt,
     string? RecordedByFullName,
     bool BoughtOnline,
+    bool BoughtFromWallet,
     DateTimeOffset? UndoneAt,
     string? UndoReason,
     decimal NetPaid,

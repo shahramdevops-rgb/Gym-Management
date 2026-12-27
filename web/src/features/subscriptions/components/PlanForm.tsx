@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { FormField } from "@/components/FormField";
@@ -6,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { DiscountBox, DiscountedPriceLine } from "@/features/discounts/components/DiscountBox";
 import { useDiscount } from "@/features/discounts/useDiscount";
 import { usePrices } from "@/features/settings/api";
+import { useAutomaticWallet } from "@/features/wallets/automatic";
+import { AutomaticWalletNote } from "@/features/wallets/components/AutomaticWalletNote";
 import { errorMessage } from "@/lib/errors";
 import { formatMoney, toPersianDigits } from "@/lib/format";
 import { applyServerErrors, withPersianDigits, zodResolver } from "@/lib/forms";
@@ -28,10 +31,15 @@ export interface PlanChoice {
   sessionCount: number;
   /** A discount code whose price was on the screen (§3 *Discount codes*); left out without one. */
   discountCode?: string;
+  /** «این بار از کیف پول کم نشود» (§18 *By itself*). */
+  leaveWallet: boolean;
 }
 
 interface PlanFormProps {
-  /** Who it is sold to: a discount code may be one member's, and works once for each. */
+  /**
+   * Who it is sold to: a discount code may be one member's, and works once for each; and it comes off
+   * their wallet by itself when there is money on it (§18).
+   */
   memberId: string;
   /** What the button says: selling from the profile, or selling and letting the member in. */
   submitLabel: string;
@@ -60,6 +68,8 @@ export function PlanForm({ memberId, submitLabel, onSubmit, onCancel }: PlanForm
     defaultValues: emptyAssignSubscriptionValues,
   });
   const sessionsText = useWatch({ control: form.control, name: "sessionCount" });
+  const [leaveWallet, setLeaveWallet] = useState(false);
+  const wallet = useAutomaticWallet(memberId, form.formState.isSubmitting);
 
   const { errors, isSubmitting } = form.formState;
   const sessionPrice = prices.data?.sessionPrice ?? null;
@@ -72,11 +82,7 @@ export function PlanForm({ memberId, submitLabel, onSubmit, onCancel }: PlanForm
     try {
       // The schema has already checked it parses.
       const sessionCount = parseWholeNumber(values.sessionCount)!;
-      await onSubmit(
-        discount.code === undefined
-          ? { sessionCount }
-          : { sessionCount, discountCode: discount.code },
-      );
+      await onSubmit({ sessionCount, discountCode: discount.code, leaveWallet });
     } catch (problem) {
       discount.askAgain();
       applyServerErrors(problem, form.setError, codeFields);
@@ -130,6 +136,19 @@ export function PlanForm({ memberId, submitLabel, onSubmit, onCancel }: PlanForm
         </p>
       )}
       <DiscountedPriceLine discount={discount} />
+
+      <AutomaticWalletNote
+        balance={wallet}
+        amount={
+          discount.price !== null
+            ? String(discount.price.price)
+            : sessionPrice === null || sessions === null || days === null
+              ? null
+              : multiplyMoney(sessionPrice, sessions)
+        }
+        leave={leaveWallet}
+        onLeaveChange={setLeaveWallet}
+      />
 
       <div className="flex gap-2">
         <Button

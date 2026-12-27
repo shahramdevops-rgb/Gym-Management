@@ -11,6 +11,7 @@ import {
   type Subscription,
 } from "@/features/subscriptions/api";
 import { planLabel } from "@/features/subscriptions/planLabel";
+import { WalletBox } from "@/features/wallets/components/WalletBox";
 import { errorMessage } from "@/lib/errors";
 import {
   formatDate,
@@ -67,6 +68,8 @@ export function VisitSummary({
       />
       {attendanceId !== undefined && <VisitPurchases attendanceId={attendanceId} />}
       <DebtBox memberId={memberId} itemized={attendanceId === undefined} />
+      {/* Beside the debt's box, not in it: a debt that fails to refresh must not close a charge. */}
+      <WalletBox memberId={memberId} refetchInterval={currentlyInsideRefetchMs} />
     </div>
   );
 }

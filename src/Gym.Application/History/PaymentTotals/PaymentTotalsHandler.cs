@@ -11,7 +11,8 @@ namespace Gym.Application.History.PaymentTotals;
 /// </summary>
 /// <remarks>
 /// Every payment and refund counts, those on a cancelled or voided item included: the money did
-/// move, in and back out. The rows come from <see cref="PaymentRows"/>, the list's own query.
+/// move, in and back out. The rows come from <see cref="PaymentRows"/>, the list's own query. A row
+/// paid from a wallet moved no money: it arrived with the charge, and is added up apart (§18).
 /// </remarks>
 public sealed class PaymentTotalsHandler(PaymentRows paymentRows)
 {
@@ -24,15 +25,20 @@ public sealed class PaymentTotalsHandler(PaymentRows paymentRows)
             .GroupBy(payment => 1)
             .Select(payments => new
             {
-                Received = payments.Sum(payment => payment.Kind == PaymentKind.Payment ? payment.Amount : 0m),
-                Refunded = payments.Sum(payment => payment.Kind == PaymentKind.Refund ? payment.Amount : 0m),
+                Received = payments.Sum(payment =>
+                    payment.Method != PaymentMethod.Wallet && payment.Kind == PaymentKind.Payment ? payment.Amount : 0m),
+                Refunded = payments.Sum(payment =>
+                    payment.Method != PaymentMethod.Wallet && payment.Kind == PaymentKind.Refund ? payment.Amount : 0m),
+                FromWallet = payments.Sum(payment =>
+                    payment.Method != PaymentMethod.Wallet ? 0m
+                    : payment.Kind == PaymentKind.Payment ? payment.Amount : -payment.Amount),
             })
             // Single, not First: there is one group or none, and EF warns about a First with no order
             // (task 11.3, production logs).
             .SingleOrDefaultAsync(cancellationToken);
 
         return sums is null
-            ? new PaymentTotalsResponse(0m, 0m, 0m)
-            : new PaymentTotalsResponse(sums.Received, sums.Refunded, sums.Received - sums.Refunded);
+            ? new PaymentTotalsResponse(0m, 0m, 0m, 0m)
+            : new PaymentTotalsResponse(sums.Received, sums.Refunded, sums.Received - sums.Refunded, sums.FromWallet);
     }
 }

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { LoadingState } from "@/components/States";
@@ -5,7 +6,10 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DiscountBox, DiscountedPriceLine } from "@/features/discounts/components/DiscountBox";
 import { useDiscount } from "@/features/discounts/useDiscount";
+import { paymentKeys } from "@/features/payments/api";
 import { usePrices } from "@/features/settings/api";
+import { useAutomaticWallet } from "@/features/wallets/automatic";
+import { AutomaticWalletNote } from "@/features/wallets/components/AutomaticWalletNote";
 import { toneButton } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
@@ -32,9 +36,12 @@ interface RenewSubscriptionFormProps {
  */
 export function RenewSubscriptionForm({ memberId, onDone, onCancel }: RenewSubscriptionFormProps) {
   const renew = useRenewSubscription();
+  const queryClient = useQueryClient();
   const prices = usePrices();
   const renewed = useRenewedPlan(memberId);
   const [error, setError] = useState<string | null>(null);
+  const [leaveWallet, setLeaveWallet] = useState(false);
+  const wallet = useAutomaticWallet(memberId, renew.isPending);
 
   const plan = renewed.data ?? null;
   const sessionCount = plan === null ? null : Number(plan.totalSessions);
@@ -43,13 +50,15 @@ export function RenewSubscriptionForm({ memberId, onDone, onCancel }: RenewSubsc
   async function confirm() {
     setError(null);
     try {
-      onDone(
-        await renew.mutateAsync({
-          memberId,
-          sessionCount: sessionCount ?? undefined,
-          discountCode: discount.code,
-        }),
-      );
+      const sold = await renew.mutateAsync({
+        memberId,
+        sessionCount: sessionCount ?? undefined,
+        discountCode: discount.code,
+        leaveWallet,
+      });
+      // As at a new sale: what the wallet paid of it belongs in «پرداخت‌ها» too.
+      void queryClient.invalidateQueries({ queryKey: paymentKeys.all });
+      onDone(sold);
     } catch (problem) {
       discount.askAgain();
       // The plan in the line may be another one by now.
@@ -59,6 +68,10 @@ export function RenewSubscriptionForm({ memberId, onDone, onCancel }: RenewSubsc
   }
 
   const sessionPrice = prices.data?.sessionPrice ?? null;
+  const price =
+    sessionCount !== null && sessionPrice !== null
+      ? multiplyMoney(sessionPrice, sessionCount)
+      : null;
 
   if (renewed.isPending) {
     return <LoadingState />;
@@ -80,9 +93,7 @@ export function RenewSubscriptionForm({ memberId, onDone, onCancel }: RenewSubsc
         <div className="flex flex-wrap gap-x-2">
           <dt className="text-muted-foreground">مبلغ:</dt>
           <dd className="font-bold">
-            {sessionCount !== null && sessionPrice !== null
-              ? formatMoney(multiplyMoney(sessionPrice, sessionCount))
-              : "با قیمت امروزِ هر جلسه"}
+            {price !== null ? formatMoney(price) : "با قیمت امروزِ هر جلسه"}
           </dd>
         </div>
         <div className="flex flex-wrap gap-x-2">
@@ -99,6 +110,12 @@ export function RenewSubscriptionForm({ memberId, onDone, onCancel }: RenewSubsc
           <DiscountedPriceLine discount={discount} />
         </>
       )}
+      <AutomaticWalletNote
+        balance={wallet}
+        amount={discount.price === null ? price : String(discount.price.price)}
+        leave={leaveWallet}
+        onLeaveChange={setLeaveWallet}
+      />
       <div className="flex gap-2">
         <Button
           size="sm"

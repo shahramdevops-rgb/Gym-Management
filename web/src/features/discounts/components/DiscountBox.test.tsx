@@ -92,6 +92,7 @@ describe("DiscountBox", () => {
     expect(await api.requestsTo("POST", sale)[0]!.json()).toEqual({
       sessionCount: 12,
       discountCode: "YALDA",
+      leaveWallet: false,
     });
   });
 
@@ -133,7 +134,10 @@ describe("DiscountBox", () => {
     typeCode("");
     fireEvent.click(confirm());
     await waitFor(() => expect(api.requestsTo("POST", sale)).toHaveLength(1));
-    expect(await api.requestsTo("POST", sale)[0]!.json()).toEqual({ sessionCount: 12 });
+    expect(await api.requestsTo("POST", sale)[0]!.json()).toEqual({
+      sessionCount: 12,
+      leaveWallet: false,
+    });
   });
 
   it("SellPlan_TheCodeIsUsedUpMeanwhile_SaysSoAndTakesThePriceBack", async () => {
@@ -170,6 +174,7 @@ describe("DiscountBox", () => {
     expect(await api.requestsTo("POST", `${sale}/renew`)[0]!.json()).toEqual({
       sessionCount: 12,
       discountCode: "YALDA",
+      leaveWallet: false,
     });
   });
 
@@ -195,6 +200,7 @@ describe("DiscountBox", () => {
     expect(await api.requestsTo("POST", `${sale}/renew`)[0]!.json()).toEqual({
       sessionCount: 20,
       discountCode: "YALDA",
+      leaveWallet: false,
     });
   });
 

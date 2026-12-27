@@ -10,7 +10,7 @@ import type { useDiscountCode } from "./useDiscountCode";
 
 interface DiscountCodeProps {
   discount: ReturnType<typeof useDiscountCode>;
-  /** The browser is on its way to the bank. */
+  /** A purchase is under way, or the browser is on its way to the bank. */
   disabled: boolean;
 }
 
@@ -19,7 +19,7 @@ interface DiscountCodeProps {
  * then. The price before and after is read here, and the button under it asks for what is left.
  */
 export function DiscountCode({ discount, disabled }: DiscountCodeProps) {
-  const [isOpen, setOpen] = useState(false);
+  const [isOpen, setOpen] = useState(discount.typed !== "");
 
   if (!isOpen) {
     return (

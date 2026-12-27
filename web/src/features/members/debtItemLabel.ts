@@ -16,5 +16,8 @@ export function debtItemLabel(item: MemberDebtItem): string {
       return "بوفه";
     case "Subscription":
       return item.plan === null ? "اشتراک" : `اشتراک ${planLabel(item.plan)}`;
+    // A wallet is never owed (§18): the kind is only in the payments' history.
+    case "Wallet":
+      return "کیف پول";
   }
 }

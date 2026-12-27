@@ -8,6 +8,7 @@ import { SaveRow, StaleAlert, type SaveNotice } from "@/components/SaveRow";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { WalletSettingsCard } from "@/features/wallets/components/WalletSettingsCard";
 import { errorMessage } from "@/lib/errors";
 import { applyServerErrors, useUnchanged, zodResolver } from "@/lib/forms";
 import { normalizeMoney } from "@/lib/money";
@@ -33,7 +34,8 @@ function priceText(price: Prices["sessionPrice"]): string {
  * Owner only (the route is wrapped in RequireRole). The gym's two prices (BUSINESS_RULES.md §3
  * *Prices*): one session of a plan, and one single-session visit. Every sale reads them, so the desk
  * never types a price, and a change here reaches only the sales made after it. Below them, the
- * last entry of each day (§7 *Last entry*, roadmap 6.5.40), in a card of its own with its own save.
+ * last entry of each day (§7 *Last entry*, roadmap 6.5.40) and the members' wallets (§18, roadmap
+ * 18.4), each in a card of its own with its own save.
  *
  * Like every edit form, it is filled from one `version` and sends it back; if someone saved
  * meanwhile, the page says so and offers to load their prices.
@@ -95,6 +97,7 @@ export function SettingsPage() {
         </CardContent>
       </Card>
       <LastEntryCard />
+      <WalletSettingsCard />
     </div>
   );
 }

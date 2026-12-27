@@ -209,6 +209,7 @@ export function LockerVisitDialog({
                 attendanceId={visit.attendanceId}
                 kind="Cardio"
                 charge={cardioCharge}
+                memberId={member.id}
                 visitIsOpen
                 tile
               />

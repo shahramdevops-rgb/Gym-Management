@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { FormField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
 import { formatMoney } from "@/lib/format";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
 
@@ -16,6 +17,8 @@ const codeFields = {
 
 interface CancelCafeOrderFormProps {
   orderId: string;
+  /** Null for a walk-in customer and a guest, who have no wallet. */
+  memberId: string | null;
   /** What was paid on the order, net of refunds; zero when nothing was. */
   netPaid: number | string;
   /** True when money was taken, so the cancellation will give it back. */
@@ -31,6 +34,7 @@ interface CancelCafeOrderFormProps {
  */
 export function CancelCafeOrderForm({
   orderId,
+  memberId,
   netPaid,
   refundWarning,
   onDone,
@@ -64,6 +68,7 @@ export function CancelCafeOrderForm({
         <Alert>
           {formatMoney(netPaid)} پرداخت‌شده برای این سفارش، به همان روشی که پرداخت شده بود
           بازگردانده می‌شود.
+          <WalletReturnNote memberId={memberId} />
         </Alert>
       )}
 

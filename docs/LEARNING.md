@@ -2853,6 +2853,62 @@ The question that started this was whether a gym that is entirely internal — I
 - **A race test must hold the lock itself.** My first test sent two picks at once, and would have passed without the trainer's lock: two sends already queue on the coaching lock. The review found it. The new tests take the trainer's lock, wait until Postgres shows the request waiting for it, fill the place, and let go, so nothing depends on timing.
 - **Break the rule to test the test.** Each new test was run once against code with its rule removed, and had to fail. A test never seen red proves little.
 - **A plan's guess is checked while building.** The roadmap said `WithDatesLeft` could go once places were held. It could not: a Saturday that has gone by has no place to hold. The note was corrected instead of the code being bent to fit it.
+## 18.1 — The wallet in the payments (پایهٔ کیف پول)
+
+- **A balance is a question, not a column.** The wallet has no table and no stored number: it is the sum of the payments that carry `wallet_member_id` (`WalletLedger`). A stored balance is quicker to read, but it can disagree with the rows, and then nobody knows which one is right. The price is that the database cannot check "never below zero" on a sum, so 18.3 takes the member's lock for it.
+- **Two directions from two facts.** A charge adds and giving back takes off; paying from the wallet takes off and its refund adds. All four cases are one comparison, `(method == Wallet) == (kind == Refund)`, so there is no "direction" column that could contradict the other two.
+- **A check constraint can hold a rule with two shapes.** `ck_payments_one_target` now allows either one item, or no item and a wallet. A `CHECK` passes when its answer is `NULL` as well as when it is true, so it is written with `num_nonnulls` and `IS NOT NULL`, which never answer `NULL`.
+- **Loosening a constraint is a safe migration.** Every old row already fits the new rule (one item, no wallet), so nothing has to be carried forward. The test proves it by putting rows in before the migration runs, not after, and comparing every column of every row with what it was.
+- **A raw string takes its line breaks from the file.** The constraint was first written as a `"""` block, so its text would change with the file's line endings (CRLF on Windows, LF in git), and EF would see a model that no longer matches its migration. Text that is compared later is built from one-line strings.
+- **The compiler finds a missing `case`, not a wrong `else`.** On the frontend, a `Record<PaymentMethod, string>` and an exhaustive `switch` refused to compile until all twelve places knew the new value. On the backend, "neither the first nor the second, so it is the cafe's" compiled and would have been wrong. When a list of kinds grows, look for the last `else`.
+- **An error for the user, an exception for the programmer.** A charge "by wallet" returns `Payments.MethodInvalid`, since a request could ask for it. An item paid by the method `Wallet` with no wallet named throws, since only a bug in our own code can do that.
+- **Refuse before you support.** Adding a value to an enum opens every endpoint that takes the enum. `ValidMethod` refuses `Wallet` from the same commit that adds it, until 18.3 checks the balance and the switch.
+- **My notes:**
+
+## 18.2 — The wallet in the figures (گزارش‌های کیف پول)
+
+- **"Money arrived" and "money earned" are two questions.** A charge arrives today and is spent next week. Counting both ends would show the same money twice, so every figure picks one: «دریافتی» asks what came in (the charge counts, spending it does not), «مانده» asks what is paid of a sale (the other way round).
+- **Set rows apart where they are read, not where they are added up.** The financial report adds up the same rows eight ways. A `Method != Wallet` in each would work until the ninth forgets it. `ToLookup` splits the rows once, right after the query, so a breakdown cannot see a wallet's row unless it asks for it.
+- **A figure that explains a gap.** «دریافتی» of the sales and the drawer now differ on purpose. «از کیف پول» is the difference, so the Owner can still add the day up. When two correct numbers disagree, show the third that says why.
+- **One expression, used by two queries.** `Expression<Func<Payment, decimal>>` is code EF can read and turn into SQL, so a member's balance and the total of all balances share one rule. A plain `Func` would compile too, but EF could not translate it.
+- **An untouched test is a proof.** "Nothing changes while nobody uses a wallet" was not tested by new code: the old tests passed with their expected figures as they were, and only a zero for the new field was added.
+- **See a test fail once.** The first thirteen new tests were green at once, which proves little. The wallet's conditions were taken out of the code for a minute, seven tests turned red, and the code was put back.
+- **My notes:**
+
+## 18.3 — The wallet at the desk, the API (کیف پول پای پذیرش)
+
+- **A default value hides a decision.** `walletMemberId = null` compiled everywhere and would have been wrong in three refunders. Taking the default away made the compiler list every caller, and each had to say whose wallet it is. Use an optional argument only when leaving it out is always right.
+- **Do not ask the request for what the server knows.** The body says `method: "Wallet"` and nothing about whose; the handler takes the member from the item (`WalletSpending.WalletOf`). There is no field to forge, so there is no check to forget.
+- **The same lock, or no lock.** Five handlers spend a balance. If four take the member's row and the cafe till does not, the four protect nothing: the till reads the same balance beside them. A lock is a promise between everyone who touches the thing.
+- **Test the race, then break it.** The concurrency test fires six requests at one balance and expects one to win. A test like that can pass by luck, so the till's lock was taken out for a minute: two tests turned red. Then it was put back.
+- **A running balance from one number.** Each movement shows what was left after it. Instead of reading the wallet from its first day, the page asks the database for one sum, everything older than its oldest row, and adds up from there. Older pages cost the same.
+- **Order by something that cannot tie.** Rows of one settlement share their moment to the tick. Sorting by the moment alone could put a row on two pages, or on none; the id breaks the tie, and the sum compares the same two in the same order.
+- **A limit that depends on another table is checked at two moments.** «سقف موجودی» must cover the largest plan. It is checked when it is typed, and worked out again at each charge (`MaxBalanceFor`), because the price may change in between. Refusing the price change instead would tie two screens that have nothing to do with each other.
+- **Check what changed, not what is there.** Only a *new* «سقف موجودی» is compared with the prices. Otherwise, after a price rise, the Owner could not even switch the wallet off without first raising a number.
+- **Business rule or bad input?** "Fill the limits first" is a 400 (the form is wrong as it stands); "below the largest plan's price" is a 422 (the form is fine, today's prices refuse it). The frontend shows the first on a box and the second as a message.
+- **Say what was true then, not what is true now.** The SMS for a charge at 23:00 goes at 10:00, and by then the balance may be another. The job works out the balance *right after that charge* from the rows older than it, so the text cannot be wrong whenever it goes. Money kept as rows can answer "how much was it then?"; a stored balance could not.
+- **What was read before a lock is a rumour.** The handler for paying a هوازی read it, waited for the lock, and then trusted what it had read. A void that finished during the wait was not seen. After a lock, read again whatever the decision stands on. The test holds the lock itself, waits until Postgres says someone is waiting (`pg_stat_activity`), makes the change and lets go, so the bad order happens every time and not by luck.
+- **A side effect goes after the commit, and may be lost.** The charge is saved first, then the SMS is queued, and a queue that fails is logged and forgotten. Inside the transaction, a broken queue would take the member's money back out of the books; the SMS is only information.
+- **My notes:**
+
+## 18.4 — The wallet in the panel (کیف پول در پنل)
+
+- **An idempotency key: the client names the request.** "The answer was lost, so I pressed again" and "the member paid the same amount twice" look the same to the server. Only the form knows which it is, so it makes a random id and sends the same one with every try. The server keeps it, and a unique index makes the second try fail whatever else happens.
+- **Where does the key live when things go wrong?** The first version kept it in the form's state, and every test passed. The review asked what an outage really does: the page's next requests fail too, the page shows its error, and the form is gone with the key. It now waits in `sessionStorage` until an answer comes. State that protects against a failure must live outside what the failure destroys.
+- **No answer is not "no".** A 422 says "not written"; a dropped connection says nothing. Only the second leaves a doubt, so only the second keeps the key. After a doubt the form's own checks step aside, for they look at a balance that may already hold this very charge.
+- **A test's fake world has to fail like the real one.** The first test lost one answer and let every other request succeed. The new ones take the whole server down and move the balance, and the old code fails them.
+- **Check the key first, before the other rules.** The second try of a charge that took the wallet to its limit would be told "over the limit", and the desk would think that nothing was entered. "You have already done this" has to be the first answer.
+- **A repeat is not an error for the person.** The API answers 409, but the screen says «بار اول ثبت شده بود» and closes the form, because what the desk wanted has happened.
+- **"Is it on?" and "was it ever used?" are two questions.** The switch closes new charges. Hiding the reports with it would hide money the gym still holds, so the API also says `isUsed`, and each screen asks the question it means.
+- **One hook answers for every screen.** `usePaymentWallet` decides whether a member may pay from their wallet, and the five forms only draw what it says. A rule copied into five forms is a rule that will differ in one of them.
+- **The question must match the act.** «آیا پول دریافت شد؟» is wrong when nobody hands anything over. The box is shared and the words are not, so the desk reads what will really happen: how much comes off and how much is left.
+- **Check early for the person, check again for the truth.** The form refuses more than the balance before the question, so the mistake is seen at once. The API checks it again under the lock, since another computer may have spent it in that minute. The first is a kindness, only the second is a guarantee.
+- **Hidden state outlives its reason.** At the till, «کیف پول» was chosen for one buyer and the buyer then changed. The option vanished from the list, but the form still held it. When what a choice depends on changes, the choice has to be dropped too.
+- **The same idea in a second place shows what was general.** The cafe's order needed the wallet's key too, so the part that is about lost answers moved to `lib/useRequestId`, and each feature kept only what it calls things. Moved at the second use and not the first, it has the shape both really need: the till, unlike a form, stays open from one buyer to the next, so the key had to follow the buyer.
+- **Without a lock, the unique index decides.** A charge holds the member's lock, so its second try simply waits and then finds the first. A walk-in's order has nobody to lock. Two at once both pass the check, the index refuses one, and the handler turns that refusal into the same answer the check would have given.
+- **An old page is a client too.** On the day of a release the till still runs the page it opened that morning, which sends no key. A required field would have stopped the cafe until somebody pressed refresh, so the key is optional and only its absence is unprotected.
+- **Make the choice a button, not a warning.** After a lost answer the button itself says «همان سفارش است؛ دوباره ثبت کن». A warning beside an unchanged button gets ignored, and then a second customer's bottle of water would be taken for the first one's.
+- **A new random draw changes every one after it.** The demo gym is made from one seeded `Random`, so asking it for the wallets' numbers would have changed every member after them. The wallets have dice of their own, and the rest of the demo stays as it was.
 - **My notes:**
 
 ## 14.1c The public page's trainers from the panel (کارت مربی‌ها از پنل)
@@ -2867,6 +2923,35 @@ The question that started this was whether a gym that is entirely internal — I
 - **Redirect only what has the right shape.** `/app/trainers/{id}` goes on only when the id looks like an id, so the gym's address cannot be used to send people somewhere else.
 - **My notes:**
 
+## 18.5 — «کیف پول من» in the app
+
+- **An idempotency key can already be in the data.** In 18.4 each form made a random id for the server to know a repeat by. Here nothing new was needed: the request says "12 sessions, 1,080,000, from 4 Dey", and once that plan is written the next one would start 45 days later. The same request can only mean the same plan. Look for what makes a request unique before adding a column for it.
+- **Send what the person saw, not only what they want.** The app sends the price and the first day it showed. The server works both out again and refuses when they differ, so nobody pays a price they did not read. It is optimistic concurrency, as `xmin` is, but on what was on the screen.
+- **The repeat is asked about before everything else.** After the plan is written the balance is lower and a plan is waiting, so a repeat that went through the usual rules would be told "not enough money". First "have I done this already?", then the rules. The first version asked the *bank* before that question, and the review found the member who would have heard about another plan than their own. "Before everything" includes the slow outside calls.
+- **What a natural key cannot say.** After the gym cancels a plan its day is free again, so a late repeat and a new purchase are the same request, letter for letter. Only the app knows which it is, so it says so (`isRepeat`). That is the limit of a key taken from the data, and the reason 18.4's forms use a random one.
+- **Look twice, once without the lock.** The first look answers a repeat fast and holds nobody up. The second, under the lock, is the one that is safe when two arrive together. The first is for speed, the second for truth.
+- **Break it to see the test fail.** Two guards were taken out for a minute, and exactly their two tests turned red. One of them had been passing for the wrong reason: its plan was not paid from a wallet, so it could never have been mistaken for the member's own.
+- **Refreshing can turn a safe retry into a second purchase.** After a lost answer the page would have refreshed the offer, and the same button would have sent the *next* plan's first day: a new request, and a second plan. So the page keeps the request as it was sent and offers only that one again.
+- **Relaxing a constraint, not dropping it.** `ck_payments_received_by` said that only a gateway payment may have no receiver. Now it also allows a wallet payment for a plan, and still refuses it for a cafe order or a charge. A rule that got one more case is still a rule. Every row already there meets the wider rule, so the migration cannot fail on real data.
+- **Extract at the second use.** Asking the bank about earlier payments lived inside 17.3's handler. Buying from the wallet needs the very same step, so it became `EarlierPurchases`. A copy would have drifted, and the first difference would have been a member paying twice.
+- **A method is not an origin.** «کیف پول» says how it was paid; «خرید در اپ» says who did it. The desk also takes wallet payments, so the panel looks at both: no receiver *and* the method.
+- **Hide what cannot help.** If the wallet's balance cannot be read, the home shows no card and no error. On the wallet's own page the same failure is shown, because there the person came for it.
+- **My notes:**
+
+## 18.6 — Charging the wallet online (شارژ آنلاین کیف پول)
+
+- **Null can carry a meaning, if the database guards it.** An online payment now pays for a plan or for a charge. A row without a number of sessions is a charge, and a check constraint keeps the half-filled rows out. For two kinds this is simpler than a type column; for a third kind I would add the column.
+- **Reuse the guard you already have.** 18.4 gave each wallet row a request id with a unique index, against double clicks. The online charge puts the *payment's own id* there. The bank's return, the background job and a reloaded page all carry the same id, so the same money cannot be written twice, and no new index was needed.
+- **Check the limits before the money moves, never after.** Before the bank opens, the gym can still say no and nobody loses anything. After the bank has taken the money, "your wallet is full" would only leave a person without their money. The same rule has a different answer on the two sides of a payment.
+- **Two switches that depend on each other.** «شارژ آنلاین» makes no sense while the wallet is off. The entity turns it off together with the first, the database refuses the other combination, and the screen greys it out. The entity is the rule, the constraint is the safety net, the screen is a courtesy.
+- **The server says what is allowed, the screen only shows it.** The form needs "from 100,000 to 2,000,000 now". That depends on three limits, the balance, the largest plan and the gateway. `OnlineRangeFor` works it out once and the app gets two numbers. If the app repeated the sum, one of the two would be wrong one day.
+- **An exception to a rule needs a limit of its own.** "Give it back only by bank transfer, except a desk mistake" would be an open door if the tick were enough: anyone could tick it and get cash. So the exception may only give back what the desk itself put in, by the same method.
+- **The address may choose the words, never the truth.** `?charge=1` lets the page say «شارژ» before the gym has answered. When the answer comes, the record decides. A person who edits the address changes a heading and nothing else.
+- **Words are data.** The result page had seven states written for a plan. Copying it for the charge would have made fourteen to keep in step. The states stayed and the sentences moved into two objects, `planWords` and `chargeWords`.
+- **A disabled checkbox is not an unticked one.** Switching the wallet off also has to untick the second box, or the screen would show a tick that will not be saved.
+- **A cache can offer yesterday's button.** The app keeps the last answer and shows it while it asks again. After a charge that answer said "940,000 is missing", with a button to charge it again. When you know an answer has become wrong, remove it, do not only refresh it.
+- **A test of a report must name the figure.** "The report contains 500000" passes when the money is under the wrong source or counted as a sale. The test now asks each figure by its name.
+- **Remember the errand.** Someone who charges in the middle of buying wants to go back to that plan. The tab keeps it in `sessionStorage`, which survives the trip to the bank and is gone with the tab. It is a convenience: when it is lost the member only picks the number again.
 ## 15.7u «بدون سانس» in the trainer's list (شاگرد بدون سانس)
 
 - **Send the fact, not the verdict.** The API sends the program's last date, not `hasNoSessions: true`. The page already compares the period's last day with today, so both marks follow one clock, and a list left open past midnight is right on its next render.
@@ -2887,6 +2972,20 @@ The question that started this was whether a gym that is entirely internal — I
 - **A name is part of the interface.** «تمدید» led to the right page and nobody found it: to the reader it meant "the same plan again". The code was correct and the feature was still missing.
 - **My notes:**
 
+## 18.8 — The wallet pays by itself (کم شدن خودکار از کیف پول)
+
+- **A default is a decision made for someone.** The desk could always choose «کیف پول». Nobody would have, for a member who charged it exactly so as not to think about it. The feature is mostly the same payment as before; what changed is who has to remember it.
+- **An automatic action still needs a way out, before and not after.** «این بار از کیف پول کم نشود» sits on the form that records the item. Undoing it later is possible (void, record again), but costs far more than a tick.
+- **The sale and its payment belong in one transaction.** If the plan were saved first and the wallet charged in a second step, a crash between them would leave a debt that nobody meant. `AutomaticWallet.PayForAsync` runs inside the sale's own transaction, so both are written or neither is.
+- **Lock what you decide from.** The balance is a sum of rows, so two sales at once could both read 500,000 and both spend it. Each takes the member's lock before it reads. "Read, decide, write" is only correct when nobody else can write between the first and the last.
+- **One shared step instead of a copy per seller.** Selling, renewing, a single visit and a sale at the locker already went through `SubscriptionSeller`. The wallet was added there once. A place where four paths meet is worth more than the lines it saves.
+- **A repeated request must be compared by what was asked, not by what came of it.** The till sends an order again when an answer is lost. The first attempt may have been paid partly from the wallet, and by the second the wallet is empty. Comparing the payments would call them two orders; comparing the basket and the money handed over says rightly that they are one.
+- **Freeze what the form says while it is being sent.** The balance on screen refreshes by itself. If it changed in the middle of a doubtful order, the amount would change under the desk's hand and the resend would no longer be the same order. `useAutomaticWallet` keeps the balance it had.
+- **When a rule changes, its old tests are the list of what it touches.** Twenty-seven failed. Each was read before it was changed: most held "a sale is a debt until somebody pays it", which is no longer true, and one (the demo data) showed code that had to change too.
+- **A check constraint can be right and still be too narrow.** "Money with no receiver only comes from the gateway" was true until a charge at the gateway began to pay debts. The migration relaxes it to admit exactly that case, so every existing row still passes.
+- **Say it three times.** Before (what will come off), after (what did), and in the history (who). Money that moves by itself is only trusted when it is never a surprise.
+- **My notes:**
+
 ## 17.8 Discount codes (کد تخفیف)
 
 - **Keep the figures that were true at the moment.** A plan stores the full price, the discount and what was asked, not only a link to the code. The code may be stopped later; what this member paid, and why, must still add up. The database checks it: a discount without its code, or a code without a discount, is refused.
@@ -2898,4 +2997,13 @@ The question that started this was whether a gym that is entirely internal — I
 - **"No code" is not a value.** The first version returned a success holding `null` for a sale without a code, and `Result` refuses that: every ordinary sale failed. The test that caught it was the one that sold a plan without a code, the case nobody was thinking about. Now a sale without a code does not ask at all.
 - **Send back what the person read.** «تمدید» sells the last plan in the line, and the screen priced the one on the card. Showing the right plan was half of the fix; the other half is that the screen sends the number of sessions it showed, and the server refuses when it would sell another. It is the same idea as a version number, said in the user's own terms.
 - **Silence is the worst answer.** A code typed but not applied could have been left out and the plan sold at the full price. The button waits instead, and says what to do.
+- **A merge can compile and still be wrong.** The wallet (18.8) and the codes (17.8) each changed the same sale. Taking both sides of every conflict built cleanly, and yet the opener would have added a payment that was already saved, and the desk's note would have announced the full price while the wallet paid the discounted one. After a merge, ask what the two features mean together, and write the test that needs both.
+- **My notes:**
+
+## 18.10 — The wallet in the members' list (کیف پول در فهرست اعضا)
+
+- **Filter and show the same value.** The column and the filter both read `MemberListRow.WalletBalance`. With two separate queries, one day a member would be listed by the filter and show an empty cell.
+- **An expression can be shared, a method cannot.** `WalletLedger.Movement` is an `Expression<Func<Payment, decimal>>`, so EF Core puts its content into the list's SQL. An ordinary C# method with the same rule could not be translated: the database cannot call it.
+- **A filter runs before the count.** Taking 50 rows and then dropping the empty wallets would leave short pages and a wrong total beside the title.
+- **A colour is a word.** On this page red is a debt, green is inside, amber is an ended plan and orange is a free one. The wallet got a colour none of them uses, under its own name (`--wallet`), so changing it later changes nothing else.
 - **My notes:**

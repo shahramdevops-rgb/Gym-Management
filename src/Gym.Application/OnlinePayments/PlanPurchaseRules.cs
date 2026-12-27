@@ -54,10 +54,12 @@ internal static class PlanPurchaseRules
         }
 
         // Accepted and not verified yet: its plan may be written any minute, and this one's beside it.
+        // A wallet's charge in the same state brings no plan, so it stands in nobody's way.
         var paidId = paid?.Id;
         var earlierUnsettled = await db.OnlinePayments.AnyAsync(
             row => row.MemberId == memberId
                 && row.Id != paidId
+                && row.SessionCount != null
                 && row.Status == OnlinePaymentStatus.Open
                 && row.AcceptedAt != null,
             cancellationToken);

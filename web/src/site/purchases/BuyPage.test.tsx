@@ -30,7 +30,7 @@ const plan = {
   paymentStatus: "Paid",
 };
 
-function renderBuy(handlers: Record<string, Handler> = {}) {
+function renderBuy(handlers: Record<string, Handler> = {}, path = "/buy") {
   const api = mockApi({
     ...emptyHome,
     "GET /api/site/me": () => json(200, siteAccess().me),
@@ -60,7 +60,7 @@ function renderBuy(handlers: Record<string, Handler> = {}) {
       }),
     ...handlers,
   });
-  const view = renderSite("/buy", { access: siteAccess() });
+  const view = renderSite(path, { access: siteAccess() });
   return { ...api, ...view };
 }
 
@@ -379,6 +379,17 @@ describe("BuyPage", () => {
     expect(rows[0]).toHaveTextContent("از ۱۴۰۵/۰۹/۰۳ شروع می‌شود");
     expect(rows[1]).toHaveTextContent("بعد از تمام شدن پلن قبلی شروع می‌شود");
     expect(screen.queryByText("پلن باز")).not.toBeInTheDocument();
+  });
+
+  it("Buy_BackFromChargingForAPlan_IsNotAskedAgain", async () => {
+    renderBuy(
+      { "GET /api/site/me/plan": () => json(200, { current: plan, waiting: [waiting("w1", 16)] }) },
+      "/buy?sessions=20",
+    );
+
+    expect(await screen.findByRole("button", { name: /^پرداخت/ })).toBeInTheDocument();
+    expect(sessions()).toHaveTextContent("۲۰ جلسه");
+    expect(screen.queryByText(/پلن بعدی را هم بخرید/)).not.toBeInTheDocument();
   });
 
   it("Buy_WithOnlyAPlanRunning_AsksNothing", async () => {

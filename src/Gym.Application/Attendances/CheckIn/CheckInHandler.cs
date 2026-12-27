@@ -2,6 +2,7 @@ using Gym.Application.Attendances.LastEntry;
 using Gym.Application.Common;
 using Gym.Application.Discounts;
 using Gym.Application.Members;
+using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
 using Gym.Application.Notifications.SendWelcomeBack;
 using Gym.Application.Subscriptions;
@@ -21,8 +22,8 @@ namespace Gym.Application.Attendances.CheckIn;
 /// When the desk sells a single visit or a plan in the same box, the sale happens here too, in the
 /// same transaction: both are saved or neither is (roadmap 6.5.7). So does a free plan, which only
 /// the Owner gives (BUSINESS_RULES.md §4 <i>Free plan</i>, roadmap 6.5.39). A member whose plan is
-/// frozen and who has nothing else usable today is unfrozen here too (roadmap 6.5.9). Front desk
-/// work, so both roles.
+/// frozen and who has nothing else usable today is unfrozen here too (roadmap 6.5.9). What is sold here
+/// comes off the member's wallet by itself (§18 <i>By itself</i>). Front desk work, so both roles.
 /// </summary>
 public sealed class CheckInHandler(
     IAppDbContext db,
@@ -31,6 +32,7 @@ public sealed class CheckInHandler(
     SubscriptionSeller seller,
     ISubscriptionPolicy policy,
     ICurrentUser currentUser,
+    SubscriptionReceipts receipts,
     Welcomes welcomes,
     WelcomeBacks welcomeBacks)
 {
@@ -79,16 +81,16 @@ public sealed class CheckInHandler(
 
         var today = calendar.Today();
 
-        Subscription? soldPlan = null;
+        Sold? sold = null;
         if (command.Sale is { } sale)
         {
-            var sold = await SellAsync(member, sale, today, cancellationToken);
-            if (sold.IsFailure)
+            var selling = await SellAsync(member, sale, today, cancellationToken);
+            if (selling.IsFailure)
             {
-                return Result.Failure<AttendanceResponse>(sold.Error);
+                return Result.Failure<AttendanceResponse>(selling.Error);
             }
 
-            soldPlan = sold.Value.IsSingleSession ? null : sold.Value;
+            sold = selling.Value;
         }
 
         // Tracked, not AsNoTracking: InEffectToday may move the queue up, and those changes are
@@ -213,10 +215,18 @@ public sealed class CheckInHandler(
             return Result.Failure<AttendanceResponse>(SubscriptionErrors.ChangedConcurrently);
         }
 
-        // A plan sold in this box may be the member's first (BUSINESS_RULES.md §10 The welcome).
-        if (soldPlan is not null)
+        // A plan sold in this box may have been paid whole from the wallet, which earns its receipt, and
+        // may be the member's first (BUSINESS_RULES.md §10 The subscription receipt, The welcome). The
+        // sale stands whether or not the desk is still waiting, so the receipt is not cut short with it.
+        if (sold is { FromWallet: > 0 })
         {
-            await welcomes.QueueIfFirstPlanAsync(soldPlan.Id, cancellationToken);
+            await receipts.QueueIfEarnedAsync(
+                sold.Subscription.Id, owedBefore: sold.Subscription.Price, amount: sold.FromWallet, CancellationToken.None);
+        }
+
+        if (sold is { Subscription.IsSingleSession: false })
+        {
+            await welcomes.QueueIfFirstPlanAsync(sold.Subscription.Id, cancellationToken);
         }
 
         // The first visit after an absence SMS (BUSINESS_RULES.md §10 The welcome back).
@@ -224,10 +234,14 @@ public sealed class CheckInHandler(
 
         // BUSINESS_RULES.md §7: money owed never blocks a check-in. The visit is already committed;
         // this only tells the front desk what to mention while the member is still at the desk.
-        // Read after the commit because check-in moves no money, so the total cannot have changed.
+        // Read after the commit, so what the wallet paid above is no longer in it.
         var debt = await MemberDebt.GetTotalAsync(db, memberId, cancellationToken);
 
-        return AttendanceResponse.From(attendance, lockerNumber, serviceCharges: [], debt) with { UnfrozenDays = unfrozenDays };
+        return AttendanceResponse.From(attendance, lockerNumber, serviceCharges: [], debt) with
+        {
+            UnfrozenDays = unfrozenDays,
+            PaidFromWallet = sold?.FromWallet ?? 0m,
+        };
     }
 
     /// <summary>
@@ -235,9 +249,10 @@ public sealed class CheckInHandler(
     /// only added, so the lookup that follows finds it the way it finds any other subscription and
     /// it carries its <c>CreatedAt</c>, which decides which of two single visits is used first.
     /// Nothing is committed until the visit is: if the member still cannot come in today (a plan
-    /// queued behind a frozen one, say), or the locker is gone, the sale is rolled back with it.
+    /// queued behind a frozen one, say), or the locker is gone, the sale is rolled back with it, and so is
+    /// what the wallet paid for it.
     /// </summary>
-    private async Task<Result<Subscription>> SellAsync(Member member, CheckInSale sale, DateOnly today, CancellationToken cancellationToken)
+    private async Task<Result<Sold>> SellAsync(Member member, CheckInSale sale, DateOnly today, CancellationToken cancellationToken)
     {
         // The validator has already required the session count for a plan and the reason for a free one.
         var added = sale.Kind switch
@@ -250,8 +265,10 @@ public sealed class CheckInHandler(
 
         if (added.IsFailure)
         {
-            return added;
+            return Result.Failure<Sold>(added.Error);
         }
+
+        var fromWallet = sale.LeaveWallet ? 0m : await seller.PayFromWalletAsync(added.Value, cancellationToken);
 
         try
         {
@@ -259,19 +276,22 @@ public sealed class CheckInHandler(
         }
         catch (ExclusionConstraintException exception) when (exception.ConstraintName == SubscriptionConstraints.NoOverlap)
         {
-            return Result.Failure<Subscription>(SubscriptionErrors.ChangedConcurrently);
+            return Result.Failure<Sold>(SubscriptionErrors.ChangedConcurrently);
         }
         catch (UniqueConstraintException exception) when (exception.ConstraintName == DiscountConstraints.OneUsePerMember)
         {
-            return Result.Failure<Subscription>(DiscountErrors.AlreadyUsed);
+            return Result.Failure<Sold>(DiscountErrors.AlreadyUsed);
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Result.Failure<Subscription>(SubscriptionErrors.ChangedConcurrently);
+            return Result.Failure<Sold>(SubscriptionErrors.ChangedConcurrently);
         }
 
-        return added;
+        return new Sold(added.Value, fromWallet);
     }
+
+    /// <param name="FromWallet">What the member's wallet paid of it.</param>
+    private sealed record Sold(Subscription Subscription, decimal FromWallet);
 
     /// <summary>
     /// Why nothing is usable today, said the way the front desk has to say it to the member.

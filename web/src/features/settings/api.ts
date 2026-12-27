@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { walletSettingsKeys } from "@/features/wallets/api";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -51,8 +52,10 @@ export function useUpdatePrices() {
       }
       return data;
     },
-    onSuccess: (prices) => {
+    onSuccess: async (prices) => {
       queryClient.setQueryData(priceKeys.all, prices);
+      // The wallet's card below says what the largest plan costs (§18 *The limits*).
+      await queryClient.invalidateQueries({ queryKey: walletSettingsKeys.all });
     },
   });
 }

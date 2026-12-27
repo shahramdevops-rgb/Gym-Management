@@ -3,6 +3,7 @@ using Gym.Domain.Coaching;
 using Gym.Domain.Members;
 using Gym.Domain.Notifications;
 using Gym.Domain.Payables;
+using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
 using Gym.Domain.Trainers;
 
@@ -24,7 +25,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         {
             table.HasCheckConstraint(
                 "ck_notifications_kind",
-                "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent')");
+                "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent', 'WalletCharge')");
             table.HasCheckConstraint(
                 "ck_notifications_status",
                 "status IN ('Pending', 'Sent', 'Failed', 'Unknown')");
@@ -65,7 +66,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
                 "(kind IN ('TrainerRequest', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent') AND member_id IS NOT NULL AND report_date IS NOT NULL " +
                 "AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL " +
                 "AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR " +
-                "(kind = 'SessionCancelled' AND member_id IS NOT NULL " +
+                "(kind IN ('SessionCancelled', 'WalletCharge') AND member_id IS NOT NULL " +
                 "AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL " +
                 "AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR " +
                 "(kind = 'CoachingPeriodEnding' AND member_id IS NOT NULL " +
@@ -91,6 +92,12 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
                 NotificationConstraints.LinkOnlyForCoachingPeriodEnding,
                 "(kind = 'CoachingPeriodEnding') = (trainer_link_id IS NOT NULL) " +
                 "AND (kind = 'CoachingPeriodEnding') = (period_ends_on IS NOT NULL)");
+
+            // Task 18.3: the wallet's SMS always names its charge, and no other kind does. Apart from
+            // the check above, for the same reason.
+            table.HasCheckConstraint(
+                NotificationConstraints.PaymentOnlyForWalletCharge,
+                "(kind = 'WalletCharge') = (payment_id IS NOT NULL)");
 
             table.HasCheckConstraint(
                 NotificationConstraints.SentHasProviderId,
@@ -128,6 +135,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.HasOne<SmsBroadcast>().WithMany().HasForeignKey(notification => notification.BroadcastId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Trainer>().WithMany().HasForeignKey(notification => notification.TrainerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TrainerLink>().WithMany().HasForeignKey(notification => notification.TrainerLinkId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Payment>().WithMany().HasForeignKey(notification => notification.PaymentId).OnDelete(DeleteBehavior.Restrict);
 
         // Each event once (BUSINESS_RULES.md §10). The kind is in the first index because a
         // subscription can get each of its kinds (running out, few sessions, receipt, welcome) once.
@@ -244,6 +252,12 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
             .IsUnique()
             .HasFilter("kind = 'CoachingPeriodEnding'")
             .HasDatabaseName(NotificationConstraints.OneCoachingPeriodEndingPerLinkAndLastDay);
+
+        // Once per charge of a wallet (task 18.3).
+        builder.HasIndex(notification => notification.PaymentId)
+            .IsUnique()
+            .HasFilter("payment_id IS NOT NULL")
+            .HasDatabaseName(NotificationConstraints.OnePerWalletCharge);
 
         builder.Property(notification => notification.Version).IsRowVersion();
     }

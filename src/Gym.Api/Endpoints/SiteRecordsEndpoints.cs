@@ -12,11 +12,14 @@ using Gym.Application.SiteRecords.GetMyDebt;
 using Gym.Application.SiteRecords.GetMyDetails;
 using Gym.Application.SiteRecords.GetMyPlan;
 using Gym.Application.SiteRecords.GetMySpending;
+using Gym.Application.SiteRecords.GetMyWallet;
 using Gym.Application.SiteRecords.ListMyCafeOrders;
 using Gym.Application.SiteRecords.ListMyPayments;
 using Gym.Application.SiteRecords.ListMyPlans;
 using Gym.Application.SiteRecords.ListMyVisits;
+using Gym.Application.SiteRecords.ListMyWalletMovements;
 using Gym.Application.Subscriptions.ListMemberSubscriptions;
+using Gym.Application.Wallets.ListWalletMovements;
 
 namespace Gym.Api.Endpoints;
 
@@ -61,6 +64,19 @@ public static class SiteRecordsEndpoints
             .AddEndpointFilter<ValidationFilter<GetMySpendingQuery>>()
             .WithName("GetMySpending")
             .Produces<MySpendingResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        // «کیف پول من» (18.5): the balance, and everything that moved it.
+        group.MapGet("/wallet", async (ClaimsPrincipal user, GetMyWalletHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), ct)).ToHttpResult())
+            .WithName("GetMyWallet")
+            .Produces<MyWalletResponse>();
+
+        group.MapGet("/wallet/movements", async (ClaimsPrincipal user, [AsParameters] ListWalletMovementsQuery query, ListMyWalletMovementsHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), query, ct)).ToHttpResult())
+            .AddEndpointFilter<ValidationFilter<ListWalletMovementsQuery>>()
+            .WithName("ListMyWalletMovements")
+            .Produces<PagedResponse<MyWalletMovementResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
         group.MapGet("/visits", async (ClaimsPrincipal user, [AsParameters] ListMemberAttendanceQuery query, ListMyVisitsHandler handler, CancellationToken ct) =>

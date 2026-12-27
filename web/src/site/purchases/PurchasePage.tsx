@@ -6,27 +6,70 @@ import { LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { errorMessage } from "@/lib/errors";
-import { formatDate, formatMoney, toPersianDigits } from "@/lib/format";
+import { formatMoney, toPersianDigits } from "@/lib/format";
 
 import { SiteFrame } from "../components/SiteFrame";
 import { sitePaths } from "../paths";
-import { planLabel } from "../records/labels";
+import { planOfCharge, useNewBalance } from "../wallet/onlineCharge";
 import { isUnknownPurchase, useMyPurchase, type MyPurchase } from "./api";
+import { HomeButton, Outcome, OutcomeRow, PlanBought } from "./Outcome";
+
+/** What the page calls the thing paid for, and what it tells someone who may have paid already. */
+interface Words {
+  title: string;
+  notFound: string;
+  whenVerified: string;
+  dontPayAgain: string;
+  nothingWritten: string;
+  /** «If money left your card and …», to someone whose payment the gym does not know. */
+  notThere: string;
+  /** «If you have paid, …», to someone this browser does not know. */
+  isThere: string;
+}
+
+const planWords: Words = {
+  title: "نتیجهٔ خرید",
+  notFound: "این خرید پیدا نشد.",
+  whenVerified: "پلن معمولاً تا چند دقیقهٔ دیگر ثبت می‌شود و همین‌جا دیده می‌شود.",
+  dontPayAgain: "دوباره نخرید",
+  nothingWritten: "پلنی ثبت نشد و بدهی‌ای هم ندارید.",
+  notThere: "پلن تازه در «اشتراک من» نیست",
+  isThere: "پلن تازه در «اشتراک من» است",
+};
+
+const chargeWords: Words = {
+  title: "نتیجهٔ شارژ",
+  notFound: "این شارژ پیدا نشد.",
+  whenVerified: "پول معمولاً تا چند دقیقهٔ دیگر در کیف پولتان می‌نشیند و همین‌جا دیده می‌شود.",
+  dontPayAgain: "دوباره شارژ نکنید",
+  nothingWritten: "چیزی به کیف پولتان اضافه نشد.",
+  notThere: "در «کیف پول من» نیست",
+  isThere: "پولتان در «کیف پول من» است",
+};
 
 /**
  * What became of a purchase (BUSINESS_RULES.md §17, roadmap 17.3), where the member lands when they
  * are back from the bank: the plan with its days, not known yet (and asked again by itself), not
  * paid, or paid and not accepted. The gym's record decides which; `?cancelled` in the address, what the
  * bank said on the way back, only chooses the words of a payment that is still open.
+ *
+ * The same page tells what became of a charge of the wallet (§18, roadmap 18.6), in its own words. The
+ * record says which of the two it is; until it has come, `?charge` in the address does.
  */
 export function PurchasePage() {
   const { purchaseId = "" } = useParams();
+  const words = useWordsOfTheAddress();
 
   return (
     <SiteFrame>
-      <h1 className="text-xl font-bold">نتیجهٔ خرید</h1>
-      {purchaseId === "" ? <UnknownPurchase /> : <Purchase purchaseId={purchaseId} />}
+      {purchaseId === "" ? (
+        <>
+          <Title words={words} />
+          <UnknownPurchase words={words} />
+        </>
+      ) : (
+        <Purchase purchaseId={purchaseId} />
+      )}
     </SiteFrame>
   );
 }
@@ -37,15 +80,16 @@ export function PurchasePage() {
  * screen alone would read as if it were lost.
  */
 export function SignedOutPurchase() {
+  const words = useWordsOfTheAddress();
+
   return (
     <SiteFrame>
-      <h1 className="text-xl font-bold">نتیجهٔ خرید</h1>
+      <Title words={words} />
       <Outcome
         icon={<Clock aria-hidden className="text-muted-foreground" />}
         title="نتیجه را در اپ ببینید"
       >
-        این مرورگر شما را نمی‌شناسد. اپ باشگاه را باز کنید: اگر پرداخت کرده باشید، پلن تازه در
-        «اشتراک من» است. دوباره پرداخت نکنید.
+        {`این مرورگر شما را نمی‌شناسد. اپ باشگاه را باز کنید: اگر پرداخت کرده باشید، ${words.isThere}. دوباره پرداخت نکنید.`}
       </Outcome>
       <Button asChild variant="outline" className="w-full">
         <Link to={sitePaths.signIn}>ورود در همین مرورگر</Link>
@@ -54,133 +98,192 @@ export function SignedOutPurchase() {
   );
 }
 
-function Purchase({ purchaseId }: { purchaseId: string }) {
-  const purchase = useMyPurchase(purchaseId);
+function useWordsOfTheAddress(): Words {
   const [search] = useSearchParams();
 
-  if (purchase.data === undefined) {
-    if (isUnknownPurchase(purchase.error)) {
-      return (
-        <>
-          <Alert variant="destructive">{errorMessage(purchase.error)}</Alert>
-          <UnknownPurchase />
-        </>
-      );
-    }
-    // By the count, not by the error of now: it is cleared each time the page asks again, and the
-    // words would come and go every few seconds.
-    return purchase.errorUpdateCount > 0 ? <NotReached /> : <LoadingState />;
+  return search.has("charge") ? chargeWords : planWords;
+}
+
+function Title({ words }: { words: Words }) {
+  return <h1 className="text-xl font-bold">{words.title}</h1>;
+}
+
+function Purchase({ purchaseId }: { purchaseId: string }) {
+  const purchase = useMyPurchase(purchaseId);
+  const wordsOfTheAddress = useWordsOfTheAddress();
+
+  if (purchase.data !== undefined) {
+    const words = purchase.data.sessionCount === null ? chargeWords : planWords;
+
+    return (
+      <>
+        <Title words={words} />
+        <Answered purchase={purchase.data} words={words} />
+      </>
+    );
   }
 
-  switch (purchase.data.status) {
+  return (
+    <>
+      <Title words={wordsOfTheAddress} />
+      {isUnknownPurchase(purchase.error) ? (
+        <>
+          <Alert variant="destructive">{wordsOfTheAddress.notFound}</Alert>
+          <UnknownPurchase words={wordsOfTheAddress} />
+        </>
+      ) : // By the count, not by the error of now: it is cleared each time the page asks again, and the
+      // words would come and go every few seconds.
+      purchase.errorUpdateCount > 0 ? (
+        <NotReached words={wordsOfTheAddress} />
+      ) : (
+        <LoadingState />
+      )}
+    </>
+  );
+}
+
+function Answered({ purchase, words }: { purchase: MyPurchase; words: Words }) {
+  const [search] = useSearchParams();
+
+  switch (purchase.status) {
     case "Paid":
-      return <Paid purchase={purchase.data} />;
+      return <Paid purchase={purchase} />;
     case "Failed":
-      return <NotPaid />;
+      return <NotPaid purchase={purchase} words={words} />;
     case "NotAccepted":
       return <NotAccepted />;
     default:
-      return purchase.data.isBeingVerified ? (
-        <BeingVerified />
+      return purchase.isBeingVerified ? (
+        <BeingVerified words={words} />
       ) : search.has("cancelled") ? (
-        <NotPaid />
+        <NotPaid purchase={purchase} words={words} />
       ) : (
-        <NotKnownYet />
+        <NotKnownYet purchase={purchase} words={words} />
       );
   }
 }
 
 function Paid({ purchase }: { purchase: MyPurchase }) {
+  const { sessionCount, durationDays, startDate, endDate } = purchase;
+  if (sessionCount === null || durationDays === null) {
+    return <Charged charge={purchase} />;
+  }
+
+  return (
+    <PlanBought plan={{ sessionCount, durationDays, startDate, endDate }}>
+      {Number(purchase.discountAmount) > 0 && (
+        <OutcomeRow term="تخفیف">{formatMoney(purchase.discountAmount)}</OutcomeRow>
+      )}
+      <OutcomeRow term="پرداخت">{formatMoney(purchase.amount)}</OutcomeRow>
+      <ReferenceRow purchase={purchase} />
+    </PlanBought>
+  );
+}
+
+/** The money is on the wallet. Someone who charged it for a plan goes on to that plan from here. */
+function Charged({ charge }: { charge: MyPurchase }) {
+  const plan = planOfCharge(charge.id);
+  useNewBalance();
+
   return (
     <>
-      <Outcome icon={<CircleCheck aria-hidden className="text-success" />} title="پلن شما ثبت شد">
-        {planLabel({
-          totalSessions: purchase.sessionCount,
-          durationDays: purchase.durationDays,
-          isSingleSession: false,
-        })}
+      <Outcome
+        icon={<CircleCheck aria-hidden className="text-success" />}
+        title="کیف پولتان شارژ شد"
+      >
+        {Number(charge.settledDebt ?? 0) > 0
+          ? `از ${formatMoney(charge.amount)} شارژ، اول بدهی‌تان به باشگاه پرداخت شد.`
+          : `${formatMoney(charge.amount)} به کیف پولتان اضافه شد.`}
       </Outcome>
       <Card accent={false} className="shadow-raised">
         <CardContent>
           <dl className="divide-y text-sm">
-            <Row term="شروع">{formatDate(purchase.startDate)}</Row>
-            <Row term="پایان">{formatDate(purchase.endDate)}</Row>
-            {Number(purchase.discountAmount) > 0 && (
-              <Row term="تخفیف">{formatMoney(purchase.discountAmount)}</Row>
+            {Number(charge.settledDebt ?? 0) > 0 && (
+              <OutcomeRow term="تسویهٔ بدهی">{formatMoney(charge.settledDebt)}</OutcomeRow>
             )}
-            <Row term="پرداخت">{formatMoney(purchase.amount)}</Row>
-            {purchase.referenceNumber !== null && (
-              <Row term="شمارهٔ پیگیری">
-                <span dir="ltr">{toPersianDigits(purchase.referenceNumber)}</span>
-              </Row>
-            )}
+            <OutcomeRow term="موجودی کیف پول">{formatMoney(charge.walletBalance)}</OutcomeRow>
+            <ReferenceRow purchase={charge} />
           </dl>
         </CardContent>
       </Card>
-      <HomeButton />
+      {plan === null ? (
+        <LinkButton to={sitePaths.wallet}>کیف پول من</LinkButton>
+      ) : (
+        <LinkButton to={sitePaths.buySessions(plan.sessions, plan.code)}>
+          {`ادامهٔ خرید پلن ${toPersianDigits(plan.sessions)} جلسه`}
+        </LinkButton>
+      )}
+      <HomeButton quiet />
     </>
   );
 }
 
-function BeingVerified() {
+function ReferenceRow({ purchase }: { purchase: MyPurchase }) {
+  return (
+    purchase.referenceNumber !== null && (
+      <OutcomeRow term="شمارهٔ پیگیری">
+        <span dir="ltr">{toPersianDigits(purchase.referenceNumber)}</span>
+      </OutcomeRow>
+    )
+  );
+}
+
+function BeingVerified({ words }: { words: Words }) {
   return (
     <>
       <Outcome
         icon={<Clock aria-hidden className="text-muted-foreground" />}
         title="پرداخت شما رسید"
       >
-        بانک هنوز آن را تأیید نهایی نکرده است. پلن معمولاً تا چند دقیقهٔ دیگر ثبت می‌شود و همین‌جا
-        دیده می‌شود. دوباره نخرید.
+        {`بانک هنوز آن را تأیید نهایی نکرده است. ${words.whenVerified} ${words.dontPayAgain}.`}
       </Outcome>
       <HomeButton />
     </>
   );
 }
 
-function NotReached() {
+function NotReached({ words }: { words: Words }) {
   return (
     <>
       <Outcome
         icon={<Clock aria-hidden className="text-muted-foreground" />}
         title="نتیجه هنوز به گوشی شما نرسیده"
       >
-        ارتباط با باشگاه برقرار نشد. اگر پرداخت کرده‌اید، دوباره نخرید: همین صفحه خودش باز می‌پرسد و
-        نتیجه را نشان می‌دهد.
+        {`ارتباط با باشگاه برقرار نشد. اگر پرداخت کرده‌اید، ${words.dontPayAgain}: همین صفحه خودش باز می‌پرسد و نتیجه را نشان می‌دهد.`}
       </Outcome>
       <HomeButton />
     </>
   );
 }
 
-function NotKnownYet() {
+function NotKnownYet({ purchase, words }: { purchase: MyPurchase; words: Words }) {
   return (
     <>
       <Outcome
         icon={<Clock aria-hidden className="text-muted-foreground" />}
         title="نتیجهٔ پرداخت هنوز معلوم نیست"
       >
-        اگر پرداخت کرده‌اید، دوباره نخرید: تا چند دقیقهٔ دیگر نتیجه همین‌جا دیده می‌شود. اگر پرداخت
-        را نیمه‌کاره رها کرده‌اید، می‌توانید از نو شروع کنید.
+        {`اگر پرداخت کرده‌اید، ${words.dontPayAgain}: تا چند دقیقهٔ دیگر نتیجه همین‌جا دیده می‌شود. اگر پرداخت را نیمه‌کاره رها کرده‌اید، می‌توانید از نو شروع کنید.`}
       </Outcome>
       <HomeButton />
-      <BuyAgainButton quiet />
+      <AgainButton purchase={purchase} quiet />
     </>
   );
 }
 
-function NotPaid() {
+function NotPaid({ purchase, words }: { purchase: MyPurchase; words: Words }) {
   return (
     <>
       <Outcome icon={<CircleX aria-hidden className="text-destructive" />} title="پرداخت انجام نشد">
-        پلنی ثبت نشد و بدهی‌ای هم ندارید. اگر با این حال پولی از کارتتان کم شده، دوباره نخرید و چند
-        دقیقهٔ دیگر این صفحه را ببینید.
+        {`${words.nothingWritten} اگر با این حال پولی از کارتتان کم شده، ${words.dontPayAgain} و چند دقیقهٔ دیگر این صفحه را ببینید.`}
       </Outcome>
-      <BuyAgainButton />
+      <AgainButton purchase={purchase} />
       <HomeButton quiet />
     </>
   );
 }
 
+/** A plan only: a charge the bank has taken is always the member's (§18). */
 function NotAccepted() {
   return (
     <>
@@ -193,57 +296,50 @@ function NotAccepted() {
   );
 }
 
-function UnknownPurchase() {
+function UnknownPurchase({ words }: { words: Words }) {
   return (
     <>
       <p className="text-sm leading-7 text-muted-foreground">
-        اگر پولی از کارتتان کم شده و پلن تازه در «اشتراک من» نیست، چند دقیقه صبر کنید و بعد به پذیرش
-        خبر دهید.
+        {`اگر پولی از کارتتان کم شده و ${words.notThere}، چند دقیقه صبر کنید و بعد به پذیرش خبر دهید.`}
       </p>
       <HomeButton />
     </>
   );
 }
 
-function Outcome({
-  icon,
-  title,
+/** «خرید دوباره», or «شارژ دوباره» where the charge was begun: the plan it was for, or the wallet. */
+function AgainButton({ purchase, quiet = false }: { purchase: MyPurchase; quiet?: boolean }) {
+  if (purchase.sessionCount !== null) {
+    return (
+      <LinkButton to={sitePaths.buy} quiet={quiet}>
+        خرید دوباره
+      </LinkButton>
+    );
+  }
+  const plan = planOfCharge(purchase.id);
+
+  return (
+    <LinkButton
+      to={plan === null ? sitePaths.wallet : sitePaths.buySessions(plan.sessions, plan.code)}
+      quiet={quiet}
+    >
+      شارژ دوباره
+    </LinkButton>
+  );
+}
+
+function LinkButton({
+  to,
+  quiet = false,
   children,
 }: {
-  icon: ReactNode;
-  title: string;
+  to: string;
+  quiet?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div role="status" className="space-y-3 text-center [&_svg]:mx-auto [&_svg]:size-14">
-      {icon}
-      <h2 className="text-lg font-bold">{title}</h2>
-      <p className="leading-7 text-muted-foreground">{children}</p>
-    </div>
-  );
-}
-
-function Row({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd className="font-medium">{children}</dd>
-    </div>
-  );
-}
-
-function HomeButton({ quiet = false }: { quiet?: boolean }) {
-  return (
     <Button asChild variant={quiet ? "ghost" : "default"} className="w-full">
-      <Link to={sitePaths.home}>صفحهٔ اول</Link>
-    </Button>
-  );
-}
-
-function BuyAgainButton({ quiet = false }: { quiet?: boolean }) {
-  return (
-    <Button asChild variant={quiet ? "ghost" : "default"} className="w-full">
-      <Link to={sitePaths.buy}>خرید دوباره</Link>
+      <Link to={to}>{children}</Link>
     </Button>
   );
 }

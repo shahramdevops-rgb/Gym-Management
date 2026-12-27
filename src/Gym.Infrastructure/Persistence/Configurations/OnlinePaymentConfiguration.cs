@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Gym.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// The <c>online_payments</c> table: one row per attempt to pay online (BUSINESS_RULES.md §17, ADR
-/// 0012). The money itself is in <c>payments</c>.
+/// The <c>online_payments</c> table: one row per attempt to pay online, for a plan (BUSINESS_RULES.md
+/// §17, ADR 0012) or to charge a wallet (§18). The money itself is in <c>payments</c>.
 /// </summary>
 public sealed class OnlinePaymentConfiguration : IEntityTypeConfiguration<OnlinePayment>
 {
@@ -29,7 +29,14 @@ public sealed class OnlinePaymentConfiguration : IEntityTypeConfiguration<Online
 
             table.HasCheckConstraint("ck_online_payments_amount_positive", "amount > 0");
 
-            // §17: the amount is the plan's price as the payment started, less a discount code's (§3).
+            // A plan has its sessions and their price, a wallet's charge has neither (§18). Only a plan
+            // is cancelled, so only its money is owed back from here.
+            table.HasCheckConstraint(
+                "ck_online_payments_plan_or_charge",
+                "(session_count IS NULL) = (session_price IS NULL) AND (session_count IS NOT NULL OR refund_payment_id IS NULL)");
+
+            // §17: the amount is the plan's price as the payment started, less a discount code's (§3). Of a
+            // charge there is nothing to compare, and a check constraint lets an unknown through.
             table.HasCheckConstraint(
                 "ck_online_payments_amount_is_the_price",
                 "amount = session_count * session_price - discount_amount");

@@ -1,4 +1,5 @@
 using Gym.Domain.Cafe;
+using Gym.Domain.Members;
 using Gym.Domain.Payments;
 using Gym.Domain.ServiceCharges;
 using Gym.Domain.Subscriptions;
@@ -22,20 +23,35 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             // BUSINESS_RULES.md §5: a payment belongs to exactly one of a subscription, a cafe
             // order or a service charge. num_nonnulls ships with Postgres; no cafe_order_id is
             // ever set before Phase 7 adds cafe orders, but the constraint holds for all three.
+            // Since §18 a payment may be on no item instead, when it charges a member's wallet or
+            // gives its money back. Whose wallet it is stands on exactly the rows that move one:
+            // those, and an item paid from the wallet (ADR 0013).
             table.HasCheckConstraint(
                 "ck_payments_one_target",
-                "num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1");
+                "(num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1 "
+                + "AND (method = 'Wallet') = (wallet_member_id IS NOT NULL)) "
+                + "OR (num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0 "
+                + "AND wallet_member_id IS NOT NULL AND method <> 'Wallet' AND settlement_id IS NULL)");
 
             table.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
+
+            // The desk's key is on a wallet's charge and giving back only (§18), the rows on no item.
+            table.HasCheckConstraint(
+                "ck_payments_wallet_request_only_for_wallet",
+                "wallet_request_id IS NULL OR num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0");
 
             // A refund's reason explains what is being undone; a payment has none.
             table.HasCheckConstraint("ck_payments_refund_reason", "kind = 'Payment' OR reason IS NOT NULL");
 
-            // BUSINESS_RULES.md §17: nobody at the desk received what a member paid online. Every
-            // other row names a staff user, the refund of an online payment included.
+            // Nobody at the desk received what a member paid by themselves: online, always (§17), and
+            // from their wallet for a plan they bought in the app or a debt their online charge paid at
+            // once, which is one of a settlement (§18; at the desk the same row names who entered it).
+            // Every other row names a staff user, every refund included.
             table.HasCheckConstraint(
                 "ck_payments_received_by",
-                "(received_by_user_id IS NULL) = (kind = 'Payment' AND method = 'Online')");
+                "CASE WHEN received_by_user_id IS NULL "
+                + "THEN kind = 'Payment' AND (method = 'Online' OR (method = 'Wallet' AND (subscription_id IS NOT NULL OR settlement_id IS NOT NULL))) "
+                + "ELSE NOT (kind = 'Payment' AND method = 'Online') END");
 
             // A refund is never part of a «تسویه یکجا» (BUSINESS_RULES.md §5): each row of one is
             // refunded on its own.
@@ -58,6 +74,9 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         // without its order when it was added, so the migration refused no row.
         builder.HasOne<CafeOrder>().WithMany().HasForeignKey(payment => payment.CafeOrderId).OnDelete(DeleteBehavior.Restrict);
 
+        // Members are deactivated, never deleted, and a wallet's rows are financial records.
+        builder.HasOne<Member>().WithMany().HasForeignKey(payment => payment.WalletMemberId).OnDelete(DeleteBehavior.Restrict);
+
         // Users are deactivated, never deleted, so a user who received payments can never disappear.
         builder.HasOne<User>().WithMany().HasForeignKey(payment => payment.ReceivedByUserId).OnDelete(DeleteBehavior.Restrict);
 
@@ -68,6 +87,13 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.HasIndex(payment => payment.SubscriptionId);
         builder.HasIndex(payment => payment.ServiceChargeId);
         builder.HasIndex(payment => payment.CafeOrderId);
+
+        // A balance is the sum of one member's rows (§18). Most payments move no wallet.
+        builder.HasIndex(payment => payment.WalletMemberId).HasFilter("wallet_member_id IS NOT NULL");
+
+        // The same charge or giving back sent twice is written once (§18). The handler looks for the key
+        // first, under the member's lock; this holds it whatever the code does.
+        builder.HasIndex(payment => payment.WalletRequestId).IsUnique().HasFilter("wallet_request_id IS NOT NULL");
 
         // Not a rule, only speed: the gym's payment history reads a range of PaidAt moments, newest
         // first (BUSINESS_RULES.md §12 History), and the revenue reports will read the same range.

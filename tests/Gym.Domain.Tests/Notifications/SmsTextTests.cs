@@ -548,6 +548,30 @@ public sealed class SmsTextTests
     public void ForTopStudent_ShareOutside0To100_Throws(int percent) =>
         Should.Throw<ArgumentOutOfRangeException>(() => SmsText.ForTopStudent("علی رضایی", "مهدی نوری", 9, percent));
 
+    // ---- The wallet's charge (task 18.3) ----
+
+    [Fact]
+    public void ForWalletCharge_NamesTheAmountAndTheBalanceAfterIt()
+    {
+        SmsText.ForWalletCharge("سید علی رضایی", 500_000m, settledDebt: 0m, 800_000m)
+            .ShouldBe("علی عزیز، کیف پول شما در باشگاه پاسارگاد ۵۰۰٬۰۰۰ تومان شارژ شد. موجودی پس از شارژ: ۸۰۰٬۰۰۰ تومان. سپاس!" + OptOutLine);
+    }
+
+    [Fact]
+    public void ForWalletCharge_ThatPaidADebt_SaysHowMuchWentThere()
+    {
+        SmsText.ForWalletCharge("سید علی رضایی", 500_000m, settledDebt: 85_000m, 415_000m)
+            .ShouldBe("علی عزیز، کیف پول شما در باشگاه پاسارگاد ۵۰۰٬۰۰۰ تومان شارژ و ۸۵٬۰۰۰ تومان بدهی شما تسویه شد. موجودی: ۴۱۵٬۰۰۰ تومان." + OptOutLine);
+    }
+
+    [Theory]
+    [InlineData(999_999_999, 0, 999_999_999)]
+    [InlineData(9_999_999, 9_999_999, 9_999_999)]
+    public void ForWalletCharge_LargestAmounts_StaysTwoParts(int amount, int settledDebt, int balanceAfter)
+    {
+        SmsParts.Count(SmsText.ForWalletCharge("محمدحسین رضایی", amount, settledDebt, balanceAfter)).ShouldBe(2);
+    }
+
     // ---- The cancelled session's SMS (task 15.6c) ----
 
     /// <summary>A Saturday: 1405/08/16.</summary>

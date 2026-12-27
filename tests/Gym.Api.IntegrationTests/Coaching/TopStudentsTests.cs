@@ -419,7 +419,7 @@ public sealed class TopStudentsTests(DatabaseFixture fixture) : DatabaseTestBase
             coachingWelcomeEnabled: false,
             renewalWelcomeEnabled: false,
             scheduleRequestEnabled: false,
-            topStudentEnabled: true).IsSuccess.ShouldBeTrue();
+            topStudentEnabled: true, walletChargeEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

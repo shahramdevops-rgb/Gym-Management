@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MemberFilter } from "@/features/history/components/MemberFilter";
+import { useIsWalletInUse } from "@/features/wallets/api";
 import { errorMessage, errorMessages } from "@/lib/errors";
 import { gymToday, toPersianDigits } from "@/lib/format";
 import { dateFromParams, pageFromParams } from "@/lib/searchParams";
@@ -55,6 +56,7 @@ export function AuditLogsPage() {
   const action = actionOf(params.get("action"));
   const member = params.get("member") ?? undefined;
   const signIns = params.get("signIns") === "1";
+  const walletInUse = useIsWalletInUse();
   const page = pageFromParams(params);
 
   const today =
@@ -112,9 +114,13 @@ export function AuditLogsPage() {
     setParams(query, { replace: next.page === undefined });
   }
 
-  // The sign-in kinds are offered only while they are shown, unless one is already chosen.
+  // The sign-in kinds are offered only while they are shown, and the wallet's settings once the gym
+  // has a wallet (§18 *In the panel*), unless one is already chosen.
   const typeOptions = auditEntityTypes.filter(
-    (option) => signIns || option.type === type || !signInEntityTypes.includes(option.type),
+    (option) =>
+      option.type === type ||
+      ((signIns || !signInEntityTypes.includes(option.type)) &&
+        (walletInUse || option.type !== "WalletSettings")),
   );
 
   return (

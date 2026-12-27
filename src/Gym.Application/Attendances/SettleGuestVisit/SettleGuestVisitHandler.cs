@@ -74,7 +74,7 @@ public sealed class SettleGuestVisitHandler(IAppDbContext db, TimeProvider time,
         foreach (var order in unpaid.Orders)
         {
             var registered = Payment.RegisterForCafeOrder(
-                order.Order.Id, order.Outstanding, command.Method, command.ReferenceNumber, userId, paidAt);
+                order.Order.Id, order.Outstanding, command.Method, command.ReferenceNumber, userId, paidAt, walletMemberId: null);
             if (registered.IsFailure)
             {
                 return Result.Failure<SettlementResponse>(registered.Error);
@@ -86,7 +86,7 @@ public sealed class SettleGuestVisitHandler(IAppDbContext db, TimeProvider time,
         foreach (var charge in unpaid.Charges)
         {
             var registered = Payment.RegisterForServiceCharge(
-                charge.Charge.Id, charge.Outstanding, command.Method, command.ReferenceNumber, userId, paidAt);
+                charge.Charge.Id, charge.Outstanding, command.Method, command.ReferenceNumber, userId, paidAt, walletMemberId: null);
             if (registered.IsFailure)
             {
                 return Result.Failure<SettlementResponse>(registered.Error);

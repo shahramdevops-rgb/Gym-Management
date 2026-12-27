@@ -7,12 +7,19 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { MemberDebtItem } from "@/features/members/api";
 import { debtItemLabel } from "@/features/members/debtItemLabel";
+import { usePaymentWallet } from "@/features/wallets/api";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
 import { formatDate, formatMoney } from "@/lib/format";
 import { addMoney, isPositiveMoney, normalizeMoney, subtractMoney } from "@/lib/money";
 import { isPhoneNow } from "@/lib/useIsPhone";
 
 import { paymentMethodLabels, type PaymentMethod } from "../api";
+import {
+  isPaidFromWallet,
+  paymentMethodWidth,
+  walletCodeFields,
+  walletProblem,
+} from "../fromWallet";
 import {
   emptyRegisterPaymentValues,
   registerPaymentSchema,
@@ -29,6 +36,7 @@ const codeFields = {
   "Payments.MethodInvalid": "method",
   "Payments.ReferenceNumberTooLong": "referenceNumber",
   "Payments.Overpayment": "amount",
+  ...walletCodeFields,
 } as const;
 
 /** What the success step lists. Kept apart from the debt, which is refetched and emptied behind it. */
@@ -84,6 +92,8 @@ const kindOrder: Record<MemberDebtItem["kind"], number> = {
   CafeOrder: 0,
   ServiceCharge: 1,
   Subscription: 2,
+  // Never owed, so never in the list (§18).
+  Wallet: 3,
 };
 
 function inSettlementOrder(items: MemberDebtItem[]): MemberDebtItem[] {
@@ -111,6 +121,9 @@ function SettleDebtForm({
 }) {
   const settle = useSettleDebt();
   const ordered = useMemo(() => inSettlementOrder(items), [items]);
+  const balance = usePaymentWallet(memberId);
+  // Offered while something here may be paid from it (§18); a debt of فروشگاه alone may not.
+  const wallet = items.some(isPaidFromWallet) ? balance : null;
 
   // The items the desk *un*ticked. Stored this way round so an item that appears after a refetch
   // (the debt changed and was loaded again) starts ticked like every other.
@@ -165,6 +178,18 @@ function SettleDebtForm({
         type: "manual",
         message: "مبلغ از جمع موارد انتخاب‌شده بیشتر است.",
       });
+      return;
+    }
+    if (values.method === "Wallet" && !selected.every(isPaidFromWallet)) {
+      form.setError("method", {
+        type: "manual",
+        message: "تیک فروشگاه، آنالیز و متفرقه را بردارید؛ با کیف پول پرداخت نمی‌شوند.",
+      });
+      return;
+    }
+    const problem = walletProblem(values.method, values.amount, wallet);
+    if (problem !== null) {
+      form.setError("amount", { type: "manual", message: problem });
       return;
     }
     setToConfirm({ values, items: selected });
@@ -265,8 +290,12 @@ function SettleDebtForm({
                   )}
                 />
               </div>
-              <div className="w-36">
-                <PaymentMethodField error={errors.method?.message} {...form.register("method")} />
+              <div className={paymentMethodWidth(wallet)}>
+                <PaymentMethodField
+                  walletBalance={wallet}
+                  error={errors.method?.message}
+                  {...form.register("method")}
+                />
               </div>
               <div className="min-w-40 flex-1">
                 <FormField
@@ -307,6 +336,7 @@ function SettleDebtForm({
             ? null
             : { amount: normalizeMoney(toConfirm.values.amount), method: toConfirm.values.method }
         }
+        walletBalance={wallet}
         pending={settle.isPending}
         onConfirm={() => {
           if (toConfirm !== null) {

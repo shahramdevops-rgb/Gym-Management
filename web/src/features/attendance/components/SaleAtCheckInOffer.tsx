@@ -9,6 +9,8 @@ import { FreePlanForm } from "@/features/subscriptions/components/FreePlanForm";
 import { PlanForm, type PlanChoice } from "@/features/subscriptions/components/PlanForm";
 import { freePlanNewUntil, type FreePlanChoice } from "@/features/subscriptions/freePlan";
 import { usePrices } from "@/features/settings/api";
+import { useAutomaticWallet } from "@/features/wallets/automatic";
+import { AutomaticWalletNote } from "@/features/wallets/components/AutomaticWalletNote";
 import { errorMessage } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
 
@@ -20,7 +22,8 @@ interface SaleAtCheckInOfferProps {
   planHere: boolean;
   /** Selling a single visit is in flight. */
   selling: boolean;
-  onSellSingleVisit: () => void;
+  /** With whether the member's wallet is left alone this time (§18 *By itself*). */
+  onSellSingleVisit: (leaveWallet: boolean) => void;
   /** Sells the plan and checks the member in; a rejection is shown in the plan form. */
   onSellPlan: (plan: PlanChoice) => Promise<void>;
   /**
@@ -65,6 +68,8 @@ export function SaleAtCheckInOffer({
   const prices = usePrices();
   const price = prices.data?.singleVisitPrice ?? null;
   const [open, setOpen] = useState<OpenForm>(null);
+  const [leaveWallet, setLeaveWallet] = useState(false);
+  const wallet = useAutomaticWallet(memberId, selling);
 
   function toggle(form: Exclude<OpenForm, null>) {
     setOpen((current) => (current === form ? null : form));
@@ -82,7 +87,7 @@ export function SaleAtCheckInOffer({
 
       <div className="flex flex-wrap gap-2">
         {price !== null && (
-          <Button disabled={selling} onClick={singleClick(onSellSingleVisit)}>
+          <Button disabled={selling} onClick={singleClick(() => onSellSingleVisit(leaveWallet))}>
             {selling ? "در حال ثبت…" : `ورود تک‌جلسه‌ای — ${formatMoney(price)}`}
           </Button>
         )}
@@ -102,6 +107,16 @@ export function SaleAtCheckInOffer({
           </Button>
         )}
       </div>
+
+      {/* The single visit's: the plan's own form has one too, and a free plan costs nothing. */}
+      {open === null && price !== null && (
+        <AutomaticWalletNote
+          balance={wallet}
+          amount={String(price)}
+          leave={leaveWallet}
+          onLeaveChange={setLeaveWallet}
+        />
+      )}
 
       {planHere && open === "plan" && (
         <section aria-label="فروش اشتراک" className="rounded-lg border p-3">

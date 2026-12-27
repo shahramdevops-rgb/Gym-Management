@@ -7,10 +7,12 @@ import { useDiscountedPrice } from "./api";
 /**
  * A discount code typed for the plan on the screen (BUSINESS_RULES.md §3 *Discount codes*, roadmap 17.8).
  * Changing the number of sessions asks about the code again by itself.
+ *
+ * @param broughtBack The code they had typed before they left to charge their wallet for this plan (18.6).
  */
-export function useDiscountCode(sessionCount: number) {
-  const [typed, setTyped] = useState("");
-  const [asked, setAsked] = useState<string | null>(null);
+export function useDiscountCode(sessionCount: number, broughtBack = "") {
+  const [typed, setTyped] = useState(broughtBack);
+  const [asked, setAsked] = useState<string | null>(broughtBack === "" ? null : broughtBack);
   const answer = useDiscountedPrice(asked, sessionCount);
   const isAsking = asked !== null && answer.isFetching;
   const price = asked !== null && answer.isSuccess && !isAsking ? answer.data : null;

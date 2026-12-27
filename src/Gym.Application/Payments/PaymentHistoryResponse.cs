@@ -13,9 +13,12 @@ namespace Gym.Application.Payments;
 /// for a list of historical rows spanning several items.
 /// </summary>
 /// <param name="TargetKind">
-/// What was paid for. Decides which of the two labels below is filled; a cafe order has neither.
+/// What was paid for. Decides which of the two labels below is filled; a cafe order and the wallet
+/// have neither.
 /// </param>
-/// <param name="TargetId">The subscription, service charge or cafe order this money went against.</param>
+/// <param name="TargetId">
+/// The subscription, service charge or cafe order this money went against; for the wallet, its member.
+/// </param>
 /// <param name="SubscriptionPlan">
 /// What the subscription sold, which the frontend labels (BUSINESS_RULES.md §3). <c>null</c> unless a subscription.
 /// </param>

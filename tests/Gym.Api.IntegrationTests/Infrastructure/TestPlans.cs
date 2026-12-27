@@ -16,6 +16,9 @@ internal sealed record TestPlan(int SessionCount, decimal Price)
 {
     /// <summary>The body of an assign request.</summary>
     public object Body => new { sessionCount = SessionCount };
+
+    /// <summary>The same, with the member's wallet left alone (§18 <i>By itself</i>), so the plan is a debt.</summary>
+    public object BodyLeavingWallet => new { sessionCount = SessionCount, leaveWallet = true };
 }
 
 /// <summary>

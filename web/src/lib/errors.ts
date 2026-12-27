@@ -378,6 +378,9 @@ export const errorMessages: Record<string, string> = {
   "OnlinePayments.NotFound": "این خرید پیدا نشد.",
   "OnlinePayments.EarlierPaymentRecorded":
     "پرداخت قبلی شما رسیده بود و پلن آن همین حالا ثبت شد. آن را در «اشتراک من» ببینید؛ لازم نیست دوباره بخرید.",
+  // A purchase from the wallet whose answer was lost, sent again after the gym cancelled its plan (18.5)
+  "OnlinePayments.BoughtPlanCancelled":
+    "این خرید ثبت شده بود و باشگاه بعد از آن پلن را لغو کرده است؛ پولش به کیف پول شما برگشته و دوباره کم نشد. اگر پلن را می‌خواهید، دوباره بخرید.",
   // Money of a cancelled online plan, sent back to the member's card by the Owner (17.4)
   "OnlinePayments.NoRefundOwed": "برای این خرید پولی نیست که باید برگردد.",
   "OnlinePayments.RefundAlreadySent": "واریز این پول قبلاً ثبت شده است. صفحه را تازه کنید.",
@@ -385,7 +388,7 @@ export const errorMessages: Record<string, string> = {
   "OnlinePayments.RefundTrackingNumberTooLong": "شماره پیگیری واریز بیش از حد طولانی است.",
   "OnlinePayments.ChangedConcurrently":
     "این خرید همین حالا تغییر کرد. صفحه را تازه کنید و دوباره ببینید.",
-  // Raised by the buying page itself (web/src/site/purchases/api.ts), not by the API.
+  // From the API when paying from the wallet (18.5); at the bank the buying page raises it itself.
   "OnlinePayments.OfferChanged":
     "شرایط این خرید همین حالا عوض شد و برای این خرید چیزی پرداخت نکرده‌اید. مبلغ و روز شروع تازه را ببینید و اگر می‌خواهید، دوباره پرداخت را بزنید.",
 
@@ -402,6 +405,37 @@ export const errorMessages: Record<string, string> = {
   "Payments.InvalidDateRange": "بازهٔ تاریخ نامعتبر است.",
   "Payments.InvalidSource": "بابت پرداخت معتبر نیست.",
   "Payments.InvalidPaidFilter": "فیلتر پرداخت معتبر نیست.",
+
+  // The wallet (کیف پول، §18)
+  "Wallet.Off": "شارژ کیف پول خاموش است. مدیر باشگاه آن را در تنظیمات روشن می‌کند.",
+  "Wallet.ChargeTooSmall": "این مبلغ از کمترین شارژی که باشگاه می‌پذیرد کمتر است.",
+  "Wallet.ChargeTooLarge": "این مبلغ از بیشترین شارژی که باشگاه در هر بار می‌پذیرد بیشتر است.",
+  "Wallet.BalanceTooLarge": "با این شارژ، موجودی کیف پول از سقفی که باشگاه گذاشته بیشتر می‌شود.",
+  "Wallet.AlreadyEntered": "این درخواست قبلاً ثبت شده بود و دوباره ثبت نشد.",
+  "Wallet.AlreadyEnteredDifferently":
+    "این درخواست قبلاً با مبلغ یا روش دیگری ثبت شده بود و این بار چیزی ثبت نشد.",
+  "Wallet.RequestIdRequired": "صفحه را تازه کنید و دوباره ثبت کنید.",
+  "Wallet.NotEnoughBalance": "موجودی کیف پول برای این مبلغ کافی نیست.",
+  "Wallet.CannotPayForThis": "با کیف پول نمی‌شود پول فروشگاه، آنالیز و متفرقه را پرداخت کرد.",
+  "Wallet.OnlyForMembers": "فقط اعضا کیف پول دارند؛ این مورد به نام عضوی ثبت نشده است.",
+  "Wallet.LimitsRequired":
+    "برای روشن‌کردن کیف پول، کمترین و بیشترین مبلغ شارژ و سقف موجودی را وارد کنید.",
+  "Wallet.MinChargeAboveMax": "کمترین مبلغ شارژ نمی‌تواند از بیشترین آن بیشتر باشد.",
+  "Wallet.MaxChargeAboveMaxBalance": "بیشترین مبلغ شارژ نمی‌تواند از سقف موجودی بیشتر باشد.",
+  "Wallet.MaxBalanceBelowLargestPlan":
+    "سقف موجودی نمی‌تواند از قیمت بزرگ‌ترین پلن (۳۰ جلسه) کمتر باشد، وگرنه آن پلن را نمی‌شود با کیف پول خرید.",
+  "Wallet.SettingsChangedConcurrently":
+    "تنظیمات کیف پول هم‌زمان توسط شخص دیگری تغییر کرد. صفحه را دوباره باز کنید و دوباره امتحان کنید.",
+  "Wallet.OnlineClosed": "شارژ آنلاین کیف پول بسته است. برای شارژ به پذیرش باشگاه بیایید.",
+  "Wallet.EarlierChargeRecorded":
+    "شارژ قبلی‌تان پرداخت شده بود و همین حالا در کیف پولتان نشست. موجودی تازه را ببینید؛ اگر باز هم می‌خواهید شارژ کنید، دوباره بزنید.",
+  "Wallet.EarlierChargeUnsettled":
+    "پول شارژ قبلی‌تان رسیده و بانک هنوز آن را تأیید نهایی نکرده است. معمولاً تا چند دقیقهٔ دیگر در کیف پولتان می‌نشیند؛ دوباره شارژ نکنید.",
+  "Wallet.BankTransferOnly":
+    "این کیف پول آنلاین شارژ شده است و موجودی‌اش فقط با انتقال بانکی پس داده می‌شود.",
+  "Wallet.TrackingNumberRequired": "شماره پیگیری انتقال بانکی را وارد کنید.",
+  "Wallet.MoreThanTheDeskTook":
+    "پذیرش با این روش این‌قدر در این کیف پول نگذاشته است. مبلغ و روش همان شارژ اشتباه را وارد کنید.",
 
   // Settling several items at once (تسویه یکجا)
   "Settlements.NoItems": "دست‌کم یک مورد را برای تسویه انتخاب کنید.",
@@ -508,6 +542,10 @@ export const errorMessages: Record<string, string> = {
   "CafeOrders.WalkInMustBePaidInFull":
     "سفارش بدون عضو باید همان لحظه کامل پرداخت شود. برای پرداخت بعدی، عضو را انتخاب کنید.",
   "CafeOrders.PaidMoreThanTheOrder": "مبلغ پرداختی از مبلغ سفارش بیشتر است.",
+  "CafeOrders.AlreadyEntered": "این سفارش بار اول ثبت شده بود و دوباره ثبت نشد.",
+  "CafeOrders.AlreadyEnteredDifferently":
+    "سفارش قبلی با سبد یا پرداخت دیگری ثبت شده بود و این یکی ثبت نشد. «سفارش‌ها» را ببینید؛ اگر این هم فروخته شده، دوباره ثبتش کنید.",
+  "CafeOrders.RequestIdInvalid": "صفحه را تازه کنید و دوباره ثبت کنید.",
   "CafeOrders.AlreadyCancelled": "این سفارش قبلاً لغو شده است.",
   "CafeOrders.CancelReasonRequired": "دلیل لغو را وارد کنید.",
   "CafeOrders.CancelReasonTooLong": "دلیل لغو بیش از حد طولانی است.",

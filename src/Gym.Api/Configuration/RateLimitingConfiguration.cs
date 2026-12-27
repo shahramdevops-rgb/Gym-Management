@@ -113,7 +113,7 @@ public sealed class SiteTrainersRateLimitOptions : PerAddressRateLimitOptions
 
 /// <summary>
 /// The <c>RateLimiting:SitePurchase</c> configuration section: starting to buy a plan online
-/// (BUSINESS_RULES.md §17), 30 per 10 minutes per IP. Each one opens a payment at the gateway, which
+/// (BUSINESS_RULES.md §17) or to charge a wallet (§18), 30 per 10 minutes per IP together. Each one opens a payment at the gateway, which
 /// has a limit of its own for the whole gym.
 /// </summary>
 public sealed class SitePurchaseRateLimitOptions : PerAddressRateLimitOptions

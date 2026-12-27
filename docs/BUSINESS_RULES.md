@@ -22,6 +22,8 @@ Decided values:
   "تومان" when it formats money (`web/src/lib/format.ts`).
 - Payment methods = Cash, Card, BankTransfer (decided with the developer in task 4.4). A fourth,
   Online («درگاه»), is written only by buying a plan online and never chosen at the desk (§17, task 17.2).
+  A fifth, Wallet («کیف پول»), takes the money from the member's own wallet and never from their hand
+  (§18, not on the server yet).
 - `Gym:CancelCheckInWindowMinutes` = 30
 - `Gym:PhoneDefaultRegion` = `IR` (Iran: a local `09…` number becomes `+989…`)
 - `Gym:TimeZone` = `Asia/Tehran`. Defines "today" for every business date (decided in task 4.1).
@@ -227,6 +229,13 @@ signing out) and «وضعیت سیستم» (the server's health, open to anyone)
     and combines like the others. Eight no longer fit one line at a phone's 360px, so on a phone the
     statuses take one line and the five filters the line under it (asked by the developer,
     1405/08/29); the computer's screen keeps them on one line.
+  - **«کیف پول» column and filter** (asked by the developer, 1405/10/06, 2026-12-27, roadmap 18.10):
+    after «بدهی», what is on the member's wallet now (§18), in a violet of its own, since red, amber,
+    orange and green already mean something else on this page. An empty wallet shows nothing, as a debt
+    of nothing does, and neither figure is taken off the other. The filter lists the members with money
+    on their wallet, deactivated ones included, and combines like the others. Neither is there until the
+    wallet is switched on (§18 *In the panel*). On a phone the filter goes to a line of its own when the
+    others leave it no room.
   - **«پلن تمام‌شده» tag:** the member's plan is over, by its dates (`Expired`) or its sessions (`Exhausted`), and they have no active, frozen or queued plan after it. Single visits are not plans: one bought after the plan ended does not clear the tag, and a member who only ever bought single visits never gets it. Deactivated members never get it (the gym has let them go, as in §9 *Needs attention*).
   - **«جلسات» column:** the sessions bar of the «داخل باشگاه» board (§7: used of total, marked at 3 or fewer left) for the member's plan: the active one, else the frozen one, else the soonest queued one, else the one that ended last. Nothing for a member with no plan.
 - Deactivating an inactive member, or reactivating an active one, succeeds and changes nothing.
@@ -305,7 +314,8 @@ otherwise.
 - **Only the Owner makes a code**, on «کدهای تخفیف». The desk uses one and does not see the list.
 - **A code has**: its letters, a discount that is a **percentage or a fixed amount**, a last day, and, if the
   Owner wants, **the most times it may be used** and **the one member it is for**.
-- **It is for a plan only**: bought in the app, or sold at the desk (sold, renewed, or sold at the locker).
+- **It is for a plan only**: bought in the app, at the bank or from the wallet, or sold at the desk (sold,
+  renewed, or sold at the locker).
   Never for a single visit, هوازی, the cafe, the shop, an old debt or charging the wallet.
 - **A member uses a code once.** The database refuses a second plan with it too. A plan that was cancelled
   gives its code back: to the member, and to the most times it may be used.
@@ -559,9 +569,9 @@ still be a member: someone who checks in on their own sessions and can be a trai
 
 ## 5. Payments
 
-- A payment belongs to exactly one of: a Subscription, a CafeOrder or a ServiceCharge (§7 *Gym services*), enforced by a check constraint. The service charge target arrived in task 5.7 and the cafe order target in task 7.2.
+- A payment belongs to exactly one of: a Subscription, a CafeOrder, a ServiceCharge (§7 *Gym services*) or, for money put on a wallet or given back from it, the wallet itself (§18), enforced by a check constraint. The service charge target arrived in task 5.7, the cafe order target in task 7.2 and the wallet in 18.1.
 - Fields: `Kind` (Payment or Refund), `Amount` (> 0), `Method`, `ReferenceNumber` (optional), `PaidAt` (UTC), `ReceivedByUserId`, `Reason` (required for refunds).
-  - `ReceivedByUserId` is empty for a payment made online, and only for that: no one at the desk took it (§17, task 17.2). A refund always names the staff user who gave it, that of an online plan too. The database enforces both.
+  - `ReceivedByUserId` is empty only when no one at the desk took part: a payment made online (§17, task 17.2), a plan bought in the app from the wallet, and a debt that a charge at the gateway paid (§18). A refund always names the staff user who gave it, that of an online plan too. The database enforces both.
 - A subscription cannot be overpaid.
 - Payments are never edited or deleted. A mistaken entry is fixed by undoing what it paid for, which refunds it: cancelling the subscription (§4 *Cancel*) or the cafe order (§8), voiding the charge (§7).
 - A refund cannot exceed the current net paid amount.
@@ -606,8 +616,9 @@ charges in 5.7; cafe orders join the same total in Phase 7.
 - Debt is **calculated, never stored**, the same way subscription status and payment status are: there is no balance column to keep correct, and no nightly job to recompute one.
 - A member's debt = what is still owed on their non-cancelled subscriptions, plus what is still owed on their non-voided service charges (§7 *Gym services*), plus (from Phase 7) what is still owed on their non-cancelled cafe orders. Per item that is `Price − net paid`, never below zero.
 - Cancelled items owe nothing. A subscription can only be cancelled while nobody has used it (§4), and money already paid on one comes back as refunds written by the cancellation itself (§4 *Cancel*), not as a debt that quietly disappears. A voided service charge owes nothing for the same reason.
-- **There is no wallet and no credit balance.** Every payment still belongs to exactly one subscription, service charge or cafe order (§5 above), so the total is always the sum of named items and never a figure nobody can account for. A member who hands over a lump sum for several things has it entered against each of those items.
+- **A wallet's balance is not part of the debt** (§18, since Phase 18; until then the rule here was "there is no wallet and no credit balance"). What pays for something still belongs to exactly one subscription, service charge or cafe order (§5 above), also when it comes from a wallet, so the total is always the sum of named items and never a figure nobody can account for. A member who hands over a lump sum for several things has it entered against each of those items.
   - Reviewed with the developer on 1405/07/01, who proposed a wallet so that money taken at the desk would not have to be tied to a named item, and then decided against it. The reasons, recorded so the question does not have to be reopened from scratch: a wallet splits "money arrived" from "money earned", so the revenue figure in §12 would have to choose between the deposit date and the allocation date; debt would become a net figure rather than the sum of items the breakdown can point at; and refunds would gain a destination. *If the gym later wants one, the balance must be calculated from a deposit/allocation ledger, never stored in a column, like every other figure here.*
+  - *Reopened by the developer on 1405/10/03 (2026-12-24)*, who now wants one, charged on the site too: §18, ADR 0013, which answers each of the reasons above. The balance is calculated from its movements, as this asked.
 - The total is never shown on its own: opening it shows the breakdown item by item — what it is (subscription, service charge or cafe order), its date, its price, what has been paid and what is left. The developer's requirement is that "جزء به جزء" is always one click from the number.
 - **Debt outlives the thing that created it.** An `Exhausted`, `Expired` or otherwise finished subscription keeps its outstanding balance and keeps accepting payments: the front desk can register a payment whenever anything is left to pay, whatever the subscription's status. Sessions running out settles nothing.
 - Paying in instalments is ordinary, not a special case: several payments against the same item, each its own row with its own moment, method, reference number and the staff member who took it. The existing payment rules already allow this; nothing new is needed for it.
@@ -623,9 +634,10 @@ entries for one handover of money.
   ticked to begin with, and any item can be unticked or ticked again), types one amount and one
   payment method, and the system writes one ordinary `Payment` per item, all in one transaction.
   This is the "lump sum entered against each of those items" above, done by the system instead of
-  by hand: there is still no wallet, and every payment still belongs to exactly one item.
-- **The payment methods are the usual ones** (Cash, Card, BankTransfer), and a settlement uses one
-  of them. The gym does not split one handover between cash and card.
+  by hand: every payment still belongs to exactly one item, and nothing of it goes on a wallet (§18).
+- **The payment methods are the usual ones** (Cash, Card, BankTransfer, and «کیف پول» when it can pay
+  for every ticked item, §18 *Paying from it*), and a settlement uses one of them. The gym does not
+  split one handover between cash and card.
 - **Less than the ticked total is allowed, and it is spent in a fixed order: cafe first, then
   هوازی (service charges), then the subscription.** Each item is paid in full before the next one
   gets anything; the last one reached may be part-paid, and the rest stays owed as usual.
@@ -1313,7 +1325,7 @@ Decided with the developer, 1405/06/31. Implemented in task 5.7.
 - **A guest visit too** (decided by the developer, 1405/07/12, roadmap 6.5.31; replaces "never on a guest visit, a guest uses the treadmill for free"): the charge goes under the guest's name on their visit, never on any member's account, and must be paid before the guest checks out (§7 *Guest visit*). Whether the treadmill is charged to a guest at all is the desk's call, as it is for a member.
 - One non-voided هوازی per visit (a visit may have any number of sales, *Sale at the desk*). While the visit is open and nothing has been paid against it, staff can change the amount or remove it — nothing has been settled yet. After check-out, or after the first payment, it is a financial record: it is corrected with a **void plus a reason**, and a fresh charge if one is due (§5: financial records are never edited or deleted).
 - Cancelling a check-in voids the visit's هوازی only when the desk ticks it (§7 *Cancel check-in*), with the reason that the check-in was cancelled. Left unticked, the charge stays owed on a visit that is now closed, and is corrected like any closed visit's charge: void plus a reason. *Replaces "cancelling always voids it", decided by Claude in task 5.7; decided by the Owner, 1405/07/06, roadmap 6.5.8.*
-- **Voiding a charge that has been paid gives the money back**, as refunds written in the same transaction, one per payment method that is in credit — cash taken at the desk comes back as cash, a card payment is reversed on the card. §5 says there is no wallet, so the money cannot simply sit against the member's name, and neither the void screen nor cancel check-in has to ask which method to use (decided with the developer, 1405/07/01).
+- **Voiding a charge that has been paid gives the money back**, as refunds written in the same transaction, one per payment method that is in credit — cash taken at the desk comes back as cash, a card payment is reversed on the card, and what came from the member's wallet goes back to it (§18 *Money back*). Money paid any other way is never put on a wallet instead, and neither the void screen nor cancel check-in has to ask which method to use (decided with the developer, 1405/07/01).
 - **Recording, changing and voiding a charge are all Staff or Owner** (decided with the developer, 1405/07/01). This is a deliberate exception to §1's permissions table, which puts "refunds, voids" with the Owner: the amount is typed at the desk and the desk has to be able to take back its own mistake while the member is still standing there. The controls are that the reason is required and the audit log records who did it.
 - There is no separate refund endpoint for a service charge. A charge that needs correcting is voided with a reason and re-entered at the right amount; a partial refund of a treadmill amount is that, not a refund.
 
@@ -1428,6 +1440,18 @@ the stock rules that stood here before; roadmap 7.1 was rewritten with them.*
   — same partial/paid status, same instalments, and it counts toward that member's debt
   (§5 *Member debt*).
 - A walk-in order (no member and no visit) is paid in full at creation: there is no account to put it on.
+- **The same order sent twice is entered once** (decided by the developer, 1405/10/04, roadmap 18.4):
+  when the answer is lost in an outage and the desk presses the button again, nothing is written
+  again and the desk is told that the first one was entered. So it is for every buyer and every way
+  of paying, at the till and in the locker's box.
+  - The panel remembers an order with no answer until one comes, also when the page is closed or
+    reloaded in that tab, and says so beside the cart: what was sold, for how much, and when. It is
+    remembered per buyer, so one member's lost answer is not asked of the next customer.
+  - Two real orders of the same goods, one after the other, are still two: while an order has no
+    answer, the desk says whether this is the same one or another.
+  - If the buyer, the goods or the payment was changed in between, nothing is written and the desk is
+    told so (`CafeOrders.AlreadyEnteredDifferently`), for what is entered is the first one. The cart
+    stays, and pressing once more enters it as an order of its own.
 - **An order on a guest visit** (§7 *Guest visit*) names the visit and no member. It is under the
   guest's name, may stay unpaid while the guest is inside, and must be paid before the guest checks
   out. It is rung up from the guest's locker or from the till, where the guests inside can be chosen
@@ -1619,7 +1643,8 @@ sent that the Owner did not choose, and the same message is never paid for twice
   member (*The welcome* below), one `DebtReminder` per member and debt (*The debt reminder*
   below), one `Absence` per member and absence (*The absence SMS* below), one `WelcomeBack` per member and
   absence (*The welcome back* below), one `Broadcast` per
-  member and broadcast (*The broadcast* below). Running the job twice sends nothing twice. A cheque or instalment whose date is changed after its SMS went out
+  member and broadcast (*The broadcast* below), one `WalletCharge` per charge of a wallet (§18 *The SMS
+  for a charge*). Running the job twice sends nothing twice. A cheque or instalment whose date is changed after its SMS went out
   gets no second one (§0).
 
 ### The daily report (گزارش روزانه)
@@ -1940,6 +1965,7 @@ Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
   | Coaching period's last days (§15, 15.7n) | on/off, days left, send time | 3–14 days; never empty, 7 to start with |
   | A trainer picked, a renewal asked (§15, 15.7r; two kinds) | on/off each | sent at once; after 22:00 at 10:00, fixed |
   | A student's pick sent (§15, 15.6d) | on/off | sent at once; after 22:00 at 10:00, fixed; starts off |
+  | A wallet charged at the desk (§18, 18.3) | on/off | sent at once; after 22:00 at 10:00, fixed; starts off |
 
   Every send time is between **08:00 and 22:00** (Asia/Tehran), both included, on a quarter hour
   (:00, :15, :30, :45), chosen as an hour and a minute (decided with the developer, 1405/07/14,
@@ -2249,6 +2275,8 @@ dashboard (9.3).
   the day before `from` (1405/07/01–07/12 is compared with 1405/06/19–06/30).
 - **Day by day**: for every day of the range, net revenue and expenses, for the chart. A day with
   nothing is a zero, not a gap.
+- **A wallet** (§18 *In the reports*, not on the server) adds an eighth source, «شارژ کیف پول», and
+  keeps what is paid from it out of every figure of money received above.
 
 ### Receivables (مطالبات)
 
@@ -2542,6 +2570,8 @@ It is a list of rows, not totals or charts: those are the reports above.
 - **Check-ins and هوازی:** no date limit for either role.
 - **Filters:** a Jalali date range and one member, in every section. Payments also filter by method
   («درگاه» too, since 17.4) and by source (subscription, هوازی, فروشگاه, آنالیز, متفرقه, cafe).
+- **A plan bought in the app from the member's wallet** (§18 *In the app*, not on the server): «ثبت توسط»
+  reads «خرید در اپ», on its payment and on the sale.
 - **A plan bought on the site** (§17, roadmap 17.4): «ثبت توسط» reads «خرید آنلاین», on its payment and
   on its sale. Its refund names who cancelled it, and says whether the money has been sent to the
   member's card, with the day it was recorded and the tracking number. The member's profile says the
@@ -2638,6 +2668,9 @@ without adding up the rows.
 - **«پرداخت‌ها»** shows «دریافتی» (the payments), «بازگشت» (the refunds) and «خالص» (payments −
   refunds). Every payment and refund counts, a cancelled or voided item's included: the money did
   move, in and back out.
+- **A wallet** (§18 *In the reports*, not on the server) adds «از کیف پول» to both kinds of totals, and
+  changes the two sums above: for today «دریافتی با بدهی قبلی» is «دریافتی» + «پرداخت بدهی قبلی» −
+  «از کیف پول», and in «همهٔ فروش‌ها» it is the payments' «خالص» less the range's «شارژ کیف پول».
 
 ---
 
@@ -4119,6 +4152,8 @@ Proposed by Claude and accepted by the developer with 17.3's plan (1405/10/03).
   then, and asks «می‌خواهید پلن بعدی را هم بخرید؟». «ادامه» opens the buying page.
 - **The buying page shows the days, the first day and the price as the sessions are picked.** Someone
   who cannot buy now reads why instead of a button.
+  A member with enough money on their wallet may pay from it instead, also while the gateway is closed
+  (§18 *In the app*, not on the server).
 - **The result page says one of five things**: the plan is recorded, with its days and the bank's
   reference; not known yet, asked again by itself; paid and being verified; not paid; or paid and not
   accepted, the money going back. A browser nobody is signed in to says «نتیجه را در اپ ببینید» rather than a bare sign-in
@@ -4284,3 +4319,365 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   cancelling before the first visit, the money going back the way it was paid), and no longer of
   goods while the shop is hidden. *Proposed by Claude; the Owner saw the pages and approved them*
   (1405/10/03).
+
+---
+
+## 18. The wallet (کیف پول)
+
+Asked by the developer on 1405/10/03 (2026-12-24), with ADR 0013, roadmap Phase 18. Each line says
+who decided it:
+- *Decided by the developer* (1405/10/03): said by the developer, who is the gym's Owner.
+- *Accepted*: proposed by Claude and accepted by the developer the same day.
+- *Open*: asked at the start of its task; nothing is built on it before then.
+
+Its base (18.1), its figures (18.2), the desk's API (18.3), the panel's screens (18.4), the
+members' app (18.5), charging it online (18.6) and what it pays by itself (18.8) are built, and
+nothing of it is on the server yet: until it is released there is no wallet at the gym. Charging online has
+a switch of its own, off at first.
+
+### What it is
+- **A member keeps money ready with the gym and pays from it later.** *Decided by the developer*,
+  replacing the decision against a wallet of 1405/07/01 (§5 *Member debt*).
+- **The site has the wallet, and a member who wants to can charge it from there.** *Decided by the
+  developer.* It is in the members' app (`app.pasargadgymplus.ir`), the installed app included, as
+  buying a plan is (§17); the main domain gets no sign-in for it. *Where it is: accepted.*
+- **It was built on a branch of its own, to be merged only when it does not disturb the main program.**
+  *Decided by the developer.* What had to be true first is roadmap 18.7. It was merged on 1405/10/06
+  (2026-12-27), on the developer's word after trying it. Releasing it and turning its switches on are
+  steps of their own.
+
+All accepted:
+- **One wallet per member of the gym.** A guest and a walk-in have none, as they have no account
+  (§7, §8), and neither does a site user (§16): they are counted nowhere, and their money would be.
+- **Only money goes in, only by being paid.** No gift, no bonus on a charge, and no moving money
+  from one member to another.
+- **It does not expire**, whatever happens to the member's plans.
+- **The balance is never below zero, and never typed**: it is the sum of its movements, worked out
+  each time, like debt (§5). There is no field anyone can correct.
+
+### Charging it (شارژ)
+- **On the site, through the gateway.** *Decided by the developer.* It follows §17 *The payment*:
+  through the page on the main domain, the amount fixed at the start, the fee the gym's, and the
+  balance goes up only once the server has verified the payment. One cancelled, failed or never
+  finished changes nothing. *Accepted.*
+  - **The member types the amount on «کیف پول من»**, within the desk's own limits (*The limits*), which
+    are written there. They are checked before the bank opens and not again: **money the bank has taken
+    is always put on the wallet**, also when the wallet filled up, the switch went off or the member was
+    deactivated meanwhile. So a charge is never "not accepted", as a plan can be (§17). *Accepted with
+    18.6's plan* (1405/10/05, 2026-12-26).
+  - **One payment is one charge**, however often the member returns or the gym asks: a unique index on
+    the payment's own id. *Accepted.*
+  - **The gym sends no SMS for it**: the member sees the new balance in the app, and has the bank's own
+    SMS. *Accepted with 18.6's plan.*
+  - Details, *decided by Claude during task 18.6; pending review*:
+    - **The bank is asked about the member's earlier open charges before another one starts**, as before
+      a plan (§17): someone who paid and closed the browser sees the old balance and would pay again. One
+      that turns out paid is put on the wallet there and then, and no new payment is opened
+      (`Wallet.EarlierChargeRecorded`); pressed again, it is another charge.
+    - **No second charge while one is paid and still being verified** (`Wallet.EarlierChargeUnsettled`), as
+      §17 has it for a plan: the money is on its way, and the member would pay twice for one wish. The
+      price is §17's too: if the bank never confirms the first, that member cannot charge online for up to
+      7 days, though still at the desk.
+    - **An open charge never stops a plan from being bought**, not even one still being verified: it can
+      never become a second plan. Nor is the bank asked about it then.
+    - The gateway takes 1,000 to 100,000,000 Toman, so the limits online are never outside that. A charge
+      counts with the purchases in §17's 30 started in 10 minutes from one address.
+    - On the gateway's page it is «شارژ کیف پول، باشگاه پاسارگاد»; no name and no phone, as in §17.
+- **At the desk too**, by Staff or Owner, in cash, by card or by bank transfer, with §5's question
+  "آیا پول دریافت شد؟" first. *Accepted.*
+- **A debt does not stop a charge, and is paid out of it at once** (*By itself* below), at the desk and at
+  the gateway alike. *Decided by the developer* (1405/10/06, 2026-12-27), replacing "a charge never pays
+  a debt by itself" of 1405/10/03.
+- **A deactivated member cannot charge.** One whose payment was already at the bank still gets it in
+  their wallet, since the money is theirs. *Accepted.*
+- **The same charge sent twice is entered once**: when the answer is lost and the desk presses the
+  button again, the second is refused, and the desk is told the first one was entered; if the amount
+  or the method was changed in between, it is told that too, since what is entered is the first. The
+  panel remembers a try with no answer until one comes, also when the page is closed or reloaded in
+  that tab, and says so on the form. Two real charges of the same amount, one after the other, are
+  still two: on that form the desk says that this one is another. *Accepted* (1405/10/03). Giving a
+  balance back is protected the same way (accepted with 18.4's plan, 1405/10/04).
+
+### The limits
+All accepted (1405/10/03), built in 18.3.
+- **The Owner sets three amounts on the settings screen**: the least of one charge, the most of one
+  charge, and the most a wallet may hold. They are the gym's own numbers, so none is made up: all
+  three start empty, and the wallet cannot be switched on while one is.
+- **None goes past the next**: the least of a charge is not above the most of one, nor that above what
+  a wallet may hold.
+- **A wallet may always hold the price of the largest plan** (30 sessions, §3), or that plan could not
+  be paid from one. A smaller «سقف موجودی» is refused when it is typed. When the session price goes up
+  later, the change of price is not refused: the largest plan's price is the limit from then on, until
+  the Owner sets a larger one.
+- **The limits are for a charge only.** Money a cancellation returns is the member's own: it always
+  goes back to the wallet, over the limit or not, and the switch is not asked either.
+- **What a charge pays of a debt at once is not held against «سقف موجودی»**, since it does not stay on
+  the wallet. The least and the most of one charge are for the whole of it. *Decided by Claude during task
+  18.8; pending review.*
+
+### By itself (کم شدن خودکار)
+Asked by the developer on 1405/10/06 (2026-12-27): someone who charges their wallet wants to be a step
+ahead, so what the gym records for them has to come off it without anyone pressing a button. The three
+questions Claude asked were answered yes the same day. Built in 18.8.
+- **What the desk records for a member comes off their wallet at once**: a plan (sold, renewed or sold at
+  the locker), a single visit, هوازی and a cafe order. *Decided by the developer.*
+- **Never فروشگاه, آنالیز and متفرقه**, as for any payment from it (*Paying from it*).
+- **When the wallet does not hold the whole of it, it pays what it holds** and the rest is a debt. *Accepted.*
+- **The desk can leave it alone this once**: «این بار از کیف پول کم نشود», before recording, only on the
+  form of a member who has a balance. The item is then a debt, or is paid as usual. *Accepted.*
+- **Only the item being recorded is paid**, not an older debt.
+- **A charge pays the member's open debts at once**, of the kinds a wallet pays for, in §5's order for
+  «تسویه یکجا» (the cafe, هوازی, plans; the oldest first), and the rest stays on the wallet. *Accepted.*
+  Money that a cancel returns to a wallet pays nothing by itself.
+- **It works whenever there is a balance**, whatever the two switches say: they stop charging only.
+- **It is an ordinary payment «از کیف پول»**: cancelling or voiding the item returns the money to the
+  wallet, the figures count it as any other, and a plan it pays whole earns its receipt SMS.
+- **At the till** a member with a balance is asked for what the wallet does not cover: «مبلغ دریافتی»
+  starts from that, and nobody is asked for a method while the wallet pays all of it. More typed there is
+  more in cash and less from the wallet. «کیف پول» is therefore no
+  longer a method there; it stays one for a debt (a plan's, a هوازی's or an order's own form, and «تسویه
+  یکجا»).
+- **The desk is told every time** what came off the wallet and what stays owed; the member sees it in the
+  movements of «کیف پول من».
+- **An amount already paid cannot be corrected** (§7): a هوازی typed wrong and taken from the wallet is
+  voided, which returns the money, and recorded again.
+- **A charge entered by mistake that has paid a debt**: what is left of it is given back, and to have the
+  rest the Owner cancels the item first, which returns its money to the wallet.
+- Details, *decided by Claude during task 18.8; pending review*:
+  - The payments a charge made carry its moment, just after it, and stand together in «پرداخت‌ها» as one
+    «تسویه یکجا». Who entered the charge entered them; for a charge at the gateway nobody did, and their
+    «ثبت توسط» reads «شارژ آنلاین».
+  - A cafe order sent again after a lost answer is still the same order, whatever the wallet paid of it.
+    Until it is settled the form keeps the balance, the tick and the amount it was sent with, also after
+    the page is reloaded.
+
+### Paying from it
+All accepted.
+- **The wallet is the item's own member's.** Nobody chooses it, so nobody pays from another member's.
+  A guest's and a walk-in's items cannot be paid from one, since they have none.
+- **It pays for what is the gym's own: plans, single visits, هوازی and the cafe.**
+- **It does not pay for فروشگاه, آنالیز and متفرقه**, whose money is someone else's (§12): the gym
+  counted the charge as its own, and would owe them that money from the drawer. For the same reason
+  it does not pay in the online shop (§16).
+- **At the desk it is one more payment method, «کیف پول»**, listed only for a member who has a
+  balance and with the balance beside it. The question before it is written is not "was the money
+  received?" but how much comes off the wallet and how much is left.
+- **It may pay a part.** The rest is paid another way or stays owed, as any instalment (§5).
+- **Never more than the balance**, whatever is paid at the same moment on another computer.
+- **«تسویه یکجا» may use it** as its one method, when every ticked item is one it can pay for. One
+  فروشگاه, آنالیز or متفرقه among them refuses the whole of it, also when the amount would not have
+  reached that item: the desk unticks it and settles the rest.
+- **A deactivated member's balance can still be spent on what they owe**: it is their money, and the
+  desk takes a payment from them in cash too.
+- **In the app a member can buy a plan from it**, under §17's rules for who may buy and when, with
+  no gateway (*In the app* below). A balance that is too small offers to charge what is missing first:
+  one plan is never paid half from the wallet and half at the gateway. A discount code (§3) comes off the
+  price first, here as for a plan the desk sells, so the wallet pays what is left; and it is still there when
+  the member is back from charging what was missing.
+- **A debt and a balance are two figures, shown side by side.** Apart from *By itself* above, neither is
+  taken off the other: the debt list, the receivables (§12) and the debt reminder SMS (§10) count the
+  whole debt, whatever the wallet holds.
+- **A plan paid from it earns the receipt SMS** like any other (§10 *The subscription receipt*).
+
+### Money back
+All accepted.
+- **Cancelling or voiding something paid from the wallet returns the money to the wallet**, in the
+  same step, and what was paid another way goes back that way: §5's one refund per method, unchanged.
+  Money that was not paid from a wallet is never sent to one. The question before a cancel or a void
+  says so, or the desk would also hand over in cash what the wallet has already got back.
+- **A member may have their balance back, all or part of it** («پس دادن موجودی»). **Only the Owner
+  does it**, with a reason and the method the money leaves by, and never more than the balance. A
+  deactivated member gets theirs back too.
+- **A wallet that was ever charged online is given back by bank transfer** to a card in the member's
+  own name, with its tracking number, never in cash: otherwise the gym is a way to turn anyone's
+  card into cash. The one exception is a mistake at the desk, below. "Ever": one online charge is
+  enough, also after its money was spent.
+- **A charge entered by mistake is not edited or deleted** (§5): the Owner gives it back with the
+  reason, by the method it was entered with, so the drawer comes right the same day.
+  - **On a wallet ever charged online the Owner ticks that this is what it is** (accepted with 18.6's
+    plan, 1405/10/05). Then no more goes back by a method than the desk has put on that wallet by it,
+    what was already given back by it taken off (`Wallet.MoreThanTheDeskTook`), or the tick would be the
+    way around the rule above. *The amount's limit: decided by Claude during task 18.6; pending review.*
+    What it does not see: money the desk took and the member has already spent still counts as taken, so
+    the tick rests on the Owner's word, as the whole give-back does. The reason they type is what is left
+    to read afterwards.
+
+### In the reports
+All accepted, built in 18.2 and shown since 18.4. Money is counted once, on the day it
+arrives; the kinds of figure below are never mixed.
+
+| | Charge | Paying from it | Return to it | Giving back |
+|---|---|---|---|---|
+| **What came in**: «دریافتی» and its methods, revenue by source, staff and day, net profit, the daily report, today's summary, the totals of «پرداخت‌ها» | counts | no | no | comes off |
+| **What came in for sales**: «پرداخت بدهی قبلی», «دریافتی با بدهی قبلی» (§12 *Totals in the history*) | no | no | no | no |
+| **What is paid of a sale**: debt, payment status, «پرداخت‌شده», «مانده», receivables, the sales sections' «دریافتی» | no | counts | comes off | no |
+
+- **A charge is a source of its own**, «شارژ کیف پول», beside plan, هوازی and the cafe.
+- **A charge is neither a sale nor an old debt paid.** *Decided by the developer* (1405/10/03): it is
+  in neither «پرداخت بدهی قبلی» nor «دریافتی با بدهی قبلی», or a member who owes nothing would be
+  shown paying a debt. So in «همهٔ فروش‌ها», under §12's own conditions, «دریافتی با بدهی قبلی» is
+  the payments' «خالص» less the range's «شارژ کیف پول» (what was given back taken off).
+- **«از کیف پول» is written wherever the two kinds meet** and it is not zero, what was returned to a
+  wallet taken off:
+  - under «دریافتی بوفه» and «دریافتی هوازی»: what was paid for them from wallets in the range, by
+    the day it was paid;
+  - in the sales sections' totals: how much of their «دریافتی» was paid from wallets, whenever it was
+    paid, as «دریافتی» itself counts. For today «دریافتی» + «پرداخت بدهی قبلی» − «از کیف پول» is
+    «دریافتی با بدهی قبلی»; without it the day's sales would no longer add up to the drawer (§12
+    *Totals in the history*) with nothing to say why;
+  - under the totals of «پرداخت‌ها» (*decided by the developer*, 1405/10/03): the listed rows paid
+    from a wallet, which are in none of its other figures. With «روش پرداخت» on «کیف پول» it is the
+    only one that is not zero.
+
+  In the sales' totals it is a small line under «دریافتی», of which it is a part; in the totals of
+  «پرداخت‌ها» a figure of its own, since it is a part of none (accepted with 18.4's plan).
+- **An example** (the one the figures were approved on): yesterday a member charged 2,000,000; today
+  they buy a plan of 1,500,000 from the wallet and pay an old cafe debt of 100,000 in cash. Today
+  says «دریافتی» 1,500,000, «از کیف پول» 1,500,000, «پرداخت بدهی قبلی» 100,000 and «دریافتی با بدهی
+  قبلی» 100,000, and the drawer took in 100,000.
+- **«موجودی کیف پول اعضا»**, a card on the dashboard: what the gym holds for members now, whatever
+  the range. It is owed to them, so it is not taken for profit. Owner only.
+- **In «پرداخت‌ها» every movement is a row**, with who took or gave it; the Staff's limit of 3 days
+  holds for them too (§12 *History*). A charge at the gateway was taken by nobody at the desk: its «ثبت
+  توسط» reads **«شارژ آنلاین»** (18.6).
+- **In «دریافتی به تفکیک کارمند»** what no staff user took is one row, «پرداخت آنلاین»: plans bought on
+  the site and wallets charged there (18.6). It was «خرید آنلاین» while it was only plans.
+- **As long as nobody has used a wallet, every figure is exactly what it was before.**
+
+### Who sees and does what
+All accepted.
+
+| Action | Owner | Staff | The member (app) |
+|---|---|---|---|
+| See the balance and its movements | ✅ | ✅ | their own |
+| Charge | ✅ at the desk | ✅ at the desk | ✅ online |
+| Pay from it | ✅ | ✅ | a plan |
+| Give the balance back | ✅ | ❌ | ❌ |
+| The switches and the limits | ✅ sets them | sees them | ❌ |
+| What the gym holds in all | ✅ | ❌ | ❌ |
+
+- **The desk sees the balance** on the member's profile and in the locker box, beside the debt.
+- **The member sees «کیف پول من»** in the app: the balance and every movement, with its date, amount,
+  what it was for and what was left after it. It is also how a member notices money taken from their
+  wallet that they did not spend.
+- **An SMS tells the member that their wallet was charged at the desk**, with a switch that starts off:
+  it is their only proof that the cash they handed over was entered. *Accepted* (1405/10/03).
+
+### In the panel
+All accepted with 18.4's plan (1405/10/04, 2026-12-25).
+- **Until the Owner switches the wallet on, the panel says nothing of it**, but for its card on
+  «تنظیمات» and the card of its SMS on «تنظیمات پیامک»: no filter names it either.
+- **Once it has been used, switching it off does not hide the books**: the dashboard's card, the
+  figures and the filters of the histories stay, since the money is still held. The wallet of a member
+  is then shown only while there is money on it, without «شارژ».
+- **On the member's profile**, a card «کیف پول» under the debt: the balance, «شارژ», «گردش» (every
+  movement, the newest first, each with what was left after it) and, for the Owner, «پس دادن موجودی».
+- **In the locker's box**, one line under the debt: the balance and «شارژ». Giving back is on the
+  profile only.
+- **In the members' list**, the «کیف پول» column and filter (§2 *Search and list*, 18.10).
+- **«کیف پول» as a way to pay** stands with its balance beside it in the forms that take money for a
+  plan, هوازی, a cafe order and «تسویه یکجا», only for a member who has a balance. A settlement of
+  nothing but فروشگاه, آنالیز or متفرقه does not list it. The till has its own way (*By itself*).
+- **More than the balance is refused before the question is asked**, and again by the API, since
+  another computer may have spent it meanwhile.
+- **When the till's buyer changes, so does the amount to take**: the next buyer has another wallet, or
+  none.
+- **Before a charge is entered for a member who owes something, the form says how much of it goes to
+  their debt** (18.8).
+
+### In the app
+All accepted with 18.5's plan (1405/10/04, 2026-12-25).
+- **«کیف پول من» stands on the member's home under «بدهی من»**: the balance, never taken off the debt
+  above it. While the wallet is on, every member sees it, also at zero, or nobody would know that there
+  is one; while it is off, only a member who still has money on it, as in the panel. A site user (§16)
+  has no wallet and is told of none. If the balance cannot be read, the card is not there.
+- **It opens the balance and every movement**, the newest first: when, how much, what for, and what was
+  left after it. No staff name and no reason is shown, as in the rest of the member's history (§15);
+  they ask at the desk. The page says that a wallet is charged at the desk, or that charging is closed.
+- **While charging online is open, «شارژ آنلاین» stands under the balance** (18.6, accepted with its plan
+  on 1405/10/05): one amount, with its words under it, and «پرداخت», which leaves for the bank. It says
+  what may be charged now, and that a balance asked back goes to the member's bank account. A wallet with
+  no room for even the smallest charge says that it is full. While it is closed, nothing of it shows.
+  A member who owes something reads first how much of the charge pays it (18.8).
+- **After the bank the member reads what became of the charge**: the amount, what of it paid a debt, the
+  new balance and the tracking number; or that nothing was added; or that it is not known yet, with "do not charge again".
+  The page is §17's, in the wallet's own words.
+- **A plan is bought from it on «خرید پلن»**, under §17's rules for who may buy, what and from which day.
+  When it holds the price, «پرداخت … از کیف پول» is the first button and the gateway the second.
+- **It works while the gateway is closed, and while the wallet is switched off**: the money is the
+  member's own already. With the gateway closed, a member whose wallet does not hold even the smallest
+  plan reads that buying is closed, as everyone else (§17).
+- **A question comes first**, since there is no bank to say yes at: how much comes off, how much is left,
+  and from which day the plan runs.
+- **A balance that is too small says how much is missing** and, while the wallet is on, to come to the
+  desk to charge it. The gateway stays as the other way to pay, for the whole price.
+- **While charging online is open, a button charges exactly what is missing** (18.6, accepted with its
+  plan on 1405/10/05), or the gym's smallest charge when less than that is missing, and says so. What the
+  member owes is charged on top of it and said beside it, since the charge pays that first (18.8). After the
+  bank the member goes back to the same plan and presses «پرداخت» themselves: a charge never buys by
+  itself. When one charge is not enough for it there is no button, and they read to charge it in more
+  than one go. The plan they were buying is remembered for the tab only.
+- **The gym's earlier open payments at the bank are asked about first**, as before any purchase (§17): a
+  member who has just paid there gets that plan and not a second one.
+  - When the bank does not answer, the purchase from the wallet goes on, as one at the bank does in §17,
+    so an outage of the gateway does not close the wallet too. *Decided by Claude during task 18.5;
+    pending review.* A member who did pay there a moment before, and whose payment the bank confirms only
+    later, keeps the plan bought from the wallet, and the bank's money goes back to their card: another
+    plan was recorded after that payment started (§17 *The payment*, 1405/10/06).
+- **The plan is recorded at once and paid in full**, with the receipt and the welcome SMS of any purchase
+  (§10).
+- **What the member read is what they pay.** The price and the first day go with the request; when either
+  has changed meanwhile nothing is bought and they see the new ones (`OnlinePayments.OfferChanged`).
+- **The same purchase sent twice is one plan.** Once it is written, the next plan would start on a later
+  day, so the same request can only mean the same plan, and it is answered with that one, before the bank
+  is asked anything. The app keeps a purchase with no answer for the tab, says so, and sends the very
+  same again when asked. If the gym has cancelled that plan meanwhile, the repeat does not buy it again:
+  the member reads that it was cancelled and its money is back (`OnlinePayments.BoughtPlanCancelled`).
+- **In the panel** its «ثبت توسط» reads **«خرید در اپ»**, on the payment and on the sale: no staff user
+  sold it, and «خرید آنلاین» (§17) is the bank's money, which this is not. Its cancelling is any other's:
+  the money goes back to the wallet (*Money back*).
+
+### The SMS for a charge (پیامک شارژ)
+Accepted by the developer with 18.3's plan (1405/10/03, 2026-12-24).
+- **One SMS to the member (`WalletCharge`) for each charge at the desk**: the amount, and the balance
+  **right after that charge**. A message that goes the next morning still says that balance, not the
+  one of the morning. When the charge paid what they owed, it says how much of it went there (18.8; the
+  text is the developer's to approve).
+- **Nothing else on the wallet sends one**: not a charge at the gateway, not a payment from it, not money returned to it, not the
+  Owner giving it back.
+- **Its own switch on «تنظیمات پیامک»** (§10 *SMS settings*), Owner only, off at first, apart from the
+  wallet's own switch. A charge gets an SMS only when all SMS and this kind are on at the moment it is
+  written; turning it on later sends nothing for charges made before.
+- **When**: at once, in the background; for a charge outside 08:00–22:00, at 10:00 in the morning, as
+  the receipt (§10 *The subscription receipt*). A charge never waits for its SMS nor fails with it.
+- **Checked again when it is sent**: nothing goes if all SMS or this kind has been turned off since, or
+  the member deactivated (as every member's SMS).
+- **One per charge**, enforced by a unique index on the charge. Written before it is sent, tried again
+  and resent as every kind (§10 *The daily runs*).
+
+### Switching it on
+All accepted.
+- **Two switches on the Owner's settings screen, both off when it is released**: the wallet, and
+  charging it online. The second needs the first and goes off with it, and does not come on again by
+  itself (a check constraint too). It also needs the gateway to be open (§17, `OnlinePayments:Enabled`);
+  while it is not, the settings say so and the app offers nothing. *The two conditions: decided by Claude
+  during task 18.6; pending review.*
+- **Switching it off stops new charges and nothing else**: a balance can still be spent and given
+  back, because it is the members' money.
+- **When each is turned on** was left to Claude by the developer (1405/10/03):
+  - the wallet at the desk, once its release has been checked on the server: it needs nobody's leave;
+  - charging online, once the gateway of 17.5 is live and one real charge has been given back.
+
+### Before charging online opens
+- **It waits for nobody's leave.** *Decided by the developer* (1405/10/06, 2026-12-27), replacing the wait
+  for an answer of Zarinpal's support: a wallet charged online is ordinary, and if Zarinpal did not allow
+  it the gym would change its gateway. Its terms do not mention a wallet (read 1405/10/03 and again
+  1405/10/06); the ban on buying and selling money is spelled out there as currency exchange.
+- *Open:* whether the Central Bank's new wallet rules reach a gym. In 1399 "closed-loop" wallets,
+  those spent only at the business that holds them, were left out. The draft of Aban 1405, still
+  under consultation on 24 Azar, sorts them as "operational" wallets and says four criteria decide
+  which are covered; it also forbids using the members' money for the business. Known from the press
+  (Mehr, mehrnews.com/news/7043754 and 7043777), not from the draft itself.
+- **The wallet is not shown on the main domain while the eNamad is reviewed**, and the terms and
+  returns pages get its part before charging online opens, approved by the Owner. *Accepted.* The texts
+  are drafted in docs/wallet-site-texts.md (18.6) and are not on the site.

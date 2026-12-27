@@ -1083,6 +1083,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("placed_by_user_id");
 
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -1119,6 +1123,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PlacedByUserId")
                         .HasDatabaseName("ix_cafe_orders_placed_by_user_id");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cafe_orders_request_id")
+                        .HasFilter("request_id IS NOT NULL");
 
                     b.ToTable("cafe_orders", null, t =>
                         {
@@ -2770,6 +2779,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("payable_id");
 
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
                     b.Property<DateOnly?>("PeriodEndsOn")
                         .HasColumnType("date")
                         .HasColumnName("period_ends_on");
@@ -2846,6 +2859,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_notifications_one_per_payable")
                         .HasFilter("payable_id IS NOT NULL");
+
+                    b.HasIndex("PaymentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notifications_one_per_wallet_charge")
+                        .HasFilter("payment_id IS NOT NULL");
 
                     b.HasIndex("ReportDate")
                         .IsUnique()
@@ -2934,11 +2952,13 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_notifications_delivery_only_when_sent", "delivery IS NULL OR status = 'Sent'");
 
-                            t.HasCheckConstraint("ck_notifications_event_matches_kind", "(kind IN ('SubscriptionExpiring', 'LowSessions', 'SubscriptionReceipt', 'Welcome') AND member_id IS NOT NULL AND subscription_id IS NOT NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Birthday' AND member_id IS NOT NULL AND jalali_year IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'PayableDue' AND payable_id IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DailyReport' AND report_date IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DebtReminder' AND member_id IS NOT NULL AND debt_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind IN ('Absence', 'WelcomeBack') AND member_id IS NOT NULL AND absent_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Broadcast' AND member_id IS NOT NULL AND broadcast_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL) OR (kind IN ('TrainerRequest', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent') AND member_id IS NOT NULL AND report_date IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'SessionCancelled' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'CoachingPeriodEnding' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL)");
+                            t.HasCheckConstraint("ck_notifications_event_matches_kind", "(kind IN ('SubscriptionExpiring', 'LowSessions', 'SubscriptionReceipt', 'Welcome') AND member_id IS NOT NULL AND subscription_id IS NOT NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Birthday' AND member_id IS NOT NULL AND jalali_year IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'PayableDue' AND payable_id IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DailyReport' AND report_date IS NOT NULL AND member_id IS NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'DebtReminder' AND member_id IS NOT NULL AND debt_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind IN ('Absence', 'WelcomeBack') AND member_id IS NOT NULL AND absent_since IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND broadcast_id IS NULL) OR (kind = 'Broadcast' AND member_id IS NOT NULL AND broadcast_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL) OR (kind IN ('TrainerRequest', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent') AND member_id IS NOT NULL AND report_date IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind IN ('SessionCancelled', 'WalletCharge') AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL) OR (kind = 'CoachingPeriodEnding' AND member_id IS NOT NULL AND subscription_id IS NULL AND payable_id IS NULL AND jalali_year IS NULL AND report_date IS NULL AND debt_since IS NULL AND absent_since IS NULL AND broadcast_id IS NULL)");
 
-                            t.HasCheckConstraint("ck_notifications_kind", "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent')");
+                            t.HasCheckConstraint("ck_notifications_kind", "kind IN ('SubscriptionExpiring', 'LowSessions', 'Birthday', 'PayableDue', 'DailyReport', 'SubscriptionReceipt', 'Welcome', 'DebtReminder', 'Absence', 'Broadcast', 'WelcomeBack', 'TrainerRequest', 'SessionCancelled', 'CoachingPeriodEnding', 'CoachingWelcome', 'RenewalWelcome', 'ScheduleRequest', 'TopStudent', 'WalletCharge')");
 
                             t.HasCheckConstraint("ck_notifications_link_only_for_coaching_period_ending", "(kind = 'CoachingPeriodEnding') = (trainer_link_id IS NOT NULL) AND (kind = 'CoachingPeriodEnding') = (period_ends_on IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_notifications_payment_only_for_wallet_charge", "(kind = 'WalletCharge') = (payment_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_notifications_recipient_not_blank", "btrim(recipient) <> ''");
 
@@ -3223,6 +3243,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<bool>("WalletChargeEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("wallet_charge_enabled");
+
                     b.Property<bool>("WelcomeBackEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("welcome_back_enabled");
@@ -3309,6 +3333,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             SubscriptionReceiptEnabled = false,
                             TopStudentEnabled = false,
                             TrainerRequestEnabled = false,
+                            WalletChargeEnabled = false,
                             WelcomeBackEnabled = false,
                             WelcomeEnabled = false
                         });
@@ -3518,11 +3543,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("refund_tracking_number");
 
-                    b.Property<int>("SessionCount")
+                    b.Property<int?>("SessionCount")
                         .HasColumnType("integer")
                         .HasColumnName("session_count");
 
-                    b.Property<decimal>("SessionPrice")
+                    b.Property<decimal?>("SessionPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("session_price");
@@ -3596,6 +3621,8 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_online_payments_paid_at_the_bank", "authority IS NOT NULL OR (status IN ('Open', 'Failed') AND accepted_at IS NULL)");
 
                             t.HasCheckConstraint("ck_online_payments_paid_with_payment", "(status = 'Paid') = (payment_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_online_payments_plan_or_charge", "(session_count IS NULL) = (session_price IS NULL) AND (session_count IS NOT NULL OR refund_payment_id IS NULL)");
 
                             t.HasCheckConstraint("ck_online_payments_refund_of_paid", "refund_payment_id IS NULL OR (status = 'Paid' AND refund_payment_id <> payment_id)");
 
@@ -3683,6 +3710,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<Guid?>("WalletMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("wallet_member_id");
+
+                    b.Property<Guid?>("WalletRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("wallet_request_id");
+
                     b.HasKey("Id")
                         .HasName("pk_payments");
 
@@ -3705,17 +3740,104 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("SubscriptionId")
                         .HasDatabaseName("ix_payments_subscription_id");
 
+                    b.HasIndex("WalletMemberId")
+                        .HasDatabaseName("ix_payments_wallet_member_id")
+                        .HasFilter("wallet_member_id IS NOT NULL");
+
+                    b.HasIndex("WalletRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_wallet_request_id")
+                        .HasFilter("wallet_request_id IS NOT NULL");
+
                     b.ToTable("payments", null, t =>
                         {
                             t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
 
-                            t.HasCheckConstraint("ck_payments_one_target", "num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1");
+                            t.HasCheckConstraint("ck_payments_one_target", "(num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1 AND (method = 'Wallet') = (wallet_member_id IS NOT NULL)) OR (num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0 AND wallet_member_id IS NOT NULL AND method <> 'Wallet' AND settlement_id IS NULL)");
 
-                            t.HasCheckConstraint("ck_payments_received_by", "(received_by_user_id IS NULL) = (kind = 'Payment' AND method = 'Online')");
+                            t.HasCheckConstraint("ck_payments_received_by", "CASE WHEN received_by_user_id IS NULL THEN kind = 'Payment' AND (method = 'Online' OR (method = 'Wallet' AND (subscription_id IS NOT NULL OR settlement_id IS NOT NULL))) ELSE NOT (kind = 'Payment' AND method = 'Online') END");
 
                             t.HasCheckConstraint("ck_payments_refund_reason", "kind = 'Payment' OR reason IS NOT NULL");
 
                             t.HasCheckConstraint("ck_payments_settlement_payment_only", "settlement_id IS NULL OR kind = 'Payment'");
+
+                            t.HasCheckConstraint("ck_payments_wallet_request_only_for_wallet", "wallet_request_id IS NULL OR num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0");
+                        });
+                });
+
+            modelBuilder.Entity("Gym.Domain.Payments.WalletSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<bool>("IsOnlineEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_online_enabled");
+
+                    b.Property<decimal?>("MaxBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("max_balance");
+
+                    b.Property<decimal?>("MaxCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("max_charge");
+
+                    b.Property<decimal?>("MinCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("min_charge");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_wallet_settings");
+
+                    b.ToTable("wallet_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_wallet_settings_limits", "min_charge > 0 AND max_charge > 0 AND max_balance > 0 AND min_charge <= max_charge AND max_charge <= max_balance");
+
+                            t.HasCheckConstraint("ck_wallet_settings_on_needs_limits", "NOT is_enabled OR num_nulls(min_charge, max_charge, max_balance) = 0");
+
+                            t.HasCheckConstraint("ck_wallet_settings_online_needs_on", "NOT is_online_enabled OR is_enabled");
+
+                            t.HasCheckConstraint("ck_wallet_settings_single_row", "id = '5d0a7e36-91c4-4b2f-a8d3-6e1f4c9b7205'");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("5d0a7e36-91c4-4b2f-a8d3-6e1f4c9b7205"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 24, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = false,
+                            IsOnlineEnabled = false
                         });
                 });
 
@@ -5753,6 +5875,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_notifications_payables_payable_id");
 
+                    b.HasOne("Gym.Domain.Payments.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notifications_payments_payment_id");
+
                     b.HasOne("Gym.Domain.Subscriptions.Subscription", null)
                         .WithMany()
                         .HasForeignKey("SubscriptionId")
@@ -5860,6 +5988,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SubscriptionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_payments_subscriptions_subscription_id");
+
+                    b.HasOne("Gym.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("WalletMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payments_members_wallet_member_id");
                 });
 
             modelBuilder.Entity("Gym.Domain.ServiceCharges.ServiceCharge", b =>

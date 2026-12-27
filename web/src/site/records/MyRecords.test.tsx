@@ -351,6 +351,50 @@ describe("MyHistoryCard", () => {
     expect(api.requestsTo("GET", "/api/site/me/plans")).toHaveLength(0);
   });
 
+  it("MyHistory_WalletChargedAndPaidFrom_NamesTheChargeAndTheMethod", async () => {
+    const charge = {
+      id: "0199a000-0000-7000-8000-000000000702",
+      targetKind: "Wallet",
+      targetId: "0199a000-0000-7000-8000-000000000101",
+      subscriptionPlan: null,
+      serviceKind: null,
+      serviceDescription: null,
+      kind: "Payment",
+      amount: 500_000,
+      method: "Card",
+      referenceNumber: null,
+      paidAt: "2026-10-20T09:00:00Z",
+      onlineRefund: null,
+      settlement: null,
+    };
+    const givenBack = {
+      ...charge,
+      id: "0199a000-0000-7000-8000-000000000703",
+      kind: "Refund",
+      amount: 70_000,
+    };
+    const drink = {
+      ...charge,
+      id: "0199a000-0000-7000-8000-000000000704",
+      targetKind: "CafeOrder",
+      amount: 30_000,
+      method: "Wallet",
+    };
+    renderHome({
+      "GET /api/site/me/payments": () => json(200, page([givenBack, drink, charge])),
+    });
+    const card = await cardOf("سوابق من");
+
+    fireEvent.click(await card.findByRole("tab", { name: "پرداخت‌ها" }));
+
+    const rows = await card.findAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("پس دادن موجودی کیف پول");
+    expect(rows[0]).toHaveTextContent("−۷۰٬۰۰۰ تومان");
+    expect(rows[1]).toHaveTextContent(/بوفه.*کیف پول/);
+    expect(rows[2]).toHaveTextContent("شارژ کیف پول");
+    expect(rows[2]).toHaveTextContent("۵۰۰٬۰۰۰ تومان");
+  });
+
   it("MyHistory_RefundOfAnOnlinePlan_SaysWhenTheMoneyComesThenItsTrackingNumber", async () => {
     // §17 Cancelling: the gym sends the money to the card by hand, after the refund is written.
     const waiting = {

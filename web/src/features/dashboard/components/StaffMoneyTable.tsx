@@ -14,8 +14,8 @@ import type { FinancialPeriod } from "../api";
 import { ChartCard } from "./ChartCard";
 import { Initial } from "./Initial";
 
-/** The row of the money no one at the desk took: what members paid on the site (§17). */
-const onlineName = "خرید آنلاین";
+/** The row of the money no one at the desk took: plans bought (§17) and wallets charged (§18) online. */
+const onlineName = "پرداخت آنلاین";
 
 /**
  * Who took how much money in the range (§12 *Financial report*, by staff member): every payment

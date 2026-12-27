@@ -43,6 +43,7 @@ const settings: SmsSettings = {
   renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
   scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
   topStudent: { enabled: false, morningSendTime: "10:00:00" },
+  walletCharge: { enabled: false, morningSendTime: "10:00:00" },
   version: 3,
 };
 
@@ -65,6 +66,7 @@ describe("sms schemas", () => {
       renewalWelcome: { enabled: false },
       scheduleRequest: { enabled: false },
       topStudent: { enabled: false },
+      walletCharge: { enabled: false },
       // The amount goes back as text, never a float (§13).
       debtReminder: { enabled: true, daysAfter: 30, sendTime: "11:00:00", minAmount: "200000" },
     });

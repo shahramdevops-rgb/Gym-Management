@@ -13,6 +13,7 @@ import { useMemberAttendanceHistory } from "@/features/attendance/api";
 import { AttendanceHistoryTable } from "@/features/attendance/components/AttendanceHistoryTable";
 import { useDeskDialog } from "@/features/attendance/components/useDeskDialog";
 import { CurrentSubscriptionCard } from "@/features/subscriptions/components/CurrentSubscriptionCard";
+import { WalletCard } from "@/features/wallets/components/WalletCard";
 import { stateEdge, toneAction } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatDateTime, toPersianDigits } from "@/lib/format";
@@ -162,6 +163,8 @@ export function MemberProfilePage() {
           </Card>
 
           <MemberDebtCard memberId={id} />
+
+          <WalletCard memberId={id} isActive={current.isActive} />
         </div>
 
         <CurrentSubscriptionCard memberId={id} />

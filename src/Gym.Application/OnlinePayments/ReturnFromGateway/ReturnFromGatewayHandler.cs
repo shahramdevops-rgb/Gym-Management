@@ -14,8 +14,8 @@ namespace Gym.Application.OnlinePayments.ReturnFromGateway;
 public sealed partial class ReturnFromGatewayHandler(
     IAppDbContext db, OnlinePaymentSettler settler, ILogger<ReturnFromGatewayHandler> logger)
 {
-    /// <returns>The purchase, for its page in the app; <c>null</c> for an authority the gym does not know.</returns>
-    public async Task<Guid?> Handle(string? authority, CancellationToken cancellationToken)
+    /// <returns>What came back, for its page in the app; <c>null</c> for an authority the gym does not know.</returns>
+    public async Task<ReturnedPayment?> Handle(string? authority, CancellationToken cancellationToken)
     {
         // Nothing else is ever an authority, and Postgres refuses some of what a stranger may type.
         if (string.IsNullOrEmpty(authority)
@@ -25,25 +25,25 @@ public sealed partial class ReturnFromGatewayHandler(
             return null;
         }
 
-        var id = await db.OnlinePayments.AsNoTracking()
+        var returned = await db.OnlinePayments.AsNoTracking()
             .Where(row => row.Authority == authority)
-            .Select(row => (Guid?)row.Id)
+            .Select(row => new ReturnedPayment(row.Id, row.SessionCount == null))
             .SingleOrDefaultAsync(cancellationToken);
-        if (id is { } onlinePaymentId)
+        if (returned is not null)
         {
             try
             {
-                await settler.SettleAsync(onlinePaymentId, cancellationToken);
+                await settler.SettleAsync(returned.Id, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 // Someone who has just paid goes on to their purchase's page, never to an error: it
                 // says the result is not known yet, and the job settles it.
-                LogNotSettled(logger, exception, onlinePaymentId);
+                LogNotSettled(logger, exception, returned.Id);
             }
         }
 
-        return id;
+        return returned;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Online payment {OnlinePaymentId} could not be settled as its member came back; the job tries again")]

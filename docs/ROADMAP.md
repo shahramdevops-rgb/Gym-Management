@@ -73,6 +73,10 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   `task/17.4-online-in-panel` on top of that; the three merged on 1405/10/04, with buying closed, not
   released; then 17.5, which waits for the eNamad and the gateway. 17.6, several plans in the line,
   merged on 1405/10/06, not released
+- **The wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24), built on its own branch
+  and merged into `main` on 1405/10/06 (2026-12-27) on the developer's word, not released: 18.0 to 18.6,
+  18.8 (what it pays by itself), 18.9 (with a discount code) and 18.10 (in the members' list). Both its
+  switches are off until the Owner turns them on
 
 ---
 
@@ -6464,9 +6468,232 @@ released.
 - [x] The full price, the discount and what is paid kept apart on every sale, and shown in the profile and
       the history
 - [x] A member's second use refused by the database too
-- [ ] With the wallet (§18), on its own branch: a plan bought from it in the app
+- [x] With the wallet (§18), on its own branch `task/18.9-code-with-wallet` (18.8 with `main` merged in): a plan
+      bought from it in the app takes a code, kept while the member goes to charge what is missing; what the
+      wallet pays by itself at the desk is the price with the code
 
 Later, not in this phase: the shop's own payment (16.6).
+
+---
+
+## Phase 18 — The wallet (کیف پول)
+Asked by the developer on 1405/10/03 (2026-12-24): members keep money with the gym, charge it on the
+site if they want, and pay from it. The decision is ADR 0013 (accepted) and the rules are
+BUSINESS_RULES.md §18, where each line says whether it is decided, accepted or open.
+
+How it is built:
+- **On one branch of its own, `task/18-wallet`, in its own folder**, merged only at the end and only
+  if it does not disturb the main program (the developer, 1405/10/03). `main` is merged into it
+  before every task, so the two do not drift apart.
+- **Nothing is merged or released before the developer has tested all of it themselves and given the
+  final word** (said again on 1405/10/03). The word may be no, so nothing on `main` may depend on it.
+- Plan first, one task per session. Every task ends with green tests, a `code-reviewer` pass and a
+  short LEARNING.md entry.
+- The production server holds real data: the migration only adds, and no existing payment changes.
+- **18.1 and 17.2 change the same files** (the payment, its methods, the financial report). They are
+  not built at the same time, and the second starts by merging the first.
+- 18.1 to 18.4 need nothing from Phase 17. 18.5's buying needs 17.3, and 18.6 needs 17.2.
+
+### 18.0 The decision (docs only)
+- [x] ADR 0013, BUSINESS_RULES.md §18 and this phase written, branch `task/18-wallet` (1405/10/03)
+- [x] The developer confirmed them; ADR 0013 accepted, §0 and §5 point to it (1405/10/03). When
+      each switch is turned on was left to Claude (§18 *Switching it on*)
+
+### 18.1 The wallet in the payments (پایهٔ کیف پول)
+- [x] Domain: `PaymentMethod.Wallet`, a payment on no item that charges a wallet and its refund, the
+      items a wallet may pay for (`WalletRules`); unit tests
+- [x] The migration `AddMemberWallet`: `wallet_member_id`, its foreign key and index, and the check
+      constraint of ADR 0013; a test runs it over a table that already holds payments
+- [x] The balance, calculated in one place (`WalletLedger`), as `PaymentLedger` does net paid
+- [x] The five places that take every payment to be on an item learn the row that is not (ADR 0013
+      names them), each with a test
+- [x] The Persian names of the new kinds, because the panel's and the app's histories are typed by
+      the API: «شارژ کیف پول», «پس دادن موجودی کیف پول», and «کیف پول» as a method
+- [x] No endpoint and no screen yet: nothing can write a wallet row. `ValidMethod` refuses the method
+      `Wallet`, and the forms' list of methods does not offer it
+
+### 18.2 The figures (گزارش‌ها)
+Built 1405/10/03 (2026-12-24), the API's side; the cards and tiles are 18.4's.
+- [x] Asked first, decided by the developer (1405/10/03): a charge counts in neither «پرداخت بدهی
+      قبلی» nor «دریافتی با بدهی قبلی», since it is no sale; and «از کیف پول» stands under the totals
+      of «پرداخت‌ها» too, so the rows add up
+- [x] `main` merged in first (the trainers' cards, 14.1)
+- [x] The financial report sets the rows paid from a wallet apart as it reads them, so revenue, by
+      source, by method, by staff, the days and the net profit cannot count them; the daily report and
+      today's summary follow, since they ask the same handler
+- [x] `fromWallet` in the financial report's sources, the sales' totals and the payments' totals
+      (§18 says what each one counts)
+- [x] «موجودی کیف پول اعضا»: `GET /api/reports/wallets`, Owner only (`WalletLedger.GetTotalHeldAsync`)
+- [x] «شارژ کیف پول» as a bar of the dashboard's «درآمد به تفکیک منبع», drawn only when it is not zero
+- [x] **The proof**: the reports' and the totals' own tests pass with their expected figures
+      untouched; `WalletFiguresTests` spends a charge on a plan, the cafe and هوازی and finds the
+      money once
+
+### 18.3 At the desk, the API (کیف پول پای پذیرش)
+Built 1405/10/03 (2026-12-24), the API's side; the screens are 18.4's, but for the card of the SMS on
+«تنظیمات پیامک».
+- [x] Asked first, accepted by the developer (1405/10/03): the Owner sets the limits (§18 *The
+      limits*), and a charge at the desk sends an SMS, with a switch
+- [x] The switch and the three limits: `WalletSettings`, one row like `PriceList`, seeded off and
+      empty (`AddWalletSettings`, a new table only); `GET /api/wallet-settings` (`StaffOrOwner`, with
+      the largest plan's price), `PUT` (`OwnerOnly`). The second switch, charging online, is 18.6's
+- [x] `POST /api/members/{id}/wallet/charges` (`StaffOrOwner`), `.../withdrawals` (`OwnerOnly`),
+      `GET .../wallet` and `GET .../wallet/movements`, each movement with what was left after it
+- [x] Paying from it on a plan, هوازی, the cafe (the till too) and «تسویه یکجا»: `WalletSpending`,
+      asked by all five handlers; refused for فروشگاه, آنالیز and متفرقه, a guest and a walk-in
+- [x] `walletMemberId` is a required argument of the payment's factories, so the compiler listed
+      every caller, the three refunders included
+- [x] The wallet is the item's own member's, worked out in the handler and never asked of the request.
+      `WalletRules.CanPayFor` has its first caller
+- [x] The cafe till takes the member's lock when it is paid from a wallet; six ways of spending one
+      balance at once, tested, and seen to fail without the lock
+- [x] Cancelling a plan, an order and a هوازی, and cancel check-in, return the money to the wallet,
+      each with a test; also to one that is full or switched off
+- [x] Found by the review, older than the wallet: a payment that waited for the lock could land on a
+      هوازی or a sale voided meanwhile, or whose amount was corrected, and wallet money on a voided
+      one could never come back. `RegisterServiceChargePaymentHandler` reads both again under the
+      lock. `main` had it for cash and card: fixed there on its own as 6.5.42, released 1405/10/03
+- [x] The Persian messages of the new errors and the audit log's names (`errors.ts`,
+      `auditFields.json`), and the API types
+- [x] The SMS for a charge at the desk, its switch off at first: `WalletCharge` (§18 *The SMS for a
+      charge*), queued by `ChargeWalletHandler` after its commit as the receipt is, one per charge
+      (`notifications.payment_id`, `AddWalletChargeSms`: a column, a switch and the checks, no row
+      touched); its card «شارژ کیف پول» with its sample on «تنظیمات پیامک»; the text in
+      `docs/sms-texts.md`
+
+### 18.4 The panel (پنل)
+Built 1405/10/04 (2026-12-25) on `task/18.4-wallet-panel`, on top of `task/18-wallet`.
+- [x] First `main` merged in, with 15.5c, 17.2 to 17.4 and 15.6g: a member's payments keep their
+      wallet's rows, and «هزینه‌های من» leaves the charges out, or one would count twice, when charged
+      and when spent
+- [x] A charge sent twice is entered once: the form sends the same key with every try;
+      `payments.wallet_request_id`, unique (`AddWalletRequestId`: a column, its index and a check, no
+      row touched), answers the second with `Wallet.AlreadyEntered`. The same key protects giving back
+- [x] Found by the review: the outage that loses an answer also takes the form away, and the key with
+      it. A try without an answer is now kept for the tab (`useWalletRequest`), the form's own checks
+      give way to the server's after one, and a changed amount gets an answer of its own
+      (`Wallet.AlreadyEnteredDifferently`)
+- [x] The balance beside the debt on the profile (card «کیف پول») and in the locker box; charging;
+      «کیف پول» among the methods of every form that may use it, with a question of its own; giving
+      back (Owner, on the profile); the card «کیف پول» on «تنظیمات»
+- [x] The dashboard's and the histories' figures: «از کیف پول» on «دریافتی بوفه» and «دریافتی هوازی»
+      and in both kinds of totals, each only when it is not zero, and the card «موجودی کیف پول اعضا»
+- [x] «شارژ کیف پول» in the history's «بابت» and «کیف پول» in its «روش پرداخت», once the wallet is on
+      or was ever used (`isUsed` in `GET /api/wallet-settings`); §18 *In the panel* says what shows when
+- [x] The «جدید» badge, on the card of its SMS too; demo data: the wallet switched on two thirds of the
+      way through, charges, payments from it and one balance given back
+- [x] e2e: `wallet.spec.ts`, on the computer and on a phone
+- [x] The same key for a cafe order (decided by the developer, 1405/10/04): an order sent twice after a
+      lost answer was written twice, and paid from a wallet nothing in the drawer showed it.
+      `cafe_orders.request_id`, unique (`AddCafeOrderRequestId`: a column and its index, no row touched),
+      `CafeOrders.AlreadyEntered` and `CafeOrders.AlreadyEnteredDifferently`; at the till and in the
+      locker's box, for every buyer and every way of paying. The key is not required, so a till left
+      open over a release goes on selling
+
+### 18.5 «کیف پول من» in the app
+Built 1405/10/04 (2026-12-25) on `task/18.5-wallet-app`, on top of `task/18.4-wallet-panel`, with
+`main` merged in first (14.1's cards of the trainers). §18 *In the app* has its rules.
+- [x] The balance and its movements, right at phone width: the card on the member's home, the page
+      `/wallet`, `GET /api/site/me/wallet` and `GET /api/site/me/wallet/movements`
+- [x] Buying a plan from it, with the gateway open or closed: `POST /api/site/me/purchases/from-wallet`,
+      a question before it, the plan at once. The offer says what the wallet holds and whether the
+      gateway is open
+- [x] The same purchase sent twice is one plan, known by the price and the first day the member read, so
+      no key and no column was needed; a purchase whose answer was lost is kept for the tab and sent
+      again as it was
+- [x] Asking the bank about a member's earlier payments moved out of 17.3's handler into
+      `EarlierPurchases`, for the two ways of buying
+- [x] A payment from a wallet for a plan may have no receiver (`AllowWalletPlanWithoutReceiver`: one
+      check constraint relaxed, no row touched); the panel's «خرید در اپ»
+- [x] Found by the review: a repeat was answered only after the bank had been asked, so a member who had
+      also paid there read about that plan and not about their own; a repeat after the gym's cancel bought
+      the plan again (`isRepeat` says it is one); a site user was shown a wallet they do not have
+- [x] e2e: `walletInApp.spec.ts`, on a phone
+
+### 18.6 Charging online (شارژ آنلاین)
+Built 1405/10/05 (2026-12-26) on `task/18.6-wallet-online-charge`, on top of `task/18.5-wallet-app`, with
+its switch off. It was to wait for Zarinpal's answer about charging a wallet; the developer dropped that on
+1405/10/06: it waits for nobody's leave (§18 *Before charging online opens*).
+- [x] A charge as something an online payment can pay for, on 17.2's core: an `online_payments` row with
+      no plan (`ck_online_payments_plan_or_charge`), started by `POST /api/site/me/wallet/charges`; its
+      payment carries the online payment's id as its request id, so 18.4's unique index lets it in once
+- [x] The second switch, `IsOnlineEnabled`, on the wallet's card of «تنظیمات»
+- [x] «شارژ آنلاین» on «کیف پول من», the result page in the wallet's words, and on «خرید پلن» the button
+      that charges what the plan is missing and leads back to it
+- [x] Giving back a wallet ever charged online: bank transfer and its tracking number, or the desk's own
+      mistake, ticked
+- [x] `/pay/return`'s page for an outage no longer promises a plan: «نتیجه در اپ دیده می‌شود»
+- [x] Found by the review: a second charge was let through while the first was paid and still being
+      verified; the buying page could show the balance from before the charge, with a button to charge the
+      same again; the audit log called every charge «خرید آنلاین»; a test of the report that any figure
+      would have passed
+- [ ] *Proposed, not decided:* for «اصلاح شارژ اشتباه» the Owner picks the mistaken charge itself instead
+      of a tick, so its method and amount come from it and it can be put right only once
+- [x] e2e with the fake gateway, on a phone (`walletOnline.spec.ts`): charge, cancel, return twice, charge
+      what is missing and buy; the give-back in the panel
+- [ ] The wallet's part in the terms and returns pages: drafted (docs/wallet-site-texts.md), to be
+      approved by the Owner and put on the site when charging online opens
+
+### 18.7 Merging (ادغام)
+- [x] Done again on the day of the merge, 1405/10/06 (2026-12-27), with 17.6, 17.8, 18.8, 18.9 and 18.10 in it:
+      5091 backend tests (1824 domain, 3267 integration), 1934 frontend and 47 end-to-end (the hidden shop's 2 skipped). Three months of
+      `main`'s own data, migrated in the server's order: the same schema as a fresh database, 787 answers of the
+      API the same but for the wallet's new fields, all zero, and 28 pages of the panel at 1280 and 390 px the
+      same but for what is listed below. The version before the wallet, run on the migrated database, gives
+      the same answers, sells, takes and refunds
+- [x] `main` merged in, every test and e2e green, and (checked first on 1405/10/06, 2026-12-27, on 76b26635, which
+      holds all of `main` up to 59178824; to be done again if `main` has gone on by the day of the merge.
+      4930 backend tests, 1775 domain and 3155 integration, 1853 frontend and 45 end-to-end, the hidden
+      showcase's 2 skipped):
+  - [x] with the switches off, nothing on any screen has changed, but for the wallet's own settings and
+        the card of its SMS on the Owner's settings pages. 146 screens and forms of both versions, side by
+        side on the same demo gym (Owner at 1280 and 390 px, Staff, the app), their text and their pixels.
+        Three more things differ, all meant: «جدید» beside «تنظیمات» in the Owner's menu; the audit
+        screen's «خرید آنلاین» is «پرداخت آنلاین», since a charge is one too; and `/pay/return`'s page for
+        an outage says «نتیجه» where it said «پلن» (18.6)
+  - [x] a copy of real-sized data gives the same figures before and after the migration: three years,
+        55,000 payments, refunds, settlements and online purchases among them. All 864,982 rows of the 59
+        tables are the same after it, and 1,528 answers of the API (the reports by year, month and day,
+        the histories and their totals, 65 members) are the same but for the wallet's new fields, all zero
+  - [x] no wallet row can be written while the switch is off, so `./server.sh rollback` stays safe
+        until the Owner turns it on: every way tried, at the desk, in the app and in the database. The
+        older version was then run on the migrated database: the same 1,528 answers, and it sells, takes
+        and gives back money; migrating on after it works too
+  - [x] the server runs the migrations in another order than the tests do: three of the wallet's are dated
+        before 17.2's, which `main` will have run by then. Both orders give the same database (91
+        migrations, 754 constraints)
+- [x] The developer tried it themselves and gave the word to merge all of it (1405/10/06, 2026-12-27)
+- [x] The lines written before it, that there is no wallet, brought up to date: §0's payment methods, and
+      §5 and §7
+- [ ] Released with both switches off; the wallet is turned on first, charging online later
+
+18.5's buying and 18.6 may be left for a second round: the rest is a working wallet without them.
+
+### 18.8 What it pays by itself (کم شدن خودکار)
+Asked by the developer on 1405/10/06 (2026-12-27), who answered the three questions the same day (§18 *By
+itself*). Built on `task/18.8-wallet-by-itself`, on top of 18.6 with `main` merged in (17.6). The
+technical half of 18.7 is to be run again with it.
+- [x] What the desk sells a member (plan, renewal, single visit, هوازی, cafe order) comes off their wallet
+      in the same transaction, as far as it goes; «این بار از کیف پول کم نشود» leaves it alone
+- [x] A charge, at the desk or at the gateway, pays the member's open debts at once
+      (`Payment.PayDebt`, `AutomaticWallet`), and its SMS, the desk's notice and the app's result page say so
+- [x] The migration `AllowSettledDebtWithoutReceiver`: a debt paid by an online charge has no staff
+      receiver. It relaxes a check, so no existing row can fail it
+- [x] The panel: the note with the tick on every sale's form, the till's amount, the charge form's note; the
+      app: the charge's form, what is missing for a plan with the debt on top, the result page
+- [ ] The text of the SMS when a debt was paid: the developer's to approve
+
+### 18.9 A discount code on a plan bought from it (کد تخفیف با کیف پول)
+Built with 17.8 on 1405/10/06 (2026-12-27), on `task/18.9-code-with-wallet`.
+- [x] A plan bought in the app from the wallet takes a code, kept while the member goes to charge what is
+      missing; at the desk the wallet pays the price with the code. No migration
+
+### 18.10 The wallet in the members' list (کیف پول در فهرست اعضا)
+Asked by the developer on 1405/10/06 (2026-12-27). Built on `task/18.10-wallet-in-members`, on top of 18.8.
+- [x] `GET /api/members`: `walletBalance` on every row and `walletOnly=true`, worked out in the list's own
+      query from `WalletLedger`'s sum, before the count and the paging. No migration
+- [x] The page: the «کیف پول» column in a violet of its own and the filter with «جدید», both only while the
+      wallet is in use; on a phone the filters go to a second line when they do not fit
 
 ---
 

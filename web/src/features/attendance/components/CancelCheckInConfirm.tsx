@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { dialogActionsClassName } from "@/components/ui/dialogActions";
 import { isSaleKind, serviceChargeLabel } from "@/features/serviceCharges/api";
+import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
 import { errorMessage } from "@/lib/errors";
 import { formatMoney, toPersianDigits } from "@/lib/format";
 import { addMoney, isPositiveMoney, subtractMoney } from "@/lib/money";
@@ -139,6 +140,7 @@ export function CancelCheckInConfirm({
               پرداخت ثبت می‌شود.
             </p>
           )}
+          {isPositiveMoney(collected) && <WalletReturnNote memberId={visit?.memberId ?? null} />}
         </Alert>
         <div className={cn("flex flex-wrap gap-2", dialogActionsClassName)}>
           <Button disabled={pending} onClick={send}>

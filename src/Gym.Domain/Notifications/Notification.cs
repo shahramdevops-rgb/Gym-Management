@@ -23,7 +23,8 @@ namespace Gym.Domain.Notifications;
 /// member, trainer and day, one
 /// <see cref="NotificationKind.SessionCancelled"/> per member and change of the timetable, one
 /// <see cref="NotificationKind.CoachingPeriodEnding"/> per trainer link and last day, one
-/// <see cref="NotificationKind.TopStudent"/> per member, trainer and month), a second
+/// <see cref="NotificationKind.TopStudent"/> per member, trainer and month, one
+/// <see cref="NotificationKind.WalletCharge"/> per charge of a wallet), a second
 /// run, or a second server, cannot write the same event again, so it cannot pay for it twice.
 /// </para>
 /// <para>
@@ -133,6 +134,12 @@ public sealed class Notification : Entity
     /// new last day its own (task 15.7n).
     /// </summary>
     public DateOnly? PeriodEndsOn { get; private set; }
+
+    /// <summary>
+    /// Set for <see cref="NotificationKind.WalletCharge"/> only: the charge (a <c>Payment</c> row) it
+    /// tells about, one per charge (task 18.3).
+    /// </summary>
+    public Guid? PaymentId { get; private set; }
 
     /// <summary>The whole text, as <see cref="SmsText"/> wrote it when the message was written.</summary>
     public string Text { get; private set; } = string.Empty;
@@ -373,6 +380,23 @@ public sealed class Notification : Entity
         notification.MemberId = memberId;
         notification.TrainerId = trainerId;
         notification.ReportDate = monthStartsOn;
+
+        return notification;
+    }
+
+    /// <summary>
+    /// The member's wallet was charged at the desk (<see cref="NotificationKind.WalletCharge"/>, task
+    /// 18.3, BUSINESS_RULES.md §18 <i>The SMS for a charge</i>).
+    /// </summary>
+    /// <param name="paymentId">The charge: at most one per charge.</param>
+    public static Notification ForWalletCharge(Guid memberId, Guid paymentId, string recipient, string text)
+    {
+        CheckId(memberId, nameof(memberId));
+        CheckId(paymentId, nameof(paymentId));
+
+        var notification = Create(NotificationKind.WalletCharge, recipient, text);
+        notification.MemberId = memberId;
+        notification.PaymentId = paymentId;
 
         return notification;
     }

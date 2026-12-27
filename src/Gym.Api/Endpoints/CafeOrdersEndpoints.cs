@@ -57,6 +57,7 @@ public static class CafeOrdersEndpoints
             .Produces<CafeOrderResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         group.MapGet("/{id:guid}", async (Guid id, GetCafeOrderHandler handler, CancellationToken ct) =>

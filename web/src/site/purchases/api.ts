@@ -25,7 +25,7 @@ export function usePlanOffer() {
   });
 }
 
-const discountQueryKey = [...purchasesQueryKey, "discount"] as const;
+export const discountQueryKey = [...purchasesQueryKey, "discount"] as const;
 
 /**
  * What a plan of so many sessions costs this member with a code, or why the code takes nothing off.

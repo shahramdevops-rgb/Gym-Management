@@ -26,11 +26,16 @@ public sealed record CheckInCommand(Guid? LockerId, CheckInSale? Sale = null);
 /// <param name="DiscountCode">
 /// As it was typed (§3 <i>Discount codes</i>). Only for <see cref="CheckInSaleKind.Membership"/>.
 /// </param>
+/// <param name="LeaveWallet">
+/// Whether the member's wallet is left alone this time. Otherwise the sale comes off it by itself, as far
+/// as it goes (§18 <i>By itself</i>).
+/// </param>
 public sealed record CheckInSale(
     [property: JsonConverter(typeof(JsonStringEnumConverter<CheckInSaleKind>))] CheckInSaleKind Kind,
     int? SessionCount = null,
     string? Reason = null,
-    string? DiscountCode = null);
+    string? DiscountCode = null,
+    bool LeaveWallet = false);
 
 public enum CheckInSaleKind
 {
