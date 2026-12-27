@@ -3047,3 +3047,15 @@ A cancel used to give the money back the way it came. Now it puts it on the memb
 - **A permission can be a sentence.** Staff may cancel but may not say "it never came", since that is how money disappears. Refusing silently would leave them stuck; the form tells them what to do instead.
 - **Removing is also a migration.** The table that goes away had rows. `Up` turns each into what it means under the new rule (money on a wallet, or money already sent), and `Down` turns them back. A test writes rows in the old shape, migrates, and compares the figures.
 - **My notes:**
+
+## 17.10 A discount code by SMS (ارسال پیامک از کد تخفیف)
+
+«ارسال پیامک» beside a code, and a tick on a new announcement. No new sender was written: a broadcast learned two more groups and to carry a code.
+
+- **Extend the engine, not the feature.** Sending safely (once per member, stop, continue, credit, hours) was already solved for the broadcast. A "send this code" of its own would have solved it again, worse. So the code became one column on the broadcast, and everything else came for free.
+- **A choice with its own data is a value object.** «پلن تمام‌شده‌ها» needs days, «یک عضو» needs a member, the other two need nothing. As three loose parameters, every caller could mix them wrongly. `BroadcastGroup.Create` is the one place that says which goes with which, and a check constraint says the same in the database.
+- **Check again where time passes.** The code works when the Owner presses send, and may be stopped a minute later with two hundred messages still to go. A job that runs for a while asks its conditions before every step, not once at the start.
+- **Two steps instead of one transaction.** Making the announcement and sending the SMS could have been one request. But the SMS costs money and needs its own yes, and half of it can fail. The tick only opens the next form, so each part is done, or not done, on its own.
+- **Put the exclusion in the query.** "Everyone but those who used it" is a condition inside the members' query, not a list of ids brought out and compared afterwards. The count on the screen and the send use the same query, so they cannot disagree.
+- **A generated type is only as good as its source.** The API's document described the group as a number because a query string was the first place it met it. The fix was the order of two endpoints, not a cast in the browser.
+- **My notes:**

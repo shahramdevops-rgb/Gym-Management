@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { paths } from "@/app/paths";
+import { NewBadge } from "@/components/NewBadge";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { stateEdge } from "@/lib/edges";
+import { codeSmsNewUntil, type Broadcast } from "@/features/sms/api";
+import { SmsBroadcastDialog } from "@/features/sms/components/SmsBroadcastDialog";
+import { stateEdge, toneButton } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatMoney, toPersianDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -24,16 +27,22 @@ import {
   useSetDiscountCodeStopped,
   type DiscountCode,
 } from "../api";
+import { codeSmsText } from "../smsText";
 
 interface DiscountCodesTableProps {
   codes: DiscountCode[];
   onDone: (message: string) => void;
+  /** An SMS about one of them is on its way (roadmap 17.10). */
+  onTexted: (broadcast: Broadcast) => void;
 }
 
 /** Every code the Owner made, with how often it was used and what it has taken off (§3 *Discount codes*). */
-export function DiscountCodesTable({ codes, onDone }: DiscountCodesTableProps) {
+export function DiscountCodesTable({ codes, onDone, onTexted }: DiscountCodesTableProps) {
   const setStopped = useSetDiscountCodeStopped();
   const [error, setError] = useState<string | null>(null);
+  const [texting, setTexting] = useState<DiscountCode | null>(null);
+  // One badge on the page is enough to notice the button.
+  const newest = codes.find((code) => code.state === "Active");
 
   async function change(code: DiscountCode, stopped: boolean) {
     setError(null);
@@ -88,41 +97,72 @@ export function DiscountCodesTable({ codes, onDone }: DiscountCodesTableProps) {
                 <Badge variant={badgeVariants[code.state]}>{discountStateLabels[code.state]}</Badge>
               </TableCell>
               <TableCell>
-                {code.state === "Stopped" ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className={cn(stateEdge.success, "hover:bg-success/10 hover:text-success-ink")}
-                    aria-label={`فعال کردن کد ${code.code}`}
-                    disabled={setStopped.isPending}
-                    onClick={() => void change(code, false)}
-                  >
-                    فعال کردن
-                  </Button>
-                ) : (
-                  // One past its last day has nothing left to stop. One used up may come back to life by
-                  // itself, when a plan sold with it is cancelled.
-                  code.state !== "Expired" && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {code.state === "Active" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className={toneButton}
+                      aria-label={`ارسال پیامک کد ${code.code}`}
+                      onClick={() => setTexting(code)}
+                    >
+                      ارسال پیامک
+                      {code === newest && <NewBadge until={codeSmsNewUntil} />}
+                    </Button>
+                  )}
+                  {code.state === "Stopped" ? (
                     <Button
                       size="sm"
                       variant="ghost"
                       className={cn(
-                        stateEdge.destructive,
-                        "hover:bg-destructive/10 hover:text-destructive",
+                        stateEdge.success,
+                        "hover:bg-success/10 hover:text-success-ink",
                       )}
-                      aria-label={`توقف کد ${code.code}`}
+                      aria-label={`فعال کردن کد ${code.code}`}
                       disabled={setStopped.isPending}
-                      onClick={() => void change(code, true)}
+                      onClick={() => void change(code, false)}
                     >
-                      توقف
+                      فعال کردن
                     </Button>
-                  )
-                )}
+                  ) : (
+                    // One past its last day has nothing left to stop. One used up may come back to life by
+                    // itself, when a plan sold with it is cancelled.
+                    code.state !== "Expired" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className={cn(
+                          stateEdge.destructive,
+                          "hover:bg-destructive/10 hover:text-destructive",
+                        )}
+                        aria-label={`توقف کد ${code.code}`}
+                        disabled={setStopped.isPending}
+                        onClick={() => void change(code, true)}
+                      >
+                        توقف
+                      </Button>
+                    )
+                  )}
+                </div>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+
+      {texting !== null && (
+        <SmsBroadcastDialog
+          title={`پیامک کد ${texting.code}`}
+          description="متن آماده است؛ اگر خواستید عوضش کنید. پیش از فرستادن، تعداد گیرندگان و هزینه را می‌بینید."
+          text={codeSmsText(texting)}
+          code={texting}
+          onClose={() => setTexting(null)}
+          onSent={(broadcast) => {
+            setTexting(null);
+            onTexted(broadcast);
+          }}
+        />
+      )}
     </div>
   );
 }

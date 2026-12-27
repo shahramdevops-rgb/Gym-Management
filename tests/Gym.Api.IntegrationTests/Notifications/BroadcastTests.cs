@@ -10,6 +10,7 @@ using Gym.Application.Notifications.Broadcasts.ResumeBroadcast;
 using Gym.Application.Notifications.Broadcasts.RunBroadcast;
 using Gym.Application.Notifications.Broadcasts.SendBroadcast;
 using Gym.Application.Notifications.ListSmsMessages;
+using Gym.Domain.Discounts;
 using Gym.Domain.Members;
 using Gym.Domain.Notifications;
 using Gym.Domain.Subscriptions;
@@ -140,10 +141,10 @@ public sealed class BroadcastTests(DatabaseFixture fixture) : DatabaseTestBase(f
     {
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.SmsBroadcasts.Add(SmsBroadcast.Create("یک", BroadcastAudience.ActiveMembers).Value);
+        db.SmsBroadcasts.Add(SmsBroadcast.Create("یک", BroadcastGroup.ActiveMembers).Value);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        db.SmsBroadcasts.Add(SmsBroadcast.Create("دو", BroadcastAudience.ActiveMembers).Value);
+        db.SmsBroadcasts.Add(SmsBroadcast.Create("دو", BroadcastGroup.ActiveMembers).Value);
         var exception = await Should.ThrowAsync<UniqueConstraintException>(
             () => db.SaveChangesAsync(TestContext.Current.CancellationToken));
 
@@ -235,6 +236,125 @@ public sealed class BroadcastTests(DatabaseFixture fixture) : DatabaseTestBase(f
         await RunAsync(id, sender);
 
         sender.Requests.ShouldHaveSingleItem().Receptor.ShouldBe(usable.PhoneNumber);
+    }
+
+    // ---- The groups and the discount code of 17.10 ----
+
+    [Fact]
+    public async Task Run_PlanEnded_ReachesOnlyThoseWhosePlanWasOverInTheDaysAndHaveNoneAfterIt()
+    {
+        await TurnOnAsync();
+        var ended = await AddMemberAsync("تمام‌شده");
+        await AddPlanAsync(ended.Id, Today.AddDays(-45));
+        await AddPlanAsync(ended.Id, Today.AddDays(-400));
+        var renewed = await AddMemberAsync("تمدیدکرده");
+        await AddPlanAsync(renewed.Id, Today.AddDays(-45));
+        await AddPlanAsync(renewed.Id, Today.AddDays(2));
+        var frozenLongAgo = await AddMemberAsync("فریز");
+        await AddPlanAsync(frozenLongAgo.Id, Today.AddDays(-300), frozenSince: Today.AddDays(-280));
+        await AddPlanAsync(frozenLongAgo.Id, Today.AddDays(-340));
+        var longAgo = await AddMemberAsync("قدیمی");
+        await AddPlanAsync(longAgo.Id, Today.AddDays(-400));
+        var running = await AddMemberAsync("پلن فعال");
+        await AddPlanAsync(running.Id, Today.AddDays(-5));
+        await AddMemberAsync("بدون پلن");
+        var sent = (await SendAsync(new SendBroadcastCommand(Text, BroadcastAudience.PlanEnded, EndedWithinDays: 90))).Value;
+        var sender = new ScriptedSmsSender();
+
+        await RunAsync(sent.Id, sender);
+
+        sent.EndedWithinDays.ShouldBe(90);
+        sender.Requests.ShouldHaveSingleItem().Receptor.ShouldBe(ended.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task Send_OneMember_GoesToThemAloneAndNamesThem()
+    {
+        await TurnOnAsync();
+        await AddMemberAsync("علی رضایی");
+        var sara = await AddMemberAsync("سارا کریمی");
+        var gone = await AddMemberAsync("رفته رفته‌ای", active: false);
+
+        var sent = (await SendAsync(new SendBroadcastCommand(Text, BroadcastAudience.OneMember, MemberId: sara.Id))).Value;
+        var sender = new ScriptedSmsSender();
+        await RunAsync(sent.Id, sender);
+
+        sent.MemberFullName.ShouldBe("سارا کریمی");
+        sender.Requests.ShouldHaveSingleItem().Receptor.ShouldBe(sara.PhoneNumber);
+        (await SendAsync(new SendBroadcastCommand(Text, BroadcastAudience.OneMember, MemberId: gone.Id)))
+            .Error.ShouldBe(SmsBroadcastErrors.NoRecipients);
+    }
+
+    [Fact]
+    public async Task Send_WithACode_LeavesOutWhoeverUsedItAndSaysWhichCode()
+    {
+        await TurnOnAsync();
+        var code = await AddCodeAsync();
+        var ali = await AddMemberAsync("علی رضایی");
+        var used = await AddMemberAsync("سارا کریمی");
+        await AddPlanAsync(used.Id, Today.AddDays(-3), code: code);
+        var command = new SendBroadcastCommand(Text, BroadcastAudience.ActiveMembers, DiscountCodeId: code.Id);
+
+        (await PreviewAsync(new PreviewBroadcastCommand(Text, BroadcastAudience.ActiveMembers, DiscountCodeId: code.Id)))
+            .Value.Recipients.ShouldBe(1);
+        var sent = (await SendAsync(command)).Value;
+        var sender = new ScriptedSmsSender();
+        await RunAsync(sent.Id, sender);
+
+        sent.DiscountCode.ShouldBe("YALDA");
+        sender.Requests.ShouldHaveSingleItem().Receptor.ShouldBe(ali.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task Send_ACodeWithNoUsesLeft_IsRefused()
+    {
+        await TurnOnAsync();
+        await AddMemberAsync("علی رضایی");
+        var code = await AddCodeAsync(maxUses: 1);
+        var used = await AddMemberAsync("سارا کریمی");
+        await AddPlanAsync(used.Id, Today.AddDays(-3), code: code);
+
+        var result = await SendAsync(new SendBroadcastCommand(Text, BroadcastAudience.ActiveMembers, DiscountCodeId: code.Id));
+
+        result.Error.ShouldBe(DiscountErrors.UsedUp);
+        (await BroadcastsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Run_TheCodeStoppedWhileSending_StopsAndGoesOnOnceItWorksAgain()
+    {
+        await TurnOnAsync();
+        await AddMemberAsync("علی رضایی");
+        await AddMemberAsync("رضا کریمی");
+        var code = await AddCodeAsync();
+        var id = (await SendAsync(new SendBroadcastCommand(Text, BroadcastAudience.ActiveMembers, DiscountCodeId: code.Id))).Value.Id;
+        var sender = new AfterFirstSmsSender(() => SetCodeStoppedAsync(code.Id, stopped: true));
+
+        var run = await RunAsync(id, sender);
+
+        run.Status.ShouldBe(BroadcastStatus.Stopped);
+        sender.Requests.Count.ShouldBe(1);
+        (await BroadcastsAsync()).ShouldHaveSingleItem().StopReason.ShouldBe(BroadcastStopReason.CodeNotWorking);
+        (await ResumeAsync(id)).Error.ShouldBe(DiscountErrors.Stopped);
+
+        await SetCodeStoppedAsync(code.Id, stopped: false);
+        (await ResumeAsync(id)).IsSuccess.ShouldBeTrue();
+        var rest = new ScriptedSmsSender();
+        await RunAsync(id, rest);
+        rest.Requests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Save_AGroupWithoutWhatItNeeds_IsRefusedByTheDatabase()
+    {
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var refused = await Should.ThrowAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
+            $"INSERT INTO sms_broadcasts (id, text, audience, status, created_at) VALUES (gen_random_uuid(), 'متن', 'PlanEnded', 'Sending', now())",
+            TestContext.Current.CancellationToken));
+
+        refused.ConstraintName.ShouldBe("ck_sms_broadcasts_audience");
     }
 
     [Fact]
@@ -645,8 +765,11 @@ public sealed class BroadcastTests(DatabaseFixture fixture) : DatabaseTestBase(f
 
     // ---- Helpers ----
 
-    private async Task<Domain.Common.Result<BroadcastResponse>> SendAsync(
-        string text, BroadcastAudience audience, DateTimeOffset? at = null)
+    private Task<Domain.Common.Result<BroadcastResponse>> SendAsync(
+        string text, BroadcastAudience audience, DateTimeOffset? at = null) =>
+        SendAsync(new SendBroadcastCommand(text, audience), at);
+
+    private async Task<Domain.Common.Result<BroadcastResponse>> SendAsync(SendBroadcastCommand command, DateTimeOffset? at = null)
     {
         var (time, calendar) = Clock(at ?? At(Today, 10, 0));
 
@@ -654,7 +777,7 @@ public sealed class BroadcastTests(DatabaseFixture fixture) : DatabaseTestBase(f
         var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
         var handler = new SendBroadcastHandler(db, calendar, new BroadcastRecipients(db), Sending(db, calendar, time));
 
-        return await handler.Handle(new SendBroadcastCommand(text, audience), TestContext.Current.CancellationToken);
+        return await handler.Handle(command, TestContext.Current.CancellationToken);
     }
 
     private async Task<Domain.Common.Result<BroadcastResponse>> ResumeAsync(Guid id, DateTimeOffset? at = null)
@@ -668,15 +791,18 @@ public sealed class BroadcastTests(DatabaseFixture fixture) : DatabaseTestBase(f
         return await handler.Handle(id, TestContext.Current.CancellationToken);
     }
 
-    private async Task<Domain.Common.Result<BroadcastPreviewResponse>> PreviewAsync(string text, BroadcastAudience audience)
+    private Task<Domain.Common.Result<BroadcastPreviewResponse>> PreviewAsync(string text, BroadcastAudience audience) =>
+        PreviewAsync(new PreviewBroadcastCommand(text, audience));
+
+    private async Task<Domain.Common.Result<BroadcastPreviewResponse>> PreviewAsync(PreviewBroadcastCommand command)
     {
-        var (_, calendar) = Clock(At(Today, 10, 0));
+        var (time, calendar) = Clock(At(Today, 10, 0));
 
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
 
-        return await new PreviewBroadcastHandler(db, calendar, new BroadcastRecipients(db))
-            .Handle(new PreviewBroadcastCommand(text, audience), TestContext.Current.CancellationToken);
+        return await new PreviewBroadcastHandler(db, calendar, new BroadcastRecipients(db), Sending(db, calendar, time))
+            .Handle(command, TestContext.Current.CancellationToken);
     }
 
     /// <summary>The job as Hangfire makes it, at 10:15 in Tehran by default.</summary>
@@ -797,10 +923,42 @@ public sealed class BroadcastTests(DatabaseFixture fixture) : DatabaseTestBase(f
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
-    /// <summary>A 10-session, 30-day plan starting on <paramref name="startDate"/>.</summary>
-    private async Task AddPlanAsync(Guid memberId, DateOnly startDate, DateOnly? frozenSince = null)
+    /// <summary>20% off from <see cref="Today"/>, for a week.</summary>
+    private async Task<DiscountCode> AddCodeAsync(int? maxUses = null)
     {
-        var plan = Subscription.CreateMembership(memberId, sessionCount: 10, sessionPrice: 90_000m, startDate).Value;
+        var code = DiscountCode.Create("YALDA", DiscountKind.Percent, 20m, Today.AddDays(7), maxUses, memberId: null, Today).Value;
+
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.DiscountCodes.Add(code);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        return code;
+    }
+
+    private async Task SetCodeStoppedAsync(Guid id, bool stopped)
+    {
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var code = await db.DiscountCodes.SingleAsync(row => row.Id == id, TestContext.Current.CancellationToken);
+        if (stopped)
+        {
+            code.Stop(At(Today, 10, 16));
+        }
+        else
+        {
+            code.Resume();
+        }
+
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>A 10-session, 30-day plan starting on <paramref name="startDate"/>.</summary>
+    /// <param name="code">The discount code it was sold with.</param>
+    private async Task AddPlanAsync(Guid memberId, DateOnly startDate, DateOnly? frozenSince = null, DiscountCode? code = null)
+    {
+        var plan = Subscription.CreateMembership(
+            memberId, sessionCount: 10, sessionPrice: 90_000m, startDate, code?.ApplyTo(900_000m).Value).Value;
 
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

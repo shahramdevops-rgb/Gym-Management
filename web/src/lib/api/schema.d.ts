@@ -3124,22 +3124,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sms/broadcasts/audiences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetBroadcastAudiences"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sms/broadcasts/preview": {
         parameters: {
             query?: never;
@@ -3182,6 +3166,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ResumeBroadcast"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sms/broadcasts/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBroadcastAudience"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3816,11 +3816,7 @@ export interface components {
             balanceAfter: number | string;
         };
         /** @enum {unknown} */
-        BroadcastAudience: "ActiveMembers" | "MembersWithUsablePlan";
-        BroadcastAudiencesResponse: {
-            activeMembers: components["schemas"]["BroadcastGroupResponse"];
-            membersWithUsablePlan: components["schemas"]["BroadcastGroupResponse"];
-        };
+        BroadcastAudience: "ActiveMembers" | "MembersWithUsablePlan" | "PlanEnded" | "OneMember";
         BroadcastGroupResponse: {
             /** Format: int32 */
             recipients: number | string;
@@ -3858,6 +3854,10 @@ export interface components {
             pending: number | string;
             /** Format: double */
             costToman: number | string;
+            /** Format: int32 */
+            endedWithinDays: null | number | string;
+            memberFullName: null | string;
+            discountCode: null | string;
         };
         BroadcastSettings: {
             enabled: boolean;
@@ -3865,7 +3865,7 @@ export interface components {
         /** @enum {unknown} */
         BroadcastStatus: "Sending" | "Finished" | "Stopped";
         /** @enum {unknown} */
-        BroadcastStopReason: "CreditExhausted" | "OutsideSendingHours" | "TurnedOff" | "Error" | "TooLong" | null;
+        BroadcastStopReason: "CreditExhausted" | "OutsideSendingHours" | "TurnedOff" | "Error" | "TooLong" | "CodeNotWorking" | null;
         BuyPlanFromWalletCommand: {
             /** Format: int32 */
             sessionCount: number | string;
@@ -5626,6 +5626,12 @@ export interface components {
         PreviewBroadcastCommand: {
             text: string;
             audience: components["schemas"]["BroadcastAudience"];
+            /** Format: int32 */
+            endedWithinDays?: null | number | string;
+            /** Format: uuid */
+            memberId?: null | string;
+            /** Format: uuid */
+            discountCodeId?: null | string;
         };
         PricesResponse: {
             /** Format: double */
@@ -5941,6 +5947,12 @@ export interface components {
         SendBroadcastCommand: {
             text: string;
             audience: components["schemas"]["BroadcastAudience"];
+            /** Format: int32 */
+            endedWithinDays?: null | number | string;
+            /** Format: uuid */
+            memberId?: null | string;
+            /** Format: uuid */
+            discountCodeId?: null | string;
         };
         /** @enum {unknown} */
         ServiceChargeKind: "Cardio" | "Miscellaneous" | "Analysis" | "Other" | null;
@@ -20339,44 +20351,6 @@ export interface operations {
             };
         };
     };
-    GetBroadcastAudiences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BroadcastAudiencesResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     PreviewBroadcast: {
         parameters: {
             query?: never;
@@ -20419,6 +20393,24 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20527,6 +20519,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {
@@ -20614,6 +20615,58 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBroadcastAudience: {
+        parameters: {
+            query?: {
+                Audience?: components["schemas"]["BroadcastAudience"];
+                EndedWithinDays?: number | string;
+                MemberId?: string;
+                DiscountCodeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroadcastGroupResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -3129,9 +3129,21 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("DiscountCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("discount_code_id");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
+
+                    b.Property<int?>("EndedWithinDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("ended_within_days");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3170,6 +3182,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_sms_broadcasts_created_at");
 
+                    b.HasIndex("DiscountCodeId")
+                        .HasDatabaseName("ix_sms_broadcasts_discount_code_id");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_sms_broadcasts_member_id");
+
                     b.HasIndex("Status")
                         .IsUnique()
                         .HasDatabaseName("ix_sms_broadcasts_one_sending")
@@ -3177,13 +3195,15 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("sms_broadcasts", null, t =>
                         {
-                            t.HasCheckConstraint("ck_sms_broadcasts_audience", "audience IN ('ActiveMembers', 'MembersWithUsablePlan')");
+                            t.HasCheckConstraint("ck_sms_broadcasts_audience", "audience IN ('ActiveMembers', 'MembersWithUsablePlan', 'PlanEnded', 'OneMember') AND (audience = 'PlanEnded') = (ended_within_days IS NOT NULL) AND (audience = 'OneMember') = (member_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_sms_broadcasts_ended_when_not_sending", "(status = 'Sending' AND ended_at IS NULL) OR (status <> 'Sending' AND ended_at IS NOT NULL)");
 
+                            t.HasCheckConstraint("ck_sms_broadcasts_ended_within_days", "ended_within_days BETWEEN 1 AND 3650");
+
                             t.HasCheckConstraint("ck_sms_broadcasts_status", "status IN ('Sending', 'Finished', 'Stopped')");
 
-                            t.HasCheckConstraint("ck_sms_broadcasts_stop_reason", "(status = 'Stopped' AND stop_reason IN ('CreditExhausted', 'OutsideSendingHours', 'TurnedOff', 'Error', 'TooLong')) OR (status <> 'Stopped' AND stop_reason IS NULL)");
+                            t.HasCheckConstraint("ck_sms_broadcasts_stop_reason", "(status = 'Stopped' AND stop_reason IN ('CreditExhausted', 'OutsideSendingHours', 'TurnedOff', 'Error', 'TooLong', 'CodeNotWorking')) OR (status <> 'Stopped' AND stop_reason IS NULL)");
 
                             t.HasCheckConstraint("ck_sms_broadcasts_text_not_blank", "btrim(text) <> ''");
                         });
@@ -6129,6 +6149,21 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TrainerLinkId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_notifications_trainer_links_trainer_link_id");
+                });
+
+            modelBuilder.Entity("Gym.Domain.Notifications.SmsBroadcast", b =>
+                {
+                    b.HasOne("Gym.Domain.Discounts.DiscountCode", null)
+                        .WithMany()
+                        .HasForeignKey("DiscountCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sms_broadcasts_discount_codes_discount_code_id");
+
+                    b.HasOne("Gym.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sms_broadcasts_members_member_id");
                 });
 
             modelBuilder.Entity("Gym.Domain.Payables.Payable", b =>

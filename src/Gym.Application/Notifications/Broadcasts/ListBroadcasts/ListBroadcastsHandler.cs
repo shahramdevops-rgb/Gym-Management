@@ -26,11 +26,7 @@ public sealed class ListBroadcastsHandler(IAppDbContext db)
             .Take(query.PageSize)
             .ToListAsync(cancellationToken);
 
-        var counts = await BroadcastCounts.ForAsync(db, [.. rows.Select(broadcast => broadcast.Id)], cancellationToken);
-        var items = rows
-            .Select(broadcast => BroadcastResponse.From(
-                broadcast, [.. counts.Where(count => count.BroadcastId == broadcast.Id)]))
-            .ToList();
+        var items = await BroadcastReader.ReadAsync(db, rows, cancellationToken);
 
         return new PagedResponse<BroadcastResponse>(items, query.Page, query.PageSize, totalCount);
     }

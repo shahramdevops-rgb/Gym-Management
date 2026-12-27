@@ -12,6 +12,9 @@ namespace Gym.Application.Notifications.Broadcasts;
 /// The counts come from its messages, as «پیامک‌ها» shows them, so the two pages never disagree.
 /// </remarks>
 /// <param name="Text">The Owner's text, without the name before it or the opt-out line after it.</param>
+/// <param name="EndedWithinDays">For <see cref="BroadcastAudience.PlanEnded"/>: how long ago the plan may have ended.</param>
+/// <param name="MemberFullName">For <see cref="BroadcastAudience.OneMember"/>: that member.</param>
+/// <param name="DiscountCode">The letters of the code it brings; <c>null</c> without one.</param>
 /// <param name="Pending">Messages written and not yet answered: being sent, or waiting for a retry.</param>
 /// <param name="CostToman">What its sent messages cost, in Toman (the provider's Rial ÷ 10).</param>
 public sealed record BroadcastResponse(
@@ -26,9 +29,14 @@ public sealed record BroadcastResponse(
     int Failed,
     int Unknown,
     int Pending,
-    decimal CostToman)
+    decimal CostToman,
+    int? EndedWithinDays,
+    string? MemberFullName,
+    string? DiscountCode)
 {
-    public static BroadcastResponse From(SmsBroadcast broadcast, IReadOnlyCollection<BroadcastMessageCount> counts)
+    /// <summary>Asked by <see cref="BroadcastReader"/>, which knows the names and the counts.</summary>
+    internal static BroadcastResponse From(
+        SmsBroadcast broadcast, IReadOnlyCollection<BroadcastMessageCount> counts, string? memberFullName, string? discountCode)
     {
         ArgumentNullException.ThrowIfNull(broadcast);
         ArgumentNullException.ThrowIfNull(counts);
@@ -48,7 +56,10 @@ public sealed record BroadcastResponse(
             Count(NotificationStatus.Failed),
             Count(NotificationStatus.Unknown),
             Count(NotificationStatus.Pending),
-            counts.Sum(count => count.CostRial) / 10m);
+            counts.Sum(count => count.CostRial) / 10m,
+            broadcast.EndedWithinDays,
+            memberFullName,
+            discountCode);
     }
 }
 

@@ -8,6 +8,8 @@ import { EmptyState, LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { Broadcast } from "@/features/sms/api";
+import { BroadcastSentAlert } from "@/features/sms/components/BroadcastSentAlert";
 import { toneAction } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { toPersianDigits } from "@/lib/format";
@@ -25,8 +27,15 @@ export function DiscountCodesPage() {
   const [params, setParams] = useSearchParams();
   const page = pageFromParams(params);
   const [notice, setNotice] = useState<string | null>(null);
+  const [texted, setTexted] = useState<Broadcast | null>(null);
   const [adding, setAdding] = useState(false);
   const codes = useDiscountCodes(page);
+
+  /** One answer at a time: what was done last. */
+  function say(message: string | null, broadcast: Broadcast | null = null) {
+    setNotice(message);
+    setTexted(broadcast);
+  }
 
   return (
     <div className="space-y-6">
@@ -38,7 +47,7 @@ export function DiscountCodesPage() {
               variant="ghost"
               className={toneAction}
               onClick={() => {
-                setNotice(null);
+                say(null);
                 setAdding(true);
               }}
             >
@@ -58,7 +67,9 @@ export function DiscountCodesPage() {
             <DiscountCodeForm
               onDone={(code) => {
                 setAdding(false);
-                setNotice(`کد ${code.code} ساخته شد و از همین حالا کار می‌کند.`);
+                say(
+                  `کد ${code.code} ساخته شد و از همین حالا کار می‌کند. با «ارسال پیامک» خبرش را به اعضا بدهید.`,
+                );
                 setParams({}, { replace: true });
               }}
               onCancel={() => setAdding(false)}
@@ -84,6 +95,7 @@ export function DiscountCodesPage() {
               {notice}
             </Alert>
           )}
+          {texted !== null && <BroadcastSentAlert broadcast={texted} />}
           {codes.isPending && <LoadingState />}
           {codes.isError && <Alert variant="destructive">{errorMessage(codes.error)}</Alert>}
           {codes.isSuccess && codes.data.items.length === 0 && (
@@ -91,7 +103,11 @@ export function DiscountCodesPage() {
           )}
           {codes.isSuccess && codes.data.items.length > 0 && (
             <>
-              <DiscountCodesTable codes={codes.data.items} onDone={setNotice} />
+              <DiscountCodesTable
+                codes={codes.data.items}
+                onDone={say}
+                onTexted={(broadcast) => say(null, broadcast)}
+              />
               <Pager
                 page={page}
                 pageCount={codes.data.pageCount}

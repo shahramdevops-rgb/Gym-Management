@@ -11,23 +11,27 @@ namespace Gym.Application.Notifications.Broadcasts.PreviewBroadcast;
 /// sent (BUSINESS_RULES.md §10 <i>The broadcast</i>, task 10.13). Writes nothing. Owner only.
 /// </summary>
 /// <remarks>
-/// It refuses only what is wrong with the text (empty, too long). The switches and the hours are the
-/// send's to check: the Owner may write a text at night and send it in the morning.
+/// It refuses only what is wrong with what was written: the text (empty, too long), the group, a discount
+/// code that does not work. The switches and the hours are the send's to check: the Owner may write a text
+/// at night and send it in the morning.
 /// </remarks>
-public sealed class PreviewBroadcastHandler(IAppDbContext db, IGymCalendar calendar, BroadcastRecipients recipients)
+public sealed class PreviewBroadcastHandler(
+    IAppDbContext db, IGymCalendar calendar, BroadcastRecipients recipients, BroadcastSending sending)
 {
     public async Task<Result<BroadcastPreviewResponse>> Handle(PreviewBroadcastCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var created = SmsBroadcast.Create(command.Text ?? string.Empty, command.Audience);
+        var created = await sending.DraftAsync(command, cancellationToken);
         if (created.IsFailure)
         {
             return Result.Failure<BroadcastPreviewResponse>(created.Error);
         }
 
-        var text = created.Value.Text;
-        var group = await recipients.FindAsync(command.Audience, calendar.Today(), withoutMessageOf: null, cancellationToken);
+        var broadcast = created.Value;
+        var text = broadcast.Text;
+        var group = await recipients.FindAsync(
+            broadcast.Group, broadcast.DiscountCodeId, calendar.Today(), withoutMessageOf: null, cancellationToken);
         var longest = BroadcastRecipients.LongestFirstName(group);
         if (SmsBroadcast.CheckLength(text, longest) is { } tooLong)
         {

@@ -21,10 +21,12 @@ import {
   useSmsSamples,
   useSmsSettings,
   useUpdateSmsSettings,
+  type Broadcast,
   type SmsSamples,
   type SmsSettings,
 } from "../api";
-import { BroadcastForm, type BroadcastNotice } from "../components/BroadcastForm";
+import { BroadcastForm } from "../components/BroadcastForm";
+import { BroadcastSentAlert } from "../components/BroadcastSentAlert";
 import { LatestBroadcast } from "../components/LatestBroadcast";
 import { SmsCreditLine } from "../components/SmsCreditLine";
 import { SmsPreview } from "../components/SmsPreview";
@@ -1099,21 +1101,17 @@ interface BroadcastFieldsetProps {
  * stopped, it shows under them, with «ادامه ارسال».
  */
 function BroadcastFieldset({ form, off }: BroadcastFieldsetProps) {
-  const [notice, setNotice] = useState<BroadcastNotice | null>(null);
+  const [sent, setSent] = useState<Broadcast | null>(null);
 
   return (
     <KindCard
       id={broadcastCardId}
       title="پیامک گروهی"
-      description="متنی که خودتان می‌نویسید، با نام کوچک هر عضو در ابتدا، به همهٔ اعضای فعال یا فقط اعضای دارای پلن؛ همان لحظه و فقط بین ساعت ۸ تا ۲۲. پیش از فرستادن، تعداد گیرندگان و هزینه را می‌بینید."
+      description="متنی که خودتان می‌نویسید، با نام کوچک هر عضو در ابتدا، به گروهی که انتخاب می‌کنید یا فقط یک عضو؛ همان لحظه و فقط بین ساعت ۸ تا ۲۲. پیش از فرستادن، تعداد گیرندگان و هزینه را می‌بینید."
       toggle={<OnSwitch {...form.register("broadcast.enabled")} />}
     >
-      {notice !== null && (
-        <Alert variant={notice.tone === "success" ? "success" : "destructive"} role="status">
-          {notice.text}
-        </Alert>
-      )}
-      <BroadcastForm off={off} onSent={setNotice} />
+      {sent !== null && <BroadcastSentAlert broadcast={sent} onCard />}
+      <BroadcastForm off={off} onSent={setSent} />
       <LatestBroadcast />
     </KindCard>
   );

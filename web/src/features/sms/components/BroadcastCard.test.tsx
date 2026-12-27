@@ -10,55 +10,17 @@ import {
   staffUser,
   type Handler,
 } from "@/test/mockApi";
+import { membersPage, reza } from "@/test/members";
 import { renderApp } from "@/test/renderApp";
+import { sendingBroadcast, smsSettingsOn, stoppedBroadcast as stopped } from "@/test/sms";
 
-import type {
-  Broadcast,
-  BroadcastAudiences,
-  BroadcastPreview,
-  SmsCredit,
-  SmsSettings,
-} from "../api";
+import type { Broadcast, BroadcastGroupFigures, BroadcastPreview, SmsCredit } from "../api";
 
-const off = { enabled: false, threshold: null, sendTime: null };
-
-/** All SMS and the broadcast on; every other kind off. */
-const settingsOn: SmsSettings = {
-  enabled: true,
-  subscriptionExpiring: off,
-  lowSessions: {
-    enabled: false,
-    smallPlanMax: 8,
-    mediumPlanMax: 15,
-    smallThreshold: null,
-    mediumThreshold: null,
-    largeThreshold: null,
-    sendTime: null,
-  },
-  birthday: off,
-  payableDue: off,
-  ownerPhone: null,
-  dailyReport: { enabled: false, phone: null, sendTime: "22:45:00" },
-  subscriptionReceipt: { enabled: false, morningSendTime: "10:00:00" },
-  welcome: { enabled: false, morningSendTime: "10:00:00" },
-  welcomeBack: { enabled: false, delayMinutes: 30 },
-  debtReminder: { enabled: false, daysAfter: null, sendTime: null, minAmount: null },
-  absence: off,
-  broadcast: { enabled: true },
-  trainerRequest: { enabled: false, morningSendTime: "10:00:00" },
-  sessionCancelled: { enabled: false, openingSendTime: "08:00:00", daysAhead: 7 },
-  coachingPeriodEnding: { enabled: false, threshold: 7, sendTime: null },
-  coachingWelcome: { enabled: false, morningSendTime: "10:00:00" },
-  renewalWelcome: { enabled: false, morningSendTime: "10:00:00" },
-  scheduleRequest: { enabled: false, morningSendTime: "10:00:00" },
-  topStudent: { enabled: false, morningSendTime: "10:00:00" },
-  walletCharge: { enabled: false, morningSendTime: "10:00:00" },
-  version: 7,
-};
-
-const audiences: BroadcastAudiences = {
-  activeMembers: { recipients: 120, longestFirstName: "عبدالرحمن" },
-  membersWithUsablePlan: { recipients: 45, longestFirstName: "علی" },
+const groups: Record<string, BroadcastGroupFigures> = {
+  ActiveMembers: { recipients: 120, longestFirstName: "عبدالرحمن" },
+  MembersWithUsablePlan: { recipients: 45, longestFirstName: "علی" },
+  PlanEnded: { recipients: 30, longestFirstName: "سارا" },
+  OneMember: { recipients: 1, longestFirstName: "رضا" },
 };
 
 const preview: BroadcastPreview = {
@@ -71,21 +33,6 @@ const preview: BroadcastPreview = {
 
 const credit: SmsCredit = { isTestMode: false, remainingToman: 125000, creditUsedUp: false };
 
-const stopped: Broadcast = {
-  id: "01990000-0000-7000-8000-0000000000c1",
-  text: "باشگاه فردا تا ساعت ۱۶ تعطیل است.",
-  audience: "ActiveMembers",
-  status: "Stopped",
-  stopReason: "CreditExhausted",
-  createdAt: "2026-10-19T06:30:00Z",
-  endedAt: "2026-10-19T06:35:00Z",
-  sent: 40,
-  failed: 1,
-  unknown: 0,
-  pending: 0,
-  costToman: 5400,
-};
-
 function broadcastsPage(items: Broadcast[]) {
   return json(200, { items, page: 1, pageSize: 20, totalCount: items.length });
 }
@@ -93,9 +40,10 @@ function broadcastsPage(items: Broadcast[]) {
 function ownerWith(extra: Record<string, Handler> = {}) {
   return mockApi({
     ...signedInHandlers(owner),
-    "GET /api/sms/settings": () => json(200, settingsOn),
+    "GET /api/sms/settings": () => json(200, smsSettingsOn),
     "GET /api/sms/credit": () => json(200, credit),
-    "GET /api/sms/broadcasts/audiences": () => json(200, audiences),
+    "GET /api/sms/broadcasts/audience": (request) =>
+      json(200, groups[new URL(request.url).searchParams.get("Audience")!]),
     "GET /api/sms/broadcasts": () => broadcastsPage([]),
     ...extra,
   });
@@ -149,9 +97,56 @@ describe("BroadcastCard", () => {
     expect(sendButton()).toBeDisabled();
   });
 
+  it("BroadcastCard_PlanEnded_AsksForTheDaysAndSendsThem", async () => {
+    const api = ownerWith({ "POST /api/sms/broadcasts/preview": () => json(200, preview) });
+    renderApp("/sms-settings", { session: session() });
+    await screen.findByText("(۳۰ نفر)");
+
+    fireEvent.change(textBox(), { target: { value: "دلمان برایتان تنگ شده." } });
+    fireEvent.click(screen.getByRole("radio", { name: /پلن تمام‌شده‌ها/ }));
+    const days = screen.getByLabelText("در چند روز اخیر؟");
+    expect(days).toHaveValue("۹۰");
+    fireEvent.change(days, { target: { value: "" } });
+    expect(screen.getByText("تعداد روز باید عددی از ۱ تا ۳۶۵۰ باشد.")).toBeInTheDocument();
+    expect(sendButton()).toBeDisabled();
+
+    fireEvent.change(days, { target: { value: "60" } });
+    fireEvent.click(sendButton());
+
+    expect(await screen.findByText(/پلن تمام‌شده‌های ۶۰ روز اخیر/)).toBeInTheDocument();
+    expect(
+      await api.requestsTo("POST", "/api/sms/broadcasts/preview")[0]!.clone().json(),
+    ).toMatchObject({ audience: "PlanEnded", endedWithinDays: 60, memberId: null });
+  });
+
+  it("BroadcastCard_OneMember_WaitsForTheirNameAndSendsToThem", async () => {
+    const api = ownerWith({
+      "GET /api/members": () => membersPage([reza]),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      "POST /api/sms/broadcasts/preview": () => json(200, { ...preview, recipients: 1 }),
+    });
+    renderApp("/sms-settings", { session: session() });
+    await screen.findByText("(۱۲۰ نفر)");
+
+    fireEvent.change(textBox(), { target: { value: "کارتتان آماده است." } });
+    fireEvent.click(screen.getByRole("radio", { name: /یک عضو/ }));
+    expect(sendButton()).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("کدام عضو؟"), { target: { value: "رضا" } });
+    fireEvent.click(await screen.findByRole("button", { name: /رضا احمدی/ }));
+    expect(await screen.findByText("(۱ نفر)")).toBeInTheDocument();
+    fireEvent.click(sendButton());
+
+    await screen.findByRole("dialog");
+    expect(
+      await api.requestsTo("POST", "/api/sms/broadcasts/preview")[0]!.clone().json(),
+    ).toMatchObject({ audience: "OneMember", endedWithinDays: null, memberId: reza.id });
+    // Choosing them never saved the settings form around the card.
+    expect(api.requestsTo("PUT", "/api/sms/settings")).toHaveLength(0);
+  });
+
   it("BroadcastCard_BroadcastOff_SaysSoAndCannotBeSent", async () => {
     ownerWith({
-      "GET /api/sms/settings": () => json(200, { ...settingsOn, broadcast: { enabled: false } }),
+      "GET /api/sms/settings": () => json(200, { ...smsSettingsOn, broadcast: { enabled: false } }),
     });
     renderApp("/sms-settings", { session: session() });
 
@@ -165,8 +160,7 @@ describe("BroadcastCard", () => {
   it("BroadcastCard_Review_ShowsTheFiguresAndSendsOnlyAfterConfirming", async () => {
     const api = ownerWith({
       "POST /api/sms/broadcasts/preview": () => json(200, preview),
-      "POST /api/sms/broadcasts": () =>
-        json(200, { ...stopped, status: "Sending", stopReason: null }),
+      "POST /api/sms/broadcasts": () => json(200, sendingBroadcast),
     });
     renderApp("/sms-settings", { session: session() });
     await screen.findByText("(۱۲۰ نفر)");
@@ -183,6 +177,9 @@ describe("BroadcastCard", () => {
     expect(await api.requestsTo("POST", "/api/sms/broadcasts/preview")[0]!.clone().json()).toEqual({
       text: "فردا تعطیل است.",
       audience: "ActiveMembers",
+      endedWithinDays: null,
+      memberId: null,
+      discountCodeId: null,
     });
     expect(api.requestsTo("POST", "/api/sms/broadcasts")).toHaveLength(0);
 
@@ -248,7 +245,7 @@ describe("BroadcastCard", () => {
     const api = ownerWith({
       "GET /api/sms/broadcasts": () => broadcastsPage([stopped]),
       "POST /api/sms/broadcasts/01990000-0000-7000-8000-0000000000c1/resume": () =>
-        json(200, { ...stopped, status: "Sending", stopReason: null }),
+        json(200, sendingBroadcast),
     });
     renderApp("/sms-settings", { session: session() });
 
@@ -267,6 +264,26 @@ describe("BroadcastCard", () => {
     await waitFor(() =>
       expect(api.requestsTo("POST", `/api/sms/broadcasts/${stopped.id}/resume`)).toHaveLength(1),
     );
+  });
+
+  it("BroadcastCard_StoppedByItsCode_SaysWhichCodeAndGroup", async () => {
+    ownerWith({
+      "GET /api/sms/broadcasts": () =>
+        broadcastsPage([
+          {
+            ...stopped,
+            audience: "PlanEnded",
+            endedWithinDays: 90,
+            discountCode: "YALDA",
+            stopReason: "CodeNotWorking",
+          },
+        ]),
+    });
+    renderApp("/sms-settings", { session: session() });
+
+    const latest = await screen.findByRole("group", { name: /آخرین پیامک گروهی/ });
+    expect(latest).toHaveTextContent("پلن تمام‌شده‌های ۹۰ روز اخیر · کد YALDA");
+    expect(latest).toHaveTextContent("کد تخفیفش دیگر کار نمی‌کند");
   });
 
   it("BroadcastCard_LatestFinished_ShowsNoListOrStatus", async () => {

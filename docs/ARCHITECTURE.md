@@ -602,7 +602,9 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   (ADR 0002).
 - An enum in an `[AsParameters]` query record (`ListPaymentsQuery.Method`) binds from its name (`?method=Cash`), and
   the OpenAPI document points it at the same string-enum schema the responses use, so the generated types are the
-  usual string unions. A number binds too (`?method=7`), so the validator adds `IsInEnum()`.
+  usual string unions. A number binds too (`?method=7`), so the validator adds `IsInEnum()`. The document keeps the
+  first schema it meets: map the endpoint after one that *answers* with the enum, or the generated type is a number
+  (`GET /api/sms/broadcasts/audience`).
 - `AuditableEntityInterceptorTests` drive the interceptor without a database. To test a *modified* entity, start from
   `AddAndSaveAsync`, which accepts the changes; otherwise the entity is still `Added` and gets insert stamps again.
 - A use case that saves through both `UserManager` and `IAppDbContext` wraps them in `IAppDbContext.BeginTransactionAsync`;

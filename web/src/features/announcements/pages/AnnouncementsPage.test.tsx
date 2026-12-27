@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import type { DiscountCode } from "@/features/discounts/api";
-import { gymToday, jalaliPartsOf } from "@/lib/format";
+import { gymToday, jalaliPartsOf, toJalaliInput } from "@/lib/format";
 import { chooseDate } from "@/test/jalaliDate";
 import { membersPage, reza } from "@/test/members";
 import {
@@ -15,6 +15,7 @@ import {
   type Handler,
 } from "@/test/mockApi";
 import { renderApp } from "@/test/renderApp";
+import { sendingBroadcast, smsSettingsOn } from "@/test/sms";
 
 import type { Announcement } from "../api";
 
@@ -92,6 +93,7 @@ function renderAnnouncements(
     "GET /api/discount-codes": () => page([openCode, rezasCode, stoppedCode]),
     "GET /api/members": () => membersPage([reza]),
     [`GET /api/members/${reza.id}`]: () => json(200, reza),
+    "GET /api/sms/settings": () => json(200, smsSettingsOn),
     ...handlers,
   });
   renderApp("/announcements", { session: session() });
@@ -111,6 +113,10 @@ const send = (form: HTMLElement) =>
   fireEvent.click(within(form).getByRole("button", { name: "گذاشتن اعلان" }));
 
 describe("AnnouncementsPage", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("Announcements_Staff_SeesNoAccessMessageAndNoRequest", async () => {
     const api = mockApi(signedInHandlers(staffUser));
 
@@ -204,6 +210,99 @@ describe("AnnouncementsPage", () => {
       memberId: reza.id,
       discountCodeId: rezasCode.id,
     });
+  });
+
+  // ---- Telling them by SMS too (17.10) ----
+
+  /** «با پیامک هم خبر بده» follows the hour at the gym: 11:30 in Tehran, or 23:30. */
+  function atHour(utc: string) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${gymToday()}T${utc}:00Z`));
+  }
+
+  it("Announcements_AlsoBySms_OpensItsReadyTextForTheSameGroup", async () => {
+    atHour("08:00");
+    const api = renderAnnouncements([], {
+      "POST /api/announcements": () => json(201, { ...yalda, text: "تا جمعه منتظریم." }),
+      "GET /api/sms/broadcasts/audience": () =>
+        json(200, { recipients: 30, longestFirstName: "سارا" }),
+      "GET /api/sms/credit": () =>
+        json(200, { isTestMode: false, remainingToman: null, creditUsedUp: false }),
+      "POST /api/sms/broadcasts/preview": () =>
+        json(200, {
+          recipients: 30,
+          longestMessageParts: 1,
+          totalParts: 30,
+          estimatedCostToman: 4000,
+          sampleText: "نمونه",
+        }),
+      "POST /api/sms/broadcasts": () => json(200, sendingBroadcast),
+    });
+
+    const form = await openForm();
+    chooseDate("آخرین روز نمایش", `${nextYear}/01/01`, form);
+    await within(form).findByRole("option", { name: /YALDA/ });
+    fireEvent.change(within(form).getByLabelText("کد تخفیف (اختیاری)"), {
+      target: { value: openCode.id },
+    });
+    const tick = within(form).getByRole("checkbox", { name: "با پیامک هم خبر بده" });
+    await waitFor(() => expect(tick).toBeEnabled());
+    fireEvent.click(tick);
+    send(form);
+
+    const dialog = await screen.findByRole("dialog", { name: "پیامک اعلان «تخفیف یلدا»" });
+    expect(await within(dialog).findByLabelText("متن پیامک")).toHaveValue(
+      `تخفیف یلدا\nتا جمعه منتظریم.\nکد تخفیف YALDA تا ${toJalaliInput(openCode.lastDay)}`,
+    );
+    expect(within(dialog).getByRole("radio", { name: /پلن تمام‌شده‌ها/ })).toBeChecked();
+    // Nothing goes out by making the announcement: the Owner sees the figures first.
+    expect(api.requestsTo("POST", "/api/sms/broadcasts")).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "بررسی و ارسال" }));
+    fireEvent.click(await screen.findByRole("button", { name: "بله، بفرست" }));
+
+    expect(await screen.findByText(/پیامک گروهی در حال ارسال است/)).toBeInTheDocument();
+    const [request] = api.requestsTo("POST", "/api/sms/broadcasts");
+    expect(await request!.json()).toMatchObject({
+      audience: "PlanEnded",
+      endedWithinDays: 90,
+      discountCodeId: openCode.id,
+    });
+  });
+
+  it("Announcements_WithoutTheTick_SendsNoSms", async () => {
+    atHour("08:00");
+    renderAnnouncements([], { "POST /api/announcements": () => json(201, yalda) });
+
+    const form = await openForm();
+    chooseDate("آخرین روز نمایش", `${nextYear}/01/01`, form);
+    send(form);
+
+    expect(await screen.findByRole("status")).toHaveTextContent("گذاشته شد");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("Announcements_AtNight_CannotAlsoSendAnSms", async () => {
+    atHour("20:00");
+    renderAnnouncements([]);
+
+    const form = await openForm();
+    expect(
+      await within(form).findByText("پیامک فقط بین ساعت ۸ تا ۲۲ فرستاده می‌شود."),
+    ).toBeInTheDocument();
+    expect(within(form).getByRole("checkbox", { name: "با پیامک هم خبر بده" })).toBeDisabled();
+  });
+
+  it("Announcements_BroadcastOff_SaysSoBesideTheTick", async () => {
+    atHour("08:00");
+    renderAnnouncements([], {
+      "GET /api/sms/settings": () => json(200, { ...smsSettingsOn, enabled: false }),
+    });
+
+    const form = await openForm();
+    expect(
+      await within(form).findByText("پیامک گروهی در «تنظیمات پیامک» خاموش است."),
+    ).toBeInTheDocument();
+    expect(within(form).getByRole("checkbox", { name: "با پیامک هم خبر بده" })).toBeDisabled();
   });
 
   it("Announcements_WhatNoneMayBe_IsSaidBeforeSending", async () => {

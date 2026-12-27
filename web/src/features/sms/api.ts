@@ -51,16 +51,40 @@ export type BroadcastStatus = components["schemas"]["BroadcastStatus"];
 
 export type BroadcastStopReason = NonNullable<components["schemas"]["BroadcastStopReason"]>;
 
-/** Both groups the Owner can choose from: how many are in each and the longest first name. */
-export type BroadcastAudiences = components["schemas"]["BroadcastAudiencesResponse"];
+/** One group as it stands now: how many are in it and the longest first name. */
+export type BroadcastGroupFigures = components["schemas"]["BroadcastGroupResponse"];
 
 /** The confirmation's figures: recipients, parts, the estimated cost and the longest message. */
 export type BroadcastPreview = components["schemas"]["BroadcastPreviewResponse"];
 
-export interface BroadcastInput {
-  text: string;
+export type BroadcastInput = components["schemas"]["SendBroadcastCommand"];
+
+/** Who a broadcast goes to, as far as the Owner has chosen: two of the groups need one thing more. */
+export interface BroadcastGroup {
   audience: BroadcastAudience;
+  /** For «پلن تمام‌شده‌ها»: how long ago the plan may have ended; null while the box holds no number. */
+  endedWithinDays: number | null;
+  /** For «یک عضو»: that member; null until one is chosen. */
+  memberId: string | null;
 }
+
+/** Whether the group says who it is, so it can be asked about and sent to. */
+export function isWholeGroup(group: BroadcastGroup): boolean {
+  switch (group.audience) {
+    case "PlanEnded":
+      return group.endedWithinDays !== null;
+    case "OneMember":
+      return group.memberId !== null;
+    default:
+      return true;
+  }
+}
+
+/**
+ * «جدید» on the two groups of 17.10 and on the ways to send a code: one week after the release that
+ * brings them (`NewBadge`); set it again on the day of the release.
+ */
+export const codeSmsNewUntil = "2027-01-15";
 
 export const smsMessagesPageSize = 20;
 
@@ -84,7 +108,8 @@ export const smsCreditKeys = {
 export const broadcastKeys = {
   all: ["sms-broadcasts"] as const,
   list: (page: number) => [...broadcastKeys.all, "list", page] as const,
-  audiences: () => [...broadcastKeys.all, "audiences"] as const,
+  group: (group: BroadcastGroup, discountCodeId: string | null) =>
+    [...broadcastKeys.all, "group", group, discountCodeId] as const,
 };
 
 export const broadcastsPageSize = 20;
@@ -258,12 +283,25 @@ export function useUpdateSmsSettings() {
   });
 }
 
-/** The two groups as they stand now, read when «پیامک گروهی» opens. */
-export function useBroadcastAudiences() {
+/**
+ * One group as it stands now. With a discount code, whoever has used it is left out of the count, as
+ * the send leaves them out (BUSINESS_RULES.md §10 *The broadcast*).
+ */
+export function useBroadcastGroup(group: BroadcastGroup, discountCodeId: string | null) {
   return useQuery({
-    queryKey: broadcastKeys.audiences(),
+    queryKey: broadcastKeys.group(group, discountCodeId),
+    enabled: isWholeGroup(group),
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/sms/broadcasts/audiences");
+      const { data, error } = await api.GET("/api/sms/broadcasts/audience", {
+        params: {
+          query: {
+            Audience: group.audience,
+            EndedWithinDays: group.endedWithinDays ?? undefined,
+            MemberId: group.memberId ?? undefined,
+            DiscountCodeId: discountCodeId ?? undefined,
+          },
+        },
+      });
       if (error !== undefined) {
         throw error;
       }

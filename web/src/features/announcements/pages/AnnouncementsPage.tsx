@@ -8,14 +8,19 @@ import { EmptyState, LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { DiscountCode } from "@/features/discounts/api";
+import type { Broadcast } from "@/features/sms/api";
+import { BroadcastSentAlert } from "@/features/sms/components/BroadcastSentAlert";
+import { SmsBroadcastDialog } from "@/features/sms/components/SmsBroadcastDialog";
 import { toneAction } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { toPersianDigits } from "@/lib/format";
 import { pageFromParams } from "@/lib/searchParams";
 
-import { useAnnouncements } from "../api";
+import { useAnnouncements, type Announcement } from "../api";
 import { AnnouncementForm } from "../components/AnnouncementForm";
 import { AnnouncementList } from "../components/AnnouncementList";
+import { announcementSmsText } from "../smsText";
 
 /**
  * «اعلان‌ها» (BUSINESS_RULES.md §19, roadmap 17.9): the Owner tells the members something in their app,
@@ -26,6 +31,12 @@ export function AnnouncementsPage() {
   const page = pageFromParams(params);
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // The one just made, while its SMS is being written (roadmap 17.10), and that SMS once sent.
+  const [texting, setTexting] = useState<{
+    announcement: Announcement;
+    code: DiscountCode | null;
+  } | null>(null);
+  const [texted, setTexted] = useState<Broadcast | null>(null);
   const announcements = useAnnouncements(page);
 
   return (
@@ -39,6 +50,7 @@ export function AnnouncementsPage() {
               className={toneAction}
               onClick={() => {
                 setNotice(null);
+                setTexted(null);
                 setAdding(true);
               }}
             >
@@ -56,11 +68,12 @@ export function AnnouncementsPage() {
           </CardHeader>
           <CardContent>
             <AnnouncementForm
-              onDone={(announcement) => {
+              onDone={(announcement, sms) => {
                 setAdding(false);
                 setNotice(
                   `اعلان «${announcement.title}» گذاشته شد و از همین حالا در اپ باشگاه دیده می‌شود.`,
                 );
+                setTexting(sms === null ? null : { announcement, code: sms.code });
                 setParams({}, { replace: true });
               }}
               onCancel={() => setAdding(false)}
@@ -86,6 +99,7 @@ export function AnnouncementsPage() {
               {notice}
             </Alert>
           )}
+          {texted !== null && <BroadcastSentAlert broadcast={texted} />}
           {announcements.isPending && <LoadingState />}
           {announcements.isError && (
             <Alert variant="destructive">{errorMessage(announcements.error)}</Alert>
@@ -95,7 +109,13 @@ export function AnnouncementsPage() {
           )}
           {announcements.isSuccess && announcements.data.items.length > 0 && (
             <>
-              <AnnouncementList announcements={announcements.data.items} onDone={setNotice} />
+              <AnnouncementList
+                announcements={announcements.data.items}
+                onDone={(message) => {
+                  setNotice(message);
+                  setTexted(null);
+                }}
+              />
               <Pager
                 page={page}
                 pageCount={announcements.data.pageCount}
@@ -105,6 +125,28 @@ export function AnnouncementsPage() {
           )}
         </CardContent>
       </Card>
+
+      {texting !== null && (
+        <SmsBroadcastDialog
+          title={`پیامک اعلان «${texting.announcement.title}»`}
+          description="اعلان گذاشته شد. این متن را به همان گروه بفرستید، یا پنجره را ببندید تا پیامکی نرود."
+          text={announcementSmsText(texting.announcement, texting.code)}
+          code={texting.code ?? undefined}
+          group={{
+            audience: texting.announcement.audience,
+            endedWithinDays:
+              texting.announcement.endedWithinDays === null
+                ? null
+                : Number(texting.announcement.endedWithinDays),
+            memberId: texting.announcement.memberId,
+          }}
+          onClose={() => setTexting(null)}
+          onSent={(broadcast) => {
+            setTexting(null);
+            setTexted(broadcast);
+          }}
+        />
+      )}
     </div>
   );
 }

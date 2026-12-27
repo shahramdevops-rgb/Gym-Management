@@ -94,20 +94,16 @@ public static class SmsEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        // The broadcast (task 10.13): the groups' sizes, the confirmation's figures, the send, «ادامه ارسال», the list.
-        sms.MapGet("/broadcasts/audiences", async (GetBroadcastAudienceHandler handler, CancellationToken ct) =>
-                Results.Ok(await handler.Handle(ct)))
-            .RequireAuthorization(Policies.OwnerOnly)
-            .WithName("GetBroadcastAudiences")
-            .Produces<BroadcastAudiencesResponse>();
-
+        // The broadcast (task 10.13): the confirmation's figures, the send, «ادامه ارسال», the list, a group's size.
         // A POST although it writes nothing: the text can be long and has line breaks.
         sms.MapPost("/broadcasts/preview", async (PreviewBroadcastCommand command, PreviewBroadcastHandler handler, CancellationToken ct) =>
                 (await handler.Handle(command, ct)).ToHttpResult())
             .RequireAuthorization(Policies.OwnerOnly)
             .WithName("PreviewBroadcast")
             .Produces<BroadcastPreviewResponse>()
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         sms.MapPost("/broadcasts", async (SendBroadcastCommand command, SendBroadcastHandler handler, CancellationToken ct) =>
                 (await handler.Handle(command, ct)).ToHttpResult())
@@ -115,6 +111,7 @@ public static class SmsEndpoints
             .WithName("SendBroadcast")
             .Produces<BroadcastResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
@@ -137,6 +134,18 @@ public static class SmsEndpoints
             .AddEndpointFilter<ValidationFilter<ListBroadcastsQuery>>()
             .WithName("ListBroadcasts")
             .Produces<PagedResponse<BroadcastResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        // After the ones that answer with the group: the OpenAPI document keeps the first schema it meets, and a
+        // query string's enum alone would make it a number.
+        sms.MapGet("/broadcasts/audience", async (
+                [AsParameters] GetBroadcastAudienceQuery query,
+                GetBroadcastAudienceHandler handler,
+                CancellationToken ct) =>
+                    (await handler.Handle(query, ct)).ToHttpResult())
+            .RequireAuthorization(Policies.OwnerOnly)
+            .WithName("GetBroadcastAudience")
+            .Produces<BroadcastGroupResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
         return app;

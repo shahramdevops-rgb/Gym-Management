@@ -1,3 +1,5 @@
+import { gymTimeZone } from "@/lib/format";
+
 /**
  * The broadcast's text as the server writes it (BUSINESS_RULES.md §10 *The broadcast*), so the page
  * counts the characters and parts the way the send will check them. The same rules as `SmsBroadcast`
@@ -38,4 +40,28 @@ export function smsParts(text: string): number {
 /** The most characters the Owner's text may have with this first name in front of it. */
 export function broadcastMaxTextLength(longestFirstName: string): number {
   return broadcastMaxParts * multiPartLength - broadcastMessage(longestFirstName, "").length;
+}
+
+/** Room for a long first name, for a text written before the group's own longest one is known. */
+const longNameLength = 15;
+
+/** Whether a ready text will fit for nearly any first name; the form counts it again with the real one. */
+export function fitsBroadcast(text: string): boolean {
+  return normalizeBroadcastText(text).length <= broadcastMaxTextLength(" ".repeat(longNameLength));
+}
+
+const gymHour = new Intl.DateTimeFormat("en-US", {
+  timeZone: gymTimeZone,
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * Whether an SMS may go out now: 08:00 to 22:00 at the gym (BUSINESS_RULES.md §10 *Sending*). Only to
+ * say so before the Owner writes; the server checks it again.
+ */
+export function isSmsHour(now = new Date()): boolean {
+  const hour = Number(gymHour.format(now));
+
+  return hour >= 8 && hour < 22;
 }

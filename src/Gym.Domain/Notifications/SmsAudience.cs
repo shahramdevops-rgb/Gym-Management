@@ -236,15 +236,18 @@ public static class SmsAudience
     }
 
     /// <summary>
-    /// Whether an active member is in the broadcast's group (§10 <i>The broadcast</i>, task 10.13):
-    /// every one for <see cref="BroadcastAudience.ActiveMembers"/>; for
-    /// <see cref="BroadcastAudience.MembersWithUsablePlan"/>, one holding a membership plan usable
-    /// today, the plans the absence SMS looks at. A deactivated member is in no group.
+    /// Whether a member is in the broadcast's group (§10 <i>The broadcast</i>, tasks 10.13 and 17.10):
+    /// every active one for <see cref="BroadcastAudience.ActiveMembers"/>; one holding a membership plan
+    /// usable today, the plans the absence SMS looks at, for
+    /// <see cref="BroadcastAudience.MembersWithUsablePlan"/>; one whose plan is over and who has none after
+    /// it, as an announcement's group (§19), for <see cref="BroadcastAudience.PlanEnded"/>; and the chosen
+    /// one for <see cref="BroadcastAudience.OneMember"/>. A deactivated member is in no group.
     /// </summary>
-    /// <param name="plans">The member's subscriptions; only needed for the plan group.</param>
+    /// <param name="plans">The member's subscriptions; only needed for the two groups about plans.</param>
     public static bool IsInBroadcastGroup(
-        BroadcastAudience audience, bool memberIsActive, IEnumerable<Subscription> plans, DateOnly today)
+        BroadcastGroup group, Guid memberId, bool memberIsActive, IEnumerable<Subscription> plans, DateOnly today)
     {
+        ArgumentNullException.ThrowIfNull(group);
         ArgumentNullException.ThrowIfNull(plans);
 
         if (!memberIsActive)
@@ -252,11 +255,14 @@ public static class SmsAudience
             return false;
         }
 
-        return audience switch
+        return group.Audience switch
         {
             BroadcastAudience.ActiveMembers => true,
             BroadcastAudience.MembersWithUsablePlan => plans.Any(plan => IsActivePlan(plan, today)),
-            _ => throw new ArgumentOutOfRangeException(nameof(audience), audience, "Unknown audience."),
+            BroadcastAudience.PlanEnded => SubscriptionSchedule.PlansOverSince(today, plans) is { } day
+                && day >= today.AddDays(-group.EndedWithinDays!.Value),
+            BroadcastAudience.OneMember => memberId == group.MemberId,
+            _ => throw new ArgumentOutOfRangeException(nameof(group), group, "Unknown audience."),
         };
     }
 

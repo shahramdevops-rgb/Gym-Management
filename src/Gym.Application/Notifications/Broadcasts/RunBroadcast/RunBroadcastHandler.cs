@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.Discounts;
 using Gym.Domain.Notifications;
 
 using Microsoft.EntityFrameworkCore;
@@ -23,9 +24,9 @@ namespace Gym.Application.Notifications.Broadcasts.RunBroadcast;
 /// </para>
 /// <para>
 /// <b>Checked again here, and before every message.</b> The job may run later than it was asked for
-/// (a restart), and a long one may reach 22:00 or meet a switch the Owner turned off: the switches and
-/// the hours are read before each message, and a job that finds them closed stops the broadcast with
-/// that reason rather than wait or go on. The text is measured again against the group as it is
+/// (a restart), and a long one may reach 22:00 or meet a switch the Owner turned off: the switches, the
+/// hours and the discount code it brings are read before each message, and a job that finds one of them
+/// closed stops the broadcast with that reason rather than wait or go on. The text is measured again against the group as it is
 /// now, so no message goes out longer than 3 parts.
 /// </para>
 /// <para>
@@ -75,12 +76,13 @@ public sealed partial class RunBroadcastHandler(
     {
         var interrupted = await MarkInterruptedAsync(broadcast.Id, cancellationToken);
 
-        if (await ClosedForAsync(cancellationToken) is { } closed)
+        if (await ClosedForAsync(broadcast, cancellationToken) is { } closed)
         {
             return await StopAsync(broadcast, closed, interrupted);
         }
 
-        var rest = await recipients.FindAsync(broadcast.Audience, calendar.Today(), broadcast.Id, cancellationToken);
+        var rest = await recipients.FindAsync(
+            broadcast.Group, broadcast.DiscountCodeId, calendar.Today(), broadcast.Id, cancellationToken);
 
         // Measured at the send, but the group is read again now: a longer first name may have joined.
         if (rest.Count > 0 && SmsBroadcast.CheckLength(broadcast.Text, BroadcastRecipients.LongestFirstName(rest)) is not null)
@@ -99,7 +101,7 @@ public sealed partial class RunBroadcastHandler(
             messages,
             async ct =>
             {
-                haltedFor = await ClosedForAsync(ct);
+                haltedFor = await ClosedForAsync(broadcast, ct);
                 return haltedFor is null;
             },
             cancellationToken);
@@ -126,10 +128,11 @@ public sealed partial class RunBroadcastHandler(
     }
 
     /// <summary>
-    /// Why it may not send now: all SMS or the broadcast turned off, or outside 08:00–22:00; <c>null</c>
-    /// when it may. Read fresh each time (not tracked), so a switch the Owner just saved counts.
+    /// Why it may not send now: all SMS or the broadcast turned off, outside 08:00–22:00, or the discount
+    /// code it brings no longer works; <c>null</c> when it may. Read fresh each time (not tracked), so a
+    /// switch the Owner just saved counts, and so does a code they just stopped.
     /// </summary>
-    private async Task<BroadcastStopReason?> ClosedForAsync(CancellationToken cancellationToken)
+    private async Task<BroadcastStopReason?> ClosedForAsync(SmsBroadcast broadcast, CancellationToken cancellationToken)
     {
         var settings = await SmsSettingsRow.CurrentAsync(db, cancellationToken);
         if (!settings.Enabled || !settings.BroadcastEnabled)
@@ -137,9 +140,15 @@ public sealed partial class RunBroadcastHandler(
             return BroadcastStopReason.TurnedOff;
         }
 
-        return SmsSettings.IsWithinSendingHours(Kind, calendar.TimeOfDay())
-            ? null
-            : BroadcastStopReason.OutsideSendingHours;
+        if (!SmsSettings.IsWithinSendingHours(Kind, calendar.TimeOfDay()))
+        {
+            return BroadcastStopReason.OutsideSendingHours;
+        }
+
+        return broadcast.DiscountCodeId is { } codeId
+            && await DiscountRules.WhyNotToTellAsync(db, codeId, calendar.Today(), time.GetUtcNow(), cancellationToken) is not null
+                ? BroadcastStopReason.CodeNotWorking
+                : null;
     }
 
     /// <summary>

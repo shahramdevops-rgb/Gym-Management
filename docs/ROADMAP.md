@@ -73,7 +73,7 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   `task/17.4-online-in-panel` on top of that; the three merged on 1405/10/04, with buying closed, not
   released; then 17.5, which waits for the eNamad and the gateway. 17.6, several plans in the line,
   merged on 1405/10/06, not released. 17.9, announcements in the members' app, built the same day, not
-  released; 17.10, a code sent by SMS, queued after it
+  released; 17.10, a code sent by SMS, built after it, not released
 - **The wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24), built on its own branch
   and merged into `main` on 1405/10/06 (2026-12-27) on the developer's word, not released: 18.0 to 18.6,
   18.8 (what it pays by itself), 18.9 (with a discount code) and 18.10 (in the members' list). Both its
@@ -6508,17 +6508,22 @@ not the only way. The plan was accepted the same day («طبق برنامه بس
       with the sign-ins; one member's own announcement, and what they saw, under their name there
 - [x] The full test run and e2e, before it was merged: backend 5148 and the four tests of the review's
       fixes, frontend 1955, e2e 48 (the shop's two are skipped while it is hidden)
-- [ ] The developer's word on the group «پلن تمام‌شده‌ها»: built with the last 90 days, a number the Owner
-      can change on each one (the recommendation; the question was never answered). So are the other lines
-      of §19 *Details* marked pending review
+- [x] The developer's word on the group «پلن تمام‌شده‌ها»: the last 90 days, a number the Owner can change on
+      each one (accepted with the plan of 17.10)
+- [ ] Their word on the other lines of §19 *Details* marked pending review
 - [ ] `announcementsNewUntil` set to one week after the night it is released
 
 ### 17.10 A discount code by SMS (ارسال پیامک از کد تخفیف)
-Asked by the developer on 1405/10/06 (2026-12-27), after 17.9. In its own turn, not started.
-- [ ] «ارسال پیامک» on «کدهای تخفیف», and a tick on a new announcement, on the broadcast's engine (§10 *The
+Asked by the developer on 1405/10/06 (2026-12-27), after 17.9; the plan accepted the same day with 18.11's.
+Built on `task/17.10-code-sms`, not released. One migration, which only adds columns to `sms_broadcasts`.
+- [x] «ارسال پیامک» on «کدهای تخفیف», and a tick on a new announcement, on the broadcast's engine (§10 *The
       broadcast*): its hours, its confirmation with the count and the cost, stop and continue
-- [ ] Two groups the broadcast does not have: those whose plan is over (§19 has the rule), and one member
-- [ ] A ready text with the code, what it takes off and its last day, which the Owner can edit
+- [x] Two groups the broadcast did not have: those whose plan is over (§19 has the rule), and one member;
+      both also on the broadcast's own card
+- [x] A ready text with the code, what it takes off and its last day, which the Owner can edit
+- [x] Whoever has used the code left out; a code that stops working in the middle stops the broadcast
+- [ ] The Owner's word on the ready text of a code and on the lines of §10 and §19 marked pending review
+- [ ] `codeSmsNewUntil` set to one week after the night it is released
 
 Later, not in this phase: the shop's own payment (16.6).
 

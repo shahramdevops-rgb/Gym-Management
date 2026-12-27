@@ -9,11 +9,7 @@ import { errorMessage } from "@/lib/errors";
 import { formatDateTime, formatMoney, toPersianDigits } from "@/lib/format";
 
 import { useBroadcasts, useResumeBroadcast, type Broadcast } from "../api";
-import {
-  broadcastAudienceLabels,
-  broadcastStatusLabels,
-  broadcastStopReasonLabels,
-} from "../labels";
+import { broadcastGroupText, broadcastStatusLabels, broadcastStopReasonLabels } from "../labels";
 
 const statusBadges = {
   Sending: "secondary",
@@ -54,7 +50,15 @@ function BroadcastStatus({ broadcast }: { broadcast: Broadcast }) {
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{formatDateTime(broadcast.createdAt)}</span>
-        <span className="text-muted-foreground">{broadcastAudienceLabels[broadcast.audience]}</span>
+        <span className="text-muted-foreground">
+          {broadcastGroupText(broadcast)}
+          {broadcast.discountCode !== null && (
+            <>
+              {" "}
+              · کد <bdi>{broadcast.discountCode}</bdi>
+            </>
+          )}
+        </span>
         <Badge variant={statusBadges[broadcast.status]}>
           {broadcastStatusLabels[broadcast.status]}
         </Badge>

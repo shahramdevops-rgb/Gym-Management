@@ -86,6 +86,36 @@ public static class DiscountRules
     }
 
     /// <summary>
+    /// Why a code is not worth telling anyone of now: it does not exist, was stopped, is past its last day, or
+    /// all its uses are taken (one member's own: they have used it). <c>null</c> when it still works. For a
+    /// message that brings one (§10 <i>The broadcast</i>).
+    /// </summary>
+    public static async Task<Error?> WhyNotToTellAsync(
+        IAppDbContext db, Guid codeId, DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        var code = await db.DiscountCodes.AsNoTracking().SingleOrDefaultAsync(row => row.Id == codeId, cancellationToken);
+        if (code is null)
+        {
+            return DiscountErrors.CodeNotFound;
+        }
+
+        // Anyone's code is asked for a member who is nobody: what is left is what the code says of itself.
+        var refusals = await RefusalsAsync(db, [code], code.MemberId ?? Guid.Empty, today, now, cancellationToken);
+
+        return refusals.GetValueOrDefault(code.Id);
+    }
+
+    /// <summary>The members who have used a code, as a filter the database runs.</summary>
+    public static IQueryable<Guid> UsersOf(IAppDbContext db, Guid codeId)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        return Uses(db).Where(use => use.CodeId == codeId).Select(use => use.MemberId);
+    }
+
+    /// <summary>
     /// The same, for a sale or a payment about to be written. The code's row is locked first, so two
     /// people cannot take its last use together. The caller already holds the member's lock inside its
     /// own transaction (the member first, then the code, everywhere) and saves.
@@ -105,31 +135,29 @@ public static class DiscountRules
         return await FindAsync(db, typedCode, memberId, fullPrice, today, now, cancellationToken);
     }
 
-    /// <summary>
-    /// The codes among these the member has used: on a plan of theirs that stands, or on one being paid for
-    /// that the gym has said yes to: its plan may be written any minute, and money that has come is never
-    /// refused over a code.
-    /// </summary>
+    /// <summary>The codes among these the member has used.</summary>
     private static async Task<List<Guid>> UsedByAsync(
-        IAppDbContext db, List<Guid> codeIds, Guid memberId, CancellationToken cancellationToken)
-    {
-        if (codeIds.Count == 0)
-        {
-            return [];
-        }
+        IAppDbContext db, List<Guid> codeIds, Guid memberId, CancellationToken cancellationToken) =>
+        codeIds.Count == 0
+            ? []
+            : await Uses(db)
+                .Where(use => use.MemberId == memberId && codeIds.Contains(use.CodeId))
+                .Select(use => use.CodeId)
+                .ToListAsync(cancellationToken);
 
-        var onPlans = db.Subscriptions
-            .Where(plan => plan.DiscountCodeId != null && codeIds.Contains(plan.DiscountCodeId.Value)
-                && plan.MemberId == memberId && plan.CancelledAt == null)
-            .Select(plan => plan.DiscountCodeId!.Value);
-        var onPayments = db.OnlinePayments
-            .Where(payment => payment.DiscountCodeId != null && codeIds.Contains(payment.DiscountCodeId.Value)
-                && payment.MemberId == memberId
-                && payment.Status == OnlinePaymentStatus.Open && payment.AcceptedAt != null)
-            .Select(payment => payment.DiscountCodeId!.Value);
-
-        return await onPlans.Union(onPayments).ToListAsync(cancellationToken);
-    }
+    /// <summary>
+    /// Every use a member has made of a code: on a plan of theirs that stands, or on one being paid for that
+    /// the gym has said yes to: its plan may be written any minute, and money that has come is never refused
+    /// over a code.
+    /// </summary>
+    private static IQueryable<CodeUse> Uses(IAppDbContext db) =>
+        db.Subscriptions
+            .Where(plan => plan.DiscountCodeId != null && plan.CancelledAt == null)
+            .Select(plan => new CodeUse { CodeId = plan.DiscountCodeId!.Value, MemberId = plan.MemberId })
+            .Union(db.OnlinePayments
+                .Where(payment => payment.DiscountCodeId != null
+                    && payment.Status == OnlinePaymentStatus.Open && payment.AcceptedAt != null)
+                .Select(payment => new CodeUse { CodeId = payment.DiscountCodeId!.Value, MemberId = payment.MemberId }));
 
     /// <summary>
     /// The uses already taken of each code: plans that stand, and other members' payments on their way. This
@@ -163,5 +191,13 @@ public static class DiscountRules
             .GroupBy(use => use.CodeId)
             .Select(uses => new { CodeId = uses.Key, Count = uses.Count() })
             .ToDictionaryAsync(uses => uses.CodeId, uses => uses.Count, cancellationToken);
+    }
+
+    /// <summary>Set by name and not by a constructor, so the database can filter on it after the union.</summary>
+    private sealed class CodeUse
+    {
+        public Guid CodeId { get; init; }
+
+        public Guid MemberId { get; init; }
     }
 }

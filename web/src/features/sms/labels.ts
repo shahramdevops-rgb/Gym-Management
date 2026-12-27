@@ -1,6 +1,7 @@
 import { toPersianDigits } from "@/lib/format";
 
 import type {
+  Broadcast,
   BroadcastAudience,
   BroadcastStatus,
   BroadcastStopReason,
@@ -43,7 +44,20 @@ export const smsStatusLabels: Record<SmsMessageStatus, string> = {
 export const broadcastAudienceLabels: Record<BroadcastAudience, string> = {
   ActiveMembers: "همه اعضای فعال",
   MembersWithUsablePlan: "اعضای دارای پلن",
+  PlanEnded: "پلن تمام‌شده‌ها",
+  OneMember: "یک عضو",
 };
+
+/** The group in words, with the days or the name it was chosen with. */
+export function broadcastGroupText(
+  group: Pick<Broadcast, "audience" | "endedWithinDays" | "memberFullName">,
+): string {
+  if (group.audience === "PlanEnded" && group.endedWithinDays !== null) {
+    return `پلن تمام‌شده‌های ${toPersianDigits(group.endedWithinDays)} روز اخیر`;
+  }
+
+  return group.memberFullName ?? broadcastAudienceLabels[group.audience];
+}
 
 export const broadcastStatusLabels: Record<BroadcastStatus, string> = {
   Sending: "در حال ارسال",
@@ -58,6 +72,7 @@ export const broadcastStopReasonLabels: Record<BroadcastStopReason, string> = {
   TurnedOff: "پیامک‌ها یا پیامک گروهی خاموش شد",
   Error: "خطای پیش‌بینی‌نشده",
   TooLong: "متن برای نام یکی از اعضای تازه از ۳ بخش بیشتر شد",
+  CodeNotWorking: "کد تخفیفش دیگر کار نمی‌کند",
 };
 
 export const smsDeliveryLabels: Record<NonNullable<SmsMessage["delivery"]>, string> = {

@@ -33,4 +33,10 @@ public enum BroadcastStopReason
     /// text no longer fits in 3 parts for them; nothing more is written.
     /// </summary>
     TooLong,
+
+    /// <summary>
+    /// The discount code it brings stopped working meanwhile (stopped, past its last day, or all its uses
+    /// taken): nobody else is told of it (roadmap 17.10).
+    /// </summary>
+    CodeNotWorking,
 }

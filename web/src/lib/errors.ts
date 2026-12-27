@@ -309,6 +309,10 @@ export const errorMessages: Record<string, string> = {
   "Sms.BroadcastTooLong":
     "متن بلند است: پیامک هر عضو، با نامش، باید در ۳ بخش جا شود. متن را کوتاه‌تر کنید.",
   "Sms.BroadcastUnknownAudience": "گیرندگان را انتخاب کنید.",
+  "Sms.BroadcastEndedWithinDaysInvalid": "تعداد روز باید عددی از ۱ تا ۳۶۵۰ باشد.",
+  "Sms.BroadcastMemberRequired": "عضوی را که پیامک برای اوست انتخاب کنید.",
+  "Sms.BroadcastCodeIsOneMembers":
+    "این کد فقط برای یک عضو است؛ پیامکش هم فقط به خود او فرستاده می‌شود.",
   "Sms.BroadcastOff": "اول در «تنظیمات پیامک»، پیامک‌ها و پیامک گروهی را روشن کنید.",
   "Sms.BroadcastNoRecipients": "در این گروه کسی نیست؛ پیامکی فرستاده نمی‌شود.",
   "Sms.BroadcastInProgress": "یک پیامک گروهی دیگر هنوز در حال ارسال است. صبر کنید تا تمام شود.",

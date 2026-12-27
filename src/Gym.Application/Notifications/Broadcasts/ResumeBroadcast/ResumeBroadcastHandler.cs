@@ -40,7 +40,13 @@ public sealed class ResumeBroadcastHandler(
             return Result.Failure<BroadcastResponse>(notNow);
         }
 
-        var rest = await recipients.FindAsync(broadcast.Audience, calendar.Today(), broadcast.Id, cancellationToken);
+        if (await sending.CheckCodeAsync(broadcast, cancellationToken) is { } notWorking)
+        {
+            return Result.Failure<BroadcastResponse>(notWorking);
+        }
+
+        var rest = await recipients.FindAsync(
+            broadcast.Group, broadcast.DiscountCodeId, calendar.Today(), broadcast.Id, cancellationToken);
         if (rest.Count > 0 && SmsBroadcast.CheckLength(broadcast.Text, BroadcastRecipients.LongestFirstName(rest)) is { } tooLong)
         {
             return Result.Failure<BroadcastResponse>(tooLong);
@@ -75,6 +81,6 @@ public sealed class ResumeBroadcastHandler(
             await sending.StartAsync(broadcast);
         }
 
-        return BroadcastResponse.From(broadcast, await BroadcastCounts.ForAsync(db, [broadcast.Id], cancellationToken));
+        return await BroadcastReader.ReadAsync(db, broadcast, cancellationToken);
     }
 }

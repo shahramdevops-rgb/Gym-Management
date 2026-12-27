@@ -336,6 +336,8 @@ otherwise.
   - A code is not changed once it is made, since people may already have it: the Owner **stops** it, may
     start it again, and makes another. It is never deleted.
   - One code for one sale.
+  - A code that works now can be told to the members by SMS (roadmap 17.10, §10 *The broadcast*) or on an
+    announcement (§19).
   - A code that cannot be used says why: it does not exist (`Discounts.NotFound`), its last day has passed
     (`Discounts.Expired`), the gym stopped it (`Discounts.Stopped`), all its uses are taken
     (`Discounts.UsedUp`), they used it before (`Discounts.AlreadyUsed`), or it is another member's
@@ -1871,11 +1873,14 @@ Decided with the developer on 1405/07/27 (2026-10-19), task 10.13. The one kind 
 not fixed in the code: the Owner writes it each time (the gym closed for a few hours, a piece of
 news, an offer).
 - **Owner only**, on its own page «پیامک گروهی». Every broadcast is in the audit log (§11).
-- **Who gets it: the Owner chooses each time**, one of two groups:
+- **Who gets it: the Owner chooses each time**, one of four groups (two until 17.10):
   - **«همه اعضای فعال»**: every active member.
   - **«اعضای دارای پلن»**: every active member with a **plan usable today**, the members the absence
     SMS looks at (*The absence SMS*): a membership plan that is §4 `Active` (not a single visit, not
     cancelled, not frozen, started and not ended, sessions left).
+  - **«پلن تمام‌شده‌ها»** (17.10): every active member whose plan is over and who has none after it, in the
+    last 90 days or another number the Owner types: the same group as an announcement's (§19).
+  - **«یک عضو»** (17.10): the one member chosen.
   - A deactivated member never gets it, nor a guest or a walk-in (they are not members, §7).
 - **The text**: the Owner writes the middle; the system puts **«{name} عزیز، »** before it (the
   member's first name, *Sending*) and the opt-out line after it, as every kind. The Owner's text is
@@ -1919,6 +1924,25 @@ news, an offer).
 - **How it shows**: on «پیامک‌ها» each recipient has a row of their own, of the kind «پیامک
   گروهی», like every message. The broadcast page lists the broadcasts, the latest first, each with
   its date, text, group, state, how many were sent, failed or unknown, and its cost.
+
+**With a discount code** (asked by the developer on 1405/10/06, 2026-12-27, roadmap 17.10; the plan accepted
+the same day): a code is told to the members by a broadcast that carries it. Nothing else about the
+broadcast changes: its switch, its hours, its 3 parts, the figures before sending, stop and continue.
+- **From «کدهای تخفیف»**, «ارسال پیامک» beside each code that works now. The text is ready (the code, what it
+  takes off, its last day, how to use it) and the Owner may change it.
+- **From a new announcement** (§19), with a tick.
+- **Whoever has used the code gets no SMS**, and is not counted.
+- Details, *decided by Claude during task 17.10; pending review*:
+  - A code that is one member's goes to that member alone (`Sms.BroadcastCodeIsOneMembers`).
+  - A code that does not work (stopped, past its last day, all its uses taken) is refused when previewing,
+    sending and continuing, with the code's own reason (§3 *Discount codes*). It is asked about again
+    **before every message**: when it stops working in the middle, the broadcast stops with «کد تخفیفش دیگر
+    کار نمی‌کند», and «ادامه ارسال» goes on once the code works again.
+  - A payment started with the code and not finished holds a use of it for its 30 minutes (§3), so that
+    member gets no SMS then.
+  - The form warns, and does not refuse, when the code has fewer uses left than the SMS has recipients, and
+    when the text does not name the code.
+  - One member's SMS is under their name in the audit log.
 
 ### The daily runs
 Decided with the developer on 1405/07/14 (2026-10-06), task 10.3.
@@ -4803,8 +4827,13 @@ a line that was not in it says so.
   - **«پلن تمام‌شده‌ها»**: every active member whose plan is over and who has none running, frozen or in the
     line, when it was over **in the last 90 days**. The Owner may type another number of days.
   - **«یک عضو»**: the one member chosen.
-- **It costs nothing and it is quiet**: no SMS, and nothing sounds on the phone. Only a member who opens
-  the app sees it. Sending a code by SMS is roadmap 17.10.
+- **It costs nothing and it is quiet**: no SMS by itself, and nothing sounds on the phone. Only a member who
+  opens the app sees it.
+- **«با پیامک هم خبر بده»** (roadmap 17.10): with this tick, the broadcast's form opens as soon as the
+  announcement is made, for the same group, with its code and a ready text (the announcement itself, or its
+  title when the whole does not fit an SMS). Nothing is sent until the Owner has seen the count and the cost
+  and said yes (§10 *The broadcast*); closing the form leaves the announcement as it is. The tick cannot be
+  used while the broadcast is off or outside 08:00–22:00. *The last two decided by Claude; pending review.*
 - **Members only.** Trainers get none as trainers. One who is also a member finds the member's bell on
   «اشتراک و سوابق من», with the rest of their member's area (§15).
 
