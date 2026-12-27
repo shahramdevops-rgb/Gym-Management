@@ -7,6 +7,7 @@ import {
   Undo2,
   Wallet,
   WalletCards,
+  WalletMinimal,
 } from "lucide-react";
 import { useSearchParams } from "react-router";
 
@@ -447,6 +448,17 @@ export function HistoryPage() {
                                 label: "از کیف پول",
                                 amount: paymentTotals.data.fromWallet,
                                 icon: WalletCards,
+                                newUntil: walletNewUntil,
+                              },
+                            ]),
+                        // What cancels put on the wallets: still with the gym, so in none either.
+                        ...(Number(paymentTotals.data.toWallet) === 0
+                          ? []
+                          : [
+                              {
+                                label: "رفته به کیف پول",
+                                amount: paymentTotals.data.toWallet,
+                                icon: WalletMinimal,
                                 newUntil: walletNewUntil,
                               },
                             ]),

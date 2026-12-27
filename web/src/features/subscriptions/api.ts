@@ -250,11 +250,19 @@ export function useUnfreezeSubscription() {
   });
 }
 
+/** What cancelling a plan, a service charge or a cafe order asks for. */
+export interface CancelInput {
+  id: string;
+  reason: string;
+  /** «این پول دریافت نشده بود», the Owner's alone (§18): then its money goes on no wallet. */
+  neverReceived: boolean;
+}
+
 export function useCancelSubscription() {
-  return useSubscriptionMutation(async ({ id, reason }: { id: string; reason: string }) => {
+  return useSubscriptionMutation(async ({ id, ...body }: CancelInput) => {
     const { data, error } = await api.POST("/api/subscriptions/{id}/cancel", {
       params: { path: { id } },
-      body: { reason },
+      body,
     });
     if (error !== undefined) {
       throw error;

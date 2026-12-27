@@ -77,7 +77,8 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
 - **The wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24), built on its own branch
   and merged into `main` on 1405/10/06 (2026-12-27) on the developer's word, not released: 18.0 to 18.6,
   18.8 (what it pays by itself), 18.9 (with a discount code) and 18.10 (in the members' list). Both its
-  switches are off until the Owner turns them on
+  switches are off until the Owner turns them on. 18.11, what is cancelled goes to the wallet, built the
+  same day, not released
 
 ---
 
@@ -6674,8 +6675,8 @@ its switch off. It was to wait for Zarinpal's answer about charging a wallet; th
       verified; the buying page could show the balance from before the charge, with a button to charge the
       same again; the audit log called every charge «خرید آنلاین»; a test of the report that any figure
       would have passed
-- [ ] *Proposed, not decided:* for «اصلاح شارژ اشتباه» the Owner picks the mistaken charge itself instead
-      of a tick, so its method and amount come from it and it can be put right only once
+- [x] *Proposed, and closed* on 1405/10/06: for «اصلاح شارژ اشتباه» the Owner would pick the mistaken charge
+      itself instead of a tick. The developer kept the tick
 - [x] e2e with the fake gateway, on a phone (`walletOnline.spec.ts`): charge, cancel, return twice, charge
       what is missing and buy; the give-back in the panel
 - [ ] The wallet's part in the terms and returns pages: drafted (docs/wallet-site-texts.md), to be
@@ -6744,17 +6745,29 @@ Asked by the developer on 1405/10/06 (2026-12-27). Built on `task/18.10-wallet-i
       wallet is in use; on a phone the filters go to a second line when they do not fit
 
 ### 18.11 What is cancelled goes to the wallet first (پول لغو اول به کیف پول)
-Decided by the developer on 1405/10/06 (2026-12-27), to be built in a session of its own. Rules: §18 *What is
-cancelled goes to the wallet first*, with three open points for the task's plan.
-- [ ] The three refunders (plan, هوازی, cafe) put a member's money on their wallet whatever way it was paid;
-      a guest's, a walk-in's and that of فروشگاه, آنالیز and متفرقه go back as now
-- [ ] A wallet that received money paid online counts as charged online: back by bank transfer only
-      (`WalletLedger.WasChargedOnlineAsync`)
-- [ ] «این پول دریافت نشده بود»: the Owner undoes one payment, from its row and from the form of a cancel
-- [ ] The forms, the notices after a cancel and the notes of 17.4 and 17.7 (`OnlineReturnNote`,
-      `WalletReturnNote`) say where the money went; «پول برگشتی پرداخت آنلاین» goes
-- [ ] The figures of §18's table for each case, held by tests of the reports
-- [ ] The returns page's new text, drafted for the Owner (docs/wallet-site-texts.md)
+Decided by the developer on 1405/10/06 (2026-12-27) and built that day on `task/18.11-cancel-to-wallet`.
+Rules: §18 *What is cancelled goes to the wallet first*; the three open points were answered with the task's
+plan.
+- [x] One place, `CancelledMoney`, in place of the three refunders: a member's money goes on their wallet
+      whatever way it was paid; a guest's, a walk-in's and that of فروشگاه, آنالیز and متفرقه go back as before
+- [x] One row and not two: a refund with the method «کیف پول» that remembers how the money had come
+      (`arrived_by`), so «دریافتی», its methods and the staff's rows stay as they were
+- [x] A wallet that received money paid online counts as charged online: back by bank transfer only
+- [x] «این پول دریافت نشده بود» (`undoes_payment_id`): the Owner undoes one payment, or the whole «تسویه یکجا» it
+      came with, from its row in both lists of payments and from the form of a cancel. Staff read to tell the
+      مدیر instead
+- [x] The forms ask first where the money would go (`GET /api/payments/cancel-preview`) and the notices say
+      where it went; «پول برگشتی پرداخت آنلاین», `online_refunds` and the notes of 17.4 and 17.7 are gone
+- [x] The migration carries every row forward: what waited to be sent goes on its member's wallet, and what
+      had been sent leaves it again by bank transfer, with its number; `Down` turns them back
+- [x] The figures: the money moves from the item's source to «شارژ کیف پول», «رفته به کیف پول» in the totals of
+      «پرداخت‌ها», each case of §18's table held by a test
+- [ ] The returns page's new text (docs/wallet-site-texts.md), to be approved by the Owner. It belongs to the
+      night of the release, not to the opening of the online charge
+- [ ] `neverReceivedNewUntil` set to one week after the night it is released
+- [ ] **On the release night**: from the first cancel of something paid the wallet is in use, with its switch
+      off too, and `./server.sh rollback` past this release is no longer possible. So the wallet is best
+      switched on the same night
 
 ---
 

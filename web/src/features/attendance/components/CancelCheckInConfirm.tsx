@@ -5,9 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { dialogActionsClassName } from "@/components/ui/dialogActions";
-import { OnlineReturnNote } from "@/features/payments/components/OnlineReturnNote";
 import { isSaleKind, serviceChargeLabel } from "@/features/serviceCharges/api";
-import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
 import { errorMessage } from "@/lib/errors";
 import { formatMoney, toPersianDigits } from "@/lib/format";
 import { addMoney, isPositiveMoney, subtractMoney } from "@/lib/money";
@@ -25,7 +23,8 @@ interface Purchase {
   label: string;
   amount: number | string;
   netPaid: number | string;
-  paidOnline: number | string;
+  /** False for فروشگاه, آنالیز and متفرقه, whose money is someone else's: it goes back as it came (§18). */
+  walletPaysFor: boolean;
 }
 
 export interface CancelChoice {
@@ -48,8 +47,8 @@ interface CancelCheckInConfirmProps {
  * The questions before a check-in is cancelled (BUSINESS_RULES.md §7 *Cancel check-in*, roadmap
  * 6.5.8). A visit that bought nothing is asked once, as before. One that bought something lists
  * its هوازی, each sale (فروشگاه, آنالیز, متفرقه) and each cafe order with its own tick, all unticked: whatever is left unticked stays
- * on the member's account. When anything is ticked, a second question names it and reminds the
- * desk to hand back what was collected for it.
+ * on the member's account. When anything is ticked, a second question names it and says what becomes
+ * of the money: on the member's wallet, or handed back by the desk (§18).
  *
  * A guest (§7 *Guest visit*) leaves no debt behind: a purchase left unticked must already be paid,
  * so the confirm button waits until every unpaid one is ticked or settled in the box.
@@ -110,7 +109,11 @@ export function CancelCheckInConfirm({
   }
 
   if (askingAgain) {
-    const collected = addMoney(...chosen.map((purchase) => purchase.netPaid));
+    const goesToWallet = (purchase: Purchase) => !isGuest && purchase.walletPaysFor;
+    const toWallet = addMoney(...chosen.filter(goesToWallet).map((purchase) => purchase.netPaid));
+    const handedBack = addMoney(
+      ...chosen.filter((purchase) => !goesToWallet(purchase)).map((purchase) => purchase.netPaid),
+    );
 
     return (
       <>
@@ -132,20 +135,29 @@ export function CancelCheckInConfirm({
           ))}
         </ul>
         <Alert role="status">
-          <p className="font-medium">
-            اگر وجه این موارد را دریافت کرده‌اید، آن را به {isGuest ? "مهمان" : "عضو"} بازگردانید؛
-            اگر دریافت نشده، اقدامی لازم نیست.
-          </p>
-          {isPositiveMoney(collected) && (
-            <p className="mt-1 text-muted-foreground">
-              طبق ثبت سیستم {formatMoney(collected)} دریافت شده است و بازپرداخت آن به همان روش
-              پرداخت ثبت می‌شود.
+          {isPositiveMoney(handedBack) && (
+            <p>
+              {formatMoney(handedBack)} پرداخت‌شده را به {isGuest ? "مهمان" : "عضو"} پس بدهید؛
+              بازپرداخت آن به همان روش پرداخت ثبت می‌شود.
             </p>
           )}
-          {isPositiveMoney(collected) && <WalletReturnNote memberId={visit?.memberId ?? null} />}
-          <OnlineReturnNote
-            paidOnline={addMoney(...chosen.map((purchase) => purchase.paidOnline))}
-          />
+          {isPositiveMoney(toWallet) && (
+            <>
+              <p>
+                {formatMoney(toWallet)} پرداخت‌شده به کیف پول عضو می‌رود؛ چیزی به او ندهید. اگر پولش
+                را بخواهد، مدیر به او می‌دهد.
+              </p>
+              <p className="mt-1 font-medium text-warning-ink">
+                اگر این پول را از این عضو نگرفته‌اید، این مورد را لغو نکنید و به مدیر بگویید.
+              </p>
+            </>
+          )}
+          {!isPositiveMoney(handedBack) && !isPositiveMoney(toWallet) && (
+            <p>
+              طبق ثبت سیستم پولی برای این موارد دریافت نشده است. اگر پولی گرفته‌اید که ثبت نشده، آن
+              را پس بدهید.
+            </p>
+          )}
         </Alert>
         <div className={cn("flex flex-wrap gap-2", dialogActionsClassName)}>
           <Button disabled={pending} onClick={send}>
@@ -242,7 +254,7 @@ function cardioPurchase(charge: ServiceCharge): Purchase {
     label: "هوازی",
     amount: charge.amount,
     netPaid: charge.netPaid,
-    paidOnline: charge.paidOnline,
+    walletPaysFor: true,
   };
 }
 
@@ -262,7 +274,7 @@ function salePurchase(sale: ServiceCharge): Purchase {
     label: serviceChargeLabel(sale.kind, detail),
     amount: sale.amount,
     netPaid: sale.netPaid,
-    paidOnline: sale.paidOnline,
+    walletPaysFor: false,
   };
 }
 
@@ -276,6 +288,6 @@ function cafePurchase(order: CafeOrder): Purchase {
     label: `بوفه: ${lines}`,
     amount: order.totalAmount,
     netPaid: order.netPaid,
-    paidOnline: order.paidOnline,
+    walletPaysFor: true,
   };
 }

@@ -251,7 +251,9 @@ public sealed class HistoryEndpointTests(DatabaseFixture fixture) : DatabaseTest
         var page = await PaymentsOkAsync(staff, token, TodayRange() + "&source=ServiceCharge");
 
         page.Items.Select(item => item.Kind).ShouldBe([PaymentKind.Refund, PaymentKind.Payment]);
-        page.Items.ShouldAllBe(item => item.TargetUndone && item.Method == PaymentMethod.Card);
+        page.Items.ShouldAllBe(item => item.TargetUndone && !item.CanBeUndone && !item.NeverReceived);
+        page.Items.Select(item => (item.Method, item.ArrivedBy))
+            .ShouldBe([(PaymentMethod.Wallet, PaymentMethod.Card), (PaymentMethod.Card, null)]);
     }
 
     [Fact]

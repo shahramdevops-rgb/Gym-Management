@@ -43,8 +43,8 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
     {
         var (owner, token, _) = await OwnerClientAsync();
 
-        // Membership: 300,000 paid by card, 100,000 of it on a plan then cancelled, which refunds it
-        // by card (BUSINESS_RULES.md §4 Cancel, 6.5.37).
+        // Membership: 300,000 paid by card, 100,000 of it on a plan then cancelled, which puts it on the
+        // member's wallet: still the gym's until it is given back (BUSINESS_RULES.md §18).
         var membership = await AssignOkAsync(owner, token, (await AddMemberAsync("علی رضایی")).Id);
         await PayOkAsync(owner, token, $"/api/subscriptions/{membership.Id}/payments", 200_000m, "Card");
         var mistake = await AssignOkAsync(owner, token, (await AddMemberAsync("سارا امینی")).Id);
@@ -70,9 +70,10 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
 
         var current = (await FinancialOkAsync(owner, token, TodayRange())).Current;
 
-        current.Revenue.ShouldBe(new MoneyFlowResponse(840_000m, 100_000m, 740_000m));
+        current.Revenue.ShouldBe(new MoneyFlowResponse(840_000m, 0m, 840_000m));
         current.BySource.Select(row => row.Source).ShouldBe(Enum.GetValues<RevenueSource>());
         Money(current, RevenueSource.Membership).ShouldBe(new MoneyFlowResponse(300_000m, 100_000m, 200_000m));
+        Money(current, RevenueSource.WalletCharge).ShouldBe(new MoneyFlowResponse(100_000m, 0m, 100_000m));
         Money(current, RevenueSource.SingleSession).ShouldBe(new MoneyFlowResponse(150_000m, 0m, 150_000m));
         Money(current, RevenueSource.Cardio).ShouldBe(new MoneyFlowResponse(50_000m, 0m, 50_000m));
         Money(current, RevenueSource.Miscellaneous).ShouldBe(new MoneyFlowResponse(200_000m, 0m, 200_000m));
@@ -85,7 +86,7 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
         current.ByMethod.Select(row => row.Method)
             .ShouldBe([PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Online, PaymentMethod.Cash]);
         current.ByMethod.Select(row => row.Method).ShouldBe(Enum.GetValues<PaymentMethod>().Except([PaymentMethod.Wallet]), ignoreOrder: true);
-        current.ByMethod[0].Money.ShouldBe(new MoneyFlowResponse(380_000m, 100_000m, 280_000m));
+        current.ByMethod[0].Money.ShouldBe(new MoneyFlowResponse(380_000m, 0m, 380_000m));
         current.ByMethod[1].Money.ShouldBe(new MoneyFlowResponse(200_000m, 0m, 200_000m));
         current.ByMethod[2].Money.ShouldBe(new MoneyFlowResponse(0m, 0m, 0m));
         current.ByMethod[3].Money.ShouldBe(new MoneyFlowResponse(260_000m, 0m, 260_000m));
@@ -181,8 +182,8 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
         var plan = await AssignOkAsync(owner, token, visitor.Id);
         await PayOkAsync(owner, token, $"/api/subscriptions/{plan.Id}/payments", 500_000m, "Card");
         await PayOkAsync(owner, token, $"/api/subscriptions/{plan.Id}/payments", 60_000m, "Cash");
-        // A plan paid in cash and cancelled, which refunds it (BUSINESS_RULES.md §4 Cancel, 6.5.37):
-        // both its movements count in «دریافتی», and a cancelled plan is no sale.
+        // A plan paid in cash and cancelled: its money is on the wallet and still in the drawer
+        // (BUSINESS_RULES.md §18), and a cancelled plan is no sale.
         var mistake = await AssignOkAsync(owner, token, (await AddMemberAsync("سارا امینی")).Id);
         await PayOkAsync(owner, token, $"/api/subscriptions/{mistake.Id}/payments", 40_000m, "Cash");
         await PostOkAsync(owner, token, $"/api/subscriptions/{mistake.Id}/cancel", new { reason = "اشتباه در ثبت" });
@@ -214,7 +215,7 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
             (PaymentMethod.Card, 500_000m + 900_000m),
             (PaymentMethod.BankTransfer, 50_000m),
             (PaymentMethod.Online, 0m),
-            (PaymentMethod.Cash, 60_000m + 40_000m - 40_000m + 60_000m),
+            (PaymentMethod.Cash, 60_000m + 40_000m + 60_000m),
         ]);
         current.ShopAndAnalysisByMethod.Select(row => (row.Method, row.Money.Net)).ShouldBe(
         [
@@ -294,13 +295,16 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
     }
 
     [Fact]
-    public async Task Financial_PaymentOnACancelledPlan_StillCountsInAndBackOut()
+    public async Task Financial_CancelledPlanGivenBack_CountsInAndBackOut()
     {
         var (owner, token, _) = await OwnerClientAsync();
         var plan = await AssignOkAsync(owner, token, (await AddMemberAsync("علی رضایی")).Id);
         await PayOkAsync(owner, token, $"/api/subscriptions/{plan.Id}/payments", 900_000m, "Cash");
-        // Cancelling refunds the 900,000 itself (BUSINESS_RULES.md §4 Cancel, 6.5.37).
+        // Cancelling puts the 900,000 on the wallet, and the Owner gives it back (BUSINESS_RULES.md §18).
         await PostOkAsync(owner, token, $"/api/subscriptions/{plan.Id}/cancel", new { reason = "انصراف" });
+        await PostOkAsync(
+            owner, token, $"/api/members/{plan.MemberId}/wallet/withdrawals",
+            new { amount = 900_000m, method = "Cash", reason = "درخواست عضو", requestId = Guid.CreateVersion7() });
 
         var current = (await FinancialOkAsync(owner, token, TodayRange())).Current;
 
@@ -318,10 +322,13 @@ public sealed class ReportsEndpointTests(DatabaseFixture fixture) : DatabaseTest
         await PayOkAsync(owner, ownerToken, $"/api/subscriptions/{first.Id}/payments", 100_000m, "Cash");
         var second = await AssignOkAsync(owner, ownerToken, (await AddMemberAsync("مریم کاظمی")).Id);
         await PayOkAsync(staff, staffToken, $"/api/subscriptions/{second.Id}/payments", 400_000m, "Card");
-        // The staff takes 50,000 on a third plan and the Owner cancels it, which refunds it.
+        // The staff takes 50,000 on a third plan, the Owner cancels it and gives the money back.
         var third = await AssignOkAsync(owner, ownerToken, (await AddMemberAsync("سارا امینی")).Id);
         await PayOkAsync(staff, staffToken, $"/api/subscriptions/{third.Id}/payments", 50_000m, "Card");
         await PostOkAsync(owner, ownerToken, $"/api/subscriptions/{third.Id}/cancel", new { reason = "اشتباه در ثبت" });
+        await PostOkAsync(
+            owner, ownerToken, $"/api/members/{third.MemberId}/wallet/withdrawals",
+            new { amount = 50_000m, method = "Card", reason = "درخواست عضو", requestId = Guid.CreateVersion7() });
 
         var byStaff = (await FinancialOkAsync(owner, ownerToken, TodayRange())).Current.ByStaff;
 

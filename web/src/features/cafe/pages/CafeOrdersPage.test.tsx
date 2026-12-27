@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { cafePage, cancelledOrder, orderOnAccount, walkInOrder } from "@/test/cafe";
 import { json, mockApi, session, signedInHandlers, staffUser } from "@/test/mockApi";
 import { reza } from "@/test/members";
-import { confirmMoneyReceived, pickMethod } from "@/test/payments";
+import { cancelPreview, confirmMoneyReceived, pickMethod } from "@/test/payments";
 import { renderApp } from "@/test/renderApp";
 
 const history = {
@@ -61,9 +61,10 @@ describe("CafeOrdersPage", () => {
     expect(api.requestsTo("GET", "/api/cafe/orders")).toHaveLength(0);
   });
 
-  it("Orders_CancelPaidOrder_WarnsAboutTheRefundAndRequiresAReason", async () => {
+  it("Orders_CancelAWalkInsPaidOrder_SaysItGoesBackTheWayItCameAndRequiresAReason", async () => {
     const api = mockApi({
       ...history,
+      ...cancelPreview({ givenBack: 50_000 }),
       [`POST /api/cafe/orders/${walkInOrder.id}/cancel`]: () =>
         json(200, { ...walkInOrder, cancelledAt: "2026-09-26T10:00:00Z", cancelReason: "x" }),
     });
@@ -75,7 +76,7 @@ describe("CafeOrdersPage", () => {
     );
 
     expect(
-      screen.getByText(/۵۰٬۰۰۰ تومان پرداخت‌شده برای این سفارش، به همان روشی که پرداخت شده بود/),
+      await screen.findByText(/۵۰٬۰۰۰ تومان پرداخت‌شده، به همان روشی که پرداخت شده بود/),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "تأیید لغو" }));
     expect(await screen.findByText("دلیل لغو را وارد کنید.")).toBeInTheDocument();
@@ -85,27 +86,17 @@ describe("CafeOrdersPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "تأیید لغو" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "سفارش لغو شد و مبلغ پرداخت‌شده بازگردانده شد.",
+      "سفارش لغو شد. ۵۰٬۰۰۰ تومان به همان روش پرداخت بازگردانده شد.",
     );
     const [request] = api.requestsTo("POST", `/api/cafe/orders/${walkInOrder.id}/cancel`);
-    expect(await request!.json()).toEqual({ reason: "دو بار زده شد" });
+    expect(await request!.json()).toEqual({ reason: "دو بار زده شد", neverReceived: false });
   });
 
-  it.each([
-    [
-      "AllOfItOnline",
-      50_000,
-      "سفارش لغو شد. ۵۰٬۰۰۰ تومان آنلاین پرداخت شده بود و مدیر باید به کارت عضو واریز کند.",
-    ],
-    [
-      "PartOfItOnline",
-      30_000,
-      "سفارش لغو شد و ۲۰٬۰۰۰ تومان بازگردانده شد. ۳۰٬۰۰۰ تومان آنلاین پرداخت شده بود و مدیر باید به کارت عضو واریز کند.",
-    ],
-  ])("Orders_CancelPaid_%s_SaysWhichPartTheDeskHandsBack", async (_, paidOnline, message) => {
-    const paid = { ...walkInOrder, paidOnline };
+  it("Orders_CancelAMembersPaidOrder_SaysItGoesOnTheirWallet", async () => {
+    const paid = { ...orderOnAccount, netPaid: 120_000, outstanding: 0, paymentStatus: "Paid" };
     mockApi({
       ...history,
+      ...cancelPreview({ toWallet: 120_000, takenAtTheDesk: 120_000 }),
       "GET /api/cafe/orders": () => cafePage([paid]),
       [`POST /api/cafe/orders/${paid.id}/cancel`]: () =>
         json(200, { ...paid, cancelledAt: "2026-09-26T10:00:00Z", cancelReason: "x" }),
@@ -113,13 +104,15 @@ describe("CafeOrdersPage", () => {
     renderApp("/cafe/orders", { session: session() });
 
     fireEvent.click(await screen.findByRole("button", { name: /^لغو سفارش/ }));
-    expect(screen.getByText(/آن را عضو آنلاین پرداخت کرده است/)).toHaveTextContent(
-      `${paidOnline === 50_000 ? "۵۰" : "۳۰"}٬۰۰۰ تومان آن را`,
+    expect(await screen.findByText(/به کیف پول عضو می‌رود/)).toHaveTextContent(
+      "۱۲۰٬۰۰۰ تومان پرداخت‌شده به کیف پول عضو می‌رود؛ چیزی به او ندهید.",
     );
     fireEvent.change(screen.getByLabelText("دلیل لغو"), { target: { value: "دو بار زده شد" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید لغو" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(message);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "سفارش لغو شد. ۱۲۰٬۰۰۰ تومان به کیف پول عضو رفت.",
+    );
   });
 
   it("Orders_PayAnOrderOnAccount_OffersWhatIsOwedAndSendsIt", async () => {

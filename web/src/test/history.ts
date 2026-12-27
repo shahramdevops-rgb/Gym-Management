@@ -76,7 +76,9 @@ export const planPayment: HistoryPayment = {
   paidAt: "2026-10-02T06:10:00Z",
   targetUndone: true,
   receivedByFullName: "سارا رضایی",
-  onlineRefund: null,
+  arrivedBy: null,
+  neverReceived: false,
+  canBeUndone: false,
   settlement: null,
 };
 
@@ -98,7 +100,7 @@ export const onlinePlanPayment: HistoryPayment = {
   receivedByFullName: null,
 };
 
-/** Given back by the Owner's cancel; the money itself is not sent to the card yet. */
+/** Put on the member's wallet by the Owner's cancel (§18), until they give it back from there. */
 export const onlinePlanRefund: HistoryPayment = {
   ...onlinePlanPayment,
   id: "0199a000-0000-7000-8000-0000000000e8",
@@ -107,7 +109,8 @@ export const onlinePlanRefund: HistoryPayment = {
   reason: "پشیمان شد",
   paidAt: "2026-10-02T08:30:00Z",
   receivedByFullName: "مدیر باشگاه",
-  onlineRefund: { trackingNumber: null, sentAt: null },
+  method: "Wallet",
+  arrivedBy: "Online",
 };
 
 export const walkInCafePayment: HistoryPayment = {

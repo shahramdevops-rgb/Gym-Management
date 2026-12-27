@@ -33,7 +33,7 @@ const codeFields = {
 interface WithdrawFromWalletFormProps {
   memberId: string;
   balance: string;
-  /** Money of this wallet ever came through the gateway, whoever charges it now (§18 *Money back*). */
+  /** Money paid at the gateway ever came on this wallet, by a charge or by a cancel (§18 *Money back*). */
   wasChargedOnline: boolean;
   onDone: (text: string) => void;
   onCancel: () => void;
@@ -44,7 +44,7 @@ interface WithdrawFromWalletFormProps {
  * back to its member, all of it unless a smaller amount is typed, with how it was given and why. Also
  * how a charge entered by mistake is put right. Sent again after a lost answer, it is written once.
  *
- * A wallet ever charged online would turn a card into cash, so its money goes back by bank transfer
+ * A wallet with money of the gateway would turn a card into cash, so its money goes back by bank transfer
  * alone; the tick is for the one other thing that can be meant, a mistake of the desk's own.
  */
 export function WithdrawFromWalletForm({
@@ -137,12 +137,12 @@ export function WithdrawFromWalletForm({
         {wasChargedOnline && (
           <>
             <p className="text-muted-foreground">
-              این کیف پول آنلاین شارژ شده است؛ موجودی‌اش فقط با انتقال بانکی به حساب خود عضو و با
-              شماره پیگیری پس داده می‌شود.
+              در این کیف پول پولی هست که آنلاین پرداخت شده؛ موجودی‌اش فقط با انتقال بانکی به حساب
+              خود عضو و با شماره پیگیری پس داده می‌شود.
             </p>
             <label className="flex w-fit items-center gap-2">
               <input type="checkbox" className="size-4 accent-primary" {...deskMistake} />
-              اصلاح شارژی است که پذیرش اشتباه ثبت کرده
+              اصلاح پولی است که پذیرش اشتباه ثبت کرده
             </label>
           </>
         )}

@@ -28,10 +28,10 @@ public sealed class GetCafeOrderHandler(IAppDbContext db)
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
 
-        var money = (await PaymentLedger.GetMoneyForCafeOrdersAsync(db, [id], cancellationToken)).GetValueOrDefault(id) ?? ItemMoney.None;
+        var netPaid = await PaymentLedger.GetNetPaidForCafeOrderAsync(db, id, cancellationToken);
 
         var guestName = await CafeOrderGuests.NameAsync(db, order, cancellationToken);
 
-        return CafeOrderResponse.From(order, memberFullName, money.NetPaid, guestName, money.PaidOnline);
+        return CafeOrderResponse.From(order, memberFullName, netPaid, guestName);
     }
 }

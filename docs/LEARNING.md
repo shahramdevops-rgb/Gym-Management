@@ -3034,3 +3034,16 @@ The Owner writes one in the panel; the members' app shows it on the home, and ke
 - **Offer only the door that opens.** «خرید با این کد» asks the same question as the buying page (`usePlanOffer`), so the button and the page cannot disagree. While buying is closed the member reads what does work: tell the code to the desk.
 - **A log can be complete and unreadable.** Every seen row is audited like everything else, and one announcement would bury a day of real changes. The rows are kept and the screen hides them until asked, like the sign-ins.
 - **My notes:**
+
+## 18.11 What is cancelled goes to the wallet first (پول لغو اول به کیف پول)
+
+A cancel used to give the money back the way it came. Now it puts it on the member's wallet, and giving it out is a second step the Owner takes. Three refunders became one class, one table and one list on the dashboard went away.
+
+- **Add a fact, not a row.** "Refund by card, then charge the wallet" is how an accountant would say it, but our screens add up refunds, and none was given. One row that also remembers *how the money had come* (`ArrivedBy`) keeps every total right by itself. Before adding a second row that must always agree with the first, ask whether one more column says the same.
+- **The third copy is the signal.** Plans, هوازی and the cafe each had a refunder, almost the same. The new rule would have been written three times, and one day only twice. `CancelledMoney` holds it once, and each handler only says *what* was cancelled (`CancelledItem.Of`).
+- **Ask before, do after, with one rule.** The form has to say where the money goes before the button is pressed. If the browser worked it out, there would be two rules. So the server answers the question (`cancel-preview`) with the code that will do it.
+- **"Undo" is a new entry that points back.** A payment is never deleted. The undoing row carries `UndoesPaymentId`; a unique index makes "undone twice" impossible, whatever the code does.
+- **Undo what was handed over, not what was written down.** Three debts settled together are three rows and one swipe of a card. If the swipe never happened, none of the three came. The natural unit was the settlement, not the row.
+- **A permission can be a sentence.** Staff may cancel but may not say "it never came", since that is how money disappears. Refusing silently would leave them stuck; the form tells them what to do instead.
+- **Removing is also a migration.** The table that goes away had rows. `Up` turns each into what it means under the new rule (money on a wallet, or money already sent), and `Down` turns them back. A test writes rows in the old shape, migrates, and compares the figures.
+- **My notes:**

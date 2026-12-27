@@ -535,15 +535,15 @@ describe("CurrentlyInsidePage", () => {
     fireEvent.click(within(dialog).getByLabelText(/آب معدنی × ۱/));
     fireEvent.click(await confirmCancelButton(dialog));
 
-    // The second question: what goes, and the reminder about money already collected.
+    // The second question: what goes, and what becomes of the money already collected (§18).
     const cancelling = await within(dialog).findByRole("list", { name: "خریدهای لغوشونده" });
     expect(within(cancelling).getAllByRole("listitem")).toHaveLength(2);
     expect(cancelling).not.toHaveTextContent("شیک پروتئین");
-    expect(dialog).toHaveTextContent(
-      "اگر وجه این موارد را دریافت کرده‌اید، آن را به عضو بازگردانید؛ اگر دریافت نشده، اقدامی لازم نیست.",
-    );
     // 4,000 on the هوازی and 25,000 on the water.
-    expect(dialog).toHaveTextContent("طبق ثبت سیستم ۲۹٬۰۰۰ تومان دریافت شده است");
+    expect(dialog).toHaveTextContent(
+      "۲۹٬۰۰۰ تومان پرداخت‌شده به کیف پول عضو می‌رود؛ چیزی به او ندهید.",
+    );
+    expect(dialog).toHaveTextContent("این مورد را لغو نکنید و به مدیر بگویید");
     expect(api.requestsTo("POST", `/api/attendance/${visit.id}/cancel`)).toHaveLength(0);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "بله، ورود و این موارد لغو شوند" }));
@@ -569,11 +569,11 @@ describe("CurrentlyInsidePage", () => {
     const dialog = await openCancelBox();
     fireEvent.click(await within(dialog).findByLabelText(/شیک پروتئین × ۱/));
     fireEvent.click(await confirmCancelButton(dialog));
-    // Nothing was paid on the shake, so there is no figure to hand back.
+    // Nothing was paid on the shake, so there is no figure to give back.
     expect(
-      await within(dialog).findByText(/اگر وجه این موارد را دریافت کرده‌اید/),
+      await within(dialog).findByText(/طبق ثبت سیستم پولی برای این موارد دریافت نشده است/),
     ).toBeInTheDocument();
-    expect(dialog).not.toHaveTextContent("طبق ثبت سیستم");
+    expect(dialog).not.toHaveTextContent("کیف پول");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "بازگشت" }));
 
@@ -677,7 +677,9 @@ describe("CurrentlyInsidePage", () => {
     fireEvent.click(within(dialog).getByLabelText(/آب معدنی × ۱/));
     await waitFor(() => expect(confirm).toBeEnabled());
     fireEvent.click(confirm);
-    expect(dialog).toHaveTextContent("آن را به مهمان بازگردانید");
+    // A guest has no wallet: what they had paid is handed back by the desk.
+    expect(dialog).toHaveTextContent("پولی برای این موارد دریافت نشده است");
+    expect(dialog).not.toHaveTextContent("کیف پول");
     fireEvent.click(within(dialog).getByRole("button", { name: "بله، ورود و این موارد لغو شوند" }));
 
     expect(await within(dialog).findByText("ورود لغو شد")).toBeInTheDocument();

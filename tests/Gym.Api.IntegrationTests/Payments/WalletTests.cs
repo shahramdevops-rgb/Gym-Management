@@ -49,7 +49,7 @@ public sealed class WalletTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
             Charge(member.Id, 1_000_000m, PaymentMethod.Card, userId),
             Charge(member.Id, 500_000m, PaymentMethod.Cash, userId),
             Payment.RegisterForSubscription(plan.Id, 700_000m, PaymentMethod.Wallet, null, userId, Now, member.Id).Value,
-            Payment.RegisterRefundForSubscription(plan.Id, 700_000m, PaymentMethod.Wallet, null, "انصراف", userId, Now, member.Id).Value,
+            Payment.ReturnToWallet(PaymentTargetKind.Subscription, plan.Id, 700_000m, PaymentMethod.Wallet, "انصراف", userId, Now, member.Id).Value,
             Payment.RegisterForSubscription(plan.Id, 300_000m, PaymentMethod.Wallet, null, userId, Now, member.Id).Value,
             Payment.RegisterWalletWithdrawal(member.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now, Guid.CreateVersion7()).Value,
             // Neither of these is this wallet's: money taken for the plan at the desk, another member's charge.

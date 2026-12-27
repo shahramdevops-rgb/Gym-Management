@@ -5,6 +5,7 @@ import { lockerKeys } from "@/features/lockers/api";
 import { memberKeys } from "@/features/members/api";
 import { paymentKeys } from "@/features/payments/api";
 import type { PaymentMethod } from "@/features/payments/api";
+import type { CancelInput } from "@/features/subscriptions/api";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -153,16 +154,11 @@ export function useChangeServiceChargeAmount() {
   });
 }
 
-export interface VoidServiceChargeInput {
-  id: string;
-  reason: string;
-}
-
 export function useVoidServiceCharge() {
-  return useServiceChargeMutation(async ({ id, reason }: VoidServiceChargeInput) => {
+  return useServiceChargeMutation(async ({ id, ...body }: CancelInput) => {
     const { data, error } = await api.POST("/api/service-charges/{id}/void", {
       params: { path: { id } },
-      body: { reason },
+      body,
     });
     if (error !== undefined) {
       throw error;

@@ -45,7 +45,7 @@ public static class VisitCafeOrders
             return [];
         }
 
-        var moneyByOrder = await PaymentLedger.GetMoneyForCafeOrdersAsync(
+        var paidByOrder = await PaymentLedger.GetNetPaidForCafeOrdersAsync(
             db, orders.Select(order => order.Id).ToList(), cancellationToken);
 
         // An order on a member's visit names that member; one on a guest's visit names none and
@@ -65,17 +65,11 @@ public static class VisitCafeOrders
             .ToDictionary(
                 group => group.Key,
                 group => group
-                    .Select(order =>
-                    {
-                        var money = moneyByOrder.GetValueOrDefault(order.Id) ?? ItemMoney.None;
-
-                        return CafeOrderResponse.From(
-                            order,
-                            order.MemberId is { } memberId ? memberNames.GetValueOrDefault(memberId) : null,
-                            money.NetPaid,
-                            CafeOrderGuests.For(guestNames, order),
-                            money.PaidOnline);
-                    })
+                    .Select(order => CafeOrderResponse.From(
+                        order,
+                        order.MemberId is { } memberId ? memberNames.GetValueOrDefault(memberId) : null,
+                        paidByOrder.GetValueOrDefault(order.Id),
+                        CafeOrderGuests.For(guestNames, order)))
                     .ToList());
     }
 }

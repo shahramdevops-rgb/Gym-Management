@@ -168,21 +168,32 @@ function paidForLabel(payment: MyPayment): string {
 }
 
 /**
- * A payment or a refund. One of a «تسویه یکجا» says so: the desk took one amount for several
+ * A payment or a refund. What a cancel put on the member's wallet left nobody's hand and is no «بازگشت
+ * وجه» (§18); a payment the gym says never came is marked, so they see why it is owed again. One of a «تسویه یکجا» says so: the desk took one amount for several
  * things, and this row is this thing's part of it (§5).
  */
 export function PaymentRow({ payment }: { payment: MyPayment }) {
   const refund = payment.kind === "Refund";
+  const toWallet = refund && payment.method === "Wallet" && payment.targetKind !== "Wallet";
   const parts = [
     formatDateTime(payment.paidAt),
-    paymentMethodLabels[payment.method],
+    toWallet ? null : paymentMethodLabels[payment.method],
     payment.referenceNumber === null ? null : `پیگیری ${toPersianDigits(payment.referenceNumber)}`,
   ].filter((part) => part !== null);
 
   return (
     <Row
       title={paidForLabel(payment)}
-      tags={refund && <Badge variant="destructive">بازگشت وجه</Badge>}
+      tags={
+        toWallet ? (
+          <Badge variant="wallet">به کیف پول شما</Badge>
+        ) : (
+          <>
+            {refund && <Badge variant="destructive">بازگشت وجه</Badge>}
+            {payment.neverReceived && <Badge variant="warning">دریافت نشده بود</Badge>}
+          </>
+        )
+      }
       detail={
         <>
           <p>{parts.join(" · ")}</p>
@@ -190,22 +201,11 @@ export function PaymentRow({ payment }: { payment: MyPayment }) {
           {payment.settlement !== null && Number(payment.settlement.itemCount) > 1 && (
             <p>بخشی از پرداخت یکجای {formatMoney(payment.settlement.total)}</p>
           )}
-          {payment.onlineRefund !== null && <p>{moneyBackLabel(payment.onlineRefund)}</p>}
         </>
       }
       end={refund ? `−${formatMoney(payment.amount)}` : formatMoney(payment.amount)}
     />
   );
-}
-
-/**
- * Where the money of a cancelled online plan is (§17 *Cancelling*): the gym sends it to the member's
- * card by hand, so until it has, the row says by when, and then the transfer's tracking number.
- */
-function moneyBackLabel(refund: NonNullable<MyPayment["onlineRefund"]>): string {
-  return refund.sentAt === null
-    ? "این پول را باشگاه حداکثر تا ۷ روز کاری به کارت شما واریز می‌کند."
-    : `به کارت شما واریز شد · ${formatDateTime(refund.sentAt)} · پیگیری ${toPersianDigits(refund.trackingNumber ?? "")}`;
 }
 
 /** A cafe purchase: its lines, and what is paid of it unless it was cancelled. */

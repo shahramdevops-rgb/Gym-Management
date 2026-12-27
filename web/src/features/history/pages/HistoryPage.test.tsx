@@ -50,7 +50,7 @@ function handlers(user = owner) {
         fromWallet: 0,
       }),
     "GET /api/payments/totals": () =>
-      json(200, { received: 960000, refunded: 900000, net: 60000, fromWallet: 0 }),
+      json(200, { received: 960000, refunded: 900000, net: 60000, fromWallet: 0, toWallet: 0 }),
     [`GET /api/members/${reza.id}`]: () => json(200, reza),
     "GET /api/members": () => membersPage([reza]),
   };
@@ -276,16 +276,10 @@ describe("HistoryPage", () => {
     ).toEqual(["همه", "کارت", "انتقال بانکی", "درگاه", "نقدی"]);
   });
 
-  it("Payments_PlanBoughtOnTheSite_SaysSoAndWhatBecameOfItsMoney", async () => {
-    const sent = {
-      ...onlinePlanRefund,
-      id: "0199a000-0000-7000-8000-0000000000e9",
-      reason: "دو بار خرید",
-      onlineRefund: { trackingNumber: "140507", sentAt: "2026-10-03T08:00:00Z" },
-    };
+  it("Payments_CancelledPlanBoughtOnTheSite_SaysItsMoneyIsOnTheWalletAndHowItHadCome", async () => {
     mockApi({
       ...handlers(),
-      "GET /api/payments": () => historyPage([sent, onlinePlanRefund, onlinePlanPayment]),
+      "GET /api/payments": () => historyPage([onlinePlanRefund, onlinePlanPayment]),
     });
     renderApp("/history?tab=payments", { session: session() });
 
@@ -293,13 +287,84 @@ describe("HistoryPage", () => {
     expect(bought).toHaveTextContent("درگاه");
     expect(bought).toHaveTextContent("201");
 
-    // The refund is the Owner's; its money is sent to the card by hand, later (§17).
-    const waiting = rowWith("هنوز به کارت عضو واریز نشده");
-    expect(waiting).toHaveTextContent("مدیر باشگاه");
-    expect(waiting).toHaveTextContent("پشیمان شد");
-    expect(rowWith("دو بار خرید")).toHaveTextContent(
-      "به کارت عضو واریز شد · ۱۴۰۵/۰۷/۱۱، ۱۱:۳۰ · پیگیری ۱۴۰۵۰۷",
-    );
+    // Nobody handed it back, so it is no «استرداد»; from the wallet the Owner gives it back (§18).
+    const cancelled = rowWith("به کیف پول");
+    expect(cancelled).not.toHaveTextContent("استرداد");
+    expect(cancelled).toHaveTextContent("پرداخت شده بود: درگاه");
+    expect(cancelled).toHaveTextContent("مدیر باشگاه");
+    expect(cancelled).toHaveTextContent("پشیمان شد");
+  });
+
+  it("Payments_NeverReceived_IsMarkedAndOfferedToTheOwnerOnlyOnWhatStillStands", async () => {
+    const standing = { ...planPayment, canBeUndone: true };
+    const undone = { ...planPayment, id: "u1", neverReceived: true };
+    const undoing = { ...planRefund, id: "u2", neverReceived: true, reason: "کارتش نکشید" };
+    const payments = { "GET /api/payments": () => historyPage([undoing, undone, standing]) };
+    mockApi({ ...handlers(), ...payments });
+    const { unmount } = renderApp("/history?tab=payments", { session: session() });
+
+    await screen.findByText("کارتش نکشید");
+    expect(screen.getAllByText("دریافت نشده بود")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "این پول دریافت نشده بود" })).toHaveLength(1);
+    unmount();
+
+    mockApi({ ...handlers(staffUser), ...payments });
+    renderApp("/history?tab=payments", { session: session() });
+
+    await screen.findByText("کارتش نکشید");
+    expect(
+      screen.queryByRole("button", { name: "این پول دریافت نشده بود" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("Payments_UndoingOneOfASettlement_ShowsAllItsItemsAndSendsTheReason", async () => {
+    const standing = { ...planPayment, canBeUndone: true };
+    const items = [
+      {
+        paymentId: standing.id,
+        targetKind: "Subscription",
+        subscriptionPlan: { durationDays: 30, totalSessions: 12, isSingleSession: false },
+        serviceKind: null,
+        serviceDescription: null,
+        amount: 900000,
+      },
+      {
+        paymentId: "p2",
+        targetKind: "CafeOrder",
+        subscriptionPlan: null,
+        serviceKind: null,
+        serviceDescription: null,
+        amount: 50000,
+      },
+    ];
+    const api = mockApi({
+      ...handlers(),
+      "GET /api/payments": () => historyPage([standing]),
+      [`GET /api/payments/${standing.id}/handover`]: () =>
+        json(200, { amount: 950000, method: "Card", paidAt: standing.paidAt, items }),
+      [`POST /api/payments/${standing.id}/undo`]: () =>
+        json(200, { amount: 950000, method: "Card", paidAt: standing.paidAt, items }),
+    });
+    renderApp("/history?tab=payments", { session: session() });
+
+    fireEvent.click(await screen.findByRole("button", { name: "این پول دریافت نشده بود" }));
+    const dialog = await screen.findByRole("dialog", { name: /این پول دریافت نشده بود/ });
+    const list = await within(dialog).findByRole("list", { name: "دوباره بدهی می‌شود" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(dialog).toHaveTextContent("۹۵۰٬۰۰۰ تومان از «دریافتی» امروز کم می‌شود");
+
+    const undo = `/api/payments/${standing.id}/undo`;
+    fireEvent.click(within(dialog).getByRole("button", { name: "بله، دریافت نشده بود" }));
+    expect(await within(dialog).findByText("دلیل را وارد کنید.")).toBeInTheDocument();
+    expect(api.requestsTo("POST", undo)).toHaveLength(0);
+
+    fireEvent.change(within(dialog).getByLabelText("دلیل"), {
+      target: { value: " کارتش نکشید " },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "بله، دریافت نشده بود" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await api.requestsTo("POST", undo).at(0)!.json()).toEqual({ reason: "کارتش نکشید" });
   });
 
   it("Payments_StaffAskingForFourDaysAgo_SaysSoWithoutAskingTheApi", async () => {
@@ -657,13 +722,22 @@ describe("HistoryPage", () => {
     mockApi({
       ...handlers(),
       "GET /api/payments/totals": () =>
-        json(200, { received: 960000, refunded: 900000, net: 60000, fromWallet: 250000 }),
+        json(200, {
+          received: 960000,
+          refunded: 900000,
+          net: 60000,
+          fromWallet: 250000,
+          toWallet: 180000,
+        }),
     });
     renderApp("/history?tab=payments", { session: session() });
 
     const totals = await screen.findByRole("region", { name: "جمع" });
     expect(within(totals).getByText(/^از کیف پول/).nextSibling).toHaveTextContent(
       formatMoney(250000),
+    );
+    expect(within(totals).getByText(/^رفته به کیف پول/).nextSibling).toHaveTextContent(
+      formatMoney(180000),
     );
   });
 

@@ -119,3 +119,24 @@ balance is their sum.**
   1405) and on Zarinpal's terms page, not in the draft itself. Charging online was to stay off until
   Zarinpal had been asked; on 1405/10/06 the developer decided that it waits for nobody's leave (§18
   *Before charging online opens*).
+
+## Changed by task 18.11 (1405/10/06): what is cancelled goes to the wallet first
+
+The developer's rule: whatever is cancelled, its money goes to the member's wallet, and whether it leaves the
+gym is a second decision, made there. The rules are in BUSINESS_RULES.md §18.
+
+- **One row, not two.** The money of a cancelled plan paid by card could be a refund by card and a charge of
+  the wallet at the same moment. Every sum over all payments would stay right, but «بازگشت» would show money
+  that never left the drawer and the staff member's row a refund they did not give, and two rows would have to
+  agree forever. Instead it is the row the wallet already had (a refund with the method `Wallet` on the item),
+  with one more fact: `arrived_by`, how the money had been paid. The figures by method and by person need no
+  change at all; only the figures by source ask for it, to move the amount to «شارژ کیف پول».
+- **"It never came" is an entry that names the one it undoes** (`undoes_payment_id`, unique), with the method
+  of the payment. Two entries that cancel each other out leave the drawer right and the history whole, and the
+  index lets it be said once.
+- **`online_refunds` is gone after two days** (17.4, 17.7). The wallet is the place where money waits for the
+  Owner, for every way of paying, so a second waiting list for one of them had nothing left to do. It was
+  dropped before it ever reached the server; the migration still carries its rows both ways, since a
+  developer's database has them.
+- **The price**: a cancel is a use of the wallet, whatever its switches say. So "with the switches off no wallet
+  row can be written, and the release can be rolled back" holds only until the first cancel of something paid.

@@ -339,7 +339,7 @@ describe("MyHistoryCard", () => {
       method: "Card",
       referenceNumber: null,
       paidAt: "2026-10-20T09:00:00Z",
-      onlineRefund: null,
+      neverReceived: false,
       settlement: null,
     };
     const api = renderHome({ "GET /api/site/me/payments": () => json(200, page([refund])) });
@@ -371,7 +371,7 @@ describe("MyHistoryCard", () => {
       method: "Card",
       referenceNumber: null,
       paidAt: "2026-10-20T09:00:00Z",
-      onlineRefund: null,
+      neverReceived: false,
       settlement: null,
     };
     const givenBack = {
@@ -416,7 +416,7 @@ describe("MyHistoryCard", () => {
       method: "Online",
       referenceNumber: "18735301",
       paidAt: "2026-10-20T09:00:00Z",
-      onlineRefund: null,
+      neverReceived: false,
       settlement: { id: "0199a000-0000-7000-8000-000000000c01", total: 140_000, itemCount: 1 },
     };
     const together = {
@@ -434,9 +434,9 @@ describe("MyHistoryCard", () => {
     expect(second).toHaveTextContent("بخشی از پرداخت یکجای ۷۲۰٬۰۰۰ تومان");
   });
 
-  it("MyHistory_RefundOfAnOnlinePlan_SaysWhenTheMoneyComesThenItsTrackingNumber", async () => {
-    // §17 Cancelling: the gym sends the money to the card by hand, after the refund is written.
-    const waiting = {
+  it("MyHistory_CancelledPlan_SaysItsMoneyIsOnTheWalletAndMarksWhatNeverCame", async () => {
+    // §18: the money of what was cancelled stays theirs, on the wallet; it was not handed back.
+    const onWallet = {
       id: "0199a000-0000-7000-8000-000000000702",
       targetKind: "Subscription",
       targetId: plan.id,
@@ -445,26 +445,28 @@ describe("MyHistoryCard", () => {
       serviceDescription: null,
       kind: "Refund",
       amount: 1_080_000,
-      method: "Online",
+      method: "Wallet",
       referenceNumber: null,
       paidAt: "2026-10-20T09:00:00Z",
-      onlineRefund: { trackingNumber: null, sentAt: null },
+      neverReceived: false,
       settlement: null,
     };
-    const sent = {
-      ...waiting,
+    const neverCame = {
+      ...onWallet,
       id: "0199a000-0000-7000-8000-000000000703",
-      onlineRefund: { trackingNumber: "140507", sentAt: "2026-10-22T09:00:00Z" },
+      method: "Card",
+      neverReceived: true,
     };
-    renderHome({ "GET /api/site/me/payments": () => json(200, page([waiting, sent])) });
+    renderHome({ "GET /api/site/me/payments": () => json(200, page([onWallet, neverCame])) });
     const card = await cardOf("سوابق من");
     fireEvent.click(card.getByRole("tab", { name: "پرداخت‌ها" }));
 
     const [first, second] = await card.findAllByRole("listitem");
-    expect(first).toHaveTextContent("درگاه");
-    expect(first).toHaveTextContent("حداکثر تا ۷ روز کاری به کارت شما واریز می‌کند");
-    expect(second).toHaveTextContent("به کارت شما واریز شد · ۱۴۰۵/۰۷/۳۰، ۱۲:۳۰ · پیگیری ۱۴۰۵۰۷");
-    expect(second).not.toHaveTextContent("روز کاری");
+    expect(first).toHaveTextContent("به کیف پول شما");
+    expect(first).not.toHaveTextContent("بازگشت وجه");
+    expect(first).toHaveTextContent("۱٬۰۸۰٬۰۰۰ تومان");
+    expect(second).toHaveTextContent("بازگشت وجه");
+    expect(second).toHaveTextContent("دریافت نشده بود");
   });
 
   it("MyHistory_CancelledPlan_IsMarkedWithoutWhatIsOwed", async () => {

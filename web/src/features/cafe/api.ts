@@ -4,6 +4,7 @@ import { attendanceKeys, currentlyInsideRefetchMs } from "@/features/attendance/
 import { lockerKeys } from "@/features/lockers/api";
 import { memberKeys } from "@/features/members/api";
 import { paymentKeys, type PaymentMethod } from "@/features/payments/api";
+import type { CancelInput } from "@/features/subscriptions/api";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -383,10 +384,10 @@ export function useCreateCafeOrder() {
 }
 
 export function useCancelCafeOrder() {
-  return useOrderMutation(async ({ id, reason }: { id: string; reason: string }) => {
+  return useOrderMutation(async ({ id, ...body }: CancelInput) => {
     const { data, error } = await api.POST("/api/cafe/orders/{id}/cancel", {
       params: { path: { id } },
-      body: { reason },
+      body,
     });
     if (error !== undefined) {
       throw error;

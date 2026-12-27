@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { FormField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { dialogActionsClassName } from "@/components/ui/dialogActions";
-import { OnlineReturnNote } from "@/features/payments/components/OnlineReturnNote";
-import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
+import { cancelledMoneyText, useCancelPreview } from "@/features/payments/cancelledMoney";
+import { CancelledMoneyNote } from "@/features/payments/components/CancelledMoneyNote";
+import { useMoneyRefresh } from "@/features/wallets/api";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
+import { isPositiveMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 import { useVoidServiceCharge } from "../api";
@@ -19,13 +22,10 @@ const codeFields = {
 
 interface VoidServiceChargeFormProps {
   serviceChargeId: string;
-  /** True when money has been taken against this charge, so the void will give it back. */
-  refundWarning: boolean;
-  /** What of it its member paid at the gateway, which the desk does not hand back (§17). */
-  paidOnline: number | string;
-  /** Whose wallet may have paid for it; null for a guest's, and for what no wallet pays for (§18). */
-  walletMemberId: string | null;
-  onDone: () => void;
+  /** What has been paid against it: on the member's wallet, or back the way it came (§18). */
+  netPaid: number | string;
+  /** With what became of the money, empty when none was paid. */
+  onDone: (money: string) => void;
   onCancel: () => void;
 }
 
@@ -36,13 +36,15 @@ interface VoidServiceChargeFormProps {
  */
 export function VoidServiceChargeForm({
   serviceChargeId,
-  refundWarning,
-  paidOnline,
-  walletMemberId,
+  netPaid,
   onDone,
   onCancel,
 }: VoidServiceChargeFormProps) {
   const voidCharge = useVoidServiceCharge();
+  const refresh = useMoneyRefresh();
+  const paid = isPositiveMoney(netPaid);
+  const preview = useCancelPreview("ServiceCharge", serviceChargeId, { enabled: paid });
+  const [neverReceived, setNeverReceived] = useState(false);
 
   const form = useForm({
     resolver: zodResolver(voidServiceChargeSchema),
@@ -51,8 +53,11 @@ export function VoidServiceChargeForm({
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      await voidCharge.mutateAsync({ id: serviceChargeId, reason: values.reason });
-      onDone();
+      await voidCharge.mutateAsync({ id: serviceChargeId, reason: values.reason, neverReceived });
+      if (paid) {
+        await refresh();
+      }
+      onDone(cancelledMoneyText(preview.data, neverReceived));
     } catch (problem) {
       applyServerErrors(problem, form.setError, codeFields);
     }
@@ -66,18 +71,23 @@ export function VoidServiceChargeForm({
         <Alert variant="destructive">{errors.root.server.message}</Alert>
       )}
 
-      {refundWarning && (
-        <Alert>
-          مبلغی که برای این مورد پرداخت شده است، با همین دلیل به عضو بازگردانده می‌شود.
-          <WalletReturnNote memberId={walletMemberId} />
-          <OnlineReturnNote paidOnline={paidOnline} />
-        </Alert>
+      {paid && (
+        <CancelledMoneyNote
+          preview={preview}
+          neverReceived={neverReceived}
+          onNeverReceivedChange={setNeverReceived}
+        />
       )}
 
       <FormField label="دلیل ابطال" error={errors.reason?.message} {...form.register("reason")} />
 
       <div className={cn("flex gap-2", dialogActionsClassName)}>
-        <Button type="submit" size="sm" variant="destructive" disabled={isSubmitting}>
+        <Button
+          type="submit"
+          size="sm"
+          variant="destructive"
+          disabled={isSubmitting || (paid && !preview.isSuccess)}
+        >
           تأیید ابطال
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>

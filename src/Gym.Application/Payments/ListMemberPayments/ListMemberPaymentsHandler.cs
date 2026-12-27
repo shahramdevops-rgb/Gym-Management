@@ -34,6 +34,7 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
         var payments = db.PaymentsOfMember(memberId);
 
         var totalCount = await payments.CountAsync(cancellationToken);
+        var standing = Handovers.Standing(db);
 
         var page = await payments
             .OrderByDescending(payment => payment.PaidAt)
@@ -74,10 +75,10 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
                 payment.ReceivedByUserId,
                 payment.Reason,
                 payment.CreatedAt,
-                OnlineRefund = db.OnlineRefunds
-                    .Where(refund => refund.RefundPaymentId == payment.Id)
-                    .Select(refund => new OnlineRefundSummary(refund.TrackingNumber, refund.SentAt))
-                    .FirstOrDefault(),
+                payment.ArrivedBy,
+                NeverReceived = payment.UndoesPaymentId != null
+                    || db.Payments.Any(undo => undo.UndoesPaymentId == payment.Id),
+                CanBeUndone = standing.Any(row => row.Id == payment.Id),
                 payment.SettlementId,
                 // The whole handover's figures, as in the gym's history. A CASE, so a payment taken
                 // on its own never runs the subqueries.
@@ -106,7 +107,9 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
                 row.ReceivedByUserId,
                 row.Reason,
                 row.CreatedAt,
-                row.OnlineRefund,
+                row.ArrivedBy,
+                row.NeverReceived,
+                row.CanBeUndone,
                 row.SettlementId is { } settlementId
                     ? new SettlementSummary(settlementId, row.SettlementTotal!.Value, row.SettlementItemCount!.Value)
                     : null))

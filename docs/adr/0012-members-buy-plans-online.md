@@ -168,3 +168,8 @@ The rules are in BUSINESS_RULES.md §17 *Paying a debt*.
   migration carries every transfer over, both ways.
 - **An older release cannot read a payment of a debt**, as with `Online` itself: rolling back past 17.7 is
   safe only while nobody has paid one.
+
+## Changed by task 18.11 (1405/10/06)
+
+- **The gateway's money goes to the member's wallet with the cancel**, and leaves from there by bank transfer.
+  `online_refunds` and the list in «نیاز به اقدام» (17.4, 17.7 above) are gone. ADR 0013 has the reasons.

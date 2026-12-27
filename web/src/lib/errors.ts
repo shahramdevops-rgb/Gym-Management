@@ -404,13 +404,6 @@ export const errorMessages: Record<string, string> = {
     "پرداخت قبلی شما رسیده بود و همین حالا ثبت شد؛ لازم نیست دوباره بپردازید. آنچه هنوز مانده در همین فهرست است.",
   "OnlinePayments.EarlierDebtPaymentUnsettled":
     "پرداخت قبلی شما به باشگاه رسیده و در حال تأیید بانک است. تا روشن شدن آن دوباره پرداخت نکنید.",
-  // Money paid online for something cancelled since, sent back to the member's card by the Owner (17.4)
-  "OnlinePayments.RefundNotFound": "این پول برگشتی پیدا نشد. صفحه را تازه کنید.",
-  "OnlinePayments.RefundAlreadySent": "واریز این پول قبلاً ثبت شده است. صفحه را تازه کنید.",
-  "OnlinePayments.RefundTrackingNumberRequired": "شماره پیگیری واریز را وارد کنید.",
-  "OnlinePayments.RefundTrackingNumberTooLong": "شماره پیگیری واریز بیش از حد طولانی است.",
-  "OnlinePayments.ChangedConcurrently":
-    "این خرید همین حالا تغییر کرد. صفحه را تازه کنید و دوباره ببینید.",
   // From the API when paying from the wallet (18.5); at the bank the buying page raises it itself.
   "OnlinePayments.OfferChanged":
     "شرایط این خرید همین حالا عوض شد و برای این خرید چیزی پرداخت نکرده‌اید. مبلغ و روز شروع تازه را ببینید و اگر می‌خواهید، دوباره پرداخت را بزنید.",
@@ -422,8 +415,15 @@ export const errorMessages: Record<string, string> = {
   "Payments.ReferenceNumberTooLong": "شماره پیگیری بیش از حد طولانی است.",
   "Payments.MethodInvalid": "روش پرداخت معتبر نیست.",
   "Payments.Overpayment": "این پرداخت از باقی‌ماندهٔ این مورد بیشتر می‌شود.",
-  "Payments.RefundReasonRequired": "دلیل استرداد را وارد کنید.",
-  "Payments.RefundReasonTooLong": "دلیل استرداد بیش از حد طولانی است.",
+  "Payments.RefundReasonRequired": "دلیل را وارد کنید.",
+  "Payments.RefundReasonTooLong": "دلیل بیش از حد طولانی است.",
+  "Payments.TargetNotFound": "این مورد پیدا نشد. صفحه را تازه کنید.",
+  "Payments.NotFound": "این پرداخت پیدا نشد. صفحه را تازه کنید.",
+  "Payments.CannotBeUndone":
+    "فقط پولی که پذیرش برای یک عضو ثبت کرده می‌تواند «دریافت‌نشده» ثبت شود.",
+  "Payments.NoLongerStands":
+    "این پرداخت همین حالا برگشت خورده یا موردش لغو شده است. صفحه را تازه کنید.",
+  "Payments.OnlyTheOwnerUndoes": "فقط مدیر می‌تواند بگوید این پول دریافت نشده بود.",
   "Payments.HistoryTooFarBack": "کارمندان فقط پرداخت‌های امروز و ۳ روز قبل از آن را می‌بینند.",
   "Payments.InvalidDateRange": "بازهٔ تاریخ نامعتبر است.",
   "Payments.InvalidSource": "بابت پرداخت معتبر نیست.",
@@ -455,7 +455,7 @@ export const errorMessages: Record<string, string> = {
   "Wallet.EarlierChargeUnsettled":
     "پول شارژ قبلی‌تان رسیده و بانک هنوز آن را تأیید نهایی نکرده است. معمولاً تا چند دقیقهٔ دیگر در کیف پولتان می‌نشیند؛ دوباره شارژ نکنید.",
   "Wallet.BankTransferOnly":
-    "این کیف پول آنلاین شارژ شده است و موجودی‌اش فقط با انتقال بانکی پس داده می‌شود.",
+    "در این کیف پول پولی هست که آنلاین پرداخت شده و موجودی‌اش فقط با انتقال بانکی پس داده می‌شود.",
   "Wallet.TrackingNumberRequired": "شماره پیگیری انتقال بانکی را وارد کنید.",
   "Wallet.MoreThanTheDeskTook":
     "پذیرش با این روش این‌قدر در این کیف پول نگذاشته است. مبلغ و روش همان شارژ اشتباه را وارد کنید.",

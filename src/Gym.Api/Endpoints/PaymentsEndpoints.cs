@@ -3,16 +3,19 @@ using Gym.Api.Common;
 using Gym.Api.Filters;
 using Gym.Application.Common.Paging;
 using Gym.Application.Payments;
+using Gym.Application.Payments.GetHandover;
 using Gym.Application.Payments.ListMemberPayments;
+using Gym.Application.Payments.PreviewCancel;
 using Gym.Application.Payments.RegisterPayment;
 using Gym.Application.Payments.SettleMemberDebt;
+using Gym.Application.Payments.UndoPayment;
 
 namespace Gym.Api.Endpoints;
 
 /// <summary>
 /// Payments (BUSINESS_RULES.md §5). Registering a payment is front-desk work, so both roles. There
-/// is no refund endpoint: every refund is written by the cancel or void that undoes what was paid
-/// for (§5, roadmap 6.5.37).
+/// is no refund endpoint: what was paid is given back by the cancel or void that undoes what it was for (§5,
+/// roadmap 6.5.37), or the Owner says of one payment that its money never came (§18).
 /// </summary>
 public static class PaymentsEndpoints
 {
@@ -67,7 +70,43 @@ public static class PaymentsEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
+        MapNeverReceived(app);
+
         return app;
+    }
+
+    private static void MapNeverReceived(IEndpointRouteBuilder app)
+    {
+        var payments = app.MapGroup("/api/payments")
+            .WithTags("Payments")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Read by whoever cancels, so both roles: where the money will go, before they say yes.
+        payments.MapGet("/cancel-preview", async ([AsParameters] PreviewCancelQuery query, PreviewCancelHandler handler, CancellationToken ct) =>
+                (await handler.Handle(query, ct)).ToHttpResult())
+            .RequireAuthorization(Policies.StaffOrOwner)
+            .WithName("PreviewCancel")
+            .Produces<CancelPreviewResponse>();
+
+        payments.MapGet("/{id:guid}/handover", async (Guid id, GetHandoverHandler handler, CancellationToken ct) =>
+                (await handler.Handle(id, ct)).ToHttpResult())
+            .RequireAuthorization(Policies.OwnerOnly)
+            .WithName("GetHandover")
+            .Produces<HandoverResponse>()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        payments.MapPost("/{id:guid}/undo", async (Guid id, UndoPaymentCommand command, UndoPaymentHandler handler, CancellationToken ct) =>
+                (await handler.Handle(id, command, ct)).ToHttpResult())
+            .RequireAuthorization(Policies.OwnerOnly)
+            .AddEndpointFilter<ValidationFilter<UndoPaymentCommand>>()
+            .WithName("UndoPayment")
+            .Produces<HandoverResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
 
     private static IResult Created(Guid subscriptionId, string segment, PaymentResponse payment) =>

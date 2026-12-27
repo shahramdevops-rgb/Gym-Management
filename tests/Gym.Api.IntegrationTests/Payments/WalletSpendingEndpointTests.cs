@@ -243,7 +243,7 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
     // ---- The money comes back ----
 
     [Fact]
-    public async Task CancelPlan_PaidPartlyFromTheWallet_ReturnsOnlyThatPartToIt()
+    public async Task CancelPlan_PaidPartlyFromTheWallet_PutsAllOfItThereAndSaysWhatCameInCash()
     {
         var (client, token) = await SignInAsync(Roles.Owner);
         var member = await AddMemberWithBalanceAsync(client, token, 500_000m);
@@ -253,10 +253,11 @@ public sealed class WalletSpendingEndpointTests(DatabaseFixture fixture) : Datab
 
         await SendOkAsync<object>(client, token, HttpMethod.Post, $"/api/subscriptions/{plan.Id}/cancel", new { reason = "انصراف" });
 
-        (await TestWallets.BalanceAsync(client, token, member.Id)).ShouldBe(500_000m);
+        (await TestWallets.BalanceAsync(client, token, member.Id)).ShouldBe(900_000m);
         var refunds = await RefundsAsync();
-        refunds.Select(refund => (refund.Method, refund.Amount, refund.WalletMemberId)).ShouldBe(
-            [(PaymentMethod.Cash, 400_000m, null), (PaymentMethod.Wallet, 500_000m, member.Id)], ignoreOrder: true);
+        refunds.ShouldAllBe(refund => refund.Method == PaymentMethod.Wallet && refund.WalletMemberId == member.Id);
+        refunds.Select(refund => (refund.ArrivedBy, refund.Amount)).ShouldBe(
+            [(PaymentMethod.Cash, 400_000m), (null, 500_000m)], ignoreOrder: true);
     }
 
     [Fact]

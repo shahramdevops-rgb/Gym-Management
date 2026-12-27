@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Domain.Common;
 using Gym.Domain.ServiceCharges;
 
@@ -9,7 +10,7 @@ namespace Gym.Application.ServiceCharges.VoidServiceCharge;
 /// <summary>
 /// Undoes a charge without erasing it (BUSINESS_RULES.md §7 <i>Gym services</i>, §5: financial
 /// records are never deleted). The charge stops counting toward the member's debt, and anything
-/// already collected for it is refunded in the same transaction.
+/// already collected for it leaves it in the same transaction (<see cref="CancelledMoney"/>).
 /// </summary>
 /// <remarks>
 /// Staff or Owner, decided with the developer 1405/07/01. §1's permissions table puts "refunds,
@@ -24,13 +25,19 @@ public sealed class VoidServiceChargeHandler(IAppDbContext db, TimeProvider time
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        var mayUndo = CancelledMoney.CheckMayUndo(command.NeverReceived, currentUser);
+        if (mayUndo.IsFailure)
+        {
+            return Result.Failure<ServiceChargeResponse>(mayUndo.Error);
+        }
+
         var charge = await db.ServiceCharges.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (charge is null)
         {
             return Result.Failure<ServiceChargeResponse>(ServiceChargeErrors.NotFound);
         }
 
-        // The refund is written from what the payments add up to, so that sum is read under the
+        // What leaves it is what the payments add up to, so that sum is read under the
         // same lock a payment takes (ServiceChargeLock) — otherwise money arriving at this moment
         // would stay in the gym's books against a charge that owes nothing.
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
@@ -48,7 +55,8 @@ public sealed class VoidServiceChargeHandler(IAppDbContext db, TimeProvider time
             return Result.Failure<ServiceChargeResponse>(voided.Error);
         }
 
-        await ServiceChargeRefunder.RefundNetPaidAsync(db, charge, charge.VoidReason!, userId, now, cancellationToken);
+        await CancelledMoney.ReturnAsync(
+            db, CancelledItem.Of(charge), charge.VoidReason!, command.NeverReceived, userId, now, cancellationToken);
 
         try
         {
@@ -63,7 +71,7 @@ public sealed class VoidServiceChargeHandler(IAppDbContext db, TimeProvider time
         var visitIsOpen = await db.Attendances.AsNoTracking()
             .AnyAsync(a => a.Id == charge.AttendanceId && a.CheckedOutAt == null, cancellationToken);
 
-        // Net paid is zero by construction: whatever had been collected was just refunded.
+        // Net paid is zero by construction: whatever had been collected has just left it.
         return ServiceChargeResponse.From(charge, netPaid: 0, visitIsOpen);
     }
 }

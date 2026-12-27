@@ -4,16 +4,15 @@ namespace Gym.Domain.Payments;
 
 /// <summary>
 /// Money moving for a subscription, a service charge or a cafe order (BUSINESS_RULES.md §5), or in
-/// and out of a member's wallet (§18). Never edited or deleted: a mistaken entry is fixed with a
-/// full refund whose reason explains the mistake.
+/// and out of a member's wallet (§18). Never edited or deleted: a mistaken entry is undone by a row of
+/// its own, whose reason explains the mistake.
 /// </summary>
 /// <remarks>
 /// <para>
 /// All three targets are now set by something: <see cref="SubscriptionId"/> since task 4.4,
 /// <see cref="ServiceChargeId"/> since the cardio charge (5.7) and <see cref="CafeOrderId"/> since
 /// cafe orders (7.2). The database's one-target check constraint has been enforced from this
-/// table's first row throughout. A "void" (BUSINESS_RULES.md §5) is not a separate code path: it
-/// is a full-amount refund whose reason explains the mistake.
+/// table's first row throughout.
 /// </para>
 /// <para>
 /// A wallet is not a record of its own (ADR 0013): it is the rows here that carry its member in
@@ -83,6 +82,21 @@ public sealed class Payment : Entity
     public string? Reason { get; private set; }
 
     /// <summary>
+    /// How the money this row puts on a wallet had come to the gym, when what it paid for was cancelled
+    /// (BUSINESS_RULES.md §18 <i>What is cancelled goes to the wallet first</i>). It moves from the item to
+    /// the wallet without leaving the drawer or the account, so it is no money received or given back, and
+    /// the way it came decides how it may leave. <c>null</c> on every other row, also when the money had
+    /// come from the wallet itself.
+    /// </summary>
+    public PaymentMethod? ArrivedBy { get; private set; }
+
+    /// <summary>
+    /// The payment this refund undoes because its money never came («این پول دریافت نشده بود», §18). One
+    /// payment is undone once. <c>null</c> on every other row.
+    /// </summary>
+    public Guid? UndoesPaymentId { get; private set; }
+
+    /// <summary>
     /// The «تسویه یکجا» this payment was written by (BUSINESS_RULES.md §5 <i>Settling several items
     /// at once</i>): every row of one handover of money carries the same id, so the history can
     /// show them together. The debts a wallet's charge paid at once (§18) carry the charge's own id, and
@@ -134,15 +148,39 @@ public sealed class Payment : Entity
         CreateDebtPaidInApp(Target.Item(kind, itemId, walletMemberId), amount, PaymentMethod.Wallet, referenceNumber: null, paidAt, settlementId);
 
     /// <summary>
-    /// A refund, or a "void" when it happens to be the full amount of a mistaken payment
-    /// (BUSINESS_RULES.md §5) — the reason is the only thing that tells the two apart, so there is
-    /// no separate void factory. Whether it exceeds the subscription's net paid amount is checked
-    /// by the caller, which is the only place that knows the running total.
+    /// Puts what was paid for a cancelled or voided item on its member's wallet (BUSINESS_RULES.md §18
+    /// <i>What is cancelled goes to the wallet first</i>). How much is still paid on the item is known to
+    /// the caller only, under the member's lock.
     /// </summary>
-    public static Result<Payment> RegisterRefundForSubscription(
-        Guid subscriptionId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
-        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
-        CreateRefund(Target.Subscription(subscriptionId, walletMemberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
+    /// <param name="paidBy">
+    /// How the money had been paid: from the wallet, which gets its own back, or any other way
+    /// (<see cref="ArrivedBy"/>).
+    /// </param>
+    public static Result<Payment> ReturnToWallet(
+        PaymentTargetKind kind, Guid itemId, decimal amount, PaymentMethod paidBy, string reason,
+        Guid userId, DateTimeOffset now, Guid walletMemberId)
+    {
+        var returned = CreateRefund(
+            Target.Item(kind, itemId, walletMemberId), amount, PaymentMethod.Wallet, referenceNumber: null, reason, userId, now);
+        if (returned.IsSuccess && paidBy != PaymentMethod.Wallet)
+        {
+            returned.Value.ArrivedBy = paidBy;
+        }
+
+        return returned;
+    }
+
+    /// <summary>
+    /// Gives the money of a cancelled or voided item back the way it came: a guest's and a walk-in's, who
+    /// have no wallet, and that of فروشگاه, آنالیز and متفرقه, which is someone else's (§18). Neither can be
+    /// paid from a wallet or at the gateway, so those two are no way back.
+    /// </summary>
+    public static Result<Payment> GiveBack(
+        PaymentTargetKind kind, Guid itemId, decimal amount, PaymentMethod method, string reason,
+        Guid userId, DateTimeOffset now) =>
+        IsDeskMethod(method)
+            ? CreateRefund(Target.Item(kind, itemId, walletMemberId: null), amount, method, referenceNumber: null, reason, userId, now)
+            : Result.Failure<Payment>(PaymentErrors.MethodInvalid);
 
     /// <summary>
     /// Money taken for a cafe order (BUSINESS_RULES.md §8), whether at the till or later against
@@ -154,32 +192,10 @@ public sealed class Payment : Entity
         Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         Create(Target.CafeOrder(cafeOrderId, walletMemberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
 
-    /// <summary>
-    /// The cafe twin of <see cref="RegisterRefundForSubscription"/>. Cancelling a paid order
-    /// writes one of these for whatever was actually paid, so the gym never holds money for
-    /// something it has decided is not owed (BUSINESS_RULES.md §5). What was paid from the member's
-    /// wallet goes back to it (§18).
-    /// </summary>
-    public static Result<Payment> RegisterRefundForCafeOrder(
-        Guid cafeOrderId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
-        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
-        CreateRefund(Target.CafeOrder(cafeOrderId, walletMemberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
-
     public static Result<Payment> RegisterForServiceCharge(
         Guid serviceChargeId, decimal amount, PaymentMethod method, string? referenceNumber,
         Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         Create(Target.ServiceCharge(serviceChargeId, walletMemberId), PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId, paidAt, reason: null);
-
-    /// <summary>
-    /// The service-charge twin of <see cref="RegisterRefundForSubscription"/>. Voiding a charge
-    /// that has been paid writes one of these for the whole net paid amount, so the gym never
-    /// holds money for something it has decided is not owed (BUSINESS_RULES.md §5). What was paid
-    /// from the member's wallet goes back to it (§18).
-    /// </summary>
-    public static Result<Payment> RegisterRefundForServiceCharge(
-        Guid serviceChargeId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
-        Guid receivedByUserId, DateTimeOffset paidAt, Guid? walletMemberId) =>
-        CreateRefund(Target.ServiceCharge(serviceChargeId, walletMemberId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
 
     /// <summary>
     /// Money put on a member's wallet (شارژ, BUSINESS_RULES.md §18). It arrives like any payment, by
@@ -214,9 +230,40 @@ public sealed class Payment : Entity
     public static Result<Payment> RegisterWalletWithdrawal(
         Guid memberId, decimal amount, PaymentMethod method, string? referenceNumber, string reason,
         Guid receivedByUserId, DateTimeOffset paidAt, Guid requestId) =>
-        method is PaymentMethod.Wallet or PaymentMethod.Online
-            ? Result.Failure<Payment>(PaymentErrors.MethodInvalid)
-            : CreateRefund(Target.Wallet(memberId, requestId), amount, method, referenceNumber, reason, receivedByUserId, paidAt);
+        IsDeskMethod(method)
+            ? CreateRefund(Target.Wallet(memberId, requestId), amount, method, referenceNumber, reason, receivedByUserId, paidAt)
+            : Result.Failure<Payment>(PaymentErrors.MethodInvalid);
+
+    /// <summary>
+    /// Whether this is money the desk said it took for an item, which is all that can turn out never to have
+    /// come (BUSINESS_RULES.md §18): the bank has confirmed a payment at the gateway, and one from the wallet
+    /// came off a real balance. A charge entered by mistake is given back from the wallet instead.
+    /// </summary>
+    public bool WasTakenAtTheDesk =>
+        Kind == PaymentKind.Payment && IsDeskMethod(Method) && WalletMemberId is null;
+
+    /// <summary>
+    /// Undoes this payment because its money never came («این پول دریافت نشده بود», §18): a refund of all of
+    /// it by its own method, which takes it off the money received and leaves the item owed again. Whether it
+    /// still stands is known to the caller only.
+    /// </summary>
+    public Result<Payment> Undo(string reason, Guid userId, DateTimeOffset now)
+    {
+        if (!WasTakenAtTheDesk)
+        {
+            return Result.Failure<Payment>(PaymentErrors.CannotBeUndone);
+        }
+
+        var undone = CreateRefund(
+            new Target(SubscriptionId, ServiceChargeId, CafeOrderId, WalletMemberId: null), Amount, Method,
+            referenceNumber: null, reason, userId, now);
+        if (undone.IsSuccess)
+        {
+            undone.Value.UndoesPaymentId = Id;
+        }
+
+        return undone;
+    }
 
     /// <summary>
     /// What this charge pays of a debt its member already had (BUSINESS_RULES.md §18 <i>By itself</i>):
@@ -297,6 +344,10 @@ public sealed class Payment : Entity
 
         return decimal.Round(amount, AmountDecimals) != amount ? PaymentErrors.AmountTooManyDecimals : null;
     }
+
+    /// <summary>The three ways money itself comes to the desk and leaves it.</summary>
+    private static bool IsDeskMethod(PaymentMethod method) =>
+        method is PaymentMethod.Cash or PaymentMethod.Card or PaymentMethod.BankTransfer;
 
     /// <summary>
     /// Always one of a settlement, also when it is the only one: that is what tells a debt paid in the app

@@ -14,4 +14,8 @@ namespace Gym.Application.History.PaymentTotals;
 /// «از کیف پول»: the listed rows paid from a wallet, less those returned to one. They are in none of
 /// the other three, so without it the rows would not add up to the totals (§18).
 /// </param>
-public sealed record PaymentTotalsResponse(decimal Received, decimal Refunded, decimal Net, decimal FromWallet);
+/// <param name="ToWallet">
+/// «رفته به کیف پول»: what the listed cancels put on a wallet of money paid some other way. It did not leave
+/// the gym, so it is in none of the others either (§18 <i>What is cancelled goes to the wallet first</i>).
+/// </param>
+public sealed record PaymentTotalsResponse(decimal Received, decimal Refunded, decimal Net, decimal FromWallet, decimal ToWallet);

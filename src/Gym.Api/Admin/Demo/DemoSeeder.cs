@@ -860,7 +860,7 @@ public sealed class DemoSeeder
 
         ActAsOwner();
         const string Reason = "پلن تکراری؛ عضو پلن فعال داشت و اشتباهی دوباره فروخته شد";
-        // Cancelling gives the card payment back itself (BUSINESS_RULES.md §4 Cancel, 6.5.37).
+        // Cancelling puts the card payment on the member's wallet itself (BUSINESS_RULES.md §18).
         await MustAsync<CancelSubscriptionHandler, SubscriptionResponse>(async h => await h.Handle(
             sold.Id, await ValidAsync(new CancelSubscriptionCommand(Reason)), _cancellationToken));
     }

@@ -515,9 +515,9 @@ public sealed class CafeOrderEndpointTests(DatabaseFixture fixture) : DatabaseTe
     }
 
     [Fact]
-    public async Task CancelOrder_PaidInCashAndByCard_RefundsEachMethodSeparately()
+    public async Task CancelOrder_OfAMemberPaidInCashAndByCard_PutsEachOnTheirWallet()
     {
-        // Money goes back the way it came, as with a voided service charge (BUSINESS_RULES.md §8).
+        // One row per way it came, as with a voided service charge (BUSINESS_RULES.md §18).
         var (client, token) = await StaffClientAsync();
         var member = await AddMemberAsync();
         var water = await AddProductAsync(client, token, "آب معدنی", 15_000m);
@@ -528,8 +528,9 @@ public sealed class CafeOrderEndpointTests(DatabaseFixture fixture) : DatabaseTe
 
         var refunds = (await PaymentsOfAsync(order.Id)).Where(p => p.Kind == PaymentKind.Refund).ToList();
         refunds.Count.ShouldBe(2);
-        refunds.Single(r => r.Method == PaymentMethod.Cash).Amount.ShouldBe(10_000m);
-        refunds.Single(r => r.Method == PaymentMethod.Card).Amount.ShouldBe(20_000m);
+        refunds.ShouldAllBe(r => r.Method == PaymentMethod.Wallet && r.WalletMemberId == member.Id);
+        refunds.Single(r => r.ArrivedBy == PaymentMethod.Cash).Amount.ShouldBe(10_000m);
+        refunds.Single(r => r.ArrivedBy == PaymentMethod.Card).Amount.ShouldBe(20_000m);
     }
 
     [Fact]

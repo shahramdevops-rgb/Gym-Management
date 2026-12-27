@@ -20,7 +20,7 @@ import {
   type Handler,
 } from "@/test/mockApi";
 import { memberDebt, reza } from "@/test/members";
-import { confirmMoneyReceived, pickMethod } from "@/test/payments";
+import { cancelPreview, confirmMoneyReceived, pickMethod } from "@/test/payments";
 import { renderApp } from "@/test/renderApp";
 import { walletHandlers } from "@/test/wallets";
 import { nothingChanged, saveRowOf } from "@/test/saveRow";
@@ -98,42 +98,62 @@ describe("ServiceChargeBox", () => {
     ).toBeInTheDocument();
   });
 
-  it("Box_VoidingAPaidCardio_SaysThatWalletMoneyGoesBackByItself", async () => {
-    // Or the desk hands over in cash what the wallet has already got back (§18 *Money back*).
+  it("Box_VoidingAPaidCardio_SaysItGoesOnTheWalletAndToldOffStaffForMoneyNeverTaken", async () => {
+    // Or the desk hands over in cash what is on the wallet already (§18), and money nobody paid ends
+    // on one: only the Owner takes a payment back as never received.
     const visit = onLocker(openVisit(reza.id));
     await renderLocker(
       () => withCharge(visit, { netPaid: 10000 }),
-      walletHandlers(reza.id, 500000),
+      cancelPreview({ toWallet: 10000, takenAtTheDesk: 10000 }),
     );
 
     await openChargeDialog();
     fireEvent.click(await screen.findByRole("button", { name: "ابطال" }));
 
-    expect(await screen.findByText(/خودکار به همان کیف پول برمی‌گردد/)).toBeInTheDocument();
-  });
-
-  it("Box_VoidingACardioPaidOnline_SaysTheDeskGivesNoneOfItBack", async () => {
-    // Or it goes back twice: from the drawer now, and to the card by the Owner's transfer (§17).
-    const visit = onLocker(openVisit(reza.id));
-    await renderLocker(() => withCharge(visit, { netPaid: 10000, paidOnline: 10000 }));
-
-    await openChargeDialog();
-    fireEvent.click(await screen.findByRole("button", { name: "ابطال" }));
-
-    expect(await screen.findByText(/عضو آنلاین پرداخت کرده است/)).toHaveTextContent(
-      "۱۰٬۰۰۰ تومان آن را عضو آنلاین پرداخت کرده است؛ آن را به عضو ندهید",
+    expect(await screen.findByText(/به کیف پول عضو می‌رود/)).toHaveTextContent(
+      "۱۰٬۰۰۰ تومان پرداخت‌شده به کیف پول عضو می‌رود؛ چیزی به او ندهید. اگر پولش را بخواهد، مدیر به او می‌دهد.",
     );
+    expect(
+      screen.getByText("اگر این پول را از این عضو نگرفته‌اید، لغو نکنید و به مدیر بگویید."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
-  it("Box_VoidingAPaidCardioInAGymWithoutWallets_SaysNothingOfOne", async () => {
+  it("Box_VoidingACardioPaidOnline_AsksNothingOfMoneyTheDeskNeverTook", async () => {
     const visit = onLocker(openVisit(reza.id));
-    await renderLocker(() => withCharge(visit, { netPaid: 10000 }));
+    await renderLocker(
+      () => withCharge(visit, { netPaid: 10000 }),
+      cancelPreview({ toWallet: 10000 }),
+    );
 
     await openChargeDialog();
     fireEvent.click(await screen.findByRole("button", { name: "ابطال" }));
 
-    expect(await screen.findByText(/با همین دلیل به عضو بازگردانده می‌شود/)).toBeInTheDocument();
-    expect(screen.queryByText(/کیف پول/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/به کیف پول عضو می‌رود/)).toBeInTheDocument();
+    expect(screen.queryByText(/نگرفته‌اید/)).not.toBeInTheDocument();
+  });
+
+  it("Box_WhereTheMoneyGoesUnknown_CannotBeVoidedUntilItIsAskedAgain", async () => {
+    const visit = onLocker(openVisit(reza.id));
+    let answers = false;
+    await renderLocker(() => withCharge(visit, { netPaid: 10000 }), {
+      "GET /api/payments/cancel-preview": () =>
+        answers
+          ? json(200, { toWallet: 10000, givenBack: 0, takenAtTheDesk: 0, paidTogether: [] })
+          : problem(500, "Server.Unexpected"),
+    });
+
+    await openChargeDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "ابطال" }));
+
+    // The query asks once more by itself before it gives up.
+    const again = await screen.findByRole("button", { name: "تلاش دوباره" }, { timeout: 3000 });
+    expect(screen.getByRole("button", { name: "تأیید ابطال" })).toBeDisabled();
+    answers = true;
+    fireEvent.click(again);
+
+    expect(await screen.findByText(/به کیف پول عضو می‌رود/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "تأیید ابطال" })).toBeEnabled();
   });
 
   it("Box_OpenVisitWithNoCharge_OffersToAddOne", async () => {
@@ -306,7 +326,7 @@ describe("ServiceChargeBox", () => {
     expect(screen.queryByRole("button", { name: "ویرایش مبلغ" })).not.toBeInTheDocument();
   });
 
-  it("Box_Voiding_RequiresAReasonAndWarnsThatMoneyComesBack", async () => {
+  it("Box_Voiding_RequiresAReasonAndSaysWhereTheMoneyWent", async () => {
     const visit = onLocker(openVisit(reza.id));
     const charge = cardioCharge(visit, {
       netPaid: 10000,
@@ -314,6 +334,7 @@ describe("ServiceChargeBox", () => {
       canChangeAmount: false,
     });
     const api = await renderLocker(() => ({ ...visit, serviceCharges: [charge] }), {
+      ...cancelPreview({ toWallet: 10000, takenAtTheDesk: 10000 }),
       [`POST /api/service-charges/${charge.id}/void`]: () =>
         json(200, { ...charge, voidedAt: "2026-09-18T07:30:00Z", voidReason: "اشتباه بود" }),
     });
@@ -321,11 +342,7 @@ describe("ServiceChargeBox", () => {
     await openChargeDialog();
     fireEvent.click(await screen.findByRole("button", { name: "ابطال" }));
 
-    expect(
-      screen.getByText(
-        "مبلغی که برای این مورد پرداخت شده است، با همین دلیل به عضو بازگردانده می‌شود.",
-      ),
-    ).toBeInTheDocument();
+    await screen.findByText(/به کیف پول عضو می‌رود/);
 
     // A blank reason never reaches the API.
     fireEvent.click(screen.getByRole("button", { name: "تأیید ابطال" }));

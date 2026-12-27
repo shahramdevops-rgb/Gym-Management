@@ -47,6 +47,7 @@ public sealed class ListWalletMovementsHandler(IAppDbContext db)
                 payment.Id,
                 payment.Kind,
                 payment.Method,
+                payment.ArrivedBy,
                 payment.Amount,
                 TargetKind = payment.SubscriptionId != null
                     ? PaymentTargetKind.Subscription
@@ -83,7 +84,7 @@ public sealed class ListWalletMovementsHandler(IAppDbContext db)
 
                 items[i] = new WalletMovementResponse(
                     row.Id, kind, row.Amount, balance, row.TargetKind, row.TargetId, row.SubscriptionPlan, row.ServiceKind,
-                    row.Method, row.ReferenceNumber, row.PaidAt, row.ReceivedByUserId, row.Reason);
+                    row.Method, row.ArrivedBy, row.ReferenceNumber, row.PaidAt, row.ReceivedByUserId, row.Reason);
             }
         }
 

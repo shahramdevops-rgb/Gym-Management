@@ -31,6 +31,7 @@ import {
   serviceChargeDebtItem,
 } from "@/test/members";
 import {
+  cancelPreview,
   confirmMoneyReceived,
   paymentHistoryItem,
   paymentOfActiveSubscription,
@@ -795,14 +796,15 @@ describe("MemberProfilePage", () => {
     expect(await screen.findByText("دلیل لغو را وارد کنید.")).toBeInTheDocument();
   });
 
-  it("Subscription_CancelPaidPlan_SaysTheMoneyComesBackAndOffersNoSeparateRefund", async () => {
-    // Cancelling gives back what was paid, the way it was paid (BUSINESS_RULES.md §4 Cancel,
-    // roadmap 6.5.37); there is no «استرداد» of its own any more.
+  it("Subscription_CancelPaidPlan_SaysTheMoneyGoesOnTheWalletAndOffersNoSeparateRefund", async () => {
+    // What was paid goes on the member's wallet (BUSINESS_RULES.md §18, roadmap 18.11); there is no
+    // «استرداد» of its own any more (6.5.37).
     const paidQueued = { ...queuedRenewal, netPaid: 900000, paymentStatus: "Paid" as const };
     const api = mockApi({
       ...signedInHandlers(owner),
       [`GET /api/members/${reza.id}`]: () => json(200, reza),
       [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([paidQueued]),
+      ...cancelPreview({ toWallet: 900000, takenAtTheDesk: 900000 }),
       [`POST /api/subscriptions/${paidQueued.id}/cancel`]: () =>
         json(200, { ...paidQueued, status: "Cancelled", netPaid: 0, paymentStatus: "Unpaid" }),
     });
@@ -810,45 +812,70 @@ describe("MemberProfilePage", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /^لغو اشتراک / }));
     expect(screen.queryByRole("button", { name: /^استرداد برای/ })).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/پرداخت‌شده برای این اشتراک، به همان روشی که پرداخت شده بود/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/به کیف پول عضو می‌رود/)).toHaveTextContent(
+      "۹۰۰٬۰۰۰ تومان پرداخت‌شده به کیف پول عضو می‌رود؛ چیزی به او ندهید. اگر پولش را بخواهد، در پرونده‌اش از «پس دادن موجودی» به او بدهید.",
+    );
     fireEvent.change(screen.getByLabelText("دلیل لغو"), { target: { value: "انصراف عضو" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید لغو" }));
 
-    expect(await screen.findByText(/^اشتراک لغو شد و .* بازگردانده شد\.$/)).toBeInTheDocument();
-    expect(api.requestsTo("POST", `/api/subscriptions/${paidQueued.id}/cancel`)).toHaveLength(1);
+    expect(
+      // Said once the page is read again.
+      await screen.findByText(
+        "اشتراک لغو شد. ۹۰۰٬۰۰۰ تومان به کیف پول عضو رفت.",
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeInTheDocument();
+    const [cancel] = api.requestsTo("POST", `/api/subscriptions/${paidQueued.id}/cancel`);
+    expect(await cancel!.json()).toEqual({ reason: "انصراف عضو", neverReceived: false });
   });
 
-  it("Subscription_CancelPlanBoughtOnTheSite_SaysTheOwnerSendsTheMoneyToTheCard", async () => {
-    // The gateway gives nothing back by itself (§17 Cancelling, roadmap 17.4).
-    const online = {
-      ...queuedRenewal,
-      price: 1080000,
-      netPaid: 1080000,
-      paidOnline: 1080000,
-      paymentStatus: "Paid" as const,
-    };
-    mockApi({
+  it("Subscription_CancelWhatWasNeverPaid_ShowsWhatElseIsOwedAgainAndSendsTheTick", async () => {
+    const paidQueued = { ...queuedRenewal, netPaid: 900000, paymentStatus: "Paid" as const };
+    const api = mockApi({
       ...signedInHandlers(owner),
       [`GET /api/members/${reza.id}`]: () => json(200, reza),
-      [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([online]),
-      [`POST /api/subscriptions/${online.id}/cancel`]: () =>
-        json(200, { ...online, status: "Cancelled", netPaid: 0, paymentStatus: "Unpaid" }),
+      [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([paidQueued]),
+      ...cancelPreview({
+        toWallet: 900000,
+        takenAtTheDesk: 900000,
+        paidTogether: [
+          {
+            paymentId: "p2",
+            targetKind: "ServiceCharge",
+            subscriptionPlan: null,
+            serviceKind: "Cardio",
+            serviceDescription: null,
+            amount: 30000,
+          },
+        ],
+      }),
+      [`POST /api/subscriptions/${paidQueued.id}/cancel`]: () =>
+        json(200, { ...paidQueued, status: "Cancelled", netPaid: 0, paymentStatus: "Unpaid" }),
     });
     renderApp(`/members/${reza.id}`, { session: session() });
 
     fireEvent.click(await screen.findByRole("button", { name: /^لغو اشتراک / }));
-    expect(screen.getByText(/درگاه پول را خودش برنمی‌گرداند/)).toHaveTextContent(
-      "۱٬۰۸۰٬۰۰۰ تومان برای این اشتراک آنلاین پرداخت شده است",
+    const tick = await screen.findByRole("checkbox", { name: /این پول دریافت نشده بود/ });
+    expect(screen.queryByRole("list", { name: "دوباره بدهی می‌شود" })).not.toBeInTheDocument();
+    fireEvent.click(tick);
+
+    expect(screen.queryByText(/به کیف پول عضو می‌رود/)).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "دوباره بدهی می‌شود" })).toHaveTextContent(
+      "هوازی۳۰٬۰۰۰ تومان",
     );
-    expect(screen.queryByText(/به همان روشی که پرداخت شده بود/)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("دلیل لغو"), { target: { value: "انصراف عضو" } });
+    fireEvent.change(screen.getByLabelText("دلیل لغو"), { target: { value: "کارتش نکشید" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید لغو" }));
 
     expect(
-      await screen.findByText(/^اشتراک لغو شد\. ۱٬۰۸۰٬۰۰۰ تومان را به کارت عضو واریز کنید/),
+      await screen.findByText(
+        "اشتراک لغو شد. ۹۰۰٬۰۰۰ تومان دریافت‌نشده از دریافتی کم شد.",
+        {},
+        { timeout: 3000 },
+      ),
     ).toBeInTheDocument();
+    const [cancel] = api.requestsTo("POST", `/api/subscriptions/${paidQueued.id}/cancel`);
+    expect(await cancel!.json()).toEqual({ reason: "کارتش نکشید", neverReceived: true });
   });
 
   // ---- History tabs (task 4.6) ----

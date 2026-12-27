@@ -27,7 +27,9 @@ describe("PaymentHistoryTable", () => {
       receivedByUserId: crypto.randomUUID(),
       reason: null,
       createdAt: "2026-09-26T08:00:00Z",
-      onlineRefund: null,
+      arrivedBy: null,
+      neverReceived: false,
+      canBeUndone: false,
       settlement: null,
       ...overrides,
     };

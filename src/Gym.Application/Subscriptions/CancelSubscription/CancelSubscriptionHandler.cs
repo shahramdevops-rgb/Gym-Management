@@ -8,9 +8,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Gym.Application.Subscriptions.CancelSubscription;
 
 /// <summary>
-/// Cancels a subscription nobody has used yet and gives back everything paid on it, in one
-/// transaction (BUSINESS_RULES.md §4 Cancel, roadmap 6.5.37). Owner only. Queued subscriptions are
-/// not moved earlier.
+/// Cancels a subscription nobody has used yet and puts everything paid on it on its member's wallet, in one
+/// transaction (BUSINESS_RULES.md §4 Cancel, §18 <i>What is cancelled goes to the wallet first</i>). Owner
+/// only. Queued subscriptions are not moved earlier.
 /// </summary>
 /// <remarks>
 /// Before 6.5.37 the payments were left alone and the refund was a second step, which at the gym
@@ -29,11 +29,11 @@ public sealed class CancelSubscriptionHandler(
             return Result.Failure<SubscriptionResponse>(SubscriptionErrors.NotFound);
         }
 
-        // The refunds are written from what the payments add up to, so that sum is read under the
+        // What goes on the wallet is what the payments add up to, so that sum is read under the
         // per-member lock a payment takes: a payment arriving at this moment either lands first
-        // and is refunded too, or waits and then finds the subscription cancelled. A check-in
+        // and goes there too, or waits and then finds the subscription cancelled. A check-in
         // takes the same lock, and changing UsedSessions changes the row's xmin, so a session
-        // consumed since the read above fails the save and rolls the refunds back with it.
+        // consumed since the read above fails the save and rolls the money's rows back with it.
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         await db.LockMemberAsync(subscription.MemberId, cancellationToken);
 
@@ -50,7 +50,8 @@ public sealed class CancelSubscriptionHandler(
             return Result.Failure<SubscriptionResponse>(cancelled.Error);
         }
 
-        await SubscriptionRefunder.RefundNetPaidAsync(db, subscription, userId, now, cancellationToken);
+        await CancelledMoney.ReturnAsync(
+            db, CancelledItem.Of(subscription), subscription.CancellationReason!, command.NeverReceived, userId, now, cancellationToken);
 
         try
         {
@@ -62,9 +63,9 @@ public sealed class CancelSubscriptionHandler(
             return Result.Failure<SubscriptionResponse>(SubscriptionErrors.ChangedConcurrently);
         }
 
-        // Net paid is zero by now: whatever had been collected was just refunded.
-        var money = await PaymentLedger.GetSubscriptionMoneyAsync(db, subscription.Id, cancellationToken);
+        // Net paid is zero by now: whatever had been collected has just gone to the wallet.
+        var netPaid = await PaymentLedger.GetNetPaidAsync(db, subscription.Id, cancellationToken);
 
-        return SubscriptionResponse.From(subscription, today, money);
+        return SubscriptionResponse.From(subscription, today, netPaid);
     }
 }

@@ -41,7 +41,7 @@ public static class VisitServiceCharges
             return [];
         }
 
-        var moneyById = await PaymentLedger.GetMoneyForServiceChargesAsync(
+        var paidById = await PaymentLedger.GetNetPaidForServiceChargesAsync(
             db, charges.Select(charge => charge.Id).ToList(), cancellationToken);
 
         var openVisits = await db.Attendances.AsNoTracking()
@@ -56,13 +56,8 @@ public static class VisitServiceCharges
             .ToDictionary(
                 group => group.Key,
                 group => group
-                    .Select(charge =>
-                    {
-                        var money = moneyById.GetValueOrDefault(charge.Id) ?? ItemMoney.None;
-
-                        return ServiceChargeResponse.From(
-                            charge, money.NetPaid, openVisitIds.Contains(charge.AttendanceId), money.PaidOnline);
-                    })
+                    .Select(charge => ServiceChargeResponse.From(
+                        charge, paidById.GetValueOrDefault(charge.Id), openVisitIds.Contains(charge.AttendanceId)))
                     .OrderBy(charge => charge.Kind)
                     .ThenBy(charge => charge.CreatedAt)
                     .ToList());

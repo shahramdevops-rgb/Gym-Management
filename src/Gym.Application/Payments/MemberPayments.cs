@@ -44,4 +44,13 @@ public static class MemberPayments
     public static IQueryable<Payment> OnItems(this IQueryable<Payment> payments) =>
         payments.Where(payment =>
             payment.SubscriptionId != null || payment.ServiceChargeId != null || payment.CafeOrderId != null);
+
+    /// <summary>Only the rows on one item: a plan, a service charge or a cafe order.</summary>
+    public static IQueryable<Payment> OnItem(this IQueryable<Payment> payments, PaymentTargetKind kind, Guid itemId) => kind switch
+    {
+        PaymentTargetKind.Subscription => payments.Where(payment => payment.SubscriptionId == itemId),
+        PaymentTargetKind.ServiceCharge => payments.Where(payment => payment.ServiceChargeId == itemId),
+        PaymentTargetKind.CafeOrder => payments.Where(payment => payment.CafeOrderId == itemId),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A payment is for an item."),
+    };
 }

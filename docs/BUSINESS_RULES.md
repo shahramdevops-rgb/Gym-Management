@@ -425,9 +425,9 @@ visit, and it must never move, delay or shorten what the member already bought.
   one, their plan is unfrozen instead.
 - **Two visits in one day** are two single-session sales. The one-open-visit-per-member index (§7) means
   the member checks out before coming back.
-- **Cancel and refund are unchanged** (§4 *Cancel*, §5): cancellable and refundable before the visit,
-  neither afterwards, and the 30-minute cancel-check-in window restores the session, which brings
-  `UsedSessions` back to 0 and makes it refundable again.
+- **Cancel is unchanged** (§4 *Cancel*, §5): cancellable before the visit, its money then going to the
+  member's wallet (§18), not cancellable afterwards, and the 30-minute cancel-check-in window restores the
+  session, which brings `UsedSessions` back to 0 and makes it cancellable again.
 - **It is sold to the person who uses it.** One member, one visit. Buying visits for other people is not
   possible: a subscription belongs to one member and a member holds one open visit at a time, so ten
   friends would need ten member records — and every member needs a unique Iranian mobile (§2). The group
@@ -533,21 +533,18 @@ still be a member: someone who checks in on their own sessions and can be a trai
   - A freeze that runs past the remaining allowance still ends normally, but `EndDate` moves only by the days that were left. The Owner is never blocked from unfreezing.
 
 ### Cancel
-- Requires a reason. Payments are not deleted; money is returned only through refunds.
-- *Will change with roadmap 18.11 (decided 1405/10/06, not built):* a member's money goes to their wallet
-  first (§18 *What is cancelled goes to the wallet first*).
-- **Cancelling gives back everything paid on it, in the same step** (decided by the developer,
-  1405/07/22, roadmap 6.5.37; replaces "payments are untouched, the refund is a separate step",
-  after a cancelled plan at the gym kept its money because the second step was forgotten). As a
-  cancelled cafe order (§8) and a voided charge (§7): one refund per payment method still in
-  credit, so cash comes back as cash and a card payment is reversed on the card, each carrying the
-  cancel reason. Nothing paid, nothing refunded: it is simply cancelled.
-  - **Money paid online is the one that does not move with the cancel** (a plan bought online, or one whose
-    debt was paid online, 17.7): its refund, one for each payment at the gateway, is
-    written in the same step, and the Owner sends the money to the member's card afterwards (§17
-    *Cancelling and giving the money back*). The cancel form says so.
-  - There is no other refund of a subscription. A payment taken wrong is fixed by cancelling the
-    whole subscription, which gives all of it back, and selling a new one at the right figures.
+- Requires a reason. Payments are not deleted; money is returned only through entries of its own.
+- **Cancelling puts everything paid on it on the member's wallet, in the same step** (decided by the
+  developer, 1405/10/06, roadmap 18.11: §18 *What is cancelled goes to the wallet first*). However it was
+  paid, at the gateway too, and whether or not the gym's wallet is switched on. Nothing paid, nothing
+  moved: it is simply cancelled.
+  - *Replaces* "one refund per payment method still in credit" (1405/07/22, roadmap 6.5.37), which itself
+    replaced a separate refund step that was forgotten once. What stays of it: the money moves with the
+    cancel and never waits for a second step.
+  - **Unless the Owner says it never came** («این پول دریافت نشده بود», §18): then none of it goes there.
+  - There is no other refund of a subscription. One sold at the wrong figures is cancelled whole and sold
+    again: its money is on the wallet, which pays for the new one by itself (§18 *By itself*). Money that
+    never came is undone by the Owner without cancelling anything (§18).
   - A cancelled subscription takes no more payments (`Subscriptions.Cancelled`), as a cancelled
     cafe order takes none (§8): with no refund of its own, money paid onto it could never come
     back. *Decided by Claude during task 6.5.37; pending review.*
@@ -575,12 +572,13 @@ still be a member: someone who checks in on their own sessions and can be a trai
 
 - A payment belongs to exactly one of: a Subscription, a CafeOrder, a ServiceCharge (§7 *Gym services*) or, for money put on a wallet or given back from it, the wallet itself (§18), enforced by a check constraint. The service charge target arrived in task 5.7, the cafe order target in task 7.2 and the wallet in 18.1.
 - Fields: `Kind` (Payment or Refund), `Amount` (> 0), `Method`, `ReferenceNumber` (optional), `PaidAt` (UTC), `ReceivedByUserId`, `Reason` (required for refunds).
-  - `ReceivedByUserId` is empty only when no one at the desk took part: a payment made online (§17, task 17.2), a plan bought in the app from the wallet, and a debt that a charge at the gateway paid (§18). A refund always names the staff user who gave it, that of an online plan too. The database enforces both.
+  - `ReceivedByUserId` is empty only when no one at the desk took part: a payment made online (§17, task 17.2), a plan bought in the app from the wallet, and a debt that a charge at the gateway paid (§18). A refund always names the staff user who gave it, one that put the money on a wallet too. The database enforces both.
+  - `ArrivedBy` is filled only when a cancel put the money on its member's wallet: how it had been paid. `UndoesPaymentId` is filled only on the entry that says a payment never came, and names it (both §18, roadmap 18.11).
 - A subscription cannot be overpaid.
-- Payments are never edited or deleted. A mistaken entry is fixed by undoing what it paid for, which refunds it: cancelling the subscription (§4 *Cancel*) or the cafe order (§8), voiding the charge (§7). *Will change with roadmap 18.11:* the Owner can undo a payment for money that never came by itself (§18 *What is cancelled goes to the wallet first*).
+- Payments are never edited or deleted. A thing recorded by mistake is undone: the subscription (§4 *Cancel*) or the cafe order (§8) is cancelled, the charge (§7) voided, and its money goes to the member's wallet. A payment recorded for money that never came is undone by the Owner alone, and the thing itself stays (§18 *What is cancelled goes to the wallet first*).
 - A refund cannot exceed the current net paid amount.
-- **No refund is written by hand** (decided by the developer, 1405/07/22, roadmap 6.5.37; replaces the subscription's own refund of task 4.4, partial or a full "void"). Every refund comes from a cancel or a void, and gives back all that is still paid, per method.
-  - Sessions already taken are not bought back: only a subscription nobody has used can be cancelled (§4), so only that one is refunded (decided with the developer, 1405/06/31). A payment typed wrong on a subscription the member has already used stays as it is. That is deliberate: the overpayment guard above refuses more than the price as it is typed, so a wrong figure is caught at the desk, and a visit entered by mistake can be undone within the cancel window (§7), after which the subscription can be cancelled.
+- **No refund is written by hand** (decided by the developer, 1405/07/22, roadmap 6.5.37; replaces the subscription's own refund of task 4.4, partial or a full "void"). Every refund comes from a cancel or a void, and takes all that is still paid: onto the member's wallet, or back the way it came for whoever has none and for what a wallet does not pay for (§18). The two exceptions are the Owner's and have a place of their own in §18: a balance given back, and a payment that never came.
+  - Sessions already taken are not bought back: only a subscription nobody has used can be cancelled (§4), so only that one is refunded (decided with the developer, 1405/06/31). A payment typed wrong on a subscription the member has already used stays as it is, unless the money never came at all (§18). That is deliberate: the overpayment guard above refuses more than the price as it is typed, so a wrong figure is caught at the desk, and a visit entered by mistake can be undone within the cancel window (§7), after which the subscription can be cancelled.
 - Details. *Decided by Claude during task 4.4; pending review.*
   - `Amount` follows the same money rule as the prices (§3): at most 2 decimal places, refused rather
     than rounded, capped at the same column limit (`numeric(18,2)`).
@@ -619,7 +617,7 @@ charges in 5.7; cafe orders join the same total in Phase 7.
 
 - Debt is **calculated, never stored**, the same way subscription status and payment status are: there is no balance column to keep correct, and no nightly job to recompute one.
 - A member's debt = what is still owed on their non-cancelled subscriptions, plus what is still owed on their non-voided service charges (§7 *Gym services*), plus (from Phase 7) what is still owed on their non-cancelled cafe orders. Per item that is `Price − net paid`, never below zero.
-- Cancelled items owe nothing. A subscription can only be cancelled while nobody has used it (§4), and money already paid on one comes back as refunds written by the cancellation itself (§4 *Cancel*), not as a debt that quietly disappears. A voided service charge owes nothing for the same reason.
+- Cancelled items owe nothing. A subscription can only be cancelled while nobody has used it (§4), and money already paid on one goes to the member's wallet with the cancellation itself (§4 *Cancel*), not as a debt that quietly disappears. A voided service charge owes nothing for the same reason.
 - **A wallet's balance is not part of the debt** (§18, since Phase 18; until then the rule here was "there is no wallet and no credit balance"). What pays for something still belongs to exactly one subscription, service charge or cafe order (§5 above), also when it comes from a wallet, so the total is always the sum of named items and never a figure nobody can account for. A member who hands over a lump sum for several things has it entered against each of those items.
   - Reviewed with the developer on 1405/07/01, who proposed a wallet so that money taken at the desk would not have to be tied to a named item, and then decided against it. The reasons, recorded so the question does not have to be reopened from scratch: a wallet splits "money arrived" from "money earned", so the revenue figure in §12 would have to choose between the deposit date and the allocation date; debt would become a net figure rather than the sum of items the breakdown can point at; and refunds would gain a destination. *If the gym later wants one, the balance must be calculated from a deposit/allocation ledger, never stored in a column, like every other figure here.*
   - *Reopened by the developer on 1405/10/03 (2026-12-24)*, who now wants one, charged on the site too: §18, ADR 0013, which answers each of the reasons above. The balance is calculated from its movements, as this asked.
@@ -669,7 +667,8 @@ entries for one handover of money.
     exactly the same moment, method and staff member, two or more of them. Only «تسویه یکجا»
     writes payments like that.
 - Correcting a settlement is the same as correcting any payment: each row's item is voided or
-  cancelled on its own terms, which refunds that row (§4, §5, §7, §8).
+  cancelled on its own terms, which moves that row's money (§4, §5, §7, §8, §18). **Only money that never
+  came is undone whole**: it was handed over in one go, so none of it came (§18).
 
 ---
 
@@ -1095,10 +1094,11 @@ Decided with the developer, 1405/07/04. Where check-in happens changed with the 
   stays on the member's account and is paid like any other: the member may have used the treadmill
   or taken a drink and still had to leave. The ticked ones are voided (هوازی, §7 *Gym services*) or
   cancelled (cafe, §8) with the reason that the check-in was cancelled, and what was paid on them
-  goes back the way it came, in the same transaction as the cancellation.
+  goes to the member's wallet (§18), in the same transaction as the cancellation; a guest's, and that of
+  the three sales, goes back the way it came.
   - When anything is ticked, the box asks a second time before sending, naming what will be
-    cancelled and reminding the desk to hand back what was collected for it; nothing collected
-    means nothing to hand back. With nothing ticked there is no second question.
+    cancelled and saying how much goes to the wallet and how much the desk hands back; nothing collected
+    means neither. With nothing ticked there is no second question.
   - The request names the choice outright — void the هوازی or not, which sales, and
     which cafe orders — and the server does not guess: a request without it is refused. An order named that is not a
     standing order of this visit refuses the whole cancellation (`Attendance.CafeOrderNotOnVisit`),
@@ -1329,7 +1329,7 @@ Decided with the developer, 1405/06/31. Implemented in task 5.7.
 - **A guest visit too** (decided by the developer, 1405/07/12, roadmap 6.5.31; replaces "never on a guest visit, a guest uses the treadmill for free"): the charge goes under the guest's name on their visit, never on any member's account, and must be paid before the guest checks out (§7 *Guest visit*). Whether the treadmill is charged to a guest at all is the desk's call, as it is for a member.
 - One non-voided هوازی per visit (a visit may have any number of sales, *Sale at the desk*). While the visit is open and nothing has been paid against it, staff can change the amount or remove it — nothing has been settled yet. After check-out, or after the first payment, it is a financial record: it is corrected with a **void plus a reason**, and a fresh charge if one is due (§5: financial records are never edited or deleted).
 - Cancelling a check-in voids the visit's هوازی only when the desk ticks it (§7 *Cancel check-in*), with the reason that the check-in was cancelled. Left unticked, the charge stays owed on a visit that is now closed, and is corrected like any closed visit's charge: void plus a reason. *Replaces "cancelling always voids it", decided by Claude in task 5.7; decided by the Owner, 1405/07/06, roadmap 6.5.8.*
-- **Voiding a charge that has been paid gives the money back**, as refunds written in the same transaction, one per payment method that is in credit — cash taken at the desk comes back as cash, a card payment is reversed on the card, and what came from the member's wallet goes back to it (§18 *Money back*). Money paid any other way is never put on a wallet instead, and neither the void screen nor cancel check-in has to ask which method to use (decided with the developer, 1405/07/01).
+- **Voiding a charge that has been paid moves its money in the same transaction**: a member's هوازی goes to their wallet (§18, roadmap 18.11), and a guest's هوازی and every فروشگاه, آنالیز and متفرقه goes back the way it came, one refund per payment method in credit. Neither the void screen nor cancel check-in has to ask which (decided with the developer, 1405/07/01).
 - **Recording, changing and voiding a charge are all Staff or Owner** (decided with the developer, 1405/07/01). This is a deliberate exception to §1's permissions table, which puts "refunds, voids" with the Owner: the amount is typed at the desk and the desk has to be able to take back its own mistake while the member is still standing there. The controls are that the reason is required and the audit log records who did it.
 - There is no separate refund endpoint for a service charge. A charge that needs correcting is voided with a reason and re-entered at the right amount; a partial refund of a treadmill amount is that, not a refund.
 
@@ -1485,13 +1485,13 @@ the stock rules that stood here before; roadmap 7.1 was rewritten with them.*
   order, not a quantity corrected in place — §5's rule that financial records are never edited,
   applied to the cafe. An order that is one minute old and unpaid is no exception: the exception
   is what would make the audit trail arguable.
-- Cancelling an order requires a reason and creates a refund for whatever was actually paid.
-  Nothing is put back anywhere, because nothing was counted. An unpaid order on account leaves
-  nothing to refund; cancelling it simply removes that item from the member's debt.
-  - **The money goes back the way it came**: one refund per payment method still in credit, in
-    the same transaction as the cancellation, carrying the cancellation's reason — the same rule
-    §7 uses for a voided service charge, so the cancel screen never asks which method to use
-    (decided with the developer, 1405/07/04).
+- Cancelling an order requires a reason and moves whatever was actually paid, in the same transaction and
+  with the cancellation's reason. Nothing is put back on a shelf, because nothing was counted. An unpaid
+  order on account leaves nothing to move; cancelling it simply removes that item from the member's debt.
+  - **A member's money goes to their wallet** (§18, roadmap 18.11; *replaces* "the money goes back the way
+    it came" of 1405/07/04). **A walk-in's and a guest's goes back the way it came**, one refund per
+    payment method still in credit. The cancel screen never asks which method to use, as for a voided
+    charge (§7).
   - A cancelled order takes no more payments (`CafeOrders.AlreadyCancelled`), and cannot be
     cancelled twice.
 - **Order history** lists orders newest first, for the whole counter or one member, optionally
@@ -2369,14 +2369,8 @@ are left out of every figure above, and shown here on their own.
 Decided with the developer, 1405/07/12 (2026-10-04). Roadmap 9.2. Who the Owner should call today;
 no range. One member can be on more than one list.
 
-- **Money paid online for what was cancelled** («پول برگشتی پرداخت آنلاین», §17 *Cancelling and giving the
-  money back*, roadmap 17.4; *proposed by Claude, accepted by the developer*, 1405/10/04): every plan,
-  هوازی and cafe order paid at the gateway and cancelled whose money the Owner has not yet recorded as
-  sent (only plans until 17.7, and «خرید آنلاین» in its name). Each row has the
-  member and their mobile, the amount, what it was for, the card it was paid with (its middle hidden), the
-  bank's tracking number of the payment, to find it in the gateway's own panel, and the days since the cancel, the oldest cancel first, a deactivated member's too. The tracking number is
-  written here. **First of the lists, and shown only while there is a row**: a forgotten one is a
-  member without their money.
+- *Gone since 18.11:* «پول برگشتی پرداخت آنلاین», the money paid at the gateway for what was cancelled (17.4).
+  That money is on the member's wallet now, and its way back is the wallet's (§18).
 - **The plan lists leave out deactivated members** (the gym has already let them go) and single
   visits. The debt list does not leave anyone out: money owed is owed. *Including deactivated
   members in the debt list is Claude's default, 1405/07/12; pending review.*
@@ -2582,15 +2576,17 @@ It is a list of rows, not totals or charts: those are the reports above.
 - **A debt its member paid in the app** (§17 *Paying a debt*): «ثبت توسط» of the payment reads «پرداخت در
   اپ», at the gateway and from the wallet alike; the sale keeps the staff user who recorded it.
 - **A plan bought on the site** (§17, roadmap 17.4): «ثبت توسط» reads «خرید آنلاین», on its payment and
-  on its sale. Its refund names who cancelled it, and says whether the money has been sent to the
-  member's card, with the day it was recorded and the tracking number. The member's profile says the
-  same beside the refund.
+  on its sale.
 - **Which day a row belongs to:** a check-in by the moment it began, a payment by the moment it was
   taken (`PaidAt`), a هوازی by its business date (`ChargedOn`), all in the gym's time zone. Each
   section lists newest first.
 - **Cancelled, voided, refunds:** listed and marked, never hidden, as the cafe's order history does.
   A refund is its own row, marked «استرداد» with its reason. A payment whose item was later
   cancelled or voided keeps its row and is marked, so the refund that followed reads beside it.
+  - **What a cancel put on the member's wallet is marked «به کیف پول» instead** (§18), with how it had been
+    paid under its method: nobody handed anything back.
+  - **A payment that never came keeps its row**, and it and the entry that undid it are both marked «دریافت
+    نشده بود». On a payment that still stands, the Owner has «دریافت نشده بود؟» in the same place.
 - **Guests** (ورود مهمان, §7) are listed in the check-ins, marked «مهمان», with no profile link.
   They still count nowhere in the reports above.
 - Details. *Decided by Claude during task 6.5.25; pending review.*
@@ -2650,7 +2646,7 @@ without adding up the rows.
   - «دریافتی»: net paid on them (payments − refunds).
   - «مانده»: what is still owed, each sale's `amount − net paid` never below zero (as §5's debt).
   - A cancelled subscription or cafe order and a voided charge count toward none of the three. Their
-    row stays in the list under «همه», marked; their money already came back as a refund (§5).
+    row stays in the list under «همه», marked; their money already left them (§5, §18).
 - **Old debts paid, under the sales figures** (asked by the developer, 1405/09/23, roadmap 6.5.41,
   so the day's sales add up to the drawer): a second row of two tiles, each under the one it goes
   with.
@@ -2676,7 +2672,8 @@ without adding up the rows.
     sale of its own but an old debt paid still shows the totals.
 - **«پرداخت‌ها»** shows «دریافتی» (the payments), «بازگشت» (the refunds) and «خالص» (payments −
   refunds). Every payment and refund counts, a cancelled or voided item's included: the money did
-  move, in and back out.
+  move, in and back out. What a cancel put on a wallet did not leave the gym, so it is in neither
+  «بازگشت» nor «خالص» but a figure of its own, **«رفته به کیف پول»**, shown when it is not zero (§18).
 - **A wallet** (§18 *In the reports*, not on the server) adds «از کیف پول» to both kinds of totals, and
   changes the two sums above: for today «دریافتی با بدهی قبلی» is «دریافتی» + «پرداخت بدهی قبلی» −
   «از کیف پول», and in «همهٔ فروش‌ها» it is the payments' «خالص» less the range's «شارژ کیف پول».
@@ -3233,10 +3230,10 @@ with the trainer in «مربیان», and the members see them in the app.
   profile, which the staff write for themselves; and on a cancelled or voided row, who did it and
   the reason written: the member sees the row marked cancelled, refunded or voided, not the staff's
   words.
-- **The refund of anything paid online says where its money is** (§17, roadmap 17.4 for a plan, 17.7 for
-  a هوازی and a cafe order; *proposed by
-  Claude, accepted by the developer*, 1405/10/04): that the gym sends it to their card within 7
-  working days at the most, and once it is sent, when that was recorded and the tracking number.
+- **What a cancel put on their wallet reads «به کیف پول شما»**, not «بازگشت وجه» (§18, roadmap 18.11): it is
+  theirs, and nobody handed it to them. It replaces the note of 17.4 and 17.7 that said when the money
+  reaches their card. A payment the gym says never came reads «دریافت نشده بود», or they would not know why
+  they owe it again.
 - **A free plan (§4 *Free plan*) reads «رایگان»** where a plan shows what is paid of it, and the
   Owner's reason for it is left out like the staff's words above. *Proposed by Claude with
   6.5.39 (1405/08/28), following the rule above.*
@@ -3247,7 +3244,8 @@ with the trainer in «مربیان», and the members see them in the app.
 *Asked by the developer; the details proposed by Claude and accepted by the developer* (1405/10/03).
 - **The sum of what the member paid the gym in a Jalali month, less what was given back**, each by
   the day the money moved, in the gym's time zone. A plan paid in Azar and cancelled in Dey is a
-  cost of Azar and a refund of Dey, so a month can come out below zero: it reads «… برگشت».
+  cost of Azar and comes off Dey, also when its money is on the wallet now, so a month can come out below
+  zero: it reads «… برگشت».
 - **What is still owed is not in it**: it stays in «بدهی من» and is counted here the day it is paid.
 - **One total, then its parts** by what they were for: اشتراک، تک‌جلسه‌ای، هوازی، فروشگاه، آنالیز،
   متفرقه، بوفه. A part that comes to nothing is not shown.
@@ -4319,35 +4317,19 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   hours.
 
 ### Cancelling and giving the money back
-*Will change with roadmap 18.11 (decided 1405/10/06, not built):* the money goes to the member's wallet first
-and is sent to the card from there (§18 *What is cancelled goes to the wallet first*).
 - **The member does not cancel in the app; the desk does**, under §4 *Cancel*: a plan nobody has
   used, with a reason. *Proposed by Claude, accepted by the developer.*
-- **The same holds for a هوازی and a cafe order whose debt was paid at the gateway** (17.7), each under its
-  own rule of who voids or cancels it (§7, §8). The question before it says how much was paid online and
-  that it is not to be handed over at the desk. *Decided by Claude during task 17.7; pending review.*
-- **The refund is an entry with the method «درگاه»**, and the money goes back by a bank transfer to
-  the member's card, recorded with its tracking number; or by Zarinpal's own refund, if the account
-  allows it. *Proposed by Claude, accepted by the developer.*
-- **The money is back within 7 working days of the cancel, at the latest**, however the plan was
-  paid; the returns page says so. *Proposed by Claude, accepted by the developer* (1405/10/03).
-- **First the cancel, then the money, then its number.** The cancel writes the refund at once, so it
-  comes off the income of the day of the cancel, not of the day the money is sent. The Owner then
-  sends the money to the member's card, outside the panel, and writes the transfer's tracking number
-  in «نیاز به اقدام» (§12), where it waits until then. *Proposed by Claude, accepted by the
-  developer* (1405/10/04, with 17.4's plan).
-- **The Owner alone sends and records it**, as the Owner alone cancels a plan (§1), also when it was the
-  Staff who voided the هوازی or cancelled the order. *Proposed by
-  Claude, accepted by the developer* (1405/10/04).
-- **It is recorded once, after one more question, and never changed**: the member reads the number in
-  the app (§15 *The member's own records*). A number is required, at most 100 characters
-  (`OnlinePayments.RefundTrackingNumberRequired`, `…TooLong`); a second one is refused
-  (`OnlinePayments.RefundAlreadySent`). *Proposed by Claude, accepted by the developer* (1405/10/04).
-  One payment of several debts may owe back more than once, each cancelled item on its own (17.7). An
-  item paid online twice (a هوازی the desk corrected to more while the first payment was being verified)
-  owes back twice, one transfer for each, since the two may have come from two cards.
+- **The money goes to the member's wallet first**, as that of anything cancelled (§18 *What is cancelled goes
+  to the wallet first*, roadmap 18.11). The same holds for a هوازی and a cafe order whose debt was paid at the
+  gateway (17.7), each under its own rule of who voids or cancels it (§7, §8).
+- **From there it leaves by bank transfer only**, to a card in the member's own name, with its tracking number
+  (§18 *Money back*). The Owner alone does it, with «پس دادن موجودی».
+- **A member who asks for the money has it within 7 working days of the cancel, at the latest**, however the
+  plan was paid; the returns page says so. *Proposed by Claude, accepted by the developer* (1405/10/03).
 - **The panel knows the card only with its middle hidden**, which is what the gateway gives, so the
   Owner asks the member for the full number; it is not kept.
+- *Until 18.11* the cancel wrote a refund with the method «درگاه» and the Owner recorded the transfer in «نیاز
+  به اقدام» afterwards (17.4, 17.7). That never reached the server.
 
 ### What the eNamad sees
 - **The eNamad is applied for with the plans** as well as the shop, or before it: an application
@@ -4382,8 +4364,8 @@ who decided it:
 - *Open*: asked at the start of its task; nothing is built on it before then.
 
 Its base (18.1), its figures (18.2), the desk's API (18.3), the panel's screens (18.4), the
-members' app (18.5), charging it online (18.6) and what it pays by itself (18.8) are built, and
-nothing of it is on the server yet: until it is released there is no wallet at the gym. Charging online has
+members' app (18.5), charging it online (18.6), what it pays by itself (18.8) and what a cancel puts on
+it (18.11) are built, and nothing of it is on the server yet: until it is released there is no wallet at the gym. Charging online has
 a switch of its own, off at first.
 
 ### What it is
@@ -4536,33 +4518,31 @@ All accepted.
 - **A plan paid from it earns the receipt SMS** like any other (§10 *The subscription receipt*).
 
 ### Money back
-All accepted. What the first line says about money paid another way changes with *What is cancelled goes to
-the wallet first* below, once that is built (18.11).
-- **Cancelling or voiding something paid from the wallet returns the money to the wallet**, in the
-  same step, and what was paid another way goes back that way: §5's one refund per method, unchanged.
-  Money that was not paid from a wallet is never sent to one. The question before a cancel or a void
-  says so, or the desk would also hand over in cash what the wallet has already got back.
+All accepted.
+- **Cancelling or voiding something returns to the wallet what was paid from it**, in the same step, and since
+  18.11 what was paid any other way too (*What is cancelled goes to the wallet first* below).
 - **A member may have their balance back, all or part of it** («پس دادن موجودی»). **Only the Owner
   does it**, with a reason and the method the money leaves by, and never more than the balance. A
   deactivated member gets theirs back too.
 - **A wallet that was ever charged online is given back by bank transfer** to a card in the member's
   own name, with its tracking number, never in cash: otherwise the gym is a way to turn anyone's
   card into cash. The one exception is a mistake at the desk, below. "Ever": one online charge is
-  enough, also after its money was spent.
+  enough, also after its money was spent. So is one cancelled thing that was paid at the gateway: its
+  money is on the wallet too (18.11).
 - **A charge entered by mistake is not edited or deleted** (§5): the Owner gives it back with the
   reason, by the method it was entered with, so the drawer comes right the same day.
   - **On a wallet ever charged online the Owner ticks that this is what it is** (accepted with 18.6's
-    plan, 1405/10/05). Then no more goes back by a method than the desk has put on that wallet by it,
-    what was already given back by it taken off (`Wallet.MoreThanTheDeskTook`), or the tick would be the
+    plan, 1405/10/05, and kept as it is by the developer on 1405/10/06, over picking the mistaken charge
+    from a list). Then no more goes back by a method than the desk has put on that wallet by it, with a
+    charge or with a cancel, what was already given back by it taken off (`Wallet.MoreThanTheDeskTook`), or the tick would be the
     way around the rule above. *The amount's limit: decided by Claude during task 18.6; pending review.*
     What it does not see: money the desk took and the member has already spent still counts as taken, so
     the tick rests on the Owner's word, as the whole give-back does. The reason they type is what is left
     to read afterwards.
 
 ### What is cancelled goes to the wallet first (پول هر چیز لغوشده اول به کیف پول)
-**Decided, not built yet** (roadmap 18.11): until then a cancel gives money back as §4, §5, §7, §8 and §17
-say. *Decided by the developer* on 1405/10/06 (2026-12-27); the conditions were *proposed by Claude and
-accepted by the developer* the same day.
+*Decided by the developer* on 1405/10/06 (2026-12-27); the conditions were *proposed by Claude and
+accepted by the developer* the same day, and built that day too (roadmap 18.11).
 - **When a member's plan, single visit, هوازی or cafe order is cancelled or voided, all that was paid on it
   goes to that member's wallet**, however it was paid: in cash, by card, by bank transfer or at the gateway.
   *Decided by the developer.*
@@ -4583,8 +4563,8 @@ accepted by the developer* the same day.
 - **What it does to the figures**: the money stays in «دریافتی» until it is given back, since it is still in
   the drawer or the account; giving it back takes it off, on that day. A cancel takes nothing off anyone's
   row in «دریافتی به تفکیک کارمند». «موجودی کیف پول اعضا» goes up by it.
-- **«پول برگشتی پرداخت آنلاین» of «نیاز به اقدام» (§12) is no longer needed**: that money is on the wallet, and
-  its way back is the wallet's.
+- **«پول برگشتی پرداخت آنلاین» of «نیاز به اقدام» (§12) is gone**: that money is on the wallet, and its way back
+  is the wallet's. Nothing had been sold online on the server, so nobody waited in it.
 - **It works whatever the wallet's two switches say**, and over the largest balance, as money a cancel
   returns does now. It still pays no debt by itself (*By itself* above).
 
@@ -4598,18 +4578,26 @@ them would be paid with it by itself.
   tick says that this money was never received; then none of it goes there.
 - **Only the Owner**, never Staff: otherwise someone could take the money and say it never came. Who did it
   and why stay in the history.
+- **Staff do not cancel something whose money never came; they tell the مدیر.** Their form says so in words:
+  «اگر این پول را از این عضو نگرفته‌اید، لغو نکنید و به مدیر بگویید». *Accepted* (1405/10/06), over a tick of
+  their own with a list for the Owner. The same words cover money entered on the wrong member.
+- **Out of a «تسویه یکجا» the whole of it is undone**: it was handed over in one go. The form lists everything
+  that is owed again before the Owner confirms. *Accepted* (1405/10/06).
 - **Not for a payment at the gateway or from the wallet**: the bank has confirmed the first, and the second
   came off a real balance.
-- The payment is not edited or deleted (§5): undoing it is an entry of its own.
+- The payment is not edited or deleted (§5): undoing it is an entry of its own, once for each payment, which
+  the database holds with a unique index.
 - **Noticed only after the cancel**, the money being on the wallet already: the Owner gives it back as a
   mistake (*Money back* above), for as long as it has not been spent.
-
-*Open, for the task's own plan:*
-- When Staff cancel a paid order or هوازی whose money never came: they cannot tick it, so the money goes to
-  the wallet until the Owner puts it right, and the order rung up again is paid from it by itself. Whether
-  that cancel waits for the Owner instead.
-- One payment out of a «تسویه یکجا»: undone alone, or the whole of it.
-- What becomes of transfers already owed on the day this is released, and of `online_refunds`.
+- Details, *decided by Claude during task 18.11; pending review*:
+  - It is offered only for a member's own payment on something not cancelled, taken at the desk and still
+    standing. A guest's and a walk-in's money goes back the way it came with the cancel, so the drawer comes
+    right with that alone; so does that of فروشگاه, آنالیز and متفرقه.
+  - It comes off «دریافتی» of **the day it is undone**, not of the day it was entered: that day's figures were
+    already read, and may have gone out in the daily report.
+  - A payment on something that had a refund of its own by hand (before 6.5.37) cannot be undone.
+  - After a هوازی is voided and typed again, the new one is paid from the wallet by itself (*By itself*
+    above): the member paid once, and nothing is asked of them.
 
 ### In the reports
 All accepted, built in 18.2 and shown since 18.4. Money is counted once, on the day it
@@ -4622,6 +4610,12 @@ arrives; the kinds of figure below are never mixed.
 | **What is paid of a sale**: debt, payment status, «پرداخت‌شده», «مانده», receivables, the sales sections' «دریافتی» | no | counts | comes off | no |
 
 - **A charge is a source of its own**, «شارژ کیف پول», beside plan, هوازی and the cafe.
+- **What a cancel puts on a wallet moves from the item's source to «شارژ کیف پول»**, on the day of the cancel
+  (18.11): the plan was not sold after all, and the gym still holds its money. The whole, its methods and the
+  staff's rows do not change by it. A هوازی of 30,000 paid in cash and voided the same day: «هوازی» 0, «شارژ
+  کیف پول» 30,000, «دریافتی» 30,000. When the plan was paid from the wallet nothing moves at all: its money was
+  counted with the charge. *Decided by Claude during task 18.11; pending review.*
+- **In the totals of «پرداخت‌ها»** it is «رفته به کیف پول», in none of the other figures.
 - **A charge is neither a sale nor an old debt paid.** *Decided by the developer* (1405/10/03): it is
   in neither «پرداخت بدهی قبلی» nor «دریافتی با بدهی قبلی», or a member who owes nothing would be
   shown paying a debt. So in «همهٔ فروش‌ها», under §12's own conditions, «دریافتی با بدهی قبلی» is
@@ -4651,7 +4645,8 @@ arrives; the kinds of figure below are never mixed.
   توسط» reads **«شارژ آنلاین»** (18.6).
 - **In «دریافتی به تفکیک کارمند»** what no staff user took is one row, «پرداخت آنلاین»: plans bought on
   the site, debts paid there (17.7) and wallets charged there (18.6). It was «خرید آنلاین» while it was only plans.
-- **As long as nobody has used a wallet, every figure is exactly what it was before.**
+- **As long as nobody has used a wallet, every figure is exactly what it was before.** Since 18.11 the first
+  cancel of something paid is a use of it, with the switch off too.
 
 ### Who sees and does what
 All accepted.
@@ -4675,7 +4670,9 @@ All accepted.
 ### In the panel
 All accepted with 18.4's plan (1405/10/04, 2026-12-25).
 - **Until the Owner switches the wallet on, the panel says nothing of it**, but for its card on
-  «تنظیمات» and the card of its SMS on «تنظیمات پیامک»: no filter names it either.
+  «تنظیمات» and the card of its SMS on «تنظیمات پیامک»: no filter names it either. **The form of a cancel
+  or a void does** (18.11), since the money goes there whatever the switch says, and from the first such
+  cancel the next line holds.
 - **Once it has been used, switching it off does not hide the books**: the dashboard's card, the
   figures and the filters of the histories stay, since the money is still held. The wallet of a member
   is then shown only while there is money on it, without «شارژ».

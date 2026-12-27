@@ -583,8 +583,8 @@ public sealed class WalletEndpointTests(DatabaseFixture fixture) : DatabaseTestB
             Payment.RegisterWalletCharge(memberId, 1_000_000m, PaymentMethod.Card, null, user.Id, first, Guid.CreateVersion7()).Value,
             Payment.RegisterForSubscription(planId, 700_000m, PaymentMethod.Wallet, null, user.Id, first.AddMinutes(1), memberId).Value,
             Payment.RegisterWalletCharge(otherId, 9_000_000m, PaymentMethod.Card, null, user.Id, first.AddMinutes(1), Guid.CreateVersion7()).Value,
-            Payment.RegisterRefundForSubscription(
-                planId, 700_000m, PaymentMethod.Wallet, null, "انصراف", user.Id, first.AddMinutes(2), memberId).Value,
+            Payment.ReturnToWallet(
+                PaymentTargetKind.Subscription, planId, 700_000m, PaymentMethod.Wallet, "انصراف", user.Id, first.AddMinutes(2), memberId).Value,
             Payment.RegisterForSubscription(planId, 300_000m, PaymentMethod.Wallet, null, user.Id, first.AddMinutes(3), memberId).Value,
             Payment.RegisterWalletWithdrawal(
                 memberId, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", user.Id, first.AddMinutes(4), Guid.CreateVersion7()).Value);

@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -13,7 +12,8 @@ import { formatDateTime, formatMoney } from "@/lib/format";
 
 import { paymentMethodLabels, type PaymentHistoryItem } from "../api";
 import { groupBySettlement, type SettlementSummary } from "../settlementGroups";
-import { OnlineRefundNote } from "./OnlineRefundNote";
+import { NeverReceivedBadge, NeverReceivedButton } from "./NeverReceived";
+import { PaymentKindBadge, PaymentMethodText } from "./PaymentCells";
 import { SettlementHeading, SettlementItemLabel } from "./SettlementCells";
 
 /**
@@ -57,17 +57,25 @@ function PaymentRow({ payment }: { payment: PaymentHistoryItem }) {
     <TableRow>
       {/* Edged at its start in the page's tone, like the history's payments (13.2j). */}
       <TableCell className="tone-row-edge">{formatDateTime(payment.paidAt)}</TableCell>
-      <TableCell label="بابت">{paidForLabel(payment)}</TableCell>
+      <TableCell label="بابت">
+        <PaidFor payment={payment} />
+      </TableCell>
       <TableCell label="نوع">
-        <KindBadge kind={payment.kind} />
+        <PaymentKindBadge {...payment} onWallet={payment.targetKind === "Wallet"} />
       </TableCell>
       <TableCell label="مبلغ">{formatMoney(payment.amount)}</TableCell>
-      <TableCell label="روش">{paymentMethodLabels[payment.method]}</TableCell>
+      <TableCell label="روش">
+        <PaymentMethodText {...payment} onWallet={payment.targetKind === "Wallet"} />
+      </TableCell>
       <TableCell label="توضیح" className="text-muted-foreground">
         {/* One block, so on a phone the note stays under the reason instead of beside it. */}
         <div className="max-lg:text-end">
           {payment.reason ?? payment.referenceNumber ?? "—"}
-          {payment.onlineRefund !== null && <OnlineRefundNote refund={payment.onlineRefund} />}
+          {payment.canBeUndone && (
+            <p>
+              <NeverReceivedButton paymentId={payment.id} />
+            </p>
+          )}
         </div>
       </TableCell>
     </TableRow>
@@ -89,6 +97,7 @@ function SettlementRows({
   if (first === undefined) {
     return null;
   }
+  const standing = payments.find((payment) => payment.canBeUndone);
 
   return (
     <>
@@ -101,7 +110,7 @@ function SettlementRows({
           <SettlementHeading settlement={settlement} />
         </TableCell>
         <TableCell label="نوع" className="pt-2 pb-1">
-          <KindBadge kind={first.kind} />
+          <PaymentKindBadge {...first} onWallet={false} />
         </TableCell>
         <TableCell label="مبلغ" className="pt-2 pb-1 font-medium">
           {formatMoney(settlement.total)}
@@ -110,7 +119,15 @@ function SettlementRows({
           {paymentMethodLabels[first.method]}
         </TableCell>
         <TableCell label="توضیح" className="pt-2 pb-1 text-muted-foreground">
-          {first.referenceNumber ?? "—"}
+          <div className="max-lg:text-end">
+            {first.referenceNumber ?? "—"}
+            {/* One handover is undone whole, so it is asked once, whichever item still stands. */}
+            {standing !== undefined && (
+              <p>
+                <NeverReceivedButton paymentId={standing.id} />
+              </p>
+            )}
+          </div>
         </TableCell>
       </TableRow>
       {payments.map((payment, index) => {
@@ -123,7 +140,9 @@ function SettlementRows({
             className={last ? undefined : "border-b-0"}
           >
             <TableCell className={last ? "pt-1 pb-2" : "py-1"}>
-              <SettlementItemLabel>{paidForLabel(payment)}</SettlementItemLabel>
+              <SettlementItemLabel>
+                <PaidFor payment={payment} />
+              </SettlementItemLabel>
             </TableCell>
             <TableCell />
             <TableCell className="py-1 text-muted-foreground">
@@ -138,12 +157,12 @@ function SettlementRows({
   );
 }
 
-/** Solid like every state tag: green for money in, red for money given back. */
-function KindBadge({ kind }: { kind: PaymentHistoryItem["kind"] }) {
+function PaidFor({ payment }: { payment: PaymentHistoryItem }) {
   return (
-    <Badge variant={kind === "Refund" ? "destructive" : "success"}>
-      {kind === "Refund" ? "استرداد" : "پرداخت"}
-    </Badge>
+    <span className="flex flex-wrap items-center gap-2">
+      {paidForLabel(payment)}
+      {payment.neverReceived && <NeverReceivedBadge />}
+    </span>
   );
 }
 

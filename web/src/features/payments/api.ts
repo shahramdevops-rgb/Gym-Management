@@ -21,8 +21,8 @@ export const paymentMethods: PaymentMethod[] = ["Card", "BankTransfer", "Cash"];
 
 /**
  * The methods money can be looked back at by (§12 *History*): the desk's three, «درگاه» for what
- * members paid on the site and what a cancel gave back of it, and «کیف پول» for what was paid from
- * the members' wallets, listed only while the wallet is in use (§18).
+ * members paid on the site, and «کیف پول» for what was paid from the members' wallets or put on them
+ * by a cancel, listed only while the wallet is in use (§18).
  */
 export const recordedPaymentMethods: PaymentMethod[] = [
   "Card",

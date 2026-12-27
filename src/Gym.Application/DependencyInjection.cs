@@ -167,7 +167,6 @@ using Gym.Application.OnlinePayments.BuyPlanFromWallet;
 using Gym.Application.OnlinePayments.GetMyPurchase;
 using Gym.Application.OnlinePayments.GetPlanOffer;
 using Gym.Application.OnlinePayments.PayDebtFromWallet;
-using Gym.Application.OnlinePayments.RecordRefundSent;
 using Gym.Application.OnlinePayments.ReturnFromGateway;
 using Gym.Application.OnlinePayments.SettleOnlinePayments;
 using Gym.Application.OnlinePayments.StartDebtPayment;
@@ -181,9 +180,12 @@ using Gym.Application.Payables.MarkPayablePaid;
 using Gym.Application.Payables.RegisterPayable;
 using Gym.Application.Payables.RevertPayable;
 using Gym.Application.Payables.UpdatePayable;
+using Gym.Application.Payments.GetHandover;
 using Gym.Application.Payments.ListMemberPayments;
+using Gym.Application.Payments.PreviewCancel;
 using Gym.Application.Payments.RegisterPayment;
 using Gym.Application.Payments.SettleMemberDebt;
+using Gym.Application.Payments.UndoPayment;
 using Gym.Application.Pricing.GetPrices;
 using Gym.Application.Pricing.GetSitePrices;
 using Gym.Application.Pricing.UpdatePrices;
@@ -387,7 +389,6 @@ public static class DependencyInjection
         services.AddScoped<GetMyPurchaseHandler>();
         services.AddScoped<ReturnFromGatewayHandler>();
         services.AddScoped<SettleOnlinePaymentsHandler>();
-        services.AddScoped<RecordRefundSentHandler>();
 
         // The trainer's timetable on the site (BUSINESS_RULES.md §15, task 15.6a).
         services.AddScoped<GetTimetableHandler>();
@@ -504,6 +505,9 @@ public static class DependencyInjection
         services.AddScoped<RegisterCafeOrderPaymentHandler>();
         services.AddScoped<ListMemberPaymentsHandler>();
         services.AddScoped<SettleMemberDebtHandler>();
+        services.AddScoped<PreviewCancelHandler>();
+        services.AddScoped<GetHandoverHandler>();
+        services.AddScoped<UndoPaymentHandler>();
 
         services.AddScoped<GetWalletSettingsHandler>();
         services.AddScoped<UpdateWalletSettingsHandler>();

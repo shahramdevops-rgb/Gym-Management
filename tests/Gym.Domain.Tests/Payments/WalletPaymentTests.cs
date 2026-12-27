@@ -222,13 +222,95 @@ public sealed class WalletPaymentTests
     }
 
     [Fact]
-    public void RegisterRefundForItem_ToTheWallet_NamesTheWallet()
+    public void ReturnToWallet_WhatWasPaidFromIt_NamesTheWalletAndNoOtherWay()
     {
-        var refund = Payment.RegisterRefundForSubscription(
-            ItemId, 100m, PaymentMethod.Wallet, null, "انصراف", UserId, PaidAt, MemberId).Value;
+        var refund = Payment.ReturnToWallet(
+            PaymentTargetKind.Subscription, ItemId, 100m, PaymentMethod.Wallet, "انصراف", UserId, PaidAt, MemberId).Value;
 
         refund.WalletMemberId.ShouldBe(MemberId);
         refund.Kind.ShouldBe(PaymentKind.Refund);
+        refund.ArrivedBy.ShouldBeNull();
+    }
+
+    // ---- What is cancelled goes to the wallet first ----
+
+    [Theory]
+    [InlineData(PaymentMethod.Cash)]
+    [InlineData(PaymentMethod.Card)]
+    [InlineData(PaymentMethod.BankTransfer)]
+    [InlineData(PaymentMethod.Online)]
+    public void ReturnToWallet_WhatWasPaidAnotherWay_RemembersHowItCame(PaymentMethod paidBy)
+    {
+        var returned = Payment.ReturnToWallet(
+            PaymentTargetKind.CafeOrder, ItemId, 140_000m, paidBy, " انصراف ", UserId, PaidAt, MemberId).Value;
+
+        (returned.CafeOrderId, returned.WalletMemberId, returned.Amount).ShouldBe((ItemId, MemberId, 140_000m));
+        (returned.Kind, returned.Method, returned.ArrivedBy).ShouldBe((PaymentKind.Refund, PaymentMethod.Wallet, paidBy));
+        (returned.Reason, returned.ReceivedByUserId).ShouldBe(("انصراف", UserId));
+        // It adds to the balance, as any money a cancel returns to a wallet.
+        WalletRules.Adds(WalletRules.MovementOf(returned.Kind, returned.Method)).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(PaymentMethod.Online)]
+    [InlineData(PaymentMethod.Wallet)]
+    public void GiveBack_ByAWayTheDeskHasNot_FailsWithMethodInvalid(PaymentMethod method)
+    {
+        Payment.GiveBack(PaymentTargetKind.ServiceCharge, ItemId, 100m, method, "انصراف", UserId, PaidAt)
+            .Error.ShouldBe(PaymentErrors.MethodInvalid);
+    }
+
+    // ---- «این پول دریافت نشده بود» ----
+
+    [Theory]
+    [InlineData(PaymentMethod.Cash)]
+    [InlineData(PaymentMethod.Card)]
+    [InlineData(PaymentMethod.BankTransfer)]
+    public void Undo_MoneyTakenAtTheDesk_IsARefundOfAllOfItByItsOwnMethod(PaymentMethod method)
+    {
+        var payment = Payment.RegisterForServiceCharge(ItemId, 50_000m, method, "12", UserId, PaidAt, walletMemberId: null).Value;
+        var owner = Guid.CreateVersion7();
+        var later = PaidAt.AddDays(2);
+
+        var undone = payment.Undo("نیامده بود", owner, later).Value;
+
+        payment.WasTakenAtTheDesk.ShouldBeTrue();
+        (undone.ServiceChargeId, undone.UndoesPaymentId).ShouldBe((ItemId, payment.Id));
+        (undone.Kind, undone.Method, undone.Amount).ShouldBe((PaymentKind.Refund, method, 50_000m));
+        (undone.Reason, undone.ReceivedByUserId, undone.PaidAt).ShouldBe(("نیامده بود", owner, later));
+        (undone.WalletMemberId, undone.ArrivedBy, undone.SettlementId, undone.ReferenceNumber).ShouldBe((null, null, null, null));
+    }
+
+    [Fact]
+    public void Undo_OneOfASettlement_IsNoPartOfTheSettlementItself()
+    {
+        var payment = Payment.RegisterForCafeOrder(ItemId, 50_000m, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null).Value;
+        payment.JoinSettlement(Guid.CreateVersion7());
+
+        payment.Undo("نیامده بود", UserId, PaidAt).Value.SettlementId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Undo_WithoutAReason_FailsWithRefundReasonRequired()
+    {
+        Payment.RegisterForSubscription(ItemId, 100m, PaymentMethod.Cash, null, UserId, PaidAt, walletMemberId: null).Value
+            .Undo("  ", UserId, PaidAt).Error.ShouldBe(PaymentErrors.RefundReasonRequired);
+    }
+
+    [Fact]
+    public void Undo_WhatTheDeskDidNotTake_FailsWithCannotBeUndone()
+    {
+        // The bank has confirmed the first, the second came off a real balance, a charge is given back from
+        // the wallet, and a refund took nothing.
+        Payment[] rows =
+        [
+            Payment.RegisterOnlineForSubscription(ItemId, 100m, "201", PaidAt).Value,
+            Payment.RegisterForSubscription(ItemId, 100m, PaymentMethod.Wallet, null, UserId, PaidAt, MemberId).Value,
+            Payment.RegisterWalletCharge(MemberId, 1_000m, PaymentMethod.Cash, null, UserId, PaidAt, Guid.CreateVersion7()).Value,
+            Payment.GiveBack(PaymentTargetKind.Subscription, ItemId, 100m, PaymentMethod.Cash, "انصراف", UserId, PaidAt).Value,
+        ];
+
+        rows.ShouldAllBe(row => !row.WasTakenAtTheDesk && row.Undo("دلیل", UserId, PaidAt).Error == PaymentErrors.CannotBeUndone);
     }
 
     [Fact]

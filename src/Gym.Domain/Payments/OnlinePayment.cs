@@ -266,14 +266,6 @@ public sealed class OnlinePayment : Entity
         Close(OnlinePaymentStatus.Paid, now);
     }
 
-    /// <summary>Whether <paramref name="payment"/> is money this attempt brought: its one row, or one of its debts'.</summary>
-    public bool Wrote(Payment payment)
-    {
-        ArgumentNullException.ThrowIfNull(payment);
-
-        return payment.Id == PaymentId || (Purpose == OnlinePaymentPurpose.Debt && payment.SettlementId == Id);
-    }
-
     private void Close(OnlinePaymentStatus outcome, DateTimeOffset now)
     {
         Status = outcome;

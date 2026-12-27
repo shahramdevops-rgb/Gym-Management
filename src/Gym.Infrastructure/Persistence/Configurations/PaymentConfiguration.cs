@@ -56,11 +56,28 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             // A refund is never part of a «تسویه یکجا» (BUSINESS_RULES.md §5): each row of one is
             // refunded on its own.
             table.HasCheckConstraint("ck_payments_settlement_payment_only", "settlement_id IS NULL OR kind = 'Payment'");
+
+            // How the money of something cancelled had come stands only where it goes on a wallet without
+            // having come from one (§18).
+            table.HasCheckConstraint(
+                "ck_payments_arrived_by",
+                "arrived_by IS NULL OR (kind = 'Refund' AND method = 'Wallet' AND arrived_by <> 'Wallet')");
+
+            // What never came is undone by the desk's own method, on the item it was entered for (§18).
+            table.HasCheckConstraint(
+                "ck_payments_undoes",
+                "undoes_payment_id IS NULL OR (kind = 'Refund' AND method IN ('Cash', 'Card', 'BankTransfer') "
+                + "AND num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1)");
+
+            // The gateway gives nothing back by itself, so no money leaves «از درگاه»: it goes on the wallet
+            // and is given back from there (§17, §18).
+            table.HasCheckConstraint("ck_payments_no_refund_online", "kind = 'Payment' OR method <> 'Online'");
         });
 
         builder.Property(payment => payment.Amount).HasPrecision(18, Payment.AmountDecimals);
         builder.Property(payment => payment.Kind).HasConversion<string>().HasMaxLength(10);
         builder.Property(payment => payment.Method).HasConversion<string>().HasMaxLength(20);
+        builder.Property(payment => payment.ArrivedBy).HasConversion<string>().HasMaxLength(20);
         builder.Property(payment => payment.ReferenceNumber).HasMaxLength(Payment.ReferenceNumberMaxLength);
         builder.Property(payment => payment.Reason).HasMaxLength(Payment.ReasonMaxLength);
 
@@ -94,6 +111,10 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         // The same charge or giving back sent twice is written once (§18). The handler looks for the key
         // first, under the member's lock; this holds it whatever the code does.
         builder.HasIndex(payment => payment.WalletRequestId).IsUnique().HasFilter("wallet_request_id IS NOT NULL");
+
+        // One payment is undone once (§18), whatever the code does.
+        builder.HasOne<Payment>().WithMany().HasForeignKey(payment => payment.UndoesPaymentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(payment => payment.UndoesPaymentId).IsUnique().HasFilter("undoes_payment_id IS NOT NULL");
 
         // Not a rule, only speed: the gym's payment history reads a range of PaidAt moments, newest
         // first (BUSINESS_RULES.md §12 History), and the revenue reports will read the same range.

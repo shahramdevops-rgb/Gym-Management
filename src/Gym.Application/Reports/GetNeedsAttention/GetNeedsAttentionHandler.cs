@@ -1,7 +1,6 @@
 using Gym.Application.Common;
 using Gym.Application.History.ListSales;
 using Gym.Domain.Attendances;
-using Gym.Domain.Payments;
 using Gym.Domain.SiteAuth;
 
 using Microsoft.EntityFrameworkCore;
@@ -38,61 +37,10 @@ public sealed class GetNeedsAttentionHandler(IAppDbContext db, IGymCalendar cale
         var absent = await AbsentAsync(today, cancellationToken);
         var (oldDebts, withoutMember) = await OldDebtsAsync(today, cancellationToken);
         var payablesDue = await PayablesDueAsync(today, cancellationToken);
-        var refundsToSend = await RefundsToSendAsync(today, cancellationToken);
         var signInCodeLimitReached = await SignInCodeLimitReachedAsync(today, cancellationToken);
 
         return new NeedsAttentionResponse(
-            today, runningOut, left, absent, oldDebts, withoutMember, payablesDue, refundsToSend, signInCodeLimitReached);
-    }
-
-    /// <summary>
-    /// What was paid online and cancelled, whose money has not been sent back yet (§17 <i>Cancelling and
-    /// giving the money back</i>), the longest waiting first. Deactivated members are not left out: the gym holds
-    /// their money whether they come or not.
-    /// </summary>
-    private async Task<List<RefundToSendResponse>> RefundsToSendAsync(DateOnly today, CancellationToken cancellationToken)
-    {
-        var owed = await (
-                from toSend in db.OnlineRefunds.AsNoTracking()
-                join refund in db.Payments.AsNoTracking() on toSend.RefundPaymentId equals refund.Id
-                join online in db.OnlinePayments.AsNoTracking() on toSend.OnlinePaymentId equals online.Id
-                join member in db.Members.AsNoTracking() on online.MemberId equals member.Id
-                where toSend.SentAt == null
-                orderby refund.PaidAt, refund.Id
-                select new
-                {
-                    toSend.Id,
-                    Source = refund.SubscriptionId != null
-                        ? PaymentTargetKind.Subscription
-                        : refund.ServiceChargeId != null ? PaymentTargetKind.ServiceCharge : PaymentTargetKind.CafeOrder,
-                    online.MemberId,
-                    member.FullName,
-                    member.PhoneNumber,
-                    refund.Amount,
-                    online.CardNumber,
-                    online.ReferenceNumber,
-                    refund.PaidAt,
-                })
-            .ToListAsync(cancellationToken);
-
-        return owed
-            .Select(row =>
-            {
-                var cancelledOn = calendar.DayOf(row.PaidAt);
-
-                return new RefundToSendResponse(
-                    row.Id,
-                    row.Source,
-                    row.MemberId,
-                    row.FullName,
-                    row.PhoneNumber,
-                    row.Amount,
-                    row.CardNumber,
-                    row.ReferenceNumber,
-                    cancelledOn,
-                    today.DayNumber - cancelledOn.DayNumber);
-            })
-            .ToList();
+            today, runningOut, left, absent, oldDebts, withoutMember, payablesDue, signInCodeLimitReached);
     }
 
     /// <summary>The gym's code SMS today, counted as the site's sign-in counts them (§15).</summary>

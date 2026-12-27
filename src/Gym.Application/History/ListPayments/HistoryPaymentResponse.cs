@@ -33,9 +33,16 @@ namespace Gym.Application.History.ListPayments;
 /// taken. The row stays, marked, so the refund that gave it back reads beside it.
 /// </param>
 /// <param name="ReceivedByFullName">Who took the money or gave it back; <c>null</c> for one its member paid by themselves: online (§17), or in the app from their wallet (§18).</param>
-/// <param name="OnlineRefund">
-/// Whether the money of a refund «از درگاه» has been sent to the member's card yet; <c>null</c> for
-/// every other row (§17).
+/// <param name="ArrivedBy">
+/// On a row that put the money of something cancelled on its member's wallet, how that money had been paid;
+/// <c>null</c> when it had come from the wallet, and on every other row (§18).
+/// </param>
+/// <param name="NeverReceived">
+/// «این پول دریافت نشده بود» (§18): on a payment, that it was undone since; on a refund, that it is the row
+/// that undoes one.
+/// </param>
+/// <param name="CanBeUndone">
+/// Whether the Owner may still say so of this payment (<see cref="Handovers.Standing"/>).
 /// </param>
 /// <param name="Settlement">
 /// The «تسویه یکجا» this payment was one row of, so the screen can show its rows together;
@@ -59,5 +66,7 @@ public sealed record HistoryPaymentResponse(
     DateTimeOffset PaidAt,
     bool TargetUndone,
     string? ReceivedByFullName,
-    OnlineRefundSummary? OnlineRefund,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentMethod>))] PaymentMethod? ArrivedBy,
+    bool NeverReceived,
+    bool CanBeUndone,
     SettlementSummary? Settlement);

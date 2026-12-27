@@ -45,7 +45,7 @@ public sealed class OnlinePaymentAtTheDeskTests(DatabaseFixture fixture) : Onlin
     // ---- What was bought online ----
 
     [Fact]
-    public async Task Cancel_APlanBoughtOnline_GivesTheMoneyBackInTheStaffUsersName()
+    public async Task Cancel_APlanBoughtOnline_PutsTheMoneyOnTheWalletInTheStaffUsersName()
     {
         await BuyOnlineAsync();
         var (desk, deskToken, userId) = await DeskAsync();
@@ -56,7 +56,7 @@ public sealed class OnlinePaymentAtTheDeskTests(DatabaseFixture fixture) : Onlin
 
         response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync(Ct));
         var refund = (await PaymentsAsync()).Single(payment => payment.Kind == PaymentKind.Refund);
-        refund.Method.ShouldBe(PaymentMethod.Online);
+        (refund.Method, refund.ArrivedBy, refund.WalletMemberId).ShouldBe((PaymentMethod.Wallet, PaymentMethod.Online, plan.MemberId));
         refund.Amount.ShouldBe(1_800_000m);
         refund.ReceivedByUserId.ShouldBe(userId);
     }
@@ -123,15 +123,11 @@ public sealed class OnlinePaymentAtTheDeskTests(DatabaseFixture fixture) : Onlin
         var sales = (await GetOkAsync(desk, deskToken, $"/api/sales?{TodayRange()}&Page=1&PageSize=10")).GetProperty("items")
             .EnumerateArray().ToDictionary(row => row.GetProperty("id").GetGuid());
         var totals = await GetOkAsync(desk, deskToken, $"/api/sales/totals?{TodayRange()}");
-        var ofMember = (await GetOkAsync(desk, deskToken, $"/api/members/{member.Id}/subscriptions?Page=1&PageSize=10")).GetProperty("items")
-            .EnumerateArray().ToDictionary(row => row.GetProperty("id").GetGuid());
 
         var bought = sales.Keys.Single(id => id != sold);
         sales[bought].GetProperty("boughtOnline").GetBoolean().ShouldBeTrue();
         sales[bought].GetProperty("recordedByFullName").ValueKind.ShouldBe(JsonValueKind.Null);
         sales[sold].GetProperty("boughtOnline").GetBoolean().ShouldBeFalse();
-        ofMember[bought].GetProperty("paidOnline").GetDecimal().ShouldBe(1_800_000m);
-        ofMember[sold].GetProperty("paidOnline").GetDecimal().ShouldBe(0m);
         // What the Owner holds the drawer against, with the part no drawer has.
         totals.GetProperty("netPaidWithPriorDebt").GetDecimal().ShouldBe(1_900_000m);
         totals.GetProperty("netPaidWithPriorDebtOnline").GetDecimal().ShouldBe(1_800_000m);
