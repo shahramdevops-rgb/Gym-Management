@@ -6716,6 +6716,19 @@ Asked by the developer on 1405/10/06 (2026-12-27). Built on `task/18.10-wallet-i
 - [x] The page: the «کیف پول» column in a violet of its own and the filter with «جدید», both only while the
       wallet is in use; on a phone the filters go to a second line when they do not fit
 
+### 18.11 What is cancelled goes to the wallet first (پول لغو اول به کیف پول)
+Decided by the developer on 1405/10/06 (2026-12-27), to be built in a session of its own. Rules: §18 *What is
+cancelled goes to the wallet first*, with three open points for the task's plan.
+- [ ] The three refunders (plan, هوازی, cafe) put a member's money on their wallet whatever way it was paid;
+      a guest's, a walk-in's and that of فروشگاه, آنالیز and متفرقه go back as now
+- [ ] A wallet that received money paid online counts as charged online: back by bank transfer only
+      (`WalletLedger.WasChargedOnlineAsync`)
+- [ ] «این پول دریافت نشده بود»: the Owner undoes one payment, from its row and from the form of a cancel
+- [ ] The forms, the notices after a cancel and the notes of 17.4 and 17.7 (`OnlineReturnNote`,
+      `WalletReturnNote`) say where the money went; «پول برگشتی پرداخت آنلاین» goes
+- [ ] The figures of §18's table for each case, held by tests of the reports
+- [ ] The returns page's new text, drafted for the Owner (docs/wallet-site-texts.md)
+
 ---
 
 ## Future — QR / Scanner (not in MVP)
