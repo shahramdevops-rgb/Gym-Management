@@ -40,6 +40,8 @@ public static class AuditMembers
     private const string NotificationType = nameof(Notification);
     private const string PaymentType = nameof(Payment);
     private const string OnlinePaymentType = nameof(OnlinePayment);
+    private const string OnlinePaymentItemType = nameof(OnlinePaymentItem);
+    private const string OnlineRefundType = nameof(OnlineRefund);
     private const string AnnouncementType = nameof(Announcement);
     private const string SeenAnnouncementType = nameof(SeenAnnouncement);
 
@@ -59,6 +61,8 @@ public static class AuditMembers
         var items = db.CafeOrderItems.Where(item => orders.Contains(item.OrderId)).Select(item => item.Id);
         var notifications = db.Notifications.Where(notification => notification.MemberId == memberId).Select(notification => notification.Id);
         var purchases = db.OnlinePayments.Where(online => online.MemberId == memberId).Select(online => online.Id);
+        var purchaseItems = db.OnlinePaymentItems.Where(item => purchases.Contains(item.OnlinePaymentId)).Select(item => item.Id);
+        var onlineRefunds = db.OnlineRefunds.Where(refund => purchases.Contains(refund.OnlinePaymentId)).Select(refund => refund.Id);
         var announcements = db.Announcements.Where(announcement => announcement.MemberId == memberId).Select(announcement => announcement.Id);
         var seen = db.SeenAnnouncements.Where(row => row.MemberId == memberId).Select(row => row.Id);
         var payments = db.Payments
@@ -79,6 +83,8 @@ public static class AuditMembers
             (log.EntityType == NotificationType && notifications.Select(id => id.ToString()).Contains(log.EntityId)) ||
             (log.EntityType == PaymentType && payments.Select(id => id.ToString()).Contains(log.EntityId)) ||
             (log.EntityType == OnlinePaymentType && purchases.Select(id => id.ToString()).Contains(log.EntityId)) ||
+            (log.EntityType == OnlinePaymentItemType && purchaseItems.Select(id => id.ToString()).Contains(log.EntityId)) ||
+            (log.EntityType == OnlineRefundType && onlineRefunds.Select(id => id.ToString()).Contains(log.EntityId)) ||
             (log.EntityType == AnnouncementType && announcements.Select(id => id.ToString()).Contains(log.EntityId)) ||
             (log.EntityType == SeenAnnouncementType && seen.Select(id => id.ToString()).Contains(log.EntityId)));
     }
@@ -145,6 +151,18 @@ public static class AuditMembers
             ids => db.OnlinePayments.Where(online => ids.Contains(online.Id))
                 .Select(online => new KeyValuePair<Guid, Guid?>(online.Id, online.MemberId)),
             cancellationToken);
+        var purchaseItemMembers = await MembersOfAsync(
+            KeysOf(rows, OnlinePaymentItemType),
+            ids => db.OnlinePaymentItems.Where(item => ids.Contains(item.Id))
+                .Join(db.OnlinePayments, item => item.OnlinePaymentId, online => online.Id,
+                    (item, online) => new KeyValuePair<Guid, Guid?>(item.Id, online.MemberId)),
+            cancellationToken);
+        var onlineRefundMembers = await MembersOfAsync(
+            KeysOf(rows, OnlineRefundType),
+            ids => db.OnlineRefunds.Where(refund => ids.Contains(refund.Id))
+                .Join(db.OnlinePayments, refund => refund.OnlinePaymentId, online => online.Id,
+                    (refund, online) => new KeyValuePair<Guid, Guid?>(refund.Id, online.MemberId)),
+            cancellationToken);
         var announcementMembers = await MembersOfAsync(
             KeysOf(rows, AnnouncementType),
             ids => db.Announcements.Where(announcement => ids.Contains(announcement.Id))
@@ -174,6 +192,8 @@ public static class AuditMembers
                 CafeOrderItemType => items.TryGetValue(key, out var item) ? orderMembers.GetValueOrDefault(item.OrderId) : null,
                 NotificationType => notificationMembers.GetValueOrDefault(key),
                 OnlinePaymentType => purchaseMembers.GetValueOrDefault(key),
+                OnlinePaymentItemType => purchaseItemMembers.GetValueOrDefault(key),
+                OnlineRefundType => onlineRefundMembers.GetValueOrDefault(key),
                 AnnouncementType => announcementMembers.GetValueOrDefault(key),
                 SeenAnnouncementType => seenMembers.GetValueOrDefault(key),
                 PaymentType => payments.TryGetValue(key, out var payment) ? PaymentMember(payment.SubscriptionId, payment.ServiceChargeId, payment.CafeOrderId) ?? payment.WalletMemberId : null,

@@ -95,3 +95,18 @@ export function cafeItemsLine(items: { productName: string; quantity: number | s
     )
     .join("، ");
 }
+
+/** What a debt row is for, as the panel's debt card says it («اشتراک ۱۲ جلسه - ۳۰ روزه»). */
+export function debtItemLabel(item: Schemas["MyDebtItemResponse"]): string {
+  switch (item.kind) {
+    case "ServiceCharge":
+      return serviceLabel(item.serviceKind, item.sale?.description);
+    case "CafeOrder":
+      return cafeLabel;
+    case "Subscription":
+      return item.plan === null ? "اشتراک" : `اشتراک ${planLabel(item.plan)}`;
+    // A wallet is never owed (§18): the kind is only in the payments' history.
+    case "Wallet":
+      return "کیف پول";
+  }
+}

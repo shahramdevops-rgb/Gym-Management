@@ -932,6 +932,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site/me/debt/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartDebtPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site/me/debt/from-wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PayDebtFromWallet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/site/timetable": {
         parameters: {
             query?: never;
@@ -2036,7 +2068,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/online-payments/{id}/refund-sent": {
+    "/api/online-refunds/{id}/sent": {
         parameters: {
             query?: never;
             header?: never;
@@ -3858,6 +3890,8 @@ export interface components {
             cancelReason: null | string;
             /** Format: double */
             netPaid: number | string;
+            /** Format: double */
+            paidOnline: number | string;
             paymentStatus: components["schemas"]["PaymentStatus"];
             /** Format: double */
             outstanding: number | string;
@@ -4126,6 +4160,14 @@ export interface components {
             outsideSession: number | string;
             /** Format: int32 */
             absent: number | string;
+        };
+        DebtPaidFromWalletResponse: {
+            /** Format: double */
+            amount: number | string;
+            /** Format: double */
+            balanceAfter: number | string;
+            /** Format: double */
+            remainingDebt: number | string;
         };
         DebtReminderSettings: {
             enabled: boolean;
@@ -4809,11 +4851,16 @@ export interface components {
             /** Format: double */
             outstanding: number | string;
             cafeItems: components["schemas"]["SiteCafeItemResponse"][];
+            canPayInApp: boolean;
         };
         MyDebtResponse: {
             /** Format: double */
             total: number | string;
             items: components["schemas"]["MyDebtItemResponse"][];
+            canPayOnline: boolean;
+            /** Format: double */
+            walletBalance: number | string;
+            isBeingVerified: boolean;
         };
         MyDetailsResponse: {
             fullName: string;
@@ -4851,6 +4898,7 @@ export interface components {
         MyPurchaseResponse: {
             /** Format: uuid */
             id: string;
+            purpose: components["schemas"]["OnlinePaymentPurpose"];
             status: components["schemas"]["OnlinePaymentStatus"];
             isBeingVerified: boolean;
             /** Format: int32 */
@@ -4872,6 +4920,8 @@ export interface components {
             walletBalance: null | number | string;
             /** Format: double */
             settledDebt: null | number | string;
+            /** Format: double */
+            remainingDebt: null | number | string;
         };
         MySessionsResponse: {
             /** Format: date */
@@ -5029,6 +5079,8 @@ export interface components {
             max: number | string;
         };
         /** @enum {unknown} */
+        OnlinePaymentPurpose: "Plan" | "WalletCharge" | "Debt";
+        /** @enum {unknown} */
         OnlinePaymentStatus: "Open" | "Paid" | "Failed" | "NotAccepted";
         OnlineRefundSummary: {
             trackingNumber: null | string;
@@ -5057,6 +5109,13 @@ export interface components {
             fullName: string;
             phoneNumber: string;
             visits: components["schemas"]["VisitTimes"][];
+        };
+        OwedItem: {
+            kind: components["schemas"]["PaymentTargetKind"];
+            /** Format: uuid */
+            id: string;
+            /** Format: double */
+            outstanding: number | string;
         };
         PagedResponseOfAnnouncementResponse: {
             items: components["schemas"]["AnnouncementResponse"][];
@@ -5385,6 +5444,9 @@ export interface components {
         };
         /** @enum {unknown} */
         PayableStatus: "Pending" | "Paid" | "Cancelled";
+        PayDebtFromWalletCommand: {
+            items: components["schemas"]["OwedItem"][];
+        };
         PaymentHistoryResponse: {
             /** Format: uuid */
             id: string;
@@ -5603,7 +5665,8 @@ export interface components {
         };
         RefundToSendResponse: {
             /** Format: uuid */
-            onlinePaymentId: string;
+            onlineRefundId: string;
+            source: components["schemas"]["PaymentTargetKind"];
             /** Format: uuid */
             memberId: string;
             fullName: string;
@@ -5867,6 +5930,8 @@ export interface components {
             voidReason: null | string;
             /** Format: double */
             netPaid: number | string;
+            /** Format: double */
+            paidOnline: number | string;
             paymentStatus: components["schemas"]["PaymentStatus"];
             canChangeAmount: boolean;
             /** Format: date-time */
@@ -6400,7 +6465,17 @@ export interface components {
         };
         /** @enum {unknown} */
         StaffRole: "Staff" | "Shop";
+        StartDebtPaymentCommand: {
+            items: components["schemas"]["OwedItem"][];
+        };
         StartedChargeResponse: {
+            /** Format: uuid */
+            id: string;
+            payUrl: string;
+            /** Format: double */
+            amount: number | string;
+        };
+        StartedDebtPaymentResponse: {
             /** Format: uuid */
             id: string;
             payUrl: string;
@@ -6536,7 +6611,8 @@ export interface components {
             createdAt: string;
             /** Format: double */
             netPaid: number | string;
-            boughtOnline: boolean;
+            /** Format: double */
+            paidOnline: number | string;
             paymentStatus: components["schemas"]["PaymentStatus"];
         };
         SubscriptionsSnapshotResponse: {
@@ -10183,6 +10259,180 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartDebtPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartDebtPaymentCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedDebtPaymentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PayDebtFromWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayDebtFromWalletCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtPaidFromWalletResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.OnlinePayments;
 using Gym.Application.Payments;
 using Gym.Domain.Payments;
 using Gym.Domain.ServiceCharges;
@@ -18,8 +19,9 @@ namespace Gym.Application.ServiceCharges;
 /// <b>Money goes back the way it came.</b> The refunds are grouped by payment method rather than
 /// written as one row, so cash taken at the desk is returned as cash, a card payment is reversed on
 /// the card and what the member's wallet paid is on it again (§18); no other money is ever sent to a
-/// wallet. That also means neither caller has to ask which method to use: voiding
-/// from the screen and cancelling a check-in (which cannot ask anybody anything) behave the same.
+/// wallet. What was paid in the app at the gateway is sent to the member's card by the Owner (§17). That
+/// also means neither caller has to ask which method to use: voiding from the screen and cancelling a
+/// check-in (which cannot ask anybody anything) behave the same.
 /// </para>
 /// </remarks>
 public static class ServiceChargeRefunder
@@ -57,6 +59,8 @@ public static class ServiceChargeRefunder
 
             db.Payments.Add(refund.Value);
             refunded += row.NetPaid;
+
+            await OnlineRefunds.OweAsync(db, refund.Value, row.GatewayPaymentId, cancellationToken);
         }
 
         return refunded;

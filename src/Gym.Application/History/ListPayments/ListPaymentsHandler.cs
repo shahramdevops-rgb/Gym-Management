@@ -105,9 +105,9 @@ public sealed class ListPaymentsHandler(
                 payment.Reason,
                 payment.PaidAt,
                 payment.ReceivedByUserId,
-                OnlineRefund = db.OnlinePayments
-                    .Where(online => online.RefundPaymentId == payment.Id)
-                    .Select(online => new OnlineRefundSummary(online.RefundTrackingNumber, online.RefundSentAt))
+                OnlineRefund = db.OnlineRefunds
+                    .Where(refund => refund.RefundPaymentId == payment.Id)
+                    .Select(refund => new OnlineRefundSummary(refund.TrackingNumber, refund.SentAt))
                     .FirstOrDefault(),
                 payment.SettlementId,
                 // The whole handover's figures, whatever the filters let through. A CASE, so a

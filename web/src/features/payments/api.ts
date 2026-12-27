@@ -41,10 +41,13 @@ export const appPurchaseLabel = "خرید در اپ";
 /** The same for a wallet its member charged in the app, at the gateway (§18). */
 export const onlineChargeLabel = "شارژ آنلاین";
 
+/** The same for a debt a member paid in the app, at the gateway or from their wallet (§17, §18). */
+export const appPaymentLabel = "پرداخت در اپ";
+
 /**
  * «ثبت توسط» of money nobody at the desk took, or `null` when somebody did: only what a member paid by
- * themselves has no name. A debt that a charge at the gateway paid at once carries that charge's words
- * (§18 *By itself*): `ofSettlement` tells it from a plan bought in the app.
+ * themselves has no name. A debt paid in the app (§17 *Paying a debt*), or at once by a charge at the
+ * gateway (§18 *By itself*), is one of a settlement: `ofSettlement` tells it from a plan bought there.
  */
 export function paidByMemberLabel(
   method: PaymentMethod,
@@ -52,11 +55,15 @@ export function paidByMemberLabel(
   ofSettlement = false,
 ): string | null {
   if (method === "Online") {
-    return source === "Wallet" ? onlineChargeLabel : onlinePurchaseLabel;
+    return source === "Wallet"
+      ? onlineChargeLabel
+      : ofSettlement
+        ? appPaymentLabel
+        : onlinePurchaseLabel;
   }
 
   if (method === "Wallet") {
-    return ofSettlement ? onlineChargeLabel : appPurchaseLabel;
+    return ofSettlement ? appPaymentLabel : appPurchaseLabel;
   }
 
   return null;

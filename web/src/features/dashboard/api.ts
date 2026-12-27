@@ -275,7 +275,7 @@ export function useRecordRefundSent() {
 
   return useMutation({
     mutationFn: async ({ id, trackingNumber }: { id: string; trackingNumber: string }) => {
-      const { error } = await api.POST("/api/online-payments/{id}/refund-sent", {
+      const { error } = await api.POST("/api/online-refunds/{id}/sent", {
         params: { path: { id } },
         body: { trackingNumber },
       });

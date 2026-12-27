@@ -61,7 +61,7 @@ public sealed class StartWalletChargeHandler(
         // Paid and accepted, its verification not heard yet: on its way to the wallet, as §17 has it for a plan.
         var isOneOnItsWay = await db.OnlinePayments.AnyAsync(
             row => row.MemberId == member.Id
-                && row.SessionCount == null
+                && row.Purpose == OnlinePaymentPurpose.WalletCharge
                 && row.Status == OnlinePaymentStatus.Open
                 && row.AcceptedAt != null,
             cancellationToken);

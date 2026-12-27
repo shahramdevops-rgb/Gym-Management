@@ -73,9 +73,9 @@ public sealed class Payment : Entity
 
     /// <summary>
     /// The staff user who took the money or gave it back. <c>null</c> for what a member paid by
-    /// themselves, which nobody at the desk received: at the bank (BUSINESS_RULES.md §17), a plan from
-    /// their wallet in the app, or a debt their online charge paid at once (§18). Giving that money back
-    /// is a staff user's work and names them.
+    /// themselves, which nobody at the desk received: at the bank (BUSINESS_RULES.md §17), a plan or a debt
+    /// from their wallet in the app, or a debt their online charge paid at once (§18). Giving that money
+    /// back is a staff user's work and names them.
     /// </summary>
     public Guid? ReceivedByUserId { get; private set; }
 
@@ -85,7 +85,8 @@ public sealed class Payment : Entity
     /// <summary>
     /// The «تسویه یکجا» this payment was written by (BUSINESS_RULES.md §5 <i>Settling several items
     /// at once</i>): every row of one handover of money carries the same id, so the history can
-    /// show them together. The debts a wallet's charge paid at once (§18) carry the charge's own id.
+    /// show them together. The debts a wallet's charge paid at once (§18) carry the charge's own id, and
+    /// those a member paid at the gateway (§17) their <see cref="OnlinePayment"/>'s, also when it was one.
     /// <c>null</c> for a payment taken on its own, and always for a refund.
     /// </summary>
     public Guid? SettlementId { get; private set; }
@@ -97,8 +98,7 @@ public sealed class Payment : Entity
 
     /// <summary>
     /// Money a member paid online for a plan (BUSINESS_RULES.md §17), already verified with the
-    /// gateway. It has no receiver, and it is the one way to write the method
-    /// <see cref="PaymentMethod.Online"/>.
+    /// gateway. It has no receiver, as all money paid with the method <see cref="PaymentMethod.Online"/>.
     /// </summary>
     /// <param name="referenceNumber">The gateway's reference for the transaction, when it gave one.</param>
     public static Result<Payment> RegisterOnlineForSubscription(
@@ -114,6 +114,24 @@ public sealed class Payment : Entity
     public static Result<Payment> RegisterFromWalletInApp(
         Guid subscriptionId, decimal amount, DateTimeOffset paidAt, Guid walletMemberId) =>
         Create(Target.Subscription(subscriptionId, walletMemberId), PaymentKind.Payment, amount, PaymentMethod.Wallet, referenceNumber: null, receivedByUserId: null, paidAt, reason: null);
+
+    /// <summary>
+    /// What a member paid online of a debt (BUSINESS_RULES.md §17 <i>Paying a debt</i>), already verified with
+    /// the gateway: one row per item they ticked, tied together by the attempt they came from.
+    /// </summary>
+    public static Result<Payment> RegisterOnlineForDebt(
+        PaymentTargetKind kind, Guid itemId, decimal amount, string? referenceNumber, DateTimeOffset paidAt, Guid onlinePaymentId) =>
+        CreateDebtPaidInApp(Target.Item(kind, itemId, walletMemberId: null), amount, PaymentMethod.Online, referenceNumber, paidAt, onlinePaymentId);
+
+    /// <summary>
+    /// The same paid from the member's own wallet in the app, with no bank and nobody at the desk
+    /// (BUSINESS_RULES.md §18 <i>Paying from it</i>). Whether the balance covers it is checked by the caller,
+    /// under the member's lock.
+    /// </summary>
+    /// <param name="settlementId">Shared by everything paid in this one go.</param>
+    public static Result<Payment> RegisterFromWalletForDebt(
+        PaymentTargetKind kind, Guid itemId, decimal amount, DateTimeOffset paidAt, Guid walletMemberId, Guid settlementId) =>
+        CreateDebtPaidInApp(Target.Item(kind, itemId, walletMemberId), amount, PaymentMethod.Wallet, referenceNumber: null, paidAt, settlementId);
 
     /// <summary>
     /// A refund, or a "void" when it happens to be the full amount of a mistaken payment
@@ -217,16 +235,8 @@ public sealed class Payment : Entity
             throw new InvalidOperationException("Only a wallet's charge pays its member's debts.");
         }
 
-        var target = kind switch
-        {
-            PaymentTargetKind.Subscription => Target.Subscription(itemId, memberId),
-            PaymentTargetKind.ServiceCharge => Target.ServiceCharge(itemId, memberId),
-            PaymentTargetKind.CafeOrder => Target.CafeOrder(itemId, memberId),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A wallet pays for an item."),
-        };
-
         var paid = Create(
-            target, PaymentKind.Payment, amount, PaymentMethod.Wallet, referenceNumber: null, ReceivedByUserId,
+            Target.Item(kind, itemId, memberId), PaymentKind.Payment, amount, PaymentMethod.Wallet, referenceNumber: null, ReceivedByUserId,
             PaidAt.AddMicroseconds(1), reason: null);
         if (paid.IsFailure)
         {
@@ -286,6 +296,22 @@ public sealed class Payment : Entity
         }
 
         return decimal.Round(amount, AmountDecimals) != amount ? PaymentErrors.AmountTooManyDecimals : null;
+    }
+
+    /// <summary>
+    /// Always one of a settlement, also when it is the only one: that is what tells a debt paid in the app
+    /// from a plan bought there (§17 <i>In the panel</i>).
+    /// </summary>
+    private static Result<Payment> CreateDebtPaidInApp(
+        Target target, decimal amount, PaymentMethod method, string? referenceNumber, DateTimeOffset paidAt, Guid settlementId)
+    {
+        var paid = Create(target, PaymentKind.Payment, amount, method, referenceNumber, receivedByUserId: null, paidAt, reason: null);
+        if (paid.IsSuccess)
+        {
+            paid.Value.JoinSettlement(settlementId);
+        }
+
+        return paid;
     }
 
     private static Result<Payment> CreateRefund(
@@ -376,6 +402,14 @@ public sealed class Payment : Entity
         public static Target ServiceCharge(Guid id, Guid? walletMemberId) => new(null, id, null, walletMemberId);
 
         public static Target CafeOrder(Guid id, Guid? walletMemberId) => new(null, null, id, walletMemberId);
+
+        public static Target Item(PaymentTargetKind kind, Guid id, Guid? walletMemberId) => kind switch
+        {
+            PaymentTargetKind.Subscription => Subscription(id, walletMemberId),
+            PaymentTargetKind.ServiceCharge => ServiceCharge(id, walletMemberId),
+            PaymentTargetKind.CafeOrder => CafeOrder(id, walletMemberId),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A payment is for an item."),
+        };
 
         public static Target Wallet(Guid memberId, Guid requestId) =>
             requestId == Guid.Empty

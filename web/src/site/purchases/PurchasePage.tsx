@@ -47,14 +47,31 @@ const chargeWords: Words = {
   isThere: "پولتان در «کیف پول من» است",
 };
 
+const debtWords: Words = {
+  title: "نتیجهٔ پرداخت",
+  notFound: "این پرداخت پیدا نشد.",
+  whenVerified: "بدهی‌تان معمولاً تا چند دقیقهٔ دیگر تسویه می‌شود و همین‌جا دیده می‌شود.",
+  dontPayAgain: "دوباره پرداخت نکنید",
+  nothingWritten: "بدهی‌تان مثل قبل است.",
+  notThere: "هنوز در «بدهی من» است",
+  isThere: "آن بدهی دیگر در «بدهی من» نیست",
+};
+
+const wordsFor: Record<MyPurchase["purpose"], Words> = {
+  Plan: planWords,
+  WalletCharge: chargeWords,
+  Debt: debtWords,
+};
+
 /**
  * What became of a purchase (BUSINESS_RULES.md §17, roadmap 17.3), where the member lands when they
  * are back from the bank: the plan with its days, not known yet (and asked again by itself), not
  * paid, or paid and not accepted. The gym's record decides which; `?cancelled` in the address, what the
  * bank said on the way back, only chooses the words of a payment that is still open.
  *
- * The same page tells what became of a charge of the wallet (§18, roadmap 18.6), in its own words. The
- * record says which of the two it is; until it has come, `?charge` in the address does.
+ * The same page tells what became of a charge of the wallet (§18, roadmap 18.6) and of a debt paid at the
+ * bank (17.7), each in its own words. The record says which of the three it is; until it has come,
+ * `?charge` or `?debt` in the address does.
  */
 export function PurchasePage() {
   const { purchaseId = "" } = useParams();
@@ -101,7 +118,7 @@ export function SignedOutPurchase() {
 function useWordsOfTheAddress(): Words {
   const [search] = useSearchParams();
 
-  return search.has("charge") ? chargeWords : planWords;
+  return search.has("charge") ? chargeWords : search.has("debt") ? debtWords : planWords;
 }
 
 function Title({ words }: { words: Words }) {
@@ -113,7 +130,7 @@ function Purchase({ purchaseId }: { purchaseId: string }) {
   const wordsOfTheAddress = useWordsOfTheAddress();
 
   if (purchase.data !== undefined) {
-    const words = purchase.data.sessionCount === null ? chargeWords : planWords;
+    const words = wordsFor[purchase.data.purpose];
 
     return (
       <>
@@ -151,7 +168,7 @@ function Answered({ purchase, words }: { purchase: MyPurchase; words: Words }) {
     case "Failed":
       return <NotPaid purchase={purchase} words={words} />;
     case "NotAccepted":
-      return <NotAccepted />;
+      return <NotAccepted purchase={purchase} />;
     default:
       return purchase.isBeingVerified ? (
         <BeingVerified words={words} />
@@ -165,6 +182,9 @@ function Answered({ purchase, words }: { purchase: MyPurchase; words: Words }) {
 
 function Paid({ purchase }: { purchase: MyPurchase }) {
   const { sessionCount, durationDays, startDate, endDate } = purchase;
+  if (purchase.purpose === "Debt") {
+    return <DebtPaid payment={purchase} />;
+  }
   if (sessionCount === null || durationDays === null) {
     return <Charged charge={purchase} />;
   }
@@ -214,6 +234,39 @@ function Charged({ charge }: { charge: MyPurchase }) {
         </LinkButton>
       )}
       <HomeButton quiet />
+    </>
+  );
+}
+
+/** What was owed is paid. A part the desk was paid for in those same minutes is on the wallet instead. */
+function DebtPaid({ payment }: { payment: MyPurchase }) {
+  const onWallet = Number(payment.amount) - Number(payment.settledDebt ?? 0);
+  useNewBalance();
+
+  return (
+    <>
+      <Outcome
+        icon={<CircleCheck aria-hidden className="text-success" />}
+        title={
+          Number(payment.settledDebt ?? 0) > 0 ? "بدهی‌تان پرداخت شد" : "پول به کیف پولتان رفت"
+        }
+      >
+        {onWallet > 0
+          ? `در همین فاصله ${formatMoney(onWallet)} از این بدهی در باشگاه تسویه یا لغو شده بود؛ آن مبلغ به کیف پولتان اضافه شد.`
+          : `${formatMoney(payment.amount)} از بدهی‌تان به باشگاه کم شد.`}
+      </Outcome>
+      <Card accent={false} className="shadow-raised">
+        <CardContent>
+          <dl className="divide-y text-sm">
+            <OutcomeRow term="پرداخت">{formatMoney(payment.amount)}</OutcomeRow>
+            {Number(payment.remainingDebt ?? 0) > 0 && (
+              <OutcomeRow term="بدهی مانده">{formatMoney(payment.remainingDebt)}</OutcomeRow>
+            )}
+            <ReferenceRow purchase={payment} />
+          </dl>
+        </CardContent>
+      </Card>
+      <HomeButton />
     </>
   );
 }
@@ -283,12 +336,19 @@ function NotPaid({ purchase, words }: { purchase: MyPurchase; words: Words }) {
   );
 }
 
-/** A plan only: a charge the bank has taken is always the member's (§18). */
-function NotAccepted() {
+/** A plan or a debt: a charge the bank has taken is always the member's (§18). */
+function NotAccepted({ purchase }: { purchase: MyPurchase }) {
+  const isDebt = purchase.purpose === "Debt";
+
   return (
     <>
-      <Outcome icon={<CircleX aria-hidden className="text-destructive" />} title="این خرید ثبت نشد">
-        وقتی پرداخت کردید، دیگر نمی‌شد این پلن را به شما فروخت؛ مثلاً پلن دیگری برایتان ثبت شده بود.
+      <Outcome
+        icon={<CircleX aria-hidden className="text-destructive" />}
+        title={isDebt ? "این پرداخت ثبت نشد" : "این خرید ثبت نشد"}
+      >
+        {isDebt
+          ? "وقتی پرداختتان رسید، این بدهی دیگر مثل قبل نبود (مثلاً در باشگاه تسویه یا لغو شده بود) یا پرداخت دیگری از شما هنوز در حال تأیید بود. هر چه هنوز بدهکار باشید در «بدهی من» هست."
+          : "وقتی پرداخت کردید، دیگر نمی‌شد این پلن را به شما فروخت؛ مثلاً پلن دیگری برایتان ثبت شده بود."}{" "}
         باشگاه این پول را برنداشت و به کارتتان برمی‌گردد. اگر برنگشت، به پذیرش خبر دهید.
       </Outcome>
       <HomeButton />
@@ -307,9 +367,16 @@ function UnknownPurchase({ words }: { words: Words }) {
   );
 }
 
-/** «خرید دوباره», or «شارژ دوباره» where the charge was begun: the plan it was for, or the wallet. */
+/** Where it was begun: the plans, the debt, or for a charge the plan it was for or the wallet. */
 function AgainButton({ purchase, quiet = false }: { purchase: MyPurchase; quiet?: boolean }) {
-  if (purchase.sessionCount !== null) {
+  if (purchase.purpose === "Debt") {
+    return (
+      <LinkButton to={sitePaths.debt} quiet={quiet}>
+        پرداخت دوباره
+      </LinkButton>
+    );
+  }
+  if (purchase.purpose === "Plan") {
     return (
       <LinkButton to={sitePaths.buy} quiet={quiet}>
         خرید دوباره

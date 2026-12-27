@@ -48,6 +48,7 @@ function renderBuy(handlers: Record<string, Handler> = {}, path = "/buy") {
     [`GET /api/site/me/purchases/${purchaseId}`]: () =>
       json(200, {
         id: purchaseId,
+        purpose: "Plan",
         status: "Open",
         isBeingVerified: false,
         sessionCount: 12,

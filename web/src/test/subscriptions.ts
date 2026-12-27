@@ -24,7 +24,7 @@ export const activeSubscription: Subscription = {
   version: 1,
   createdAt: "2026-09-01T06:30:00Z",
   netPaid: 400000,
-  boughtOnline: false,
+  paidOnline: 0,
   paymentStatus: "Partial",
 };
 

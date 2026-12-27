@@ -1,6 +1,7 @@
 using Gym.Application.Common;
 using Gym.Application.History.ListSales;
 using Gym.Domain.Attendances;
+using Gym.Domain.Payments;
 using Gym.Domain.SiteAuth;
 
 using Microsoft.EntityFrameworkCore;
@@ -45,21 +46,25 @@ public sealed class GetNeedsAttentionHandler(IAppDbContext db, IGymCalendar cale
     }
 
     /// <summary>
-    /// Cancelled online plans whose money has not been sent back yet (§17 <i>Cancelling and giving the
-    /// money back</i>), the longest waiting first. Deactivated members are not left out: the gym holds
+    /// What was paid online and cancelled, whose money has not been sent back yet (§17 <i>Cancelling and
+    /// giving the money back</i>), the longest waiting first. Deactivated members are not left out: the gym holds
     /// their money whether they come or not.
     /// </summary>
     private async Task<List<RefundToSendResponse>> RefundsToSendAsync(DateOnly today, CancellationToken cancellationToken)
     {
         var owed = await (
-                from online in db.OnlinePayments.AsNoTracking()
-                join refund in db.Payments.AsNoTracking() on online.RefundPaymentId equals refund.Id
+                from toSend in db.OnlineRefunds.AsNoTracking()
+                join refund in db.Payments.AsNoTracking() on toSend.RefundPaymentId equals refund.Id
+                join online in db.OnlinePayments.AsNoTracking() on toSend.OnlinePaymentId equals online.Id
                 join member in db.Members.AsNoTracking() on online.MemberId equals member.Id
-                where online.RefundSentAt == null
+                where toSend.SentAt == null
                 orderby refund.PaidAt, refund.Id
                 select new
                 {
-                    online.Id,
+                    toSend.Id,
+                    Source = refund.SubscriptionId != null
+                        ? PaymentTargetKind.Subscription
+                        : refund.ServiceChargeId != null ? PaymentTargetKind.ServiceCharge : PaymentTargetKind.CafeOrder,
                     online.MemberId,
                     member.FullName,
                     member.PhoneNumber,
@@ -77,6 +82,7 @@ public sealed class GetNeedsAttentionHandler(IAppDbContext db, IGymCalendar cale
 
                 return new RefundToSendResponse(
                     row.Id,
+                    row.Source,
                     row.MemberId,
                     row.FullName,
                     row.PhoneNumber,

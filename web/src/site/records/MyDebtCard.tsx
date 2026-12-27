@@ -1,16 +1,22 @@
+import { Link } from "react-router";
+
 import { LoadingState } from "@/components/States";
 import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatMoney } from "@/lib/format";
 
-import { useMyDebt, type MyDebtItem } from "./api";
-import { cafeItemsLine, cafeLabel, planLabel, serviceLabel } from "./labels";
+import { payableDebt } from "../debt/payable";
+import { sitePaths } from "../paths";
+import { useMyDebt } from "./api";
+import { cafeItemsLine, debtItemLabel } from "./labels";
 
 /**
  * «بدهی من» (BUSINESS_RULES.md §5 *Member debt*, §15 *The member's own records*): the total, then
- * each thing still owed for, so the member knows what the desk will ask for. Nothing owed is one
- * line, not an empty list.
+ * each thing still owed for, so the member knows what the desk will ask for, and «پرداخت بدهی» while
+ * any of it can be paid here (§17 *Paying a debt*, roadmap 17.7). Nothing owed is one line, not an
+ * empty list.
  */
 export function MyDebtCard() {
   const debt = useMyDebt();
@@ -58,24 +64,21 @@ export function MyDebtCard() {
                 </li>
               ))}
             </ul>
+            {debt.data.isBeingVerified ? (
+              <p className="text-sm leading-7 text-muted-foreground">
+                پرداختی که کردید رسیده و در حال تأیید بانک است؛ تا چند دقیقهٔ دیگر از همین فهرست کم
+                می‌شود. دوباره پرداخت نکنید.
+              </p>
+            ) : (
+              payableDebt(debt.data).isPossible && (
+                <Button asChild className="w-full">
+                  <Link to={sitePaths.debt}>پرداخت بدهی</Link>
+                </Button>
+              )
+            )}
           </>
         )}
       </CardContent>
     </Card>
   );
-}
-
-/** What a debt row is for, as the panel's debt card says it («اشتراک ۱۲ جلسه - ۳۰ روزه»). */
-function debtItemLabel(item: MyDebtItem): string {
-  switch (item.kind) {
-    case "ServiceCharge":
-      return serviceLabel(item.serviceKind, item.sale?.description);
-    case "CafeOrder":
-      return cafeLabel;
-    case "Subscription":
-      return item.plan === null ? "اشتراک" : `اشتراک ${planLabel(item.plan)}`;
-    // A wallet is never owed (§18): the kind is only in the payments' history.
-    case "Wallet":
-      return "کیف پول";
-  }
 }

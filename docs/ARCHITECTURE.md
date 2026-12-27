@@ -261,10 +261,20 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   `Zarinpal:Sandbox`). `OnlinePayments:Enabled` opens buying; in Production the app does not start with it on and the
   fake gateway or the sandbox. A gateway that is unreachable or unreadable is an answer (`Unknown`, `NotVerified`),
   never an exception, so an outage leaves a payment open for the job's next run.
-- **Charging a wallet online is the same core (roadmap 18.6, ADR 0013):** an `OnlinePayment` without a `SessionCount` is
-  a charge (`IsWalletCharge`; in a query `SessionCount == null`), opened by the same `OnlinePaymentOpener` as a plan. The
+- **An `OnlinePayment` says what it is for (`Purpose`: `Plan`, `WalletCharge`, `Debt`; roadmap 17.7).** The settler switches
+  on it in two places only, `MayBePaidAsync` and `RecordAsync`; asking, accepting and verifying are the same for all.
+  A debt keeps its ticked items in `online_payment_items`, each with the amount the member read.
+- **Paying a debt in the app (roadmap 17.7)** has one check, `DebtPaymentRules`, asked as it starts (at the gateway or
+  from the wallet) and again before the bank's money is accepted: every item still owed exactly as it was read. Each item
+  gets a `Payment` of its own whose `SettlementId` is the online payment's id; what is no longer owed after the gym's yes
+  becomes a charge of the wallet.
+- **Money to be sent back to a card is a row of `online_refunds`**, one per cancelled item, since one payment may pay
+  several. The three refunders (plan, هوازی, cafe) call `OnlineRefunds.OweAsync`, which does nothing for money paid any
+  other way. `ItemMoney.PaidOnline` tells the forms how much of an item came by the gateway, before they ask.
+- **Charging a wallet online is the same core (roadmap 18.6, ADR 0013):** an `OnlinePayment` with the purpose
+  `WalletCharge` and no `SessionCount`, opened by the same `OnlinePaymentOpener` as a plan. The
   settler always accepts one and writes a `Payment` on the wallet whose `WalletRequestId` is the online payment's id, so
-  the wallet's own unique index is the last guard against writing it twice. Its result redirect carries `?charge=1`,
+  the wallet's own unique index is the last guard against writing it twice. Its result redirect carries `?charge=1` (a debt's `?debt=1`),
   words for the page like `?cancelled=1`; the gym's record says what it really is. `WalletSettings.OnlineRangeFor` is
   the one place that says what may be charged now, for the app's form and for the buying page.
 - **The way to the bank and back crosses three addresses (roadmap 17.3, ADR 0012).** `POST /api/site/me/purchases`

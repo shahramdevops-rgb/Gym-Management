@@ -28,6 +28,32 @@ public sealed class WalletPaymentTests
         WalletRules.MovementOf(paid.Kind, paid.Method).ShouldBe(WalletMovementKind.Spent);
     }
 
+    // ---- A debt paid in the app (17.7) ----
+
+    [Theory]
+    [InlineData(PaymentTargetKind.Subscription)]
+    [InlineData(PaymentTargetKind.ServiceCharge)]
+    [InlineData(PaymentTargetKind.CafeOrder)]
+    public void RegisterForDebt_InTheApp_IsOneOfASettlementReceivedByNobody(PaymentTargetKind kind)
+    {
+        var settlementId = Guid.CreateVersion7();
+
+        var fromWallet = Payment.RegisterFromWalletForDebt(kind, ItemId, 85_000m, PaidAt, MemberId, settlementId).Value;
+        var online = Payment.RegisterOnlineForDebt(kind, ItemId, 85_000m, "1001", PaidAt, settlementId).Value;
+
+        foreach (var paid in new[] { fromWallet, online })
+        {
+            (paid.SubscriptionId, paid.ServiceChargeId, paid.CafeOrderId).ShouldBe((
+                kind == PaymentTargetKind.Subscription ? ItemId : null,
+                kind == PaymentTargetKind.ServiceCharge ? ItemId : null,
+                kind == PaymentTargetKind.CafeOrder ? ItemId : null));
+            (paid.Kind, paid.Amount, paid.ReceivedByUserId, paid.SettlementId).ShouldBe((PaymentKind.Payment, 85_000m, null, settlementId));
+        }
+
+        (fromWallet.Method, fromWallet.WalletMemberId, fromWallet.ReferenceNumber).ShouldBe((PaymentMethod.Wallet, MemberId, null));
+        (online.Method, online.WalletMemberId, online.ReferenceNumber).ShouldBe((PaymentMethod.Online, null, "1001"));
+    }
+
     // ---- Charging online ----
 
     [Fact]

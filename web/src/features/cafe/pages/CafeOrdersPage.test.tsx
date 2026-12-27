@@ -91,6 +91,37 @@ describe("CafeOrdersPage", () => {
     expect(await request!.json()).toEqual({ reason: "دو بار زده شد" });
   });
 
+  it.each([
+    [
+      "AllOfItOnline",
+      50_000,
+      "سفارش لغو شد. ۵۰٬۰۰۰ تومان آنلاین پرداخت شده بود و مدیر باید به کارت عضو واریز کند.",
+    ],
+    [
+      "PartOfItOnline",
+      30_000,
+      "سفارش لغو شد و ۲۰٬۰۰۰ تومان بازگردانده شد. ۳۰٬۰۰۰ تومان آنلاین پرداخت شده بود و مدیر باید به کارت عضو واریز کند.",
+    ],
+  ])("Orders_CancelPaid_%s_SaysWhichPartTheDeskHandsBack", async (_, paidOnline, message) => {
+    const paid = { ...walkInOrder, paidOnline };
+    mockApi({
+      ...history,
+      "GET /api/cafe/orders": () => cafePage([paid]),
+      [`POST /api/cafe/orders/${paid.id}/cancel`]: () =>
+        json(200, { ...paid, cancelledAt: "2026-09-26T10:00:00Z", cancelReason: "x" }),
+    });
+    renderApp("/cafe/orders", { session: session() });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^لغو سفارش/ }));
+    expect(screen.getByText(/آن را عضو آنلاین پرداخت کرده است/)).toHaveTextContent(
+      `${paidOnline === 50_000 ? "۵۰" : "۳۰"}٬۰۰۰ تومان آن را`,
+    );
+    fireEvent.change(screen.getByLabelText("دلیل لغو"), { target: { value: "دو بار زده شد" } });
+    fireEvent.click(screen.getByRole("button", { name: "تأیید لغو" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(message);
+  });
+
   it("Orders_PayAnOrderOnAccount_OffersWhatIsOwedAndSendsIt", async () => {
     const api = mockApi({
       ...history,

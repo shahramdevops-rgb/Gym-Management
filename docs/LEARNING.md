@@ -3008,6 +3008,18 @@ The question that started this was whether a gym that is entirely internal — I
 - **A colour is a word.** On this page red is a debt, green is inside, amber is an ended plan and orange is a free one. The wallet got a colour none of them uses, under its own name (`--wallet`), so changing it later changes nothing else.
 - **My notes:**
 
+## 17.7 — Paying a debt in the app (پرداخت بدهی در اپ)
+
+- **Do not let an empty column carry a meaning.** "No sessions" used to say "this is a wallet charge". It was true while there were two kinds of payment. A third kind would also have no sessions, and every `SessionCount == null` in the code would quietly have treated a debt as a charge. A named `Purpose` makes the compiler list the places that must decide.
+- **One-to-one was a fact about yesterday.** The number of the bank transfer lived on the online payment, since a payment bought one plan and was refunded at most once. One payment of three debts can be refunded three times. When a "one" becomes "many", the columns move to a table of their own, and the migration has to carry the old rows there (and back in `Down`).
+- **Optimistic checking without a version number.** The app sends the amount it showed for each item. If the server finds another amount, somebody changed it meanwhile. It is what `xmin` does for a row, done with a value the person has actually read, and it also makes the same request harmless the second time.
+- **Every "too late" needs a place to go.** Before the gym's yes a changed debt can still send the money back. After it, the money is the gym's, so refusing is not possible and paying twice is wrong. The wallet was the honest third place. When you find a window of a few seconds, decide what happens inside it; do not only make it smaller.
+- **A partial success is worse than a refusal.** Three items ticked and one no longer owed: the whole payment is refused, not two thirds of it. The member pressed "pay 720,000" and would not understand 580,000.
+- **The warning belongs before the act.** The desk hands cash back when it cancels a cafe order. If that order was paid at the bank, the member would get the money twice. The API therefore says how much came online *before* the button is pressed, not only in its answer.
+- **"Exactly one" is a claim to be proved, not a comment.** The refund looked for *the* online payment of an item, since an item is paid whole. The review found the case with two: the desk corrects a هوازی from 40,000 to 60,000 in the seconds after the gym's yes, and the member pays the rest online too. `SingleAsync` would then have failed on every try to void it. When you write "exactly one", ask who else can change the thing between the two moments.
+- **Remember what was left out, not what was chosen.** The page keeps the unticked ids. A new debt that appears while the page is open is then ticked like all the others; with a list of ticked ids it would have been silently left unpaid.
+- **My notes:**
+
 ## 17.9 Announcements in the app (اعلان‌ها)
 
 The Owner writes one in the panel; the members' app shows it on the home, and keeps it on a page. Two new tables: `announcements`, and `seen_announcements` with one row per member who pressed «دیدم».

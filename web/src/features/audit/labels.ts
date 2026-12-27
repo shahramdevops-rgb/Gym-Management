@@ -27,6 +27,7 @@ type FieldFormat =
   | "user"
   | "paymentKind"
   | "paymentMethod"
+  | "onlinePaymentPurpose"
   | "onlinePaymentStatus"
   | "discountKind"
   | "announcementAudience"
@@ -89,7 +90,8 @@ export const auditEntityTypes: readonly { type: string; label: string }[] = Obje
 const enumLabels: Record<string, Record<string, string>> = {
   paymentKind: { Payment: "پرداخت", Refund: "بازپرداخت" },
   paymentMethod: paymentMethodLabels,
-  // A plan bought on the site (17.2).
+  // What a member pays at the bank in the app (17.2, 18.6, 17.7).
+  onlinePaymentPurpose: { Plan: "خرید پلن", Debt: "پرداخت بدهی", WalletCharge: "شارژ کیف پول" },
   onlinePaymentStatus: {
     Open: "در انتظار بانک",
     Paid: "پرداخت شد",

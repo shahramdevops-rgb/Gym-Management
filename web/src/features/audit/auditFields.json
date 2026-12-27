@@ -5,6 +5,8 @@
     "Attendance": "ورود",
     "Payment": "پرداخت",
     "OnlinePayment": "پرداخت آنلاین",
+    "OnlinePaymentItem": "مورد پرداخت آنلاین",
+    "OnlineRefund": "پول برگشتی پرداخت آنلاین",
     "ServiceCharge": "خدمت",
     "CafeOrder": "سفارش بوفه",
     "CafeOrderItem": "قلم سفارش بوفه",
@@ -289,6 +291,7 @@
     "Payment": { "Kind": { "label": "نوع", "format": "paymentKind" } },
     "CafeOrder": { "RequestId": { "format": "hidden" } },
     "OnlinePayment": {
+      "Purpose": { "label": "برای", "format": "onlinePaymentPurpose" },
       "SessionCount": { "label": "تعداد جلسه" },
       "Status": { "label": "وضعیت", "format": "onlinePaymentStatus" },
       "StartedAt": { "label": "زمان شروع پرداخت" },
@@ -296,11 +299,17 @@
       "AcceptedAt": { "label": "زمان پذیرفتن پول" },
       "CardNumber": { "label": "شمارهٔ کارت" },
       "PaymentId": { "label": "پرداخت", "format": "reference" },
-      "SettledAt": { "label": "زمان روشن شدن نتیجه" },
+      "SettledAt": { "label": "زمان روشن شدن نتیجه" }
+    },
+    "OnlinePaymentItem": {
+      "OnlinePaymentId": { "label": "پرداخت آنلاین", "format": "reference" }
+    },
+    "OnlineRefund": {
+      "OnlinePaymentId": { "label": "پرداخت آنلاین", "format": "reference" },
       "RefundPaymentId": { "label": "بازگشت وجه", "format": "reference" },
-      "RefundTrackingNumber": { "label": "شماره پیگیری واریز به عضو" },
-      "RefundSentAt": { "label": "زمان ثبت واریز به عضو" },
-      "RefundSentByUserId": { "label": "ثبت‌کنندهٔ واریز به عضو", "format": "user" }
+      "TrackingNumber": { "label": "شماره پیگیری واریز به عضو" },
+      "SentAt": { "label": "زمان ثبت واریز به عضو" },
+      "SentByUserId": { "label": "ثبت‌کنندهٔ واریز به عضو", "format": "user" }
     },
     "DiscountCode": {
       "Code": { "label": "کد" },

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 
 using Gym.Domain.Payables;
+using Gym.Domain.Payments;
 
 namespace Gym.Application.Reports.GetNeedsAttention;
 
@@ -57,13 +58,15 @@ public sealed record AbsentResponse(
 public sealed record OldDebtResponse(
     Guid MemberId, string FullName, string PhoneNumber, decimal Owed, DateOnly OldestSaleOn);
 
-/// <param name="OnlinePaymentId">The purchase the transfer is recorded on.</param>
+/// <param name="OnlineRefundId">What the transfer is recorded on.</param>
+/// <param name="Source">What was cancelled: a plan or single visit, هوازی, or a cafe order.</param>
 /// <param name="CardNumber">The card it was paid with, its middle hidden; <c>null</c> if the gateway gave none.</param>
 /// <param name="ReferenceNumber">The bank's reference of the purchase, to find it in the gateway's own panel.</param>
-/// <param name="CancelledOn">The gym's day the plan was cancelled on: the money is due back within 7 working days of it.</param>
+/// <param name="CancelledOn">The gym's day it was cancelled on: the money is due back within 7 working days of it.</param>
 /// <param name="DaysSince">Days since then, today being 0.</param>
 public sealed record RefundToSendResponse(
-    Guid OnlinePaymentId,
+    Guid OnlineRefundId,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentTargetKind>))] PaymentTargetKind Source,
     Guid MemberId,
     string FullName,
     string PhoneNumber,

@@ -66,6 +66,10 @@ public interface IAppDbContext
     DbSet<Payment> Payments { get; }
 
     DbSet<OnlinePayment> OnlinePayments { get; }
+
+    DbSet<OnlinePaymentItem> OnlinePaymentItems { get; }
+
+    DbSet<OnlineRefund> OnlineRefunds { get; }
     DbSet<WalletSettings> WalletSettings { get; }
 
     DbSet<Locker> Lockers { get; }

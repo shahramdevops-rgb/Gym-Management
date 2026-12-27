@@ -28,16 +28,22 @@ import { SubscriptionStatusBadge } from "./SubscriptionStatusBadge";
 type RowAction = "payment" | "cancel" | null;
 
 /**
- * What a cancel did with the money (§4 Cancel). A plan bought on the site has none back yet: the
- * Owner sends it to the member's card, so the message says what is left to do (§17).
+ * What a cancel did with the money (§4 Cancel). What was paid online is not back yet: the Owner sends
+ * it to the member's card, so the message says what is left to do (§17).
  */
-function cancelledMessage({ netPaid, boughtOnline }: Subscription): string {
-  if (!isPositiveMoney(netPaid)) {
-    return "اشتراک لغو شد.";
-  }
-  return boughtOnline
-    ? `اشتراک لغو شد. ${formatMoney(netPaid)} را به کارت عضو واریز کنید و شماره پیگیری‌اش را در «نیاز به اقدام» داشبورد بنویسید.`
-    : `اشتراک لغو شد و ${formatMoney(netPaid)} بازگردانده شد.`;
+function cancelledMessage({ netPaid, paidOnline }: Subscription): string {
+  const otherwise = subtractMoney(netPaid, paidOnline);
+
+  return [
+    isPositiveMoney(otherwise)
+      ? `اشتراک لغو شد و ${formatMoney(otherwise)} بازگردانده شد.`
+      : "اشتراک لغو شد.",
+    ...(isPositiveMoney(paidOnline)
+      ? [
+          `${formatMoney(paidOnline)} را به کارت عضو واریز کنید و شماره پیگیری‌اش را در «نیاز به اقدام» داشبورد بنویسید.`,
+        ]
+      : []),
+  ].join(" ");
 }
 
 interface SubscriptionHistoryRowProps {
@@ -269,7 +275,7 @@ export function SubscriptionHistoryRow({
                 subscriptionId={subscription.id}
                 memberId={subscription.memberId}
                 netPaid={subscription.netPaid}
-                boughtOnline={subscription.boughtOnline}
+                paidOnline={subscription.paidOnline}
                 onDone={() => done(cancelledMessage(subscription))}
                 onCancel={() => setAction(null)}
               />
