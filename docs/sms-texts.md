@@ -364,6 +364,14 @@ member's wallet at the desk (BUSINESS_RULES.md §18 *The SMS for a charge*).
 {name} عزیز، کیف پول شما در باشگاه پاسارگاد {amount} تومان شارژ شد. موجودی پس از شارژ: {balance} تومان. سپاس!
 ```
 
-- `{balance}`: what the wallet held right after this charge, not when the message goes.
+When the charge also paid what the member owed (§18 *By itself*, 18.8), approved by the developer on
+1405/10/06 (2026-12-27):
+
+```
+{name} عزیز، کیف پول شما در باشگاه پاسارگاد {amount} تومان شارژ و {settled} تومان بدهی شما تسویه شد. موجودی: {balance} تومان.
+```
+
+- `{balance}`: what the wallet held right after this charge, not when the message goes; in the second text
+  what was left after the debt.
 - **Two parts** with «لغو11», whatever the amounts (`SmsTextTests`). The settings page's sample is a
   charge of ۵۰۰٬۰۰۰ that makes ۸۰۰٬۰۰۰.

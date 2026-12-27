@@ -4642,7 +4642,7 @@ Accepted by the developer with 18.3's plan (1405/10/03, 2026-12-24).
 - **One SMS to the member (`WalletCharge`) for each charge at the desk**: the amount, and the balance
   **right after that charge**. A message that goes the next morning still says that balance, not the
   one of the morning. When the charge paid what they owed, it says how much of it went there (18.8; the
-  text is the developer's to approve).
+  text approved by the developer, 1405/10/06).
 - **Nothing else on the wallet sends one**: not a charge at the gateway, not a payment from it, not money returned to it, not the
   Owner giving it back.
 - **Its own switch on «تنظیمات پیامک»** (§10 *SMS settings*), Owner only, off at first, apart from the

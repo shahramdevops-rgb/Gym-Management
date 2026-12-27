@@ -6691,7 +6691,8 @@ technical half of 18.7 is to be run again with it.
       receiver. It relaxes a check, so no existing row can fail it
 - [x] The panel: the note with the tick on every sale's form, the till's amount, the charge form's note; the
       app: the charge's form, what is missing for a plan with the debt on top, the result page
-- [ ] The text of the SMS when a debt was paid: the developer's to approve
+- [x] The text of the SMS when a debt was paid, approved by the developer (1405/10/06, 2026-12-27;
+      docs/sms-texts.md)
 
 ### 18.9 A discount code on a plan bought from it (کد تخفیف با کیف پول)
 Built with 17.8 on 1405/10/06 (2026-12-27), on `task/18.9-code-with-wallet`.
