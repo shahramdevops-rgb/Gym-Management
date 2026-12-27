@@ -73,10 +73,10 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   `task/17.4-online-in-panel` on top of that; the three merged on 1405/10/04, with buying closed, not
   released; then 17.5, which waits for the eNamad and the gateway. 17.6, several plans in the line,
   merged on 1405/10/06, not released
-- **On its own branch: the wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24),
-  merged only at the end; 18.0 (ADR 0013, §18), 18.1 (the wallet in the payments), 18.2 (the
-  figures), 18.3 (the desk's API), 18.4 (the panel), 18.5 (the members' app), 18.6 (charging online,
-  its switch off), 18.8 (what it pays by itself) and 18.10 (in the members' list) done; next 18.7, the developer's own test and decision
+- **The wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24), built on its own branch
+  and merged into `main` on 1405/10/06 (2026-12-27) on the developer's word, not released: 18.0 to 18.6,
+  18.8 (what it pays by itself), 18.9 (with a discount code) and 18.10 (in the members' list). Both its
+  switches are off until the Owner turns them on
 
 ---
 
@@ -6645,7 +6645,13 @@ its switch off. It was to wait for Zarinpal's answer about charging a wallet; th
       approved by the Owner and put on the site when charging online opens
 
 ### 18.7 Merging (ادغام)
-- [ ] `main` merged in, every test and e2e green, and (checked 1405/10/06, 2026-12-27, on 76b26635, which
+- [x] Done again on the day of the merge, 1405/10/06 (2026-12-27), with 17.6, 17.8, 18.8, 18.9 and 18.10 in it:
+      5091 backend tests (1824 domain, 3267 integration), 1934 frontend and 47 end-to-end (the hidden shop's 2 skipped). Three months of
+      `main`'s own data, migrated in the server's order: the same schema as a fresh database, 787 answers of the
+      API the same but for the wallet's new fields, all zero, and 28 pages of the panel at 1280 and 390 px the
+      same but for what is listed below. The version before the wallet, run on the migrated database, gives
+      the same answers, sells, takes and refunds
+- [x] `main` merged in, every test and e2e green, and (checked first on 1405/10/06, 2026-12-27, on 76b26635, which
       holds all of `main` up to 59178824; to be done again if `main` has gone on by the day of the merge.
       4930 backend tests, 1775 domain and 3155 integration, 1853 frontend and 45 end-to-end, the hidden
       showcase's 2 skipped):
@@ -6666,8 +6672,8 @@ its switch off. It was to wait for Zarinpal's answer about charging a wallet; th
   - [x] the server runs the migrations in another order than the tests do: three of the wallet's are dated
         before 17.2's, which `main` will have run by then. Both orders give the same database (91
         migrations, 754 constraints)
-- [ ] The developer tests all of it themselves, then decides whether it is merged at all
-- [ ] The lines written before it, that there is no wallet, brought up to date: §0's payment methods, and
+- [x] The developer tried it themselves and gave the word to merge all of it (1405/10/06, 2026-12-27)
+- [x] The lines written before it, that there is no wallet, brought up to date: §0's payment methods, and
       §5 and §7
 - [ ] Released with both switches off; the wallet is turned on first, charging online later
 
@@ -6686,6 +6692,11 @@ technical half of 18.7 is to be run again with it.
 - [x] The panel: the note with the tick on every sale's form, the till's amount, the charge form's note; the
       app: the charge's form, what is missing for a plan with the debt on top, the result page
 - [ ] The text of the SMS when a debt was paid: the developer's to approve
+
+### 18.9 A discount code on a plan bought from it (کد تخفیف با کیف پول)
+Built with 17.8 on 1405/10/06 (2026-12-27), on `task/18.9-code-with-wallet`.
+- [x] A plan bought in the app from the wallet takes a code, kept while the member goes to charge what is
+      missing; at the desk the wallet pays the price with the code. No migration
 
 ### 18.10 The wallet in the members' list (کیف پول در فهرست اعضا)
 Asked by the developer on 1405/10/06 (2026-12-27). Built on `task/18.10-wallet-in-members`, on top of 18.8.
