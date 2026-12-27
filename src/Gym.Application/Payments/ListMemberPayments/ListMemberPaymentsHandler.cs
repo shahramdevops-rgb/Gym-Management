@@ -74,9 +74,9 @@ public sealed class ListMemberPaymentsHandler(IAppDbContext db)
                 payment.ReceivedByUserId,
                 payment.Reason,
                 payment.CreatedAt,
-                OnlineRefund = db.OnlinePayments
-                    .Where(online => online.RefundPaymentId == payment.Id)
-                    .Select(online => new OnlineRefundSummary(online.RefundTrackingNumber, online.RefundSentAt))
+                OnlineRefund = db.OnlineRefunds
+                    .Where(refund => refund.RefundPaymentId == payment.Id)
+                    .Select(refund => new OnlineRefundSummary(refund.TrackingNumber, refund.SentAt))
                     .FirstOrDefault(),
                 payment.SettlementId,
                 // The whole handover's figures, as in the gym's history. A CASE, so a payment taken

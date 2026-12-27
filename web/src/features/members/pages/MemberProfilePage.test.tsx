@@ -826,7 +826,7 @@ describe("MemberProfilePage", () => {
       ...queuedRenewal,
       price: 1080000,
       netPaid: 1080000,
-      boughtOnline: true,
+      paidOnline: 1080000,
       paymentStatus: "Paid" as const,
     };
     mockApi({
@@ -840,7 +840,7 @@ describe("MemberProfilePage", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /^لغو اشتراک / }));
     expect(screen.getByText(/درگاه پول را خودش برنمی‌گرداند/)).toHaveTextContent(
-      "۱٬۰۸۰٬۰۰۰ تومان همین حالا از درآمد امروز کم می‌شود",
+      "۱٬۰۸۰٬۰۰۰ تومان برای این اشتراک آنلاین پرداخت شده است",
     );
     expect(screen.queryByText(/به همان روشی که پرداخت شده بود/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("دلیل لغو"), { target: { value: "انصراف عضو" } });

@@ -32,9 +32,9 @@ const codeFields = {
 } as const;
 
 /**
- * «پول برگشتی خرید آنلاین» (BUSINESS_RULES.md §17 *Cancelling*, roadmap 17.4): plans bought on the
- * site and cancelled, whose money the Owner still has to send to the member's card, the oldest
- * cancel first. The gateway gives nothing back by itself, so a forgotten row is a member without
+ * «پول برگشتی پرداخت آنلاین» (BUSINESS_RULES.md §17 *Cancelling*, roadmap 17.4, 17.7): what a member
+ * paid online, a plan or a debt, and the gym cancelled, whose money the Owner still has to send to the
+ * member's card, the oldest cancel first. The gateway gives nothing back by itself, so a forgotten row is a member without
  * their money: it comes first in «نیاز به اقدام», and only while there is one.
  */
 export function RefundsToSendList({ rows }: { rows: RefundToSend[] }) {
@@ -48,13 +48,13 @@ export function RefundsToSendList({ rows }: { rows: RefundToSend[] }) {
   return (
     <ListFrame
       headingId="attention-refunds"
-      title="پول برگشتی خرید آنلاین"
+      title="پول برگشتی پرداخت آنلاین"
       badge={<NewBadge until={onlinePlansNewUntil} />}
       icon={CreditCard}
       tone="red"
       className="lg:col-span-2"
       count={`${formatNumber(rows.length)} مورد`}
-      rule="پلنی که آنلاین خریده شده و لغو شده است. درگاه پول را خودش برنمی‌گرداند: مبلغ را حداکثر تا ۷ روز کاری به کارت عضو واریز کنید و شماره پیگیری‌اش را این‌جا بنویسید."
+      rule="پلن یا بدهی‌ای که آنلاین پرداخت شده و بعد لغو شده است. درگاه پول را خودش برنمی‌گرداند: مبلغ را حداکثر تا ۷ روز کاری به کارت عضو واریز کنید و شماره پیگیری‌اش را این‌جا بنویسید."
     >
       {recorded !== null && (
         <Alert variant="success" role="status">
@@ -64,7 +64,7 @@ export function RefundsToSendList({ rows }: { rows: RefundToSend[] }) {
       {rows.length > 0 && (
         <ul className="divide-y">
           {rows.map((row) => (
-            <li key={row.onlinePaymentId} className="space-y-3 py-2 text-sm">
+            <li key={row.onlineRefundId} className="space-y-3 py-2 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <div className="flex items-center gap-2.5">
                   <Initial name={row.fullName} tone="red" />
@@ -89,17 +89,17 @@ export function RefundsToSendList({ rows }: { rows: RefundToSend[] }) {
                       </>
                     )}
                     {" · "}
-                    {cancelledLabel(Number(row.daysSince))}
+                    {sourceLabels[row.source]}، {cancelledLabel(Number(row.daysSince))}
                   </p>
                   {/* To find the purchase in the gateway's own panel. */}
                   {row.referenceNumber !== null && (
                     <p className="text-muted-foreground">
-                      پیگیری خرید {toPersianDigits(row.referenceNumber)}
+                      پیگیری پرداخت {toPersianDigits(row.referenceNumber)}
                     </p>
                   )}
                 </div>
               </div>
-              {openId === row.onlinePaymentId ? (
+              {openId === row.onlineRefundId ? (
                 <RefundSentForm
                   refund={row}
                   onDone={() => {
@@ -117,7 +117,7 @@ export function RefundsToSendList({ rows }: { rows: RefundToSend[] }) {
                   aria-label={`ثبت واریز به ${row.fullName}`}
                   onClick={() => {
                     setRecorded(null);
-                    setOpenId(row.onlinePaymentId);
+                    setOpenId(row.onlineRefundId);
                   }}
                 >
                   واریز کردم
@@ -130,6 +130,14 @@ export function RefundsToSendList({ rows }: { rows: RefundToSend[] }) {
     </ListFrame>
   );
 }
+
+/** What was cancelled, in a word; the member's profile has the rest. A wallet is never cancelled. */
+const sourceLabels: Record<RefundToSend["source"], string> = {
+  Subscription: "پلن",
+  ServiceCharge: "هوازی",
+  CafeOrder: "بوفه",
+  Wallet: "کیف پول",
+};
 
 function cancelledLabel(daysSince: number): string {
   return daysSince === 0 ? "امروز لغو شد" : `${formatNumber(daysSince)} روز از لغو گذشته`;
@@ -162,7 +170,7 @@ function RefundSentForm({
 
   async function send(trackingNumber: string) {
     try {
-      await recordRefundSent.mutateAsync({ id: refund.onlinePaymentId, trackingNumber });
+      await recordRefundSent.mutateAsync({ id: refund.onlineRefundId, trackingNumber });
       onDone();
     } catch (problem) {
       setToConfirm(null);

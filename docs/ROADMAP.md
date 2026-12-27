@@ -6461,12 +6461,22 @@ Asked by the developer on 1405/10/06, after trying the app: one waiting plan was
 - [x] The full test run and e2e, before it was merged: backend 4637, frontend 1728, e2e 41
 
 ### 17.7 Paying a debt in the app (پرداخت بدهی در اپ)
-The developer's word on 1405/10/06: in its own turn, not now. Accepted that day:
-- [ ] «پرداخت بدهی» under «بدهی من»: the member ticks the items and pays each in full, from the gateway,
+Accepted on 1405/10/06 for a turn of its own; asked for the same day («همه را تمام کن») and built on
+`task/17.7-pay-debt-in-app`. One migration (`AddDebtPaymentsOnline`): every row is carried on, a refund
+already owed moves to its new table, and `Down` brings it back. Rules: §17 *Paying a debt*.
+- [x] «پرداخت بدهی» under «بدهی من»: the member ticks the items and pays each in full, from the gateway,
       or from the wallet when there is one (§18)
-- [ ] Plans, single visits, هوازی and the cafe; فروشگاه, آنالیز and متفرقه stay at the desk
-- [ ] An item paid or cancelled at the desk meanwhile: the payment is not accepted, and nothing is taken
-      twice
+- [x] Plans, single visits, هوازی and the cafe; فروشگاه, آنالیز and متفرقه stay at the desk
+- [x] An item paid or cancelled at the desk meanwhile: the payment is not accepted, and nothing is taken
+      twice; in the seconds after the gym's yes, that part goes on the member's wallet
+- [x] The result page in a debt's own words; «پرداخت در اپ» on its payments in the panel
+- [x] A هوازی or a cafe order paid at the gateway and cancelled: the forms say not to hand the money over,
+      and it waits in «پول برگشتی پرداخت آنلاین» for the Owner, as a plan's does
+- [x] After the review: a هوازی paid online in two goes (corrected to more while the first payment was being
+      verified) could not be voided; each payment now has a refund of its own. The migration's carrying of
+      older rows, there and back, has a test
+- [x] Walked at 390 px, light and dark; e2e with the pretend bank: one item from the wallet, one at the bank
+      (cancelled, paid, returned from twice), and an order cancelled in the panel and sent back to the card
 
 ### 17.8 Discount codes (کد تخفیف)
 Asked by the developer on 1405/10/06 (2026-12-27); planned since 1405/07/15 under "Future — Discount

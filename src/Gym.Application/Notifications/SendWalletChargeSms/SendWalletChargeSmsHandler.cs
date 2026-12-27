@@ -116,7 +116,7 @@ public sealed partial class SendWalletChargeSmsHandler(
         }
 
         var before = await WalletLedger.GetBalanceBeforeAsync(db, memberId, charge.PaidAt, charge.Id, cancellationToken);
-        var settled = await WalletLedger.GetSettledByAsync(db, charge.Id, cancellationToken);
+        var settled = await PaymentLedger.GetSettledByAsync(db, charge.Id, cancellationToken);
         var text = SmsText.ForWalletCharge(member.FullName, charge.Amount, settled, before + charge.Amount - settled);
 
         return Notification.ForWalletCharge(memberId, charge.Id, member.PhoneNumber, text);

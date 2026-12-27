@@ -68,12 +68,15 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 // Whoever was logged in when it was sold: the audit column every entity carries (§4).
                 subscription.CreatedBy,
                 subscription.CancellationReason,
+                // A plan the desk sold and its member paid in the app later is neither: that payment is one
+                // of a settlement (§17 Paying a debt).
                 BoughtOnline = db.Payments.Any(payment =>
                     payment.SubscriptionId == subscription.Id &&
                     payment.Kind == PaymentKind.Payment &&
-                    payment.Method == PaymentMethod.Online),
+                    payment.Method == PaymentMethod.Online &&
+                    payment.SettlementId == null),
                 // At the desk the same payment names who entered it. A debt their online charge paid
-                // names nobody either (§18), and is one of a settlement.
+                // names nobody either (§18), and is one of a settlement too.
                 BoughtFromWallet = db.Payments.Any(payment =>
                     payment.SubscriptionId == subscription.Id &&
                     payment.Kind == PaymentKind.Payment &&

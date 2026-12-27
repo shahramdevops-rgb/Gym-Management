@@ -5,9 +5,9 @@ using Gym.Domain.Subscriptions;
 namespace Gym.Domain.Payments;
 
 /// <summary>
-/// One attempt by a member to pay online for a plan of their own (BUSINESS_RULES.md §17, ADR 0012), or
-/// to put money on their wallet (§18, ADR 0013): what it is for, the amount fixed as it started, and
-/// what became of it.
+/// One attempt by a member to pay online for a plan of their own or for what they owe (BUSINESS_RULES.md
+/// §17, ADR 0012), or to put money on their wallet (§18, ADR 0013): what it is for, the amount fixed as it
+/// started, and what became of it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,9 +21,10 @@ namespace Gym.Domain.Payments;
 /// stands in its way, because the gateway, not this row, knows whether money moved.
 /// </para>
 /// <para>
-/// <b>One of two things.</b> A plan has its sessions and their price; a wallet's charge has neither,
-/// because the amount is all there is to it (<see cref="IsWalletCharge"/>). The shop's orders will use
-/// the same row (roadmap 16.6), with a target of their own beside these.
+/// <b>One of three things</b> (<see cref="Purpose"/>). A plan has its sessions and their price; a debt
+/// has the items the member ticked (<see cref="Items"/>); a wallet's charge has neither, because the
+/// amount is all there is to it. The shop's orders will use the same row (roadmap 16.6), with a purpose
+/// of their own beside these.
 /// </para>
 /// </remarks>
 public sealed class OnlinePayment : Entity
@@ -48,6 +49,8 @@ public sealed class OnlinePayment : Entity
     /// <summary>Rials are the gateway's smallest unit, a tenth of a Toman.</summary>
     private const int RialsPerToman = 10;
 
+    private readonly List<OnlinePaymentItem> _items = [];
+
     // For EF Core.
     private OnlinePayment()
     {
@@ -55,12 +58,14 @@ public sealed class OnlinePayment : Entity
 
     public Guid MemberId { get; private set; }
 
-    /// <summary>The plan's sessions; its days follow from them (§3). <c>null</c> for a wallet's charge.</summary>
+    public OnlinePaymentPurpose Purpose { get; private set; }
+
+    /// <summary>The plan's sessions; its days follow from them (§3). <c>null</c> for anything else.</summary>
     public int? SessionCount { get; private set; }
 
     /// <summary>
     /// The price of one session as the payment started: a price changed meanwhile does not reach it
-    /// (§17). <c>null</c> for a wallet's charge.
+    /// (§17). <c>null</c> for anything else.
     /// </summary>
     public decimal? SessionPrice { get; private set; }
 
@@ -70,14 +75,14 @@ public sealed class OnlinePayment : Entity
     /// <summary>The code it came from; set exactly when something was taken off.</summary>
     public Guid? DiscountCodeId { get; private set; }
 
-    /// <summary>What the member pays, in Toman: the plan's whole price less the discount, or what goes on the wallet.</summary>
+    /// <summary>
+    /// What the member pays, in Toman: the plan's whole price less the discount, what goes on the wallet, or
+    /// the ticked debts added up.
+    /// </summary>
     public decimal Amount { get; private set; }
 
-    /// <summary>
-    /// Whether it puts money on the member's wallet (§18 <i>Charging it</i>) rather than buying a plan.
-    /// The database cannot read this; a query asks for an empty <see cref="SessionCount"/>.
-    /// </summary>
-    public bool IsWalletCharge => SessionCount is null;
+    /// <summary>The debts it pays; empty for a plan and for a wallet's charge.</summary>
+    public IReadOnlyList<OnlinePaymentItem> Items => _items;
 
     public OnlinePaymentStatus Status { get; private set; }
 
@@ -106,26 +111,15 @@ public sealed class OnlinePayment : Entity
     /// <summary>The card it was paid with, its middle hidden: where a refund goes back to (§17).</summary>
     public string? CardNumber { get; private set; }
 
-    /// <summary>The <see cref="Payment"/> written for it; set exactly when <see cref="OnlinePaymentStatus.Paid"/>.</summary>
+    /// <summary>
+    /// The <see cref="Payment"/> written for it; set exactly when <see cref="OnlinePaymentStatus.Paid"/>. Of
+    /// a debt's several it is the first: they all carry this row's id as their
+    /// <see cref="Payment.SettlementId"/>.
+    /// </summary>
     public Guid? PaymentId { get; private set; }
 
     /// <summary>When its outcome was last decided (UTC); <c>null</c> while <see cref="OnlinePaymentStatus.Open"/>.</summary>
     public DateTimeOffset? SettledAt { get; private set; }
-
-    /// <summary>
-    /// The refund written when its plan was cancelled; <c>null</c> while the plan stands. The money
-    /// itself still has to be sent to the member's card (<see cref="RecordRefundSent"/>).
-    /// </summary>
-    public Guid? RefundPaymentId { get; private set; }
-
-    /// <summary>The bank's tracking number of the transfer that gave the money back (§17).</summary>
-    public string? RefundTrackingNumber { get; private set; }
-
-    /// <summary>When that transfer was recorded here (UTC); <c>null</c> while the money is still to be sent.</summary>
-    public DateTimeOffset? RefundSentAt { get; private set; }
-
-    /// <summary>The user who recorded the transfer.</summary>
-    public Guid? RefundSentByUserId { get; private set; }
 
     /// <summary>Postgres <c>xmin</c>: the second of two changes at once fails instead of overwriting.</summary>
     public uint Version { get; private set; }
@@ -143,7 +137,9 @@ public sealed class OnlinePayment : Entity
             return Result.Failure<OnlinePayment>(days.Error);
         }
 
-        return Start(memberId, sessionCount, sessionPrice, sessionCount * sessionPrice - (discount?.Amount ?? 0m), startedAt, discount);
+        return Start(
+            memberId, OnlinePaymentPurpose.Plan, sessionCount * sessionPrice - (discount?.Amount ?? 0m), startedAt,
+            sessionCount, sessionPrice, discount);
     }
 
     /// <summary>
@@ -152,15 +148,41 @@ public sealed class OnlinePayment : Entity
     /// and what the wallet holds.
     /// </summary>
     public static Result<OnlinePayment> StartWalletCharge(Guid memberId, decimal amount, DateTimeOffset startedAt) =>
-        Start(memberId, sessionCount: null, sessionPrice: null, amount, startedAt, discount: null);
+        Start(memberId, OnlinePaymentPurpose.WalletCharge, amount, startedAt);
+
+    /// <summary>
+    /// A member starts to pay what they owe on <paramref name="owed"/>, each item whole (BUSINESS_RULES.md §17
+    /// <i>Paying a debt</i>). That they are this member's, still owed and of a kind paid in the app is the
+    /// caller's to check: it takes the member's debt.
+    /// </summary>
+    public static Result<OnlinePayment> StartDebt(
+        Guid memberId, IReadOnlyCollection<SettlementItem> owed, DateTimeOffset startedAt)
+    {
+        ArgumentNullException.ThrowIfNull(owed);
+
+        if (owed.Count == 0)
+        {
+            return Result.Failure<OnlinePayment>(SettlementErrors.NoItems);
+        }
+
+        var started = Start(memberId, OnlinePaymentPurpose.Debt, owed.Sum(item => item.Outstanding), startedAt);
+        if (started.IsSuccess)
+        {
+            started.Value._items.AddRange(owed.Select(item => OnlinePaymentItem.Of(started.Value.Id, item)));
+        }
+
+        return started;
+    }
 
     private static Result<OnlinePayment> Start(
-        Guid memberId, int? sessionCount, decimal? sessionPrice, decimal amount, DateTimeOffset startedAt, AppliedDiscount? discount) =>
+        Guid memberId, OnlinePaymentPurpose purpose, decimal amount, DateTimeOffset startedAt,
+        int? sessionCount = null, decimal? sessionPrice = null, AppliedDiscount? discount = null) =>
         amount is < MinAmount or > MaxAmount || amount * RialsPerToman % 1 != 0
             ? Result.Failure<OnlinePayment>(OnlinePaymentErrors.AmountNotPayable)
             : new OnlinePayment
             {
                 MemberId = memberId,
+                Purpose = purpose,
                 SessionCount = sessionCount,
                 SessionPrice = sessionPrice,
                 DiscountAmount = discount?.Amount ?? 0m,
@@ -214,8 +236,9 @@ public sealed class OnlinePayment : Entity
     }
 
     /// <summary>
-    /// The member paid and the plan can no longer be sold, so the payment is not verified (§17). Says
-    /// nothing new about one already paid or accepted, which another request may have done meanwhile.
+    /// The member paid and the plan can no longer be sold, or the debt is no longer owed, so the payment is
+    /// not verified (§17). Says nothing new about one already paid or accepted, which another
+    /// request may have done meanwhile.
     /// </summary>
     public void MarkNotAccepted(DateTimeOffset now)
     {
@@ -243,61 +266,12 @@ public sealed class OnlinePayment : Entity
         Close(OnlinePaymentStatus.Paid, now);
     }
 
-    /// <summary>
-    /// Its plan was cancelled and <paramref name="refundPaymentId"/> was written for the money (§17
-    /// <i>Cancelling and giving the money back</i>). Only cancelling calls this, once: a cancelled
-    /// plan cannot be cancelled again, so anything else is a bug. A wallet's charge has no plan to
-    /// cancel: its money is given back from the wallet (§18 <i>Money back</i>).
-    /// </summary>
-    public void OweRefund(Guid refundPaymentId)
+    /// <summary>Whether <paramref name="payment"/> is money this attempt brought: its one row, or one of its debts'.</summary>
+    public bool Wrote(Payment payment)
     {
-        if (refundPaymentId == Guid.Empty)
-        {
-            throw new ArgumentException("A refund's id cannot be empty.", nameof(refundPaymentId));
-        }
+        ArgumentNullException.ThrowIfNull(payment);
 
-        if (IsWalletCharge || Status != OnlinePaymentStatus.Paid || RefundPaymentId is not null)
-        {
-            throw new InvalidOperationException("This online payment has no money to give back.");
-        }
-
-        RefundPaymentId = refundPaymentId;
-    }
-
-    /// <summary>
-    /// The Owner has sent the money back to the member's card. Recorded once and never changed: the
-    /// gym's proof that it paid. The refund itself was counted when the plan was cancelled.
-    /// </summary>
-    public Result RecordRefundSent(string trackingNumber, Guid userId, DateTimeOffset now)
-    {
-        ArgumentNullException.ThrowIfNull(trackingNumber);
-
-        if (RefundPaymentId is null)
-        {
-            return Result.Failure(OnlinePaymentErrors.NoRefundOwed);
-        }
-
-        if (RefundSentAt is not null)
-        {
-            return Result.Failure(OnlinePaymentErrors.RefundAlreadySent);
-        }
-
-        var clean = trackingNumber.Trim();
-        if (clean.Length == 0)
-        {
-            return Result.Failure(OnlinePaymentErrors.RefundTrackingNumberRequired);
-        }
-
-        if (clean.Length > Payment.ReferenceNumberMaxLength)
-        {
-            return Result.Failure(OnlinePaymentErrors.RefundTrackingNumberTooLong);
-        }
-
-        RefundTrackingNumber = clean;
-        RefundSentAt = now;
-        RefundSentByUserId = userId;
-
-        return Result.Success();
+        return payment.Id == PaymentId || (Purpose == OnlinePaymentPurpose.Debt && payment.SettlementId == Id);
     }
 
     private void Close(OnlinePaymentStatus outcome, DateTimeOffset now)

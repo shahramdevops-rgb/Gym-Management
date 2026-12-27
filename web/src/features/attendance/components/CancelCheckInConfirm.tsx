@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { dialogActionsClassName } from "@/components/ui/dialogActions";
+import { OnlineReturnNote } from "@/features/payments/components/OnlineReturnNote";
 import { isSaleKind, serviceChargeLabel } from "@/features/serviceCharges/api";
 import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
 import { errorMessage } from "@/lib/errors";
@@ -24,6 +25,7 @@ interface Purchase {
   label: string;
   amount: number | string;
   netPaid: number | string;
+  paidOnline: number | string;
 }
 
 export interface CancelChoice {
@@ -141,6 +143,9 @@ export function CancelCheckInConfirm({
             </p>
           )}
           {isPositiveMoney(collected) && <WalletReturnNote memberId={visit?.memberId ?? null} />}
+          <OnlineReturnNote
+            paidOnline={addMoney(...chosen.map((purchase) => purchase.paidOnline))}
+          />
         </Alert>
         <div className={cn("flex flex-wrap gap-2", dialogActionsClassName)}>
           <Button disabled={pending} onClick={send}>
@@ -232,7 +237,13 @@ export function CancelCheckInConfirm({
 }
 
 function cardioPurchase(charge: ServiceCharge): Purchase {
-  return { id: charge.id, label: "هوازی", amount: charge.amount, netPaid: charge.netPaid };
+  return {
+    id: charge.id,
+    label: "هوازی",
+    amount: charge.amount,
+    netPaid: charge.netPaid,
+    paidOnline: charge.paidOnline,
+  };
 }
 
 /** «فروشگاه: دستکش × ۲» for a shop item; plain «آنالیز» or «متفرقه», which have no name. */
@@ -251,6 +262,7 @@ function salePurchase(sale: ServiceCharge): Purchase {
     label: serviceChargeLabel(sale.kind, detail),
     amount: sale.amount,
     netPaid: sale.netPaid,
+    paidOnline: sale.paidOnline,
   };
 }
 
@@ -264,5 +276,6 @@ function cafePurchase(order: CafeOrder): Purchase {
     label: `بوفه: ${lines}`,
     amount: order.totalAmount,
     netPaid: order.netPaid,
+    paidOnline: order.paidOnline,
   };
 }

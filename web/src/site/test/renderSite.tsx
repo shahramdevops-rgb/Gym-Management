@@ -158,7 +158,14 @@ export const emptyRecords = {
       signedUpAt: "2026-10-28T09:00:00Z",
     }),
   "GET /api/site/me/plan": () => json(200, { current: null, waiting: [] }),
-  "GET /api/site/me/debt": () => json(200, { total: 0, items: [] }),
+  "GET /api/site/me/debt": () =>
+    json(200, {
+      total: 0,
+      items: [],
+      canPayOnline: false,
+      walletBalance: 0,
+      isBeingVerified: false,
+    }),
   "GET /api/site/me/wallet": () =>
     json(200, {
       isShown: false,

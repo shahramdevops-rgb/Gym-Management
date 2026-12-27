@@ -209,6 +209,7 @@ export function SaleBox({ attendanceId, kind, memberName, isGuest = false, sales
             <VoidServiceChargeForm
               serviceChargeId={step.sale.id}
               refundWarning={isPositiveMoney(step.sale.netPaid)}
+              paidOnline={step.sale.paidOnline}
               walletMemberId={null}
               onDone={() => setStep({ kind: "done", title: `فروش ${label} ابطال شد` })}
               onCancel={back}

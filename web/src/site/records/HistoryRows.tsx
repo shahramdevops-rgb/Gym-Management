@@ -186,7 +186,8 @@ export function PaymentRow({ payment }: { payment: MyPayment }) {
       detail={
         <>
           <p>{parts.join(" · ")}</p>
-          {payment.settlement !== null && (
+          {/* One debt paid alone in the app is a settlement of one (17.7), and a part of nothing. */}
+          {payment.settlement !== null && Number(payment.settlement.itemCount) > 1 && (
             <p>بخشی از پرداخت یکجای {formatMoney(payment.settlement.total)}</p>
           )}
           {payment.onlineRefund !== null && <p>{moneyBackLabel(payment.onlineRefund)}</p>}

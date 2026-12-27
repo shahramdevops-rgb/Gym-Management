@@ -150,3 +150,21 @@ Confirmed by the developer with the task's plan; the rules are in BUSINESS_RULES
 - **The sums had to learn the method too.** «دریافتی», today's summary and the daily report add up the
   methods they know, so an online payment was in the revenue and in none of the three until the
   fourth was added to that list. Buying was closed, so no real figure was ever wrong.
+
+## Settled while building (task 17.7, 1405/10/06)
+
+The rules are in BUSINESS_RULES.md §17 *Paying a debt*.
+
+- **A third purpose instead of a second core.** A debt is asked about, accepted, verified and recorded like a
+  plan. The row now says what it is for (`purpose`); before, "no sessions" meant a charge, which a third
+  kind would have broken in silence.
+- **What was read is kept with the payment** (`online_payment_items`), not only its sum. A debt moves while
+  the member is at the bank, and "is it still owed exactly so?" can only be asked item by item.
+- **After the gym's yes nothing goes back by itself**, so what the desk is paid or cancels in those seconds
+  needs a place that is neither lost nor a second payment of one thing. It is the member's wallet, which
+  they and the desk both see. An error in a log was the other choice, and nobody at the gym reads one.
+- **The transfer moved from the purchase to a table of its own** (`online_refunds`), replacing 17.4's columns
+  on `online_payments`: one payment of three debts can owe money back three times, on three days. The
+  migration carries every transfer over, both ways.
+- **An older release cannot read a payment of a debt**, as with `Online` itself: rolling back past 17.7 is
+  safe only while nobody has paid one.

@@ -130,8 +130,8 @@ public sealed class OnlinePaymentAtTheDeskTests(DatabaseFixture fixture) : Onlin
         sales[bought].GetProperty("boughtOnline").GetBoolean().ShouldBeTrue();
         sales[bought].GetProperty("recordedByFullName").ValueKind.ShouldBe(JsonValueKind.Null);
         sales[sold].GetProperty("boughtOnline").GetBoolean().ShouldBeFalse();
-        ofMember[bought].GetProperty("boughtOnline").GetBoolean().ShouldBeTrue();
-        ofMember[sold].GetProperty("boughtOnline").GetBoolean().ShouldBeFalse();
+        ofMember[bought].GetProperty("paidOnline").GetDecimal().ShouldBe(1_800_000m);
+        ofMember[sold].GetProperty("paidOnline").GetDecimal().ShouldBe(0m);
         // What the Owner holds the drawer against, with the part no drawer has.
         totals.GetProperty("netPaidWithPriorDebt").GetDecimal().ShouldBe(1_900_000m);
         totals.GetProperty("netPaidWithPriorDebtOnline").GetDecimal().ShouldBe(1_800_000m);
@@ -225,8 +225,8 @@ public sealed class OnlinePaymentAtTheDeskTests(DatabaseFixture fixture) : Onlin
 
         var exception = await Should.ThrowAsync<PostgresException>(() => ExecuteAsync(
             $"""
-            INSERT INTO online_payments (id, member_id, session_count, session_price, amount, status, started_at, authority, payment_id, accepted_at, settled_at, created_at)
-            SELECT gen_random_uuid(), member_id, session_count, session_price, amount,
+            INSERT INTO online_payments (id, member_id, purpose, session_count, session_price, amount, status, started_at, authority, payment_id, accepted_at, settled_at, created_at)
+            SELECT gen_random_uuid(), member_id, purpose, session_count, session_price, amount,
                    {(column == "authority" ? "'Failed'" : "status")}, started_at, {authority},
                    {(column == "authority" ? "NULL, NULL" : "payment_id, accepted_at")}, settled_at, created_at
             FROM online_payments
@@ -243,8 +243,8 @@ public sealed class OnlinePaymentAtTheDeskTests(DatabaseFixture fixture) : Onlin
 
         await ExecuteAsync(
             """
-            INSERT INTO online_payments (id, member_id, session_count, session_price, amount, status, started_at, authority, reference_number, settled_at, created_at)
-            SELECT gen_random_uuid(), member_id, session_count, session_price, amount, 'Failed', started_at, 'another', reference_number, settled_at, created_at
+            INSERT INTO online_payments (id, member_id, purpose, session_count, session_price, amount, status, started_at, authority, reference_number, settled_at, created_at)
+            SELECT gen_random_uuid(), member_id, purpose, session_count, session_price, amount, 'Failed', started_at, 'another', reference_number, settled_at, created_at
             FROM online_payments
             """);
     }

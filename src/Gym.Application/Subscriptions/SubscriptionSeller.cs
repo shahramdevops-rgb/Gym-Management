@@ -329,6 +329,6 @@ public sealed class SubscriptionSeller(
                 subscription.Id, owedBefore: subscription.Price, amount: paid, CancellationToken.None);
         }
 
-        return SubscriptionResponse.From(subscription, today, new SubscriptionMoney(paid, BoughtOnline: false));
+        return SubscriptionResponse.From(subscription, today, new ItemMoney(paid, PaidOnline: 0m));
     }
 }

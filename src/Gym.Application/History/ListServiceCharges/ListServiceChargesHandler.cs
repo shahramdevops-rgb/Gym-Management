@@ -64,7 +64,7 @@ public sealed class ListServiceChargesHandler(IAppDbContext db, IUserNames users
             .Where(attendance => guestVisitIds.Contains(attendance.Id) && attendance.GuestName != null)
             .ToDictionaryAsync(attendance => attendance.Id, attendance => attendance.GuestName!, cancellationToken);
 
-        var netPaidByCharge = await PaymentLedger.GetNetPaidForServiceChargesAsync(
+        var moneyByCharge = await PaymentLedger.GetMoneyForServiceChargesAsync(
             db, page.Select(charge => charge.Id).ToList(), cancellationToken);
 
         var userIds = page.Select(charge => charge.RecordedByUserId)
@@ -76,7 +76,7 @@ public sealed class ListServiceChargesHandler(IAppDbContext db, IUserNames users
         var items = page
             .Select(charge =>
             {
-                var netPaid = netPaidByCharge.GetValueOrDefault(charge.Id);
+                var netPaid = moneyByCharge.GetValueOrDefault(charge.Id)?.NetPaid ?? 0m;
 
                 return new HistoryServiceChargeResponse(
                     charge.Id,

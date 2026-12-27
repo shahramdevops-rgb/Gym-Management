@@ -91,6 +91,10 @@ export const siteRoutes: RouteObject[] = [
         ...lazyPage(async () => (await import("./wallet/MyWalletPage")).MyWalletPage),
       },
       {
+        path: sitePaths.debt,
+        ...lazyPage(async () => (await import("./debt/PayDebtPage")).PayDebtPage),
+      },
+      {
         path: sitePaths.buy,
         ...lazyPage(async () => (await import("./purchases/BuyPage")).BuyPage),
       },

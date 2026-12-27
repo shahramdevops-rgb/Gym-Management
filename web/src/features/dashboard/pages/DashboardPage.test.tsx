@@ -703,7 +703,8 @@ describe("DashboardPage", () => {
 
   const refund = {
     ...ali,
-    onlinePaymentId: "0199a000-0000-7000-8000-0000000000f7",
+    onlineRefundId: "0199a000-0000-7000-8000-0000000000f7",
+    source: "Subscription",
     amount: 1440000,
     cardNumber: "502229******5995",
     referenceNumber: "201",
@@ -716,7 +717,7 @@ describe("DashboardPage", () => {
     renderApp("/dashboard", { session: session() });
 
     await screen.findByRole("region", { name: "رو به پایان، بدون تمدید" });
-    expect(screen.queryByText("پول برگشتی خرید آنلاین")).not.toBeInTheDocument();
+    expect(screen.queryByText("پول برگشتی پرداخت آنلاین")).not.toBeInTheDocument();
   });
 
   it("DashboardPage_RefundToSend_IsRecordedOnceTheOwnerConfirmsTheTransfer", async () => {
@@ -725,19 +726,19 @@ describe("DashboardPage", () => {
       ...dashboard,
       "GET /api/reports/needs-attention": () =>
         json(200, { ...needsAttention, refundsToSend: waiting }),
-      [`POST /api/online-payments/${refund.onlinePaymentId}/refund-sent`]: () => {
+      [`POST /api/online-refunds/${refund.onlineRefundId}/sent`]: () => {
         waiting = [];
         return new Response(null, { status: 204 });
       },
     });
     renderApp("/dashboard", { session: session() });
 
-    const list = await screen.findByRole("region", { name: "پول برگشتی خرید آنلاین" });
+    const list = await screen.findByRole("region", { name: "پول برگشتی پرداخت آنلاین" });
     expect(list).toHaveTextContent("۱ مورد");
     expect(list).toHaveTextContent("۰۹۱۲ ۱۲۳ ۴۵۶۷");
     expect(list).toHaveTextContent("۱٬۴۴۰٬۰۰۰ تومان");
-    expect(list).toHaveTextContent("کارت ۵۰۲۲۲۹******۵۹۹۵ · ۳ روز از لغو گذشته");
-    expect(list).toHaveTextContent("پیگیری خرید ۲۰۱");
+    expect(list).toHaveTextContent("کارت ۵۰۲۲۲۹******۵۹۹۵ · پلن، ۳ روز از لغو گذشته");
+    expect(list).toHaveTextContent("پیگیری پرداخت ۲۰۱");
 
     fireEvent.click(within(list).getByRole("button", { name: "ثبت واریز به علی محمدی" }));
     fireEvent.click(within(list).getByRole("button", { name: "ثبت واریز" }));
@@ -751,7 +752,7 @@ describe("DashboardPage", () => {
     // Recorded once and never changed, so the Owner is asked first (approved with 17.4's plan).
     const dialog = await screen.findByRole("dialog", { name: "آیا پول را واریز کردید؟" });
     expect(dialog).toHaveTextContent("۱٬۴۴۰٬۰۰۰ تومان به کارت علی محمدی با شماره پیگیری ۱۴۰۵۰۷");
-    const path = `/api/online-payments/${refund.onlinePaymentId}/refund-sent`;
+    const path = `/api/online-refunds/${refund.onlineRefundId}/sent`;
     expect(api.requestsTo("POST", path)).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole("button", { name: "بله، واریز کردم" }));
 
@@ -772,15 +773,15 @@ describe("DashboardPage", () => {
       "GET /api/reports/needs-attention": () =>
         json(200, {
           ...needsAttention,
-          refundsToSend: [{ ...refund, daysSince: 0, cardNumber: null }],
+          refundsToSend: [{ ...refund, source: "CafeOrder", daysSince: 0, cardNumber: null }],
         }),
-      [`POST /api/online-payments/${refund.onlinePaymentId}/refund-sent`]: () =>
+      [`POST /api/online-refunds/${refund.onlineRefundId}/sent`]: () =>
         json(422, { code: "OnlinePayments.RefundAlreadySent" }),
     });
     renderApp("/dashboard", { session: session() });
 
-    const list = await screen.findByRole("region", { name: "پول برگشتی خرید آنلاین" });
-    expect(list).toHaveTextContent("شمارهٔ کارت نامعلوم · امروز لغو شد");
+    const list = await screen.findByRole("region", { name: "پول برگشتی پرداخت آنلاین" });
+    expect(list).toHaveTextContent("شمارهٔ کارت نامعلوم · بوفه، امروز لغو شد");
     fireEvent.click(within(list).getByRole("button", { name: "ثبت واریز به علی محمدی" }));
     fireEvent.change(within(list).getByLabelText("شماره پیگیری واریز"), {
       target: { value: "99" },

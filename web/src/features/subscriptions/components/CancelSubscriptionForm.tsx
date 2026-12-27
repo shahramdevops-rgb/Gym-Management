@@ -8,7 +8,7 @@ import { paymentKeys } from "@/features/payments/api";
 import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
 import { formatMoney } from "@/lib/format";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
-import { isPositiveMoney } from "@/lib/money";
+import { isPositiveMoney, subtractMoney } from "@/lib/money";
 import { normalizePersianText } from "@/lib/normalize";
 
 import { useCancelSubscription } from "../api";
@@ -24,8 +24,11 @@ interface CancelSubscriptionFormProps {
   memberId: string;
   /** What has been paid on it, all of which the cancel gives back. */
   netPaid: number | string;
-  /** Bought on the site (§17): the money goes back by a transfer the Owner makes, not by the gateway. */
-  boughtOnline: boolean;
+  /**
+   * The part of it that came by the gateway, for the plan or later as a debt (§17): it goes back by a
+   * transfer the Owner makes, not by the gateway.
+   */
+  paidOnline: number | string;
   onDone: () => void;
   onCancel: () => void;
 }
@@ -39,7 +42,7 @@ export function CancelSubscriptionForm({
   subscriptionId,
   memberId,
   netPaid,
-  boughtOnline,
+  paidOnline,
   onDone,
   onCancel,
 }: CancelSubscriptionFormProps) {
@@ -67,6 +70,7 @@ export function CancelSubscriptionForm({
   });
 
   const { errors, isSubmitting } = form.formState;
+  const otherwise = subtractMoney(netPaid, paidOnline);
 
   return (
     <form className="flex flex-wrap items-end gap-3" onSubmit={onSubmit} noValidate>
@@ -76,18 +80,19 @@ export function CancelSubscriptionForm({
 
       {isPositiveMoney(netPaid) && (
         <Alert className="basis-full">
-          {boughtOnline ? (
-            <>
-              این اشتراک آنلاین خریده شده است. با لغو، {formatMoney(netPaid)} همین حالا از درآمد
-              امروز کم می‌شود، ولی درگاه پول را خودش برنمی‌گرداند: آن را حداکثر تا ۷ روز کاری خودتان
-              به کارت عضو واریز کنید و شماره پیگیری‌اش را در «نیاز به اقدام» داشبورد بنویسید.
-            </>
-          ) : (
-            <>
-              {formatMoney(netPaid)} پرداخت‌شده برای این اشتراک، به همان روشی که پرداخت شده بود
+          {isPositiveMoney(paidOnline) && (
+            <p>
+              {formatMoney(paidOnline)} برای این اشتراک آنلاین پرداخت شده است. با لغو، همین حالا از
+              درآمد امروز کم می‌شود، ولی درگاه پول را خودش برنمی‌گرداند: آن را حداکثر تا ۷ روز کاری
+              خودتان به کارت عضو واریز کنید و شماره پیگیری‌اش را در «نیاز به اقدام» داشبورد بنویسید.
+            </p>
+          )}
+          {isPositiveMoney(otherwise) && (
+            <div>
+              {formatMoney(otherwise)} پرداخت‌شده برای این اشتراک، به همان روشی که پرداخت شده بود
               بازگردانده می‌شود.
               <WalletReturnNote memberId={memberId} />
-            </>
+            </div>
           )}
         </Alert>
       )}

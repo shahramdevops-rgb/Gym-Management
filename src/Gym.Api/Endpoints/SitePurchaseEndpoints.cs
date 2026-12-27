@@ -7,9 +7,12 @@ using Gym.Api.Filters;
 using Gym.Application.OnlinePayments.BuyPlanFromWallet;
 using Gym.Application.OnlinePayments.GetMyPurchase;
 using Gym.Application.OnlinePayments.GetPlanOffer;
+using Gym.Application.OnlinePayments.PayDebtFromWallet;
 using Gym.Application.OnlinePayments.ReturnFromGateway;
+using Gym.Application.OnlinePayments.StartDebtPayment;
 using Gym.Application.OnlinePayments.StartPlanPurchase;
 using Gym.Application.OnlinePayments.StartWalletCharge;
+using Gym.Domain.Payments;
 using Gym.Infrastructure.OnlinePayments;
 
 using Microsoft.Extensions.Options;
@@ -17,8 +20,8 @@ using Microsoft.Extensions.Options;
 namespace Gym.Api.Endpoints;
 
 /// <summary>
-/// A member buys their own plan in the app: online (BUSINESS_RULES.md §17, ADR 0012), or from their
-/// wallet (§18), which they may charge here too. Starting a purchase and asking about it are the
+/// A member buys their own plan, or pays what they owe, in the app: online (BUSINESS_RULES.md §17, ADR
+/// 0012), or from their wallet (§18), which they may charge here too. Starting a purchase and asking about it are the
 /// signed-in member's; the return from the bank is anyone's, because the browser arrives there on
 /// another domain, with no token.
 /// </summary>
@@ -38,6 +41,9 @@ public static class SitePurchaseEndpoints
     /// paid for, and must not speak of a plan.
     /// </summary>
     public const string ChargeQuery = "charge=1";
+
+    /// <summary>The same for a debt paid online (§17 <i>Paying a debt</i>).</summary>
+    public const string DebtQuery = "debt=1";
 
     public static IEndpointRouteBuilder MapSitePurchaseEndpoints(this IEndpointRouteBuilder app)
     {
@@ -94,6 +100,31 @@ public static class SitePurchaseEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
+        // What they owe (17.7): at the bank, asked about at the same address as a plan, or from the wallet.
+        var debt = app.MapGroup($"{SitePaths.Root}/me/debt")
+            .WithTags("Site purchases")
+            .RequireAuthorization(Policies.SiteMember)
+            .RequireRateLimiting(RateLimitingConfiguration.SitePurchasePolicy)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        debt.MapPost("/payments", async (ClaimsPrincipal user, StartDebtPaymentCommand command, StartDebtPaymentHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), command, ct)).ToHttpResult())
+            .AddEndpointFilter<ValidationFilter<StartDebtPaymentCommand>>()
+            .WithName("StartDebtPayment")
+            .Produces<StartedDebtPaymentResponse>();
+
+        debt.MapPost("/from-wallet", async (ClaimsPrincipal user, PayDebtFromWalletCommand command, PayDebtFromWalletHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), command, ct)).ToHttpResult())
+            .AddEndpointFilter<ValidationFilter<PayDebtFromWalletCommand>>()
+            .WithName("PayDebtFromWallet")
+            .Produces<DebtPaidFromWalletResponse>();
+
         purchases.MapGet("/{purchaseId:guid}", async (Guid purchaseId, ClaimsPrincipal user, GetMyPurchaseHandler handler, CancellationToken ct) =>
                 (await handler.Handle(SiteUser.AccountId(user), purchaseId, ct)).ToHttpResult())
             .WithName("GetMyPurchase")
@@ -122,9 +153,13 @@ public static class SitePurchaseEndpoints
                 }
 
                 var words = new List<string>();
-                if (returned.IsWalletCharge)
+                if (returned.Purpose == OnlinePaymentPurpose.WalletCharge)
                 {
                     words.Add(ChargeQuery);
+                }
+                else if (returned.Purpose == OnlinePaymentPurpose.Debt)
+                {
+                    words.Add(DebtQuery);
                 }
 
                 if (string.Equals(status, NotPaidStatus, StringComparison.OrdinalIgnoreCase))

@@ -346,8 +346,8 @@ public sealed class SettleOnlinePaymentsTests(DatabaseFixture fixture) : OnlineP
         var id = Guid.CreateVersion7();
         await ExecuteAsync(
             $"""
-            INSERT INTO online_payments (id, member_id, session_count, session_price, amount, status, started_at, created_at)
-            VALUES ('{id}', '{member.Id}', 12, 150000, 1800000, 'Open', now(), now())
+            INSERT INTO online_payments (id, member_id, purpose, session_count, session_price, amount, status, started_at, created_at)
+            VALUES ('{id}', '{member.Id}', 'Plan', 12, 150000, 1800000, 'Open', now(), now())
             """);
         var gateway = new ScriptedPaymentGateway();
 

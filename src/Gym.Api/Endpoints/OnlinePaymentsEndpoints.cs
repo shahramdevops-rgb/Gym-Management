@@ -6,7 +6,7 @@ using Gym.Application.OnlinePayments.RecordRefundSent;
 namespace Gym.Api.Endpoints;
 
 /// <summary>
-/// The panel's side of plans bought online (BUSINESS_RULES.md §17, task 17.4). The member's side is
+/// The panel's side of what is paid online (BUSINESS_RULES.md §17, task 17.4). The member's side is
 /// <see cref="SitePurchaseEndpoints"/>, behind the site's own sign-in.
 /// </summary>
 public static class OnlinePaymentsEndpoints
@@ -16,13 +16,13 @@ public static class OnlinePaymentsEndpoints
         ArgumentNullException.ThrowIfNull(app);
 
         // Owner only, as the cancel that owes the money is (§1).
-        var group = app.MapGroup("/api/online-payments")
+        var group = app.MapGroup("/api/online-refunds")
             .WithTags("OnlinePayments")
             .RequireAuthorization(Policies.OwnerOnly)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
-        group.MapPost("/{id:guid}/refund-sent", async (
+        group.MapPost("/{id:guid}/sent", async (
                 Guid id,
                 RecordRefundSentCommand command,
                 RecordRefundSentHandler handler,

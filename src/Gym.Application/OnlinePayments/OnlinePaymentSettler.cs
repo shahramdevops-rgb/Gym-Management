@@ -1,6 +1,7 @@
 using Gym.Application.Common;
 using Gym.Application.Common.Gateway;
 using Gym.Application.Discounts;
+using Gym.Application.Members;
 using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
 using Gym.Application.Payments;
@@ -16,7 +17,7 @@ namespace Gym.Application.OnlinePayments;
 /// <summary>
 /// Finds out what became of one online payment and records it (BUSINESS_RULES.md §17 <i>The
 /// payment</i>, ADR 0012). The member's return from the bank and the background job both come here,
-/// so there is one place that turns the gateway's word into a plan, or into money on a wallet (§18).
+/// so there is one place that turns the gateway's word into a plan, a paid debt, or money on a wallet (§18).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -27,6 +28,12 @@ namespace Gym.Application.OnlinePayments;
 /// money is verified: money not verified goes back by itself, so that is the last moment the gym can
 /// say no without owing anyone a refund. Its yes is saved first (<see cref="OnlinePayment.Accept"/>);
 /// from there on the plan is written whatever has changed since.
+/// </para>
+/// <para>
+/// <b>A debt is asked about the same way</b> (§17 <i>Paying a debt</i>): accepted only while every item is
+/// owed exactly as the member read it. What the desk is paid or cancels after that yes, in the seconds until
+/// the bank's word, cannot be paid twice either: that part of the money goes on the member's wallet, where
+/// both they and the desk see it.
 /// </para>
 /// <para>
 /// <b>A charge is always accepted.</b> There is nothing that can no longer be sold: the money goes on
@@ -132,9 +139,9 @@ public sealed partial class OnlinePaymentSettler(
         }
 
         // Decided once: after a yes the verification may have reached the gateway, answer or not.
-        var allowed = isVerified || row.AcceptedAt is not null || row.IsWalletCharge
+        var allowed = isVerified || row.AcceptedAt is not null
             ? Result.Success()
-            : await PlanPurchaseRules.CheckAsync(db, row.MemberId, calendar.Today(), paid: row, cancellationToken);
+            : await MayBePaidAsync(row, cancellationToken);
 
         if (allowed.IsSuccess)
         {
@@ -156,6 +163,15 @@ public sealed partial class OnlinePaymentSettler(
         return allowed.IsSuccess;
     }
 
+    private async Task<Result> MayBePaidAsync(OnlinePayment row, CancellationToken cancellationToken) => row.Purpose switch
+    {
+        OnlinePaymentPurpose.Plan => await PlanPurchaseRules.CheckAsync(db, row.MemberId, calendar.Today(), paid: row, cancellationToken),
+        OnlinePaymentPurpose.Debt => await DebtPaymentRules.CheckAsync(
+            db, row.MemberId, row.Items.Select(item => new OwedItem(item.Kind, item.ItemId, item.Amount)), paid: row, cancellationToken),
+        OnlinePaymentPurpose.WalletCharge => Result.Success(),
+        _ => throw new InvalidOperationException($"Unknown online payment purpose {row.Purpose}."),
+    };
+
     private async Task VerifyAndRecordAsync(
         OnlinePayment payment, string authority, bool isVerified, CancellationToken cancellationToken)
     {
@@ -164,7 +180,7 @@ public sealed partial class OnlinePaymentSettler(
         {
             if (isVerified)
             {
-                // The gym has this money and no plan is written for it: asked again for as long as it takes.
+                // The gym has this money and nothing is written for it: asked again for as long as it takes.
                 LogVerifiedNotRecorded(logger, payment.Id);
                 return;
             }
@@ -186,11 +202,10 @@ public sealed partial class OnlinePaymentSettler(
         }
     }
 
-    /// <summary>The plan with its payment, or the wallet's charge, and the attempt's outcome: all or nothing.</summary>
+    /// <summary>What was paid for with its money, and the attempt's outcome: all or nothing.</summary>
     private async Task RecordAsync(OnlinePayment payment, GatewayVerification verification, CancellationToken cancellationToken)
     {
-        Guid? subscriptionId;
-        IReadOnlyList<SettlementShare> settled = [];
+        Recorded recorded;
 
         await using (var transaction = await db.BeginTransactionAsync(cancellationToken))
         {
@@ -201,28 +216,15 @@ public sealed partial class OnlinePaymentSettler(
             }
 
             var now = time.GetUtcNow();
-            subscriptionId = row is { SessionCount: { } sessions, SessionPrice: { } sessionPrice }
-                ? (await seller.AddPaidOnlineMembershipAsync(
-                    row.MemberId, sessions, sessionPrice, row.Discount, calendar.Today(), cancellationToken)).Id
-                : null;
-
-            var money = subscriptionId is { } planId
-                ? Payment.RegisterOnlineForSubscription(planId, row.Amount, verification.ReferenceNumber, now)
-                : Payment.RegisterOnlineWalletCharge(row.MemberId, row.Amount, verification.ReferenceNumber, now, onlinePaymentId: row.Id);
-            if (money.IsFailure)
+            recorded = row.Purpose switch
             {
-                // The amount passed stricter limits when it started, and the reference is the gateway's number.
-                throw new InvalidOperationException($"A verified online payment could not be written: {money.Error.Code}.");
-            }
+                OnlinePaymentPurpose.Plan => await RecordPlanAsync(row, verification.ReferenceNumber, now, cancellationToken),
+                OnlinePaymentPurpose.Debt => await RecordDebtAsync(row, verification.ReferenceNumber, now, cancellationToken),
+                OnlinePaymentPurpose.WalletCharge => await RecordChargeAsync(row, verification.ReferenceNumber, now, cancellationToken),
+                _ => throw new InvalidOperationException($"Unknown online payment purpose {row.Purpose}."),
+            };
 
-            db.Payments.Add(money.Value);
-            if (row.IsWalletCharge)
-            {
-                var balance = await WalletLedger.GetBalanceAsync(db, row.MemberId, cancellationToken);
-                settled = await AutomaticWallet.SettleDebtsAsync(db, money.Value, balance + row.Amount, cancellationToken);
-            }
-
-            row.MarkPaid(money.Value.Id, verification.ReferenceNumber, verification.CardNumber, now);
+            row.MarkPaid(recorded.PaymentId, verification.ReferenceNumber, verification.CardNumber, now);
 
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -230,14 +232,90 @@ public sealed partial class OnlinePaymentSettler(
 
         // After the commit, as at the desk (§10): the receipt of a plan now fully paid, and the
         // welcome if it is the member's first. A charge sends nothing of its own: §18's SMS is the proof of
-        // cash handed over at the desk, and here the bank sends its own. A plan it cleared earns its receipt.
-        if (subscriptionId is { } sold)
+        // cash handed over at the desk, and here the bank sends its own. A plan it cleared, or a debt paid
+        // here, earns its receipt.
+        if (recorded.SoldPlanId is { } sold)
         {
             await receipts.QueueIfEarnedAsync(sold, owedBefore: payment.Amount, amount: payment.Amount, cancellationToken);
             await welcomes.QueueIfFirstPlanAsync(sold, cancellationToken);
         }
 
-        await receipts.QueueForSettledAsync(settled, cancellationToken);
+        await receipts.QueueForSettledAsync(recorded.Settled, cancellationToken);
+    }
+
+    /// <summary>What one attempt's money became.</summary>
+    /// <param name="PaymentId">The row the attempt keeps: its only one, or the first of a debt's.</param>
+    /// <param name="SoldPlanId">The plan it bought; <c>null</c> for anything else.</param>
+    /// <param name="Settled">What it paid of things the member owed already.</param>
+    private sealed record Recorded(Guid PaymentId, Guid? SoldPlanId, IReadOnlyList<SettlementShare> Settled);
+
+    private async Task<Recorded> RecordPlanAsync(
+        OnlinePayment row, string? referenceNumber, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // A plan has both, held by the database (ck_online_payments_purpose).
+        var plan = await seller.AddPaidOnlineMembershipAsync(
+            row.MemberId, row.SessionCount!.Value, row.SessionPrice!.Value, row.Discount, calendar.Today(), cancellationToken);
+        var money = Add(Payment.RegisterOnlineForSubscription(plan.Id, row.Amount, referenceNumber, now));
+
+        return new Recorded(money.Id, plan.Id, []);
+    }
+
+    private async Task<Recorded> RecordChargeAsync(
+        OnlinePayment row, string? referenceNumber, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var money = Add(Payment.RegisterOnlineWalletCharge(row.MemberId, row.Amount, referenceNumber, now, onlinePaymentId: row.Id));
+        var balance = await WalletLedger.GetBalanceAsync(db, row.MemberId, cancellationToken);
+
+        return new Recorded(
+            money.Id, SoldPlanId: null, await AutomaticWallet.SettleDebtsAsync(db, money, balance + row.Amount, cancellationToken));
+    }
+
+    /// <summary>
+    /// One payment per ticked item, all with this attempt's id as their settlement. What is no longer owed by
+    /// now, since the desk was paid or cancelled it after the gym's yes, goes on the member's wallet: the
+    /// money is the gym's already, and it may neither be lost nor pay a thing twice.
+    /// </summary>
+    private async Task<Recorded> RecordDebtAsync(
+        OnlinePayment row, string? referenceNumber, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var owed = (await MemberDebt.GetItemsAsync(db, row.MemberId, cancellationToken)).ToDictionary(item => (item.Kind, item.Id));
+
+        var written = new List<Payment>();
+        var settled = new List<SettlementShare>();
+        foreach (var item in row.Items)
+        {
+            if (owed.TryGetValue((item.Kind, item.ItemId), out var current))
+            {
+                var share = new SettlementShare(
+                    new SettlementItem(item.Kind, item.ItemId, current.StartDate, current.Outstanding),
+                    Math.Min(item.Amount, current.Outstanding));
+                settled.Add(share);
+                written.Add(Add(Payment.RegisterOnlineForDebt(
+                    item.Kind, item.ItemId, share.Amount, referenceNumber, now, onlinePaymentId: row.Id)));
+            }
+        }
+
+        var left = row.Amount - settled.Sum(share => share.Amount);
+        if (left > 0)
+        {
+            written.Add(Add(Payment.RegisterOnlineWalletCharge(row.MemberId, left, referenceNumber, now, onlinePaymentId: row.Id)));
+            LogPutOnWallet(logger, row.Id);
+        }
+
+        return new Recorded(written[0].Id, SoldPlanId: null, settled);
+    }
+
+    private Payment Add(Result<Payment> money)
+    {
+        if (money.IsFailure)
+        {
+            // The amount passed stricter limits when it started, and the reference is the gateway's number.
+            throw new InvalidOperationException($"A verified online payment could not be written: {money.Error.Code}.");
+        }
+
+        db.Payments.Add(money.Value);
+
+        return money.Value;
     }
 
     /// <returns>Whether it was given up.</returns>
@@ -291,11 +369,14 @@ public sealed partial class OnlinePaymentSettler(
         await db.LockMemberAsync(payment.MemberId, cancellationToken);
         db.ChangeTracker.Clear();
 
-        return await db.OnlinePayments.SingleAsync(row => row.Id == payment.Id, cancellationToken);
+        return await db.OnlinePayments.Include(row => row.Items).SingleAsync(row => row.Id == payment.Id, cancellationToken);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Online payment {OnlinePaymentId} was paid but not verified, because the plan can no longer be sold: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Online payment {OnlinePaymentId} was paid but not verified, because what it is for can no longer be paid: {Reason}")]
     private static partial void LogNotAccepted(ILogger logger, Guid onlinePaymentId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Online payment {OnlinePaymentId} was for a debt that was paid or cancelled at the desk after the gym accepted it; what was no longer owed is on the member's wallet")]
+    private static partial void LogPutOnWallet(ILogger logger, Guid onlinePaymentId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The gateway never answered about online payment {OnlinePaymentId}, so it was closed; look it up in the gateway's own panel")]
     private static partial void LogNeverAnswered(ILogger logger, Guid onlinePaymentId);

@@ -79,15 +79,21 @@ public sealed class ListCafeOrdersHandler(IAppDbContext db)
             .Where(member => memberIds.Contains(member.Id))
             .ToDictionaryAsync(member => member.Id, member => member.FullName, cancellationToken);
 
-        var netPaidByOrder = await PaymentLedger.GetNetPaidForCafeOrdersAsync(db, orderIds, cancellationToken);
+        var moneyByOrder = await PaymentLedger.GetMoneyForCafeOrdersAsync(db, orderIds, cancellationToken);
         var guestNames = await CafeOrderGuests.NamesByVisitAsync(db, page, cancellationToken);
 
         var items = page
-            .Select(order => CafeOrderResponse.From(
-                order,
-                order.MemberId is { } id ? memberNames.GetValueOrDefault(id) : null,
-                netPaidByOrder.GetValueOrDefault(order.Id),
-                CafeOrderGuests.For(guestNames, order)))
+            .Select(order =>
+            {
+                var money = moneyByOrder.GetValueOrDefault(order.Id) ?? ItemMoney.None;
+
+                return CafeOrderResponse.From(
+                    order,
+                    order.MemberId is { } id ? memberNames.GetValueOrDefault(id) : null,
+                    money.NetPaid,
+                    CafeOrderGuests.For(guestNames, order),
+                    money.PaidOnline);
+            })
             .ToList();
 
         return new PagedResponse<CafeOrderResponse>(items, query.Page, query.PageSize, totalCount);

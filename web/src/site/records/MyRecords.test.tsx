@@ -137,6 +137,9 @@ describe("MyDebtCard", () => {
   it("MyDebt_Owed_ShowsTheTotalAndEachItem", async () => {
     const debt = {
       total: 680_000,
+      canPayOnline: false,
+      walletBalance: 0,
+      isBeingVerified: false,
       items: [
         {
           kind: "Subscription",
@@ -150,6 +153,7 @@ describe("MyDebtCard", () => {
           netPaid: 500_000,
           outstanding: 580_000,
           cafeItems: [],
+          canPayInApp: true,
         },
         {
           kind: "CafeOrder",
@@ -166,6 +170,7 @@ describe("MyDebtCard", () => {
             { productName: "قهوه", unitPrice: 40_000, quantity: 2, lineTotal: 80_000 },
             { productName: "کیک", unitPrice: 20_000, quantity: 1, lineTotal: 20_000 },
           ],
+          canPayInApp: true,
         },
       ],
     };
@@ -179,6 +184,8 @@ describe("MyDebtCard", () => {
     expect(items[0]).toHaveTextContent("۵۸۰٬۰۰۰ تومان");
     expect(items[1]).toHaveTextContent("بوفه");
     expect(items[1]).toHaveTextContent("قهوه ×۲، کیک");
+    // Neither the gateway nor their wallet can pay it: the desk does.
+    expect(card.queryByRole("link", { name: "پرداخت بدهی" })).not.toBeInTheDocument();
   });
 });
 
@@ -393,6 +400,38 @@ describe("MyHistoryCard", () => {
     expect(rows[1]).toHaveTextContent(/بوفه.*کیف پول/);
     expect(rows[2]).toHaveTextContent("شارژ کیف پول");
     expect(rows[2]).toHaveTextContent("۵۰۰٬۰۰۰ تومان");
+  });
+
+  it("MyHistory_DebtsPaidInTheApp_SayPartOfOnePaymentOnlyWhenThereWereMore", async () => {
+    // One item paid alone in the app is a settlement of one (17.7).
+    const alone = {
+      id: "0199a000-0000-7000-8000-000000000705",
+      targetKind: "CafeOrder",
+      targetId: "0199a000-0000-7000-8000-000000000501",
+      subscriptionPlan: null,
+      serviceKind: null,
+      serviceDescription: null,
+      kind: "Payment",
+      amount: 140_000,
+      method: "Online",
+      referenceNumber: "18735301",
+      paidAt: "2026-10-20T09:00:00Z",
+      onlineRefund: null,
+      settlement: { id: "0199a000-0000-7000-8000-000000000c01", total: 140_000, itemCount: 1 },
+    };
+    const together = {
+      ...alone,
+      id: "0199a000-0000-7000-8000-000000000706",
+      settlement: { id: "0199a000-0000-7000-8000-000000000c02", total: 720_000, itemCount: 2 },
+    };
+    renderHome({ "GET /api/site/me/payments": () => json(200, page([alone, together])) });
+    const card = await cardOf("سوابق من");
+    fireEvent.click(card.getByRole("tab", { name: "پرداخت‌ها" }));
+
+    const [first, second] = await card.findAllByRole("listitem");
+    expect(first).toHaveTextContent("درگاه");
+    expect(first).not.toHaveTextContent("یکجای");
+    expect(second).toHaveTextContent("بخشی از پرداخت یکجای ۷۲۰٬۰۰۰ تومان");
   });
 
   it("MyHistory_RefundOfAnOnlinePlan_SaysWhenTheMoneyComesThenItsTrackingNumber", async () => {

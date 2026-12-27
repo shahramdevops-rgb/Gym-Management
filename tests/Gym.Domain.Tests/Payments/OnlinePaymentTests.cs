@@ -3,7 +3,7 @@ using Gym.Domain.Subscriptions;
 
 namespace Gym.Domain.Tests.Payments;
 
-/// <summary>One attempt to buy a plan online (BUSINESS_RULES.md §17, task 17.2).</summary>
+/// <summary>One attempt to pay online, for a plan, a debt or a wallet (BUSINESS_RULES.md §17, §18).</summary>
 public sealed class OnlinePaymentTests
 {
     private const string Authority = "A00000000000000000000000000001234567";
@@ -67,13 +67,14 @@ public sealed class OnlinePaymentTests
     {
         var charge = OnlinePayment.StartWalletCharge(MemberId, 500_000m, StartedAt).Value;
 
-        charge.IsWalletCharge.ShouldBeTrue();
+        charge.Purpose.ShouldBe(OnlinePaymentPurpose.WalletCharge);
         charge.MemberId.ShouldBe(MemberId);
         charge.Amount.ShouldBe(500_000m);
         charge.SessionCount.ShouldBeNull();
         charge.SessionPrice.ShouldBeNull();
         charge.Status.ShouldBe(OnlinePaymentStatus.Open);
-        AtTheBank().IsWalletCharge.ShouldBeFalse();
+        charge.Items.ShouldBeEmpty();
+        AtTheBank().Purpose.ShouldBe(OnlinePaymentPurpose.Plan);
     }
 
     [Theory]
@@ -87,14 +88,33 @@ public sealed class OnlinePaymentTests
             .Error.ShouldBe(OnlinePaymentErrors.AmountNotPayable);
 
     [Fact]
-    public void OweRefund_AWalletCharge_Throws()
+    public void StartDebt_SeveralItems_IsAllOfThemAddedUp()
     {
-        // No plan stands behind it to cancel: its money is given back from the wallet (§18).
-        var charge = OnlinePayment.StartWalletCharge(MemberId, 500_000m, StartedAt).Value;
-        charge.SendToBank(Authority);
-        charge.MarkPaid(Guid.CreateVersion7(), "201", null, Later);
+        SettlementItem plan = new(PaymentTargetKind.Subscription, Guid.CreateVersion7(), new DateOnly(2026, 12, 1), 900_000m);
+        SettlementItem cafe = new(PaymentTargetKind.CafeOrder, Guid.CreateVersion7(), new DateOnly(2026, 12, 1), 140_000m);
+        SettlementItem aerobic = new(PaymentTargetKind.ServiceCharge, Guid.CreateVersion7(), new DateOnly(2026, 12, 1), 50_000m);
 
-        Should.Throw<InvalidOperationException>(() => charge.OweRefund(Guid.CreateVersion7()));
+        var debt = OnlinePayment.StartDebt(MemberId, [plan, cafe, aerobic], StartedAt).Value;
+
+        (debt.Purpose, debt.MemberId, debt.Amount, debt.Status).ShouldBe(
+            (OnlinePaymentPurpose.Debt, MemberId, 1_090_000m, OnlinePaymentStatus.Open));
+        (debt.SessionCount, debt.SessionPrice, debt.DiscountAmount).ShouldBe((null, null, 0m));
+        debt.Items.Select(item => (item.Kind, item.ItemId, item.Amount)).ShouldBe(
+        [
+            (PaymentTargetKind.Subscription, plan.Id, 900_000m),
+            (PaymentTargetKind.CafeOrder, cafe.Id, 140_000m),
+            (PaymentTargetKind.ServiceCharge, aerobic.Id, 50_000m),
+        ]);
+        debt.Items.ShouldAllBe(item => item.OnlinePaymentId == debt.Id);
+    }
+
+    [Fact]
+    public void StartDebt_NothingOrLessThanTheGatewayTakes_Fails()
+    {
+        SettlementItem small = new(PaymentTargetKind.CafeOrder, Guid.CreateVersion7(), new DateOnly(2026, 12, 1), 999m);
+
+        OnlinePayment.StartDebt(MemberId, [], StartedAt).Error.ShouldBe(SettlementErrors.NoItems);
+        OnlinePayment.StartDebt(MemberId, [small], StartedAt).Error.ShouldBe(OnlinePaymentErrors.AmountNotPayable);
     }
 
     [Fact]
@@ -237,79 +257,6 @@ public sealed class OnlinePaymentTests
         payment.MarkFailed(Later.AddMinutes(1));
 
         payment.Status.ShouldBe(OnlinePaymentStatus.NotAccepted);
-    }
-
-    // ---- Giving the money back (task 17.4) ----
-
-    [Fact]
-    public void OweRefund_APaidOne_KeepsTheRefundAndIsNotSentYet()
-    {
-        var payment = Paid();
-        var refundId = Guid.CreateVersion7();
-
-        payment.OweRefund(refundId);
-
-        payment.RefundPaymentId.ShouldBe(refundId);
-        payment.RefundSentAt.ShouldBeNull();
-        payment.Status.ShouldBe(OnlinePaymentStatus.Paid);
-    }
-
-    [Fact]
-    public void OweRefund_NotPaidOrASecondTime_Throws()
-    {
-        var open = AtTheBank();
-        var refunded = Paid();
-        refunded.OweRefund(Guid.CreateVersion7());
-
-        Should.Throw<InvalidOperationException>(() => open.OweRefund(Guid.CreateVersion7()));
-        Should.Throw<InvalidOperationException>(() => refunded.OweRefund(Guid.CreateVersion7()));
-    }
-
-    [Fact]
-    public void RecordRefundSent_AfterTheCancel_KeepsTheNumberWhenAndWho()
-    {
-        var payment = Paid();
-        payment.OweRefund(Guid.CreateVersion7());
-        var owner = Guid.CreateVersion7();
-
-        var recorded = payment.RecordRefundSent("  140510041234 ", owner, Later.AddDays(1));
-
-        recorded.IsSuccess.ShouldBeTrue();
-        payment.RefundTrackingNumber.ShouldBe("140510041234");
-        payment.RefundSentAt.ShouldBe(Later.AddDays(1));
-        payment.RefundSentByUserId.ShouldBe(owner);
-    }
-
-    [Fact]
-    public void RecordRefundSent_BeforeTheCancel_FailsWithNoRefundOwed()
-    {
-        Paid().RecordRefundSent("123", Guid.CreateVersion7(), Later).Error.ShouldBe(OnlinePaymentErrors.NoRefundOwed);
-    }
-
-    [Fact]
-    public void RecordRefundSent_ASecondTime_FailsAndKeepsTheFirst()
-    {
-        var payment = Paid();
-        payment.OweRefund(Guid.CreateVersion7());
-        payment.RecordRefundSent("123", Guid.CreateVersion7(), Later);
-
-        payment.RecordRefundSent("456", Guid.CreateVersion7(), Later).Error.ShouldBe(OnlinePaymentErrors.RefundAlreadySent);
-
-        payment.RefundTrackingNumber.ShouldBe("123");
-    }
-
-    [Fact]
-    public void RecordRefundSent_BlankOrTooLongNumber_FailsAndIsStillOwed()
-    {
-        var payment = Paid();
-        payment.OweRefund(Guid.CreateVersion7());
-
-        payment.RecordRefundSent("   ", Guid.CreateVersion7(), Later).Error
-            .ShouldBe(OnlinePaymentErrors.RefundTrackingNumberRequired);
-        payment.RecordRefundSent(new string('1', Payment.ReferenceNumberMaxLength + 1), Guid.CreateVersion7(), Later).Error
-            .ShouldBe(OnlinePaymentErrors.RefundTrackingNumberTooLong);
-
-        payment.RefundSentAt.ShouldBeNull();
     }
 
     private static OnlinePayment Paid()

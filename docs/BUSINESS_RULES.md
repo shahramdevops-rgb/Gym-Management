@@ -539,7 +539,8 @@ still be a member: someone who checks in on their own sessions and can be a trai
   cancelled cafe order (§8) and a voided charge (§7): one refund per payment method still in
   credit, so cash comes back as cash and a card payment is reversed on the card, each carrying the
   cancel reason. Nothing paid, nothing refunded: it is simply cancelled.
-  - **A plan bought online is the one whose money does not move with the cancel**: its refund is
+  - **Money paid online is the one that does not move with the cancel** (a plan bought online, or one whose
+    debt was paid online, 17.7): its refund, one for each payment at the gateway, is
     written in the same step, and the Owner sends the money to the member's card afterwards (§17
     *Cancelling and giving the money back*). The cancel form says so.
   - There is no other refund of a subscription. A payment taken wrong is fixed by cancelling the
@@ -2363,11 +2364,12 @@ are left out of every figure above, and shown here on their own.
 Decided with the developer, 1405/07/12 (2026-10-04). Roadmap 9.2. Who the Owner should call today;
 no range. One member can be on more than one list.
 
-- **Money of cancelled online plans** («پول برگشتی خرید آنلاین», §17 *Cancelling and giving the money
-  back*, roadmap 17.4; *proposed by Claude, accepted by the developer*, 1405/10/04): every plan bought
-  on the site and cancelled whose money the Owner has not yet recorded as sent. Each row has the
-  member and their mobile, the amount, the card it was paid with (its middle hidden), the bank's
-  tracking number of the purchase, to find it in the gateway's own panel, and the days since the cancel, the oldest cancel first, a deactivated member's too. The tracking number is
+- **Money paid online for what was cancelled** («پول برگشتی پرداخت آنلاین», §17 *Cancelling and giving the
+  money back*, roadmap 17.4; *proposed by Claude, accepted by the developer*, 1405/10/04): every plan,
+  هوازی and cafe order paid at the gateway and cancelled whose money the Owner has not yet recorded as
+  sent (only plans until 17.7, and «خرید آنلاین» in its name). Each row has the
+  member and their mobile, the amount, what it was for, the card it was paid with (its middle hidden), the
+  bank's tracking number of the payment, to find it in the gateway's own panel, and the days since the cancel, the oldest cancel first, a deactivated member's too. The tracking number is
   written here. **First of the lists, and shown only while there is a row**: a forgotten one is a
   member without their money.
 - **The plan lists leave out deactivated members** (the gym has already let them go) and single
@@ -2572,6 +2574,8 @@ It is a list of rows, not totals or charts: those are the reports above.
   («درگاه» too, since 17.4) and by source (subscription, هوازی, فروشگاه, آنالیز, متفرقه, cafe).
 - **A plan bought in the app from the member's wallet** (§18 *In the app*, not on the server): «ثبت توسط»
   reads «خرید در اپ», on its payment and on the sale.
+- **A debt its member paid in the app** (§17 *Paying a debt*): «ثبت توسط» of the payment reads «پرداخت در
+  اپ», at the gateway and from the wallet alike; the sale keeps the staff user who recorded it.
 - **A plan bought on the site** (§17, roadmap 17.4): «ثبت توسط» reads «خرید آنلاین», on its payment and
   on its sale. Its refund names who cancelled it, and says whether the money has been sent to the
   member's card, with the day it was recorded and the tracking number. The member's profile says the
@@ -3224,7 +3228,8 @@ with the trainer in «مربیان», and the members see them in the app.
   profile, which the staff write for themselves; and on a cancelled or voided row, who did it and
   the reason written: the member sees the row marked cancelled, refunded or voided, not the staff's
   words.
-- **The refund of a plan bought online says where its money is** (§17, roadmap 17.4; *proposed by
+- **The refund of anything paid online says where its money is** (§17, roadmap 17.4 for a plan, 17.7 for
+  a هوازی and a cafe order; *proposed by
   Claude, accepted by the developer*, 1405/10/04): that the gym sends it to their card within 7
   working days at the most, and once it is sent, when that was recorded and the tracking number.
 - **A free plan (§4 *Free plan*) reads «رایگان»** where a plan shows what is paid of it, and the
@@ -4185,8 +4190,8 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   proposed by Claude and accepted* (1405/10/06), replacing "one plan waiting at most" of 1405/10/03,
   which was there to stop a second purchase by mistake: the question above and the check below do that
   now.
-- **A debt does not stop the purchase** and is not touched by it (§5 *Member debt*). Paying a debt
-  online is a later task of its own (roadmap 17.7).
+- **A debt does not stop the purchase** and is not touched by it (§5 *Member debt*). It is paid on its own
+  (*Paying a debt* below).
 - **The full price is paid at once**; no part payment online. A discount code comes off it first (§3
   *Discount codes*).
 
@@ -4263,6 +4268,38 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   accepted. Its guide says the first and not the second. If the first is not so for the gym's
   account, `NotAccepted` needs a refund of its own.
 
+### Paying a debt (پرداخت بدهی)
+Accepted by the developer on 1405/10/06, built in 17.7. Both ways are the member's own, in the app.
+- **«پرداخت بدهی» under «بدهی من»**: the member ticks what they pay and **each item is paid whole**, all
+  of them in one payment: at the gateway, or from their wallet when it holds enough (§18). Paying a part
+  of an item stays at the desk (§5).
+- **Plans, single visits, هوازی and the cafe.** فروشگاه, آنالیز and متفرقه are paid at the desk only,
+  since that money is someone else's (§12): the app lists them apart, without a tick, and the server
+  refuses them with all that came with them (`OnlinePayments.DebtOnlyAtTheDesk`).
+- **An item paid, cancelled or voided at the desk meanwhile: the payment is not accepted**, whole, and its
+  money goes back to the card, as for a plan that can no longer be sold (*The payment* above). Nothing is
+  taken twice.
+- **An item paid at the gateway is cancelled like a plan bought there**: the money does not leave the
+  drawer, the Owner sends it to the card (*Cancelling and giving the money back* below).
+- Details. *Decided by Claude during task 17.7; pending review.*
+  - Every item that can be paid starts ticked. The button is on the home only while it leads somewhere:
+    the gateway is open, or the wallet holds at least the smallest of the items.
+  - **What the member read is what they pay.** The amount of each item goes with the request; when one is
+    no longer owed exactly so, nothing is paid and they see the new list (`Settlements.DebtChanged`). It is
+    also why the same request sent twice pays once.
+  - "Meanwhile" ends at the gym's yes. What the desk is paid or cancels in the seconds between that yes
+    and the bank's last word cannot send the money back any more: **that part goes on the member's
+    wallet**, also while the wallet is switched off, and the result page says so.
+  - The bank is asked about the member's earlier open payments of a debt before another one starts, as for
+    a plan. If one was paid it is recorded there and then and the new one does not start
+    (`OnlinePayments.EarlierDebtPaymentRecorded`); while one is being verified no other starts, from the
+    wallet either (`OnlinePayments.EarlierDebtPaymentUnsettled`).
+  - All that one payment pays stands together in «پرداخت‌ها», as one «تسویه یکجا» (§5).
+  - A plan it clears earns its receipt SMS (§10). Nothing else sends one.
+  - The gateway's own limits hold for the sum: 1,000 to 100,000,000 Toman. With buying closed the gateway
+    is closed for debts too; the wallet is not.
+  - Zarinpal is told «پرداخت بدهی، باشگاه پاسارگاد» and the amount, not what was owed for.
+
 ### In the panel
 All proposed by Claude and accepted by the developer (1405/10/03).
 - **A fourth payment method, «درگاه» (`Online`)**, beside those of §5. The desk never chooses it: it
@@ -4271,13 +4308,17 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   the daily report SMS. (The shop's sales are not, §16.) In the splits by method it is a line of its
   own, shown only when there is any (§10 *The daily report*, §12 *Financial report*, *History*,
   *Totals in the history*; built in 17.4).
-- **«ثبت توسط» reads «خرید آنلاین»**: no staff user sold it or received it.
+- **«ثبت توسط» reads «خرید آنلاین»**: no staff user sold it or received it. A debt paid in the app reads
+  «پرداخت در اپ» instead, on the payment only: the thing itself was sold at the desk (17.7).
 - **The receipt SMS** (§10 *The subscription receipt*) goes out for it with the same switch, text and
   hours.
 
 ### Cancelling and giving the money back
 - **The member does not cancel in the app; the desk does**, under §4 *Cancel*: a plan nobody has
   used, with a reason. *Proposed by Claude, accepted by the developer.*
+- **The same holds for a هوازی and a cafe order whose debt was paid at the gateway** (17.7), each under its
+  own rule of who voids or cancels it (§7, §8). The question before it says how much was paid online and
+  that it is not to be handed over at the desk. *Decided by Claude during task 17.7; pending review.*
 - **The refund is an entry with the method «درگاه»**, and the money goes back by a bank transfer to
   the member's card, recorded with its tracking number; or by Zarinpal's own refund, if the account
   allows it. *Proposed by Claude, accepted by the developer.*
@@ -4286,15 +4327,18 @@ All proposed by Claude and accepted by the developer (1405/10/03).
 - **First the cancel, then the money, then its number.** The cancel writes the refund at once, so it
   comes off the income of the day of the cancel, not of the day the money is sent. The Owner then
   sends the money to the member's card, outside the panel, and writes the transfer's tracking number
-  in «نیاز به اقدام» (§12), where the plan waits until then. *Proposed by Claude, accepted by the
+  in «نیاز به اقدام» (§12), where it waits until then. *Proposed by Claude, accepted by the
   developer* (1405/10/04, with 17.4's plan).
-- **The Owner alone sends and records it**, as the Owner alone cancels a plan (§1). *Proposed by
+- **The Owner alone sends and records it**, as the Owner alone cancels a plan (§1), also when it was the
+  Staff who voided the هوازی or cancelled the order. *Proposed by
   Claude, accepted by the developer* (1405/10/04).
 - **It is recorded once, after one more question, and never changed**: the member reads the number in
   the app (§15 *The member's own records*). A number is required, at most 100 characters
   (`OnlinePayments.RefundTrackingNumberRequired`, `…TooLong`); a second one is refused
-  (`OnlinePayments.RefundAlreadySent`), and one for a purchase that owes nothing back
-  (`OnlinePayments.NoRefundOwed`). *Proposed by Claude, accepted by the developer* (1405/10/04).
+  (`OnlinePayments.RefundAlreadySent`). *Proposed by Claude, accepted by the developer* (1405/10/04).
+  One payment of several debts may owe back more than once, each cancelled item on its own (17.7). An
+  item paid online twice (a هوازی the desk corrected to more while the first payment was being verified)
+  owes back twice, one transfer for each, since the two may have come from two cards.
 - **The panel knows the card only with its middle hidden**, which is what the gateway gives, so the
   Owner asks the member for the full number; it is not kept.
 
@@ -4446,7 +4490,8 @@ questions Claude asked were answered yes the same day. Built in 18.8.
 - Details, *decided by Claude during task 18.8; pending review*:
   - The payments a charge made carry its moment, just after it, and stand together in «پرداخت‌ها» as one
     «تسویه یکجا». Who entered the charge entered them; for a charge at the gateway nobody did, and their
-    «ثبت توسط» reads «شارژ آنلاین».
+    «ثبت توسط» reads «پرداخت در اپ», as for a debt the member paid there themselves («شارژ آنلاین» until
+    17.7: the two are the same kind of row, and nobody at the desk took either).
   - A cafe order sent again after a lost answer is still the same order, whatever the wallet paid of it.
     Until it is settled the form keeps the balance, the tick and the amount it was sent with, also after
     the page is reloaded.
@@ -4474,7 +4519,11 @@ All accepted.
   one plan is never paid half from the wallet and half at the gateway. A discount code (§3) comes off the
   price first, here as for a plan the desk sells, so the wallet pays what is left; and it is still there when
   the member is back from charging what was missing.
-- **A debt and a balance are two figures, shown side by side.** Apart from *By itself* above, neither is
+- **In the app a member can pay what they owe from it** (17.7), under §17 *Paying a debt*: the items they
+  tick, each whole, after a question that says how much comes off and how much is left. The gym may
+  have closed the gateway or switched the wallet off: the money is theirs already.
+- **A debt and a balance are two figures, shown side by side.** Apart from *By itself* above, and from
+  what the member pays themselves, neither is
   taken off the other: the debt list, the receivables (§12) and the debt reminder SMS (§10) count the
   whole debt, whatever the wallet holds.
 - **A plan paid from it earns the receipt SMS** like any other (§10 *The subscription receipt*).
@@ -4541,7 +4590,7 @@ arrives; the kinds of figure below are never mixed.
   holds for them too (§12 *History*). A charge at the gateway was taken by nobody at the desk: its «ثبت
   توسط» reads **«شارژ آنلاین»** (18.6).
 - **In «دریافتی به تفکیک کارمند»** what no staff user took is one row, «پرداخت آنلاین»: plans bought on
-  the site and wallets charged there (18.6). It was «خرید آنلاین» while it was only plans.
+  the site, debts paid there (17.7) and wallets charged there (18.6). It was «خرید آنلاین» while it was only plans.
 - **As long as nobody has used a wallet, every figure is exactly what it was before.**
 
 ### Who sees and does what

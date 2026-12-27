@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.OnlinePayments;
 using Gym.Application.Payments;
 using Gym.Domain.Cafe;
 using Gym.Domain.Payments;
@@ -13,7 +14,8 @@ namespace Gym.Application.Cafe;
 /// <remarks>
 /// <b>Money goes back the way it came</b>: one refund per payment method still in credit, so cash
 /// comes back as cash, a card payment is reversed on the card and what the member's wallet paid is on
-/// it again (§18), and no caller has to ask which method to use.
+/// it again (§18), and no caller has to ask which method to use. What was paid in the app at the gateway
+/// goes back to the member's card, by a transfer the Owner makes and then records (§17).
 /// </remarks>
 public static class CafeOrderRefunder
 {
@@ -48,6 +50,8 @@ public static class CafeOrderRefunder
 
             db.Payments.Add(refund.Value);
             refunded += row.NetPaid;
+
+            await OnlineRefunds.OweAsync(db, refund.Value, row.GatewayPaymentId, cancellationToken);
         }
 
         return refunded;

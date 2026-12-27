@@ -63,6 +63,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Payment> Payments => Set<Payment>();
 
     public DbSet<OnlinePayment> OnlinePayments => Set<OnlinePayment>();
+
+    public DbSet<OnlinePaymentItem> OnlinePaymentItems => Set<OnlinePaymentItem>();
+
+    public DbSet<OnlineRefund> OnlineRefunds => Set<OnlineRefund>();
+
     public DbSet<WalletSettings> WalletSettings => Set<WalletSettings>();
 
     public DbSet<Locker> Lockers => Set<Locker>();

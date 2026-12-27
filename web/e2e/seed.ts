@@ -264,6 +264,54 @@ export async function seedMemberWithWallet(
 }
 
 /**
+ * A member with money on their wallet who still owes for a 12-session plan (580,000 of it) and a cafe
+ * order (140,000), both recorded with «این بار از کیف پول کم نشود» (17.7). With no wallet, only the order.
+ */
+export async function seedMemberWithDebt(
+  api: APIRequestContext,
+  member: { fullName: string; phoneNumber: string; birthDate: string },
+  wallet: number | null,
+) {
+  const token = await ownerToken(api);
+  await setPrices(api, token);
+  const { fullName, phoneNumber, birthDate } = member;
+  const details = { fullName, phoneNumber, birthDate, notes: null };
+  const { id } = (await send(api, token, "POST", "/api/members", details))!;
+
+  if (wallet !== null) {
+    await send(api, token, "POST", `/api/members/${id}/wallet/charges`, {
+      amount: wallet,
+      method: "Card",
+      referenceNumber: null,
+      requestId: randomUUID(),
+    });
+    const plan = await send(api, token, "POST", `/api/members/${id}/subscriptions`, {
+      sessionCount: 12,
+      leaveWallet: true,
+    });
+    await send(api, token, "POST", `/api/subscriptions/${plan!.id}/payments`, {
+      amount: 500_000,
+      method: "Card",
+      referenceNumber: null,
+    });
+  }
+
+  const name = `شیک ${randomUUID().slice(0, 8)}`;
+  const category = await send(api, token, "POST", "/api/cafe/categories", { name });
+  const product = await send(api, token, "POST", "/api/cafe/products", {
+    name,
+    categoryId: category!.id,
+    price: 140_000,
+  });
+  await send(api, token, "POST", "/api/cafe/orders", {
+    memberId: id,
+    items: [{ productId: product!.id, quantity: 1 }],
+    payment: null,
+    leaveWallet: true,
+  });
+}
+
+/**
  * A member as the desk leaves them after a few days (15.5b): a 12-session plan with part of it
  * paid by card, and one visit with locker 7, checked out. The phone as typed, `09…`.
  */
