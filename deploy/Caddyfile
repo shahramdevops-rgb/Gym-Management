@@ -195,7 +195,7 @@
 	# /app/trainers/{id} is a trainer card's «انتخاب این مربی» (15.4d, 14.1): that trainer's page in the
 	# app, reached after signing in or up when the visitor is signed out; /app/trainers, the app's
 	# «انتخاب مربی», is what the page's own cards use when the API gave it none. /app/buy is the app's buying page (17.3),
-	# reached the same way; no page links to it before buying opens (17.5).
+	# reached the same way; «خرید پلن» on the page and on /plans/ is it (17.5).
 	redir /qr / 302
 	redir /app https://{$SITE_DOMAIN:no-site-app}/ 302
 	redir /app/trainers https://{$SITE_DOMAIN:no-site-app}/trainers 302

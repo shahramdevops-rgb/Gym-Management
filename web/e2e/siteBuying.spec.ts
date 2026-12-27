@@ -94,7 +94,8 @@ function written(storedPhone: string): string {
 
 test("Buy_PaidAtTheBank_WritesThePlanOnceHoweverOftenTheyReturn", async ({ page }) => {
   // From the gym's public address, signed out: the way there is remembered through the sign-in.
-  await page.goto(`${publicURL}/app/buy`);
+  await page.goto(publicURL);
+  await page.locator("#prices").getByRole("link", { name: "خرید پلن" }).click();
   await signIn(page, buyer);
   await expect(page.getByRole("heading", { name: "خرید پلن" })).toBeVisible();
 

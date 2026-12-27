@@ -6430,10 +6430,20 @@ merge and release together. One migration (`AddOnlineRefunds`): empty columns on
       for `pasargadgymplus.ir`, in the manager's name
 - [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
       and its refund, then buying is opened
-- [ ] «خرید پلن» on the public page and `/plans/`, to `/app/buy`; the line «خرید آنلاین به‌زودی» goes
+- **What could be made ready before the gateway is in `main`** (merged on the developer's word on 1405/10/06,
+  2026-12-27, with the wallet, §18). **Nothing is released from `main` until the gateway is connected**: with
+  buying closed, «خرید پلن» leads to a page that says so. If a release has to go out before that, the public
+  pages say «به‌زودی» again first (`web/public-site`: the page itself, `plans/` and `terms/`). On the night
+  buying opens: the dates at the foot of the three pages («آخرین به‌روزرسانی») and `onlinePlansNewUntil` set
+- [x] «خرید پلن» on the public page and `/plans/`, to `/app/buy`; the line «خرید آنلاین به‌زودی» goes
+      - The button takes the place of «ورود به اپ» in both; the terms page too said
+        «به‌زودی». Two tests hold it, and the end-to-end purchase starts from the button
 - [ ] `onlinePlansNewUntil` (17.4) set to one week after that night
 - [ ] The privacy page says what buying online keeps (the bank's reference, the card's number with its
       middle hidden) and that the payment is Zarinpal's; the Owner approves the text
+      - Written, waiting for the Owner. It also says what Zarinpal is given (the amount and
+        what is bought, no name and no phone: `ZarinpalGateway`), and «شمارهٔ کارت … نمی‌رسد» became
+        «شمارهٔ کامل کارت» there and in the terms, since the card's number with its middle hidden does come
 - [ ] Once the gateway is there, the eNamad's proof file `web/public-site/44048360.txt` may go (the
       developer, 1405/10/03)
 
