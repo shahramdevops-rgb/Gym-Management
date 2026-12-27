@@ -1,5 +1,6 @@
 using Gym.Application.Common;
 using Gym.Application.Common.Gateway;
+using Gym.Application.Discounts;
 using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
 using Gym.Application.Payments;
@@ -174,7 +175,15 @@ public sealed partial class OnlinePaymentSettler(
         }
 
         // The money is the gym's from here on: a caller who has gone away must not stop the record.
-        await RecordAsync(payment, verification, CancellationToken.None);
+        try
+        {
+            await RecordAsync(payment, verification, CancellationToken.None);
+        }
+        catch (UniqueConstraintException exception) when (exception.ConstraintName == DiscountConstraints.OneUsePerMember)
+        {
+            // Given up long ago, and the member bought with the same code since: a person has to decide.
+            LogDiscountUsedSince(logger, payment.Id);
+        }
     }
 
     /// <summary>The plan with its payment, or the wallet's charge, and the attempt's outcome: all or nothing.</summary>
@@ -193,7 +202,8 @@ public sealed partial class OnlinePaymentSettler(
 
             var now = time.GetUtcNow();
             subscriptionId = row is { SessionCount: { } sessions, SessionPrice: { } sessionPrice }
-                ? (await seller.AddPaidOnlineMembershipAsync(row.MemberId, sessions, sessionPrice, calendar.Today(), cancellationToken)).Id
+                ? (await seller.AddPaidOnlineMembershipAsync(
+                    row.MemberId, sessions, sessionPrice, row.Discount, calendar.Today(), cancellationToken)).Id
                 : null;
 
             var money = subscriptionId is { } planId
@@ -292,6 +302,9 @@ public sealed partial class OnlinePaymentSettler(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Online payment {OnlinePaymentId} could not be verified with the gateway; it will be asked about again")]
     private static partial void LogNotVerified(ILogger logger, Guid onlinePaymentId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The gateway holds verified money for online payment {OnlinePaymentId}, but its member has bought another plan with the same discount code since, so no plan is written; give the money back, or sell the plan at the desk")]
+    private static partial void LogDiscountUsedSince(ILogger logger, Guid onlinePaymentId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The gateway holds verified money for online payment {OnlinePaymentId}, but did not confirm it again, so nothing is written yet; it will be asked about again")]
     private static partial void LogVerifiedNotRecorded(ILogger logger, Guid onlinePaymentId);

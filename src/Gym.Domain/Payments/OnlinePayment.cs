@@ -1,4 +1,5 @@
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Subscriptions;
 
 namespace Gym.Domain.Payments;
@@ -63,7 +64,13 @@ public sealed class OnlinePayment : Entity
     /// </summary>
     public decimal? SessionPrice { get; private set; }
 
-    /// <summary>What the member pays, in Toman: the plan's whole price, or what goes on the wallet.</summary>
+    /// <summary>What a discount code took off the plan's price, fixed as the payment started; 0 without one (§3).</summary>
+    public decimal DiscountAmount { get; private set; }
+
+    /// <summary>The code it came from; set exactly when something was taken off.</summary>
+    public Guid? DiscountCodeId { get; private set; }
+
+    /// <summary>What the member pays, in Toman: the plan's whole price less the discount, or what goes on the wallet.</summary>
     public decimal Amount { get; private set; }
 
     /// <summary>
@@ -127,7 +134,8 @@ public sealed class OnlinePayment : Entity
     /// A member starts to buy a plan of <paramref name="sessionCount"/> sessions at today's session
     /// price. Whether this member may buy is the caller's to check: it takes their other plans.
     /// </summary>
-    public static Result<OnlinePayment> StartPlan(Guid memberId, int sessionCount, decimal sessionPrice, DateTimeOffset startedAt)
+    public static Result<OnlinePayment> StartPlan(
+        Guid memberId, int sessionCount, decimal sessionPrice, DateTimeOffset startedAt, AppliedDiscount? discount = null)
     {
         var days = Subscription.DurationDaysFor(sessionCount);
         if (days.IsFailure)
@@ -135,7 +143,7 @@ public sealed class OnlinePayment : Entity
             return Result.Failure<OnlinePayment>(days.Error);
         }
 
-        return Start(memberId, sessionCount, sessionPrice, sessionCount * sessionPrice, startedAt);
+        return Start(memberId, sessionCount, sessionPrice, sessionCount * sessionPrice - (discount?.Amount ?? 0m), startedAt, discount);
     }
 
     /// <summary>
@@ -144,10 +152,10 @@ public sealed class OnlinePayment : Entity
     /// and what the wallet holds.
     /// </summary>
     public static Result<OnlinePayment> StartWalletCharge(Guid memberId, decimal amount, DateTimeOffset startedAt) =>
-        Start(memberId, sessionCount: null, sessionPrice: null, amount, startedAt);
+        Start(memberId, sessionCount: null, sessionPrice: null, amount, startedAt, discount: null);
 
     private static Result<OnlinePayment> Start(
-        Guid memberId, int? sessionCount, decimal? sessionPrice, decimal amount, DateTimeOffset startedAt) =>
+        Guid memberId, int? sessionCount, decimal? sessionPrice, decimal amount, DateTimeOffset startedAt, AppliedDiscount? discount) =>
         amount is < MinAmount or > MaxAmount || amount * RialsPerToman % 1 != 0
             ? Result.Failure<OnlinePayment>(OnlinePaymentErrors.AmountNotPayable)
             : new OnlinePayment
@@ -155,10 +163,15 @@ public sealed class OnlinePayment : Entity
                 MemberId = memberId,
                 SessionCount = sessionCount,
                 SessionPrice = sessionPrice,
+                DiscountAmount = discount?.Amount ?? 0m,
+                DiscountCodeId = discount?.CodeId,
                 Amount = amount,
                 Status = OnlinePaymentStatus.Open,
                 StartedAt = startedAt,
             };
+
+    /// <summary>What its plan is sold with; <c>null</c> without a code.</summary>
+    public AppliedDiscount? Discount => DiscountCodeId is { } codeId ? new AppliedDiscount(codeId, DiscountAmount) : null;
 
     /// <summary>The gateway accepted it: from now on the member can pay, under this name.</summary>
     public void SendToBank(string authority)

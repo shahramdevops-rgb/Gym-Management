@@ -16,9 +16,17 @@ const bought = {
   sessionCount: 12,
   durationDays: 45,
   amount: 1_080_000,
+  discountAmount: 0,
   startDate: "2026-10-31",
   endDate: "2026-12-14",
   balanceAfter: 420_000,
+};
+
+const discounted = {
+  code: "YALDA",
+  fullPrice: 1_080_000,
+  discountAmount: 216_000,
+  price: 864_000,
 };
 
 const richOffer = () =>
@@ -79,6 +87,54 @@ describe("buying a plan from the wallet", () => {
     });
     expect(sessionStorage).toHaveLength(0);
     expect(leaveForPayment).not.toHaveBeenCalled();
+  });
+
+  it("BuyFromWallet_WithACode_AsksAndPaysForWhatIsLeftAndShowsWhatItTookOff", async () => {
+    const { requestsTo } = renderBuy({
+      "GET /api/site/me/purchases/discounted-price": () => json(200, discounted),
+      [buyPath]: () => json(200, { ...bought, amount: 864_000, discountAmount: 216_000 }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "کد تخفیف دارم" }));
+    fireEvent.change(screen.getByLabelText("کد تخفیف"), { target: { value: "yalda" } });
+    // Typed and not applied: it would be paid at the full price without a word.
+    expect(screen.getByRole("button", fromWallet)).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "اعمال" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "پرداخت ۸۶۴٬۰۰۰ تومان از کیف پول" }));
+    const question = within(screen.getByRole("dialog", { name: "از کیف پول کم شود؟" }));
+    expect(question.getByText(/از کیف پول شما کم می‌شود/)).toHaveTextContent(
+      "۸۶۴٬۰۰۰ تومان از کیف پول شما کم می‌شود و ۶۳۶٬۰۰۰ تومان در آن می‌ماند",
+    );
+    fireEvent.click(question.getByRole("button", { name: "بله، بخر" }));
+
+    expect(await screen.findByRole("heading", { name: "پلن شما ثبت شد" })).toBeInTheDocument();
+    expect(screen.getByText("تخفیف").parentElement).toHaveTextContent("۲۱۶٬۰۰۰ تومان");
+    expect(await requestsTo("POST", purchases)[0]!.json()).toEqual({
+      sessionCount: 12,
+      amount: 864_000,
+      startDate: "2026-10-31",
+      discountCode: "YALDA",
+      isRepeat: false,
+    });
+  });
+
+  it("BuyFromWallet_EnoughOnlyWithTheCode_OffersTheWalletOnceItIsApplied", async () => {
+    renderBuy({
+      [offerPath]: () =>
+        json(
+          200,
+          planOffer({ wallet: { balance: 900_000, canBeCharged: true, onlineCharge: null } }),
+        ),
+      "GET /api/site/me/purchases/discounted-price": () => json(200, discounted),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "کد تخفیف دارم" }));
+    expect(screen.queryByRole("button", { name: /از کیف پول$/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("کد تخفیف"), { target: { value: "YALDA" } });
+    fireEvent.click(screen.getByRole("button", { name: "اعمال" }));
+
+    expect(
+      await screen.findByRole("button", { name: "پرداخت ۸۶۴٬۰۰۰ تومان از کیف پول" }),
+    ).toBeEnabled();
   });
 
   it("BuyFromWallet_QuestionAnsweredNo_BuysNothing", async () => {

@@ -85,7 +85,11 @@ public sealed class StartWalletChargeHandler(
             return Result.Failure<StartedChargeResponse>(started.Error);
         }
 
+        // Saved before the gateway hears of it, so there is no payment there the gym has no row for.
         var payment = started.Value;
+        db.OnlinePayments.Add(payment);
+        await db.SaveChangesAsync(cancellationToken);
+
         var opened = await opener.OpenAsync(payment, Description, cancellationToken);
 
         return opened.IsFailure

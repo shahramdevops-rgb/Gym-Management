@@ -62,6 +62,11 @@ export function SalesLogTable({ items }: { items: HistorySale[] }) {
               {item.isFreePlan && item.freeReason !== null && (
                 <p className="text-muted-foreground">{item.freeReason}</p>
               )}
+              {item.discountCode !== null && (
+                <p className="text-muted-foreground">
+                  {formatMoney(item.discountAmount)} تخفیف با کد <bdi>{item.discountCode}</bdi>
+                </p>
+              )}
               {item.undoneAt !== null && item.undoReason !== null && (
                 <p className="text-muted-foreground">{item.undoReason}</p>
               )}

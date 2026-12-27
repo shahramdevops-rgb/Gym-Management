@@ -53,20 +53,24 @@ export function chargeForMissing(missing: number, range: OnlineChargeRange | nul
  */
 const planKeyOf = (chargeId: string) => `gym-site-charge-for-plan.${chargeId}`;
 
-function rememberPlan(chargeId: string, sessions: number) {
+export interface PlanToBuy {
+  sessions: number;
+  /** The discount code whose price the charge was worked out from (§3 *Discount codes*). */
+  code?: string;
+}
+
+function rememberPlan(chargeId: string, plan: PlanToBuy) {
   try {
-    sessionStorage.setItem(planKeyOf(chargeId), String(sessions));
+    sessionStorage.setItem(planKeyOf(chargeId), JSON.stringify(plan));
   } catch {
     // Storage switched off or full.
   }
 }
 
-/** How many sessions the member was buying when they charged, or null. */
-export function planOfCharge(chargeId: string): number | null {
+/** The plan the member was buying when they charged, or null. */
+export function planOfCharge(chargeId: string): PlanToBuy | null {
   try {
-    const sessions = Number(sessionStorage.getItem(planKeyOf(chargeId)));
-
-    return Number.isInteger(sessions) && sessions > 0 ? sessions : null;
+    return JSON.parse(sessionStorage.getItem(planKeyOf(chargeId)) ?? "null") as PlanToBuy | null;
   } catch {
     return null;
   }
@@ -94,7 +98,7 @@ export function useNewBalance() {
 export function useChargeOnline() {
   const queryClient = useQueryClient();
   const charging = useMutation({
-    mutationFn: async ({ amount }: { amount: string; forSessions?: number }) => {
+    mutationFn: async ({ amount }: { amount: string; forPlan?: PlanToBuy }) => {
       const { data, error } = await siteApi.POST("/api/site/me/wallet/charges", {
         body: { amount },
       });
@@ -103,9 +107,9 @@ export function useChargeOnline() {
       }
       return data;
     },
-    onSuccess: (charge, { forSessions }) => {
-      if (forSessions !== undefined) {
-        rememberPlan(charge.id, forSessions);
+    onSuccess: (charge, { forPlan }) => {
+      if (forPlan !== undefined) {
+        rememberPlan(charge.id, forPlan);
       }
       leaveForPayment(charge.payUrl);
     },

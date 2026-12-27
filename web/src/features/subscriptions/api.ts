@@ -4,6 +4,8 @@ import { memberKeys } from "@/features/members/api";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
+import type { PlanChoice } from "./components/PlanForm";
+
 export type Subscription = components["schemas"]["SubscriptionResponse"];
 
 export const subscriptionsPageSize = 10;
@@ -110,6 +112,32 @@ export function useMemberSubscription(memberId: string, subscriptionId: string |
 }
 
 /**
+ * The plan «تمدید» sells again: the latest by its last day, one queued or cancelled included, single
+ * visits never (BUSINESS_RULES.md §4, as `RenewSubscriptionHandler` picks it). Not always the one on the
+ * card: with plans in the line it is the last of them. `null` when there is none.
+ */
+export function useRenewedPlan(memberId: string) {
+  return useQuery({
+    queryKey: subscriptionKeys.lookback(memberId),
+    queryFn: async () =>
+      (await fetchMemberSubscriptions(memberId, 1, currentSubscriptionLookback)).items,
+    select: pickRenewedPlan,
+  });
+}
+
+export function pickRenewedPlan(items: Subscription[]): Subscription | null {
+  // ISO dates and moments compare as text.
+  const order = (item: Subscription) => `${item.endDate} ${item.createdAt}`;
+
+  return items
+    .filter((item) => !item.isSingleSession)
+    .reduce<Subscription | null>(
+      (latest, item) => (latest === null || order(item) > order(latest) ? item : latest),
+      null,
+    );
+}
+
+/**
  * Every mutation refreshes the card and every history page for this member, and the members cache
  * with them: selling adds to what the member owes and cancelling takes it away
  * (BUSINESS_RULES.md §5 Member debt).
@@ -137,14 +165,7 @@ function useSubscriptionMutation<TArgs>(request: (args: TArgs) => Promise<Subscr
 
 export function useAssignSubscription() {
   return useSubscriptionMutation(
-    async ({
-      memberId,
-      ...body
-    }: {
-      memberId: string;
-      sessionCount: number;
-      leaveWallet: boolean;
-    }) => {
+    async ({ memberId, ...body }: { memberId: string } & PlanChoice) => {
       const { data, error } = await api.POST("/api/members/{memberId}/subscriptions", {
         params: { path: { memberId } },
         body,
@@ -183,7 +204,16 @@ export function useSellFreeSubscription() {
 
 export function useRenewSubscription() {
   return useSubscriptionMutation(
-    async ({ memberId, ...body }: { memberId: string; leaveWallet: boolean }) => {
+    async ({
+      memberId,
+      ...body
+    }: {
+      memberId: string;
+      /** The plan on the screen; the server refuses when it would sell another. */
+      sessionCount?: number;
+      discountCode?: string;
+      leaveWallet: boolean;
+    }) => {
       const { data, error } = await api.POST("/api/members/{memberId}/subscriptions/renew", {
         params: { path: { memberId } },
         body,

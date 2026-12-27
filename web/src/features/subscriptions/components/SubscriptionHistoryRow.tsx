@@ -128,6 +128,11 @@ export function SubscriptionHistoryRow({
           {subscription.isFree && (
             <div className="text-xs text-muted-foreground">{subscription.freeReason}</div>
           )}
+          {isPositiveMoney(subscription.discountAmount) && (
+            <div className="text-xs text-muted-foreground">
+              {formatMoney(subscription.discountAmount)} تخفیف
+            </div>
+          )}
         </TableCell>
         {/* When it was sold, paid or not: payments carry their own times in «پرداخت‌ها». */}
         <TableCell label="تاریخ فروش">{formatDateTime(subscription.createdAt)}</TableCell>
@@ -241,8 +246,11 @@ export function SubscriptionHistoryRow({
                 <>— رایگان: {subscription.freeReason}</>
               ) : (
                 <>
-                  — قیمت {formatMoney(subscription.price)}، پرداخت‌شده{" "}
-                  {formatMoney(subscription.netPaid)}
+                  — قیمت {formatMoney(subscription.price)}
+                  {isPositiveMoney(subscription.discountAmount) && (
+                    <> (با {formatMoney(subscription.discountAmount)} تخفیف)</>
+                  )}
+                  ، پرداخت‌شده {formatMoney(subscription.netPaid)}
                   {isPositiveMoney(remaining) && <> — مانده {formatMoney(remaining)}</>}
                 </>
               )}

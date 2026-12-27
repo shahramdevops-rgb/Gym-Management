@@ -48,9 +48,9 @@ public static class SubscriptionsEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        // The body is optional: it holds only the choice to leave the member's wallet alone (§18).
+        // The body is optional: a page opened before discount codes (task 17.8) or the wallet (§18) sends none.
         sales.MapPost("/renew", async (Guid memberId, RenewSubscriptionCommand? command, RenewSubscriptionHandler handler, CancellationToken ct) =>
-                (await handler.Handle(memberId, command ?? new(), ct)).ToHttpResult(Created))
+                (await handler.Handle(memberId, command ?? new RenewSubscriptionCommand(), ct)).ToHttpResult(Created))
             .WithName("RenewSubscription")
             .Produces<SubscriptionResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound)

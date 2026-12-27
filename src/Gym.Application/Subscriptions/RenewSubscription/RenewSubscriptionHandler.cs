@@ -51,8 +51,15 @@ public sealed class RenewSubscriptionHandler(IAppDbContext db, SubscriptionSelle
             return Result.Failure<SubscriptionResponse>(SubscriptionErrors.NothingToRenew);
         }
 
+        // The price on the desk's screen was another plan's, and a code would be spent on this one.
+        if (command.SessionCount is { } shown && shown != sessionCount)
+        {
+            return Result.Failure<SubscriptionResponse>(SubscriptionErrors.ChangedConcurrently);
+        }
+
         // Only the sessions are reused, never the old price or days: the renewal costs what the plan
         // costs today and lasts what the table gives today.
-        return await seller.SellMembershipAsync(member, sessionCount, command.LeaveWallet, cancellationToken);
+        return await seller.SellMembershipAsync(
+            member, sessionCount, command.DiscountCode, command.LeaveWallet, cancellationToken);
     }
 }

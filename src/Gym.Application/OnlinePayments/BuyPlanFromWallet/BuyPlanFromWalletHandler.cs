@@ -1,10 +1,12 @@
 using Gym.Application.Coaching;
 using Gym.Application.Common;
+using Gym.Application.Discounts;
 using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
 using Gym.Application.Payments;
 using Gym.Application.Subscriptions;
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
 
@@ -79,7 +81,8 @@ public sealed class BuyPlanFromWalletHandler(
             return Result.Failure<BoughtFromWalletResponse>(allowed.Error);
         }
 
-        var added = await seller.AddMembershipAsync(member.Value, command.SessionCount, today, cancellationToken);
+        var added = await seller.AddMembershipAsync(
+            member.Value, command.SessionCount, command.DiscountCode, today, cancellationToken);
         if (added.IsFailure)
         {
             return Result.Failure<BoughtFromWalletResponse>(added.Error);
@@ -117,6 +120,10 @@ public sealed class BuyPlanFromWalletHandler(
         catch (ExclusionConstraintException exception) when (exception.ConstraintName == SubscriptionConstraints.NoOverlap)
         {
             return Result.Failure<BoughtFromWalletResponse>(SubscriptionErrors.ChangedConcurrently);
+        }
+        catch (UniqueConstraintException exception) when (exception.ConstraintName == DiscountConstraints.OneUsePerMember)
+        {
+            return Result.Failure<BoughtFromWalletResponse>(DiscountErrors.AlreadyUsed);
         }
         catch (DbUpdateConcurrencyException)
         {

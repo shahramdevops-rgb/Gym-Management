@@ -1,13 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ensurePrices, openWallets, ownerPassword, seedMember, seedMemberWithWallet } from "./seed";
+import {
+  ensurePrices,
+  openWallets,
+  ownerPassword,
+  seedDiscountCode,
+  seedMember,
+  seedMemberWithWallet,
+} from "./seed";
 import { owner, publicURL, queryValue, signInCode, siteURL } from "./stack";
 
 /**
  * A member charges their own wallet at the gateway (BUSINESS_RULES.md §18 *Charging it*, roadmap 18.6),
  * on a phone against the production stack with the pretend bank: paid and returned from twice, cancelled,
  * and charged with what a plan is missing to buy that plan. Then the Owner gives such a wallet's money
- * back. Named to run after `wallet.spec.ts` and `walletInApp.spec.ts`, which know nothing of it.
+ * back. A discount code typed before leaving for the bank is there on the way back (17.8). Named to run after `wallet.spec.ts` and `walletInApp.spec.ts`, which know nothing of it.
  *
  * `WALLET_SCREENSHOTS` set to a folder also saves the screens there, light and dark.
  */
@@ -28,6 +35,13 @@ const leaver = {
   birthDate: "1987-10-11",
 };
 
+const withCode = {
+  fullName: "پریسا کیف‌پولی",
+  phoneNumber: "09181113355",
+  stored: "+989181113355",
+  birthDate: "1995-05-06",
+};
+
 test.beforeAll(async ({ request }) => {
   // `siteBuying.spec.ts` ends by using up a minute's returns from the bank, which these tests need.
   test.setTimeout(90_000);
@@ -42,6 +56,8 @@ test.beforeAll(async ({ request }) => {
   await openWallets(request, { online: true });
   await seedMemberWithWallet(request, charger, 500_000);
   await seedMember(request, leaver);
+  await seedMemberWithWallet(request, withCode, 500_000);
+  await seedDiscountCode(request, "KIF20");
 });
 
 const screenshots = process.env.WALLET_SCREENSHOTS;
@@ -159,6 +175,43 @@ test("WalletOnline_ChargedReturnedTwiceAndCancelled_ThenBuysThePlanItWasShortOf"
   await expect(page.getByRole("heading", { name: "پلن شما ثبت شد" })).toBeVisible();
   await expect(page.getByText("۱۶ جلسه - ۴۵ روزه")).toBeVisible();
   expect(written(charger.stored)).toBe("2|940000|1");
+});
+
+test("WalletOnline_ShortEvenWithADiscountCode_ComesBackToTheCodeAndPaysWhatIsLeft", async ({
+  page,
+}) => {
+  await signIn(page, withCode);
+  await page.goto(`${siteURL}/buy`);
+  await page.getByRole("button", { name: "کد تخفیف دارم" }).click();
+  await page.getByLabel("کد تخفیف").fill("kif20");
+  await page.getByRole("button", { name: "اعمال" }).click();
+  // 1,080,000 less 20% is 864,000, of which the wallet holds 500,000.
+  await expect(page.getByText(/برای این پلن ۳۶۴٬۰۰۰ تومان کم دارد/)).toBeVisible();
+  expect(await width(page)).toBeLessThanOrEqual(390);
+  await shot(page, "8-short-with-code");
+  await page.getByRole("button", { name: "شارژ کیف پول با ۳۶۴٬۰۰۰ تومان" }).click();
+  await page.getByRole("link", { name: "پرداخت" }).click();
+  await page.getByRole("link", { name: "ادامهٔ خرید پلن ۱۲ جلسه" }).click();
+
+  await expect(page.getByText(/۲۱۶٬۰۰۰ تومان تخفیف/)).toBeVisible();
+  await shot(page, "9-back-with-code");
+  await page.getByRole("button", { name: "پرداخت ۸۶۴٬۰۰۰ تومان از کیف پول" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "بله، بخر" }).click();
+  await expect(page.getByRole("heading", { name: "پلن شما ثبت شد" })).toBeVisible();
+  await expect(page.getByText("۲۱۶٬۰۰۰ تومان")).toBeVisible();
+  expect(await width(page)).toBeLessThanOrEqual(390);
+  await shot(page, "10-bought-with-code");
+  // The three figures on the plan, and the wallet empty again.
+  expect(
+    queryValue(`
+      select s.price::bigint || '|' || s.discount_amount::bigint || '|' || p.amount::bigint
+      from subscriptions s
+      join members m on m.id = s.member_id
+      join payments p on p.subscription_id = s.id
+      where m.phone_number = '${withCode.stored}'`),
+  ).toBe("864000|216000|864000");
+  await page.goto(`${siteURL}/wallet`);
+  await expect(page.getByLabel("موجودی کیف پول")).toHaveText("۰ تومان");
 });
 
 test("WalletOnline_GivenBack_IsByBankTransferWithItsNumber", async ({ page }) => {

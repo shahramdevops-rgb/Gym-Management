@@ -219,6 +219,39 @@ describe("charging what a plan is missing", () => {
     expect(screen.getByRole("button", { name: "پرداخت ۱٬۴۴۰٬۰۰۰ تومان از کیف پول" })).toBeEnabled();
   });
 
+  it("Missing_ChargedWithADiscountCode_ComesBackToTheSameCode", async () => {
+    // Worked out from the price with the code: without it on the way back, the wallet would be short.
+    const offer = (balance: number) => () =>
+      json(200, planOffer({ wallet: { balance, canBeCharged: true, onlineCharge: range } }));
+    let answerOffer = offer(500_000);
+    const { requestsTo, router } = render("/buy", {
+      "GET /api/site/me/purchases/offer": () => answerOffer(),
+      "GET /api/site/me/purchases/discounted-price": () =>
+        json(200, {
+          code: "YALDA",
+          fullPrice: 1_080_000,
+          discountAmount: 216_000,
+          price: 864_000,
+        }),
+      [`GET ${resultPath}`]: () => json(200, { ...paid, amount: 364_000, walletBalance: 864_000 }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "کد تخفیف دارم" }));
+    fireEvent.change(screen.getByLabelText("کد تخفیف"), { target: { value: "yalda" } });
+    expect(screen.getByRole("button", { name: /^شارژ کیف پول با/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "اعمال" }));
+    fireEvent.click(await screen.findByRole("button", { name: "شارژ کیف پول با ۳۶۴٬۰۰۰ تومان" }));
+    await waitFor(() => expect(leaveForPayment).toHaveBeenCalledExactlyOnceWith(payUrl));
+    expect(await requestsTo("POST", chargesPath)[0]!.json()).toEqual({ amount: "364000" });
+
+    answerOffer = offer(864_000);
+    await act(() => router.navigate(`/purchases/${chargeId}?charge=1`));
+    fireEvent.click(await screen.findByRole("link", { name: "ادامهٔ خرید پلن ۱۲ جلسه" }));
+
+    expect(
+      await screen.findByRole("button", { name: "پرداخت ۸۶۴٬۰۰۰ تومان از کیف پول" }),
+    ).toBeEnabled();
+  });
+
   it("Missing_WithADebt_ChargesBothAndSaysSo", async () => {
     // The debt is paid first, so a charge of the missing part alone would leave the plan short again.
     render(
@@ -310,12 +343,15 @@ describe("the result of a charge", () => {
   });
 
   it("Result_NotPaid_StartsAgainWhereItWasBegun", async () => {
-    sessionStorage.setItem(`gym-site-charge-for-plan.${chargeId}`, "16");
+    sessionStorage.setItem(
+      `gym-site-charge-for-plan.${chargeId}`,
+      JSON.stringify({ sessions: 16, code: "YALDA" }),
+    );
     render(`${at}&cancelled=1`);
 
     expect(await screen.findByRole("link", { name: "شارژ دوباره" })).toHaveAttribute(
       "href",
-      "/buy?sessions=16",
+      "/buy?sessions=16&code=YALDA",
     );
   });
 

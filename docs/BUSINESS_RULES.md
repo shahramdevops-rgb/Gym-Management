@@ -157,6 +157,8 @@ Decided with the developer, 1405/07/04, task 11.6 (ADR 0004). A plain per-accoun
 | Lockers screen: the desk panel, today by hour, the locker usage map (§6; counts only, no money) | ✅ | ✅ |
 | Freeze, unfreeze, cancel subscriptions (a check-in by either role still ends a freeze, §4 *Freeze*) | ✅ | ❌ |
 | Give a free plan (پلن رایگان, §4 *Free plan*) | ✅ | ❌ |
+| Use a discount code on a plan's sale, and see its price with it (کد تخفیف, §3 *Discount codes*) | ✅ | ✅ |
+| Make, see, stop and start again the discount codes (§3 *Discount codes*) | ✅ | ❌ |
 | Voids (outside the cafe), and the refunds they write (§5) | ✅ | ❌ |
 | Record that the money of a cancelled online plan was sent to the member's card (§17) | ✅ | ❌ |
 | Gym service charges: record, change the amount, void (§7 *Gym services*) | ✅ | ✅ |
@@ -278,6 +280,7 @@ from.** Each member's plan is built for them at the desk, and every session cost
 - **Price = sessions × the session price** (*Prices* below). The days do not change the price. The
   server works it out; the desk never types a price, and the sale form shows it before the desk
   confirms. A price that does not fit the money column is refused (`Subscriptions.PriceTooLarge`).
+  Only a discount code takes anything off it (*Discount codes* below).
 - A plan has no name. It reads as its numbers: «۱۲ جلسه - ۳۰ روزه».
 - *If the gym later prices by tiers (a cheaper session for a bigger pack), that becomes a change to
   how the price is worked out here, not to anything in §4.*
@@ -302,11 +305,59 @@ from.** Each member's plan is built for them at the desk, and every session cost
   (`Pricing.ChangedConcurrently`) rather than silently overwriting the first.
 - There is exactly one row of prices, enforced by the database.
 
+### Discount codes (کد تخفیف)
+
+Asked by the developer on 1405/10/06 (2026-12-27), roadmap 17.8: a code the gym gives someone, which they
+type when they pay for a plan. What Claude proposed was accepted the same day, unless a line says
+otherwise.
+
+- **Only the Owner makes a code**, on «کدهای تخفیف». The desk uses one and does not see the list.
+- **A code has**: its letters, a discount that is a **percentage or a fixed amount**, a last day, and, if the
+  Owner wants, **the most times it may be used** and **the one member it is for**.
+- **It is for a plan only**: bought in the app, at the bank or from the wallet, or sold at the desk (sold,
+  renewed, or sold at the locker).
+  Never for a single visit, هوازی, the cafe, the shop, an old debt or charging the wallet.
+- **A member uses a code once.** The database refuses a second plan with it too. A plan that was cancelled
+  gives its code back: to the member, and to the most times it may be used.
+- **There is no 100% code.** A plan for nothing is the Owner's *Free plan* (§4), which has a reason. A
+  discount as large as the plan's price or larger is refused (`Discounts.CoversTheWholePrice`).
+- **The member sees the price before and after** before paying, and the desk before selling.
+- **The sale keeps all three figures**: the full price, the discount with its code, and what is to be paid.
+  The last is the subscription's `Price`, so a debt, a payment, a refund and the income all speak of money
+  that was really asked for. A discount is never counted as income or as a debt.
+- Details, *decided by Claude during task 17.8; pending review*:
+  - A code is 3 to 20 Latin letters and digits. Capitals make no difference, nor do Persian digits. Two
+    codes are never the same, a stopped one included (`Discounts.CodeAlreadyExists`).
+  - A percentage is a whole number from 1 to 99, and what it takes off is rounded down to a whole Toman. An
+    amount is a whole number of Toman.
+  - The last day is counted in, in the gym's time zone, and is required, so no code is left open by
+    forgetting it. It cannot be before today as it is made.
+  - A code is not changed once it is made, since people may already have it: the Owner **stops** it, may
+    start it again, and makes another. It is never deleted.
+  - One code for one sale.
+  - A code that cannot be used says why: it does not exist (`Discounts.NotFound`), its last day has passed
+    (`Discounts.Expired`), the gym stopped it (`Discounts.Stopped`), all its uses are taken
+    (`Discounts.UsedUp`), they used it before (`Discounts.AlreadyUsed`), or it is another member's
+    (`Discounts.NotForThisMember`).
+  - **In the app the discount is fixed as the payment starts**, like the price (§17): a code stopped, or
+    past its last day, while the member is at the bank still holds for that payment. Money that has come is
+    never refused over a code.
+  - A payment just started holds its use for 30 minutes, so a code for ten people is not given to an
+    eleventh who pays at the same moment. One who comes back from the bank later than that keeps their
+    discount all the same.
+  - Asking what a code takes off is limited to 120 times in 10 minutes per address in the app.
+  - «کدهای تخفیف» shows how many times each was used and how much it has taken off.
+  - A code that is typed and not asked about yet («اعمال») holds the sale and the payment back, so none is
+    left out without a word. Changing the number of sessions asks again by itself.
+  - Renewing sells the member's latest plan, which with plans in the line is the last of them and not the
+    one on the card. The panel shows that plan and its price, with or without a code, and the server refuses
+    (`Subscriptions.ChangedConcurrently`) when another was sold since the page was opened.
+
 ---
 
 ## 4. Subscriptions
 
-- At sale, the subscription stores the numbers that were sold: `Price`, `DurationDays`, `TotalSessions`. Changing the prices afterwards never changes what a past sale was worth.
+- At sale, the subscription stores the numbers that were sold: `Price`, `DurationDays`, `TotalSessions`, and, when a discount code was used, what it took off the full price (§3 *Discount codes*). Changing the prices afterwards never changes what a past sale was worth.
 - `StartDate` and `EndDate` are `DateOnly` in the gym's time zone. `EndDate = StartDate + DurationDays - 1` (the end date is inclusive).
 - A member never has two subscriptions covering the same date.
   - No current or queued subscription: the new one starts today.
@@ -4136,7 +4187,8 @@ All proposed by Claude and accepted by the developer (1405/10/03).
   now.
 - **A debt does not stop the purchase** and is not touched by it (§5 *Member debt*). Paying a debt
   online is a later task of its own (roadmap 17.7).
-- **The full price is paid at once**; no part payment online.
+- **The full price is paid at once**; no part payment online. A discount code comes off it first (§3
+  *Discount codes*).
 
 ### The payment
 - **Zarinpal, in the name of the gym's manager**, as the shop's (§16). *Decided by the developer.*
@@ -4419,7 +4471,9 @@ All accepted.
   desk takes a payment from them in cash too.
 - **In the app a member can buy a plan from it**, under §17's rules for who may buy and when, with
   no gateway (*In the app* below). A balance that is too small offers to charge what is missing first:
-  one plan is never paid half from the wallet and half at the gateway.
+  one plan is never paid half from the wallet and half at the gateway. A discount code (§3) comes off the
+  price first, here as for a plan the desk sells, so the wallet pays what is left; and it is still there when
+  the member is back from charging what was missing.
 - **A debt and a balance are two figures, shown side by side.** Apart from *By itself* above, neither is
   taken off the other: the debt list, the receivables (§12) and the debt reminder SMS (§10) count the
   whole debt, whatever the wallet holds.

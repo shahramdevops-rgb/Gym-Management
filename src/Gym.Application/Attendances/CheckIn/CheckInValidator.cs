@@ -66,6 +66,15 @@ public sealed class CheckInValidator : AbstractValidator<CheckInCommand>
                     .WithMessage(AttendanceErrors.SaleInvalid.Description);
             });
 
+            // Only a plan that is sold has a price a code can take something off.
+            When(command => command.Sale!.Kind != CheckInSaleKind.Membership, () =>
+            {
+                RuleFor(command => command.Sale)
+                    .Must(sale => string.IsNullOrWhiteSpace(sale!.DiscountCode))
+                    .WithErrorCode(AttendanceErrors.SaleInvalid.Code)
+                    .WithMessage(AttendanceErrors.SaleInvalid.Description);
+            });
+
             // A reason belongs to a free plan only: one sent with a paid sale means the caller
             // thinks it is giving something away.
             When(command => command.Sale!.Kind != CheckInSaleKind.FreeMembership, () =>

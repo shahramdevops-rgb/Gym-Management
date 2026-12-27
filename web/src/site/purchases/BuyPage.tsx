@@ -16,8 +16,10 @@ import { gymSiteAddress, sitePaths } from "../paths";
 import { chargeForMissing, isFull, useChargeOnline } from "../wallet/onlineCharge";
 import { usePlanOffer, useStartPurchase, type PlanOffer } from "./api";
 import { useBackFromTheBank } from "./backFromTheBank";
+import { DiscountCode } from "./DiscountCode";
 import { leaveForPayment } from "./leave";
 import { AskAboutTheNextPlan } from "./NextPlanQuestion";
+import { useDiscountCode } from "./useDiscountCode";
 import { commonSessions, daysFor, earlierPaymentRecorded, membersOnly, priceFor } from "./offer";
 import { HomeButton, Outcome, OutcomeRow, PlanBought } from "./Outcome";
 import { PayFromWallet } from "./PayFromWallet";
@@ -72,6 +74,9 @@ function Buying({ memberId }: { memberId: string }) {
   if (wallet.bought !== undefined) {
     return (
       <PlanBought plan={wallet.bought}>
+        {Number(wallet.bought.discountAmount) > 0 && (
+          <OutcomeRow term="تخفیف">{formatMoney(wallet.bought.discountAmount)}</OutcomeRow>
+        )}
         <OutcomeRow term="پرداخت از کیف پول">{formatMoney(wallet.bought.amount)}</OutcomeRow>
         <OutcomeRow term="مانده در کیف پول">{formatMoney(wallet.bought.balanceAfter)}</OutcomeRow>
       </PlanBought>
@@ -172,7 +177,8 @@ function PlanPicker({
   useBackFromTheBank(start.data === undefined ? undefined : sitePaths.purchase(start.data.id));
 
   const days = daysFor(offer, sessions);
-  const price = priceFor(offer, sessions);
+  const discount = useDiscountCode(sessions, search.get("code") ?? "");
+  const price = discount.price === null ? priceFor(offer, sessions) : Number(discount.price.price);
   const leaving = start.isPending || start.isSuccess;
   const busy = leaving || online.isLeaving || wallet.isPending;
   const balance = offer.wallet === null ? undefined : Number(offer.wallet.balance);
@@ -186,17 +192,29 @@ function PlanPicker({
   // The ways to pay share the page, so the last one tried is the one it speaks about.
   const problem = start.error ?? online.error ?? wallet.error;
 
+  const toBuy = (amount: number) => ({
+    sessionCount: sessions,
+    amount,
+    startDate: offer.startDate,
+    discountCode: discount.price?.code,
+  });
+
   const chargeTheRest = (amount: number) => {
     wallet.startNew();
     start.reset();
-    online.charge({ amount: String(amount), forSessions: sessions });
+    online.charge({ amount: String(amount), forPlan: { sessions, code: discount.price?.code } });
   };
 
   const payAtTheBank = () => {
     wallet.startNew();
     online.reset();
     start.mutate(
-      { sessionCount: sessions, amount: price, startDate: offer.startDate },
+      {
+        sessionCount: sessions,
+        amount: price,
+        startDate: offer.startDate,
+        discountCode: discount.price?.code,
+      },
       { onSuccess: (purchase) => leaveForPayment(purchase.payUrl) },
     );
   };
@@ -266,6 +284,8 @@ function PlanPicker({
         </CardContent>
       </Card>
 
+      <DiscountCode discount={discount} disabled={busy} />
+
       {problem !== null && !busy && <Alert variant="destructive">{errorMessage(problem)}</Alert>}
 
       {balance !== undefined && (
@@ -281,7 +301,7 @@ function PlanPicker({
           <Button
             variant="outline"
             className="h-12 w-full text-base max-lg:h-12"
-            disabled={busy}
+            disabled={busy || !discount.isSettled}
             onClick={() => chargeTheRest(toCharge)}
           >
             {online.isLeaving
@@ -305,13 +325,13 @@ function PlanPicker({
           </Button>
         ) : (
           <PayFromWallet
-            purchase={{ sessionCount: sessions, amount: price, startDate: offer.startDate }}
+            purchase={toBuy(price)}
             balance={balance}
-            disabled={busy}
+            disabled={busy || !discount.isSettled}
             onConfirm={() => {
               start.reset();
               online.reset();
-              wallet.buy({ sessionCount: sessions, amount: price, startDate: offer.startDate });
+              wallet.buy(toBuy(price));
             }}
           />
         ))}
@@ -320,7 +340,7 @@ function PlanPicker({
         <Button
           variant={walletHoldsIt ? "outline" : "default"}
           className="h-12 w-full text-base max-lg:h-12"
-          disabled={busy}
+          disabled={busy || !discount.isSettled}
           onClick={payAtTheBank}
         >
           {leaving

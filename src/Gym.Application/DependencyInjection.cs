@@ -88,6 +88,10 @@ using Gym.Application.Coaching.RequestTrainer;
 using Gym.Application.Coaching.SeeMyCoachingNews;
 using Gym.Application.Coaching.SeeMyTopPlaces;
 using Gym.Application.Coaching.SeeStudentNews;
+using Gym.Application.Discounts.CreateDiscountCode;
+using Gym.Application.Discounts.ListDiscountCodes;
+using Gym.Application.Discounts.PreviewDiscount;
+using Gym.Application.Discounts.SetDiscountCodeStopped;
 using Gym.Application.Expenses.CreateExpenseCategory;
 using Gym.Application.Expenses.GetExpense;
 using Gym.Application.Expenses.ListExpenseCategories;
@@ -543,6 +547,11 @@ public static class DependencyInjection
         services.AddScoped<GetProductHandler>();
         services.AddScoped<ListProductsHandler>();
         services.AddScoped<SetProductActiveHandler>();
+
+        services.AddScoped<CreateDiscountCodeHandler>();
+        services.AddScoped<ListDiscountCodesHandler>();
+        services.AddScoped<SetDiscountCodeStoppedHandler>();
+        services.AddScoped<PreviewDiscountHandler>();
 
         services.AddScoped<CreateExpenseCategoryHandler>();
         services.AddScoped<UpdateExpenseCategoryHandler>();

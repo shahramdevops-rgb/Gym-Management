@@ -171,6 +171,9 @@ function Paid({ purchase }: { purchase: MyPurchase }) {
 
   return (
     <PlanBought plan={{ sessionCount, durationDays, startDate, endDate }}>
+      {Number(purchase.discountAmount) > 0 && (
+        <OutcomeRow term="تخفیف">{formatMoney(purchase.discountAmount)}</OutcomeRow>
+      )}
       <OutcomeRow term="پرداخت">{formatMoney(purchase.amount)}</OutcomeRow>
       <ReferenceRow purchase={purchase} />
     </PlanBought>
@@ -179,7 +182,7 @@ function Paid({ purchase }: { purchase: MyPurchase }) {
 
 /** The money is on the wallet. Someone who charged it for a plan goes on to that plan from here. */
 function Charged({ charge }: { charge: MyPurchase }) {
-  const sessions = planOfCharge(charge.id);
+  const plan = planOfCharge(charge.id);
   useNewBalance();
 
   return (
@@ -203,11 +206,11 @@ function Charged({ charge }: { charge: MyPurchase }) {
           </dl>
         </CardContent>
       </Card>
-      {sessions === null ? (
+      {plan === null ? (
         <LinkButton to={sitePaths.wallet}>کیف پول من</LinkButton>
       ) : (
-        <LinkButton to={sitePaths.buySessions(sessions)}>
-          {`ادامهٔ خرید پلن ${toPersianDigits(sessions)} جلسه`}
+        <LinkButton to={sitePaths.buySessions(plan.sessions, plan.code)}>
+          {`ادامهٔ خرید پلن ${toPersianDigits(plan.sessions)} جلسه`}
         </LinkButton>
       )}
       <HomeButton quiet />
@@ -313,11 +316,11 @@ function AgainButton({ purchase, quiet = false }: { purchase: MyPurchase; quiet?
       </LinkButton>
     );
   }
-  const sessions = planOfCharge(purchase.id);
+  const plan = planOfCharge(purchase.id);
 
   return (
     <LinkButton
-      to={sessions === null ? sitePaths.wallet : sitePaths.buySessions(sessions)}
+      to={plan === null ? sitePaths.wallet : sitePaths.buySessions(plan.sessions, plan.code)}
       quiet={quiet}
     >
       شارژ دوباره

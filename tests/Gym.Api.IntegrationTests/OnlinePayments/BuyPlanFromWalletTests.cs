@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 
 using Gym.Api.IntegrationTests.Infrastructure;
@@ -7,6 +8,7 @@ using Gym.Api.IntegrationTests.SiteAuth;
 using Gym.Application.Common;
 using Gym.Application.Common.Gateway;
 using Gym.Application.Common.Sms;
+using Gym.Application.OnlinePayments.BuyPlanFromWallet;
 using Gym.Domain.Members;
 using Gym.Domain.Payments;
 using Gym.Infrastructure.OnlinePayments;
@@ -83,6 +85,76 @@ public sealed class BuyPlanFromWalletTests(DatabaseFixture fixture) : OnlinePaym
         (await TestWallets.BalanceAsync(shop.Desk, shop.DeskToken, shop.Member.Id)).ShouldBe(TwelvePrice);
     }
 
+    // ---- With a discount code (§3 Discount codes, roadmap 17.8) ----
+
+    [Fact]
+    public async Task Buy_WithACode_TakesOnlyWhatIsLeftOffTheWallet()
+    {
+        // 20% off 1,800,000: a wallet that could not pay the full price is enough.
+        var shop = await BuyerWithBalanceAsync(1_500_000m);
+        var code = await TestDiscounts.AddAsync(Fixture);
+
+        using var response = await BuyAsync(shop, amount: 1_440_000m, discountCode: " yalda ");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var body = await response.ReadJsonAsync();
+        body.GetProperty("amount").GetDecimal().ShouldBe(1_440_000m);
+        body.GetProperty("discountAmount").GetDecimal().ShouldBe(360_000m);
+        body.GetProperty("balanceAfter").GetDecimal().ShouldBe(60_000m);
+        var plan = (await PlansAsync()).ShouldHaveSingleItem();
+        (plan.Price, plan.DiscountAmount, plan.DiscountCodeId).ShouldBe((1_440_000m, 360_000m, code.Id));
+        (await PaymentsAsync()).Single(payment => payment.SubscriptionId is not null).Amount.ShouldBe(1_440_000m);
+    }
+
+    [Fact]
+    public async Task Buy_WithACodeSentTwice_BuysOnceAndUsesTheCodeOnce()
+    {
+        var shop = await BuyerWithBalanceAsync(4_000_000m);
+        await TestDiscounts.AddAsync(Fixture, maxUses: 1);
+
+        for (var i = 0; i < 2; i++)
+        {
+            using var response = await BuyAsync(shop, amount: 1_440_000m, isRepeat: i > 0, discountCode: "YALDA");
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        }
+
+        (await PlansAsync()).ShouldHaveSingleItem();
+        (await TestWallets.BalanceAsync(shop.Desk, shop.DeskToken, shop.Member.Id)).ShouldBe(2_560_000m);
+    }
+
+    [Fact]
+    public async Task Buy_WithACodeUsedBefore_IsRefusedAndTheMoneyStays()
+    {
+        var shop = await BuyerWithBalanceAsync(4_000_000m);
+        await TestDiscounts.AddAsync(Fixture);
+        using (var first = await BuyAsync(shop, amount: 1_440_000m, discountCode: "YALDA"))
+        {
+            first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        var next = (await PlansAsync()).Single().EndDate.AddDays(1);
+        using var again = await BuyAsync(shop, amount: 1_440_000m, startDate: next, discountCode: "YALDA");
+
+        await ShouldFailAsync(again, HttpStatusCode.UnprocessableEntity, "Discounts.AlreadyUsed");
+        (await PlansAsync()).ShouldHaveSingleItem();
+        (await TestWallets.BalanceAsync(shop.Desk, shop.DeskToken, shop.Member.Id)).ShouldBe(2_560_000m);
+    }
+
+    [Theory]
+    [InlineData(1_800_000, "YALDA")]
+    [InlineData(1_440_000, null)]
+    public async Task Buy_TheAmountAndTheCodeDoNotAgree_SellsNothing(int amount, string? code)
+    {
+        // The member said yes to one price: neither a cheaper nor a dearer plan is sold in its place.
+        var shop = await BuyerWithBalanceAsync(4_000_000m);
+        await TestDiscounts.AddAsync(Fixture);
+
+        using var response = await BuyAsync(shop, amount: amount, discountCode: code);
+
+        await ShouldFailAsync(response, HttpStatusCode.Conflict, "OnlinePayments.OfferChanged");
+        (await PlansAsync()).ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task Buy_WhileTheGatewayIsClosedAndChargingIsOff_StillSpendsTheBalance()
     {
@@ -129,7 +201,7 @@ public sealed class BuyPlanFromWalletTests(DatabaseFixture fixture) : OnlinePaym
         using var again = await BuyAsync(shop);
 
         again.StatusCode.ShouldBe(HttpStatusCode.OK, await again.Content.ReadAsStringAsync(Ct));
-        (await again.Content.ReadAsStringAsync(Ct)).ShouldBe(await first.Content.ReadAsStringAsync(Ct));
+        (await BoughtAsync(again)).ShouldBe(await BoughtAsync(first));
         (await PlansAsync()).ShouldHaveSingleItem();
         (await TestWallets.BalanceAsync(shop.Desk, shop.DeskToken, shop.Member.Id)).ShouldBe(3_200_000m);
     }
@@ -196,7 +268,7 @@ public sealed class BuyPlanFromWalletTests(DatabaseFixture fixture) : OnlinePaym
         using var again = await BuyAsync(shop, isRepeat: true);
 
         again.StatusCode.ShouldBe(HttpStatusCode.OK, await again.Content.ReadAsStringAsync(Ct));
-        (await again.Content.ReadAsStringAsync(Ct)).ShouldBe(await first.Content.ReadAsStringAsync(Ct));
+        (await BoughtAsync(again)).ShouldBe(await BoughtAsync(first));
         (await PlansAsync()).ShouldHaveSingleItem();
     }
 
@@ -519,8 +591,14 @@ public sealed class BuyPlanFromWalletTests(DatabaseFixture fixture) : OnlinePaym
     }
 
     private Task<HttpResponseMessage> BuyAsync(
-        Buyer buyer, int sessions = 12, decimal amount = TwelvePrice, DateOnly? startDate = null, bool isRepeat = false) =>
-        SendAsync(buyer.Client, buyer.Token, HttpMethod.Post, BuyPath, new { sessionCount = sessions, amount, startDate = startDate ?? Today, isRepeat });
+        Buyer buyer, int sessions = 12, decimal amount = TwelvePrice, DateOnly? startDate = null, bool isRepeat = false,
+        string? discountCode = null) =>
+            SendAsync(buyer.Client, buyer.Token, HttpMethod.Post, BuyPath,
+                new { sessionCount = sessions, amount, startDate = startDate ?? Today, isRepeat, discountCode });
+
+    /// <summary>As values: an amount just worked out and the same one read back are spelled apart (0 and 0.00).</summary>
+    private static async Task<BoughtFromWalletResponse> BoughtAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<BoughtFromWalletResponse>(Ct)).ShouldNotBeNull();
 
     private static async Task CancelAsync(Buyer shop, Guid planId)
     {

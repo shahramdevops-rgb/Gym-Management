@@ -1,9 +1,11 @@
 using Gym.Application.Common;
+using Gym.Application.Discounts;
 using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
 using Gym.Application.Payments;
 using Gym.Application.Pricing;
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Members;
 using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
@@ -31,9 +33,10 @@ public sealed class SubscriptionSeller(
     SubscriptionReceipts receipts, Welcomes welcomes)
 {
     /// <summary>A plan of so many sessions, for the days they give: assign and renew.</summary>
+    /// <param name="discountCode">As the desk typed it; <c>null</c> without one (§3 <i>Discount codes</i>).</param>
     /// <param name="leaveWallet">The desk chose to leave the member's wallet alone this time (§18).</param>
     public async Task<Result<SubscriptionResponse>> SellMembershipAsync(
-        Member member, int sessionCount, bool leaveWallet, CancellationToken cancellationToken)
+        Member member, int sessionCount, string? discountCode, bool leaveWallet, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(member);
 
@@ -44,7 +47,7 @@ public sealed class SubscriptionSeller(
         await db.LockMemberAsync(member.Id, cancellationToken);
 
         var today = calendar.Today();
-        var added = await AddMembershipAsync(member, sessionCount, today, cancellationToken);
+        var added = await AddMembershipAsync(member, sessionCount, discountCode, today, cancellationToken);
         if (added.IsFailure)
         {
             return Result.Failure<SubscriptionResponse>(added.Error);
@@ -142,7 +145,7 @@ public sealed class SubscriptionSeller(
     /// the member's lock inside its own transaction, and saves.
     /// </summary>
     public async Task<Result<Subscription>> AddMembershipAsync(
-        Member member, int sessionCount, DateOnly today, CancellationToken cancellationToken)
+        Member member, int sessionCount, string? discountCode, DateOnly today, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(member);
 
@@ -156,10 +159,23 @@ public sealed class SubscriptionSeller(
 
         var startDate = await NextPlanStartAsync(member.Id, today, cancellationToken);
 
+        // Priced first without the code: a count no plan has, or a price not set, is what the desk should hear.
         var created = Subscription.CreateMembership(member.Id, sessionCount, prices.SessionPrice, startDate);
         if (created.IsFailure)
         {
             return created;
+        }
+
+        if (!string.IsNullOrWhiteSpace(discountCode))
+        {
+            var discount = await DiscountRules.TakeAsync(
+                db, discountCode, member.Id, created.Value.FullPrice, today, time.GetUtcNow(), cancellationToken);
+            if (discount.IsFailure)
+            {
+                return Result.Failure<Subscription>(discount.Error);
+            }
+
+            created = Subscription.CreateMembership(member.Id, sessionCount, prices.SessionPrice, startDate, discount.Value);
         }
 
         db.Subscriptions.Add(created.Value);
@@ -178,12 +194,14 @@ public sealed class SubscriptionSeller(
     /// verified; the desk cancels and refunds what should not have been sold.
     /// </remarks>
     /// <param name="sessionPrice">The price of a session as the payment started, not today's.</param>
+    /// <param name="discount">What a code took off it then, whatever became of the code since.</param>
     public async Task<Subscription> AddPaidOnlineMembershipAsync(
-        Guid memberId, int sessionCount, decimal sessionPrice, DateOnly today, CancellationToken cancellationToken)
+        Guid memberId, int sessionCount, decimal sessionPrice, AppliedDiscount? discount, DateOnly today,
+        CancellationToken cancellationToken)
     {
         var startDate = await NextPlanStartAsync(memberId, today, cancellationToken);
 
-        var created = Subscription.CreateMembership(memberId, sessionCount, sessionPrice, startDate);
+        var created = Subscription.CreateMembership(memberId, sessionCount, sessionPrice, startDate, discount);
         if (created.IsFailure)
         {
             // The numbers passed these same rules when the payment started.
@@ -293,6 +311,10 @@ public sealed class SubscriptionSeller(
         catch (ExclusionConstraintException exception) when (exception.ConstraintName == SubscriptionConstraints.NoOverlap)
         {
             return Result.Failure<SubscriptionResponse>(SubscriptionErrors.ChangedConcurrently);
+        }
+        catch (UniqueConstraintException exception) when (exception.ConstraintName == DiscountConstraints.OneUsePerMember)
+        {
+            return Result.Failure<SubscriptionResponse>(DiscountErrors.AlreadyUsed);
         }
         catch (DbUpdateConcurrencyException)
         {

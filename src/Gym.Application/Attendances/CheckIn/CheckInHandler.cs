@@ -1,5 +1,6 @@
 using Gym.Application.Attendances.LastEntry;
 using Gym.Application.Common;
+using Gym.Application.Discounts;
 using Gym.Application.Members;
 using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
@@ -7,6 +8,7 @@ using Gym.Application.Notifications.SendWelcomeBack;
 using Gym.Application.Subscriptions;
 using Gym.Domain.Attendances;
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Members;
 using Gym.Domain.Subscriptions;
 
@@ -258,7 +260,7 @@ public sealed class CheckInHandler(
             CheckInSaleKind.SingleVisit => await seller.AddSingleVisitAsync(member, today, cancellationToken),
             CheckInSaleKind.FreeMembership => await seller.AddFreeMembershipAsync(
                 member, sale.SessionCount!.Value, sale.Reason!, today, cancellationToken),
-            _ => await seller.AddMembershipAsync(member, sale.SessionCount!.Value, today, cancellationToken),
+            _ => await seller.AddMembershipAsync(member, sale.SessionCount!.Value, sale.DiscountCode, today, cancellationToken),
         };
 
         if (added.IsFailure)
@@ -275,6 +277,10 @@ public sealed class CheckInHandler(
         catch (ExclusionConstraintException exception) when (exception.ConstraintName == SubscriptionConstraints.NoOverlap)
         {
             return Result.Failure<Sold>(SubscriptionErrors.ChangedConcurrently);
+        }
+        catch (UniqueConstraintException exception) when (exception.ConstraintName == DiscountConstraints.OneUsePerMember)
+        {
+            return Result.Failure<Sold>(DiscountErrors.AlreadyUsed);
         }
         catch (DbUpdateConcurrencyException)
         {

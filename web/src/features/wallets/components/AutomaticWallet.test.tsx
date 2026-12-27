@@ -277,7 +277,34 @@ describe("AutomaticWallet on the profile", () => {
     const said = await screen.findByText(/^اشتراک تمدید شد/);
     expect(said).not.toHaveTextContent("کیف پول");
     expect(await bodyOf(api.requestsTo("POST", `${sellPath}/renew`)[0])).toEqual({
+      sessionCount: 12,
       leaveWallet: true,
+    });
+  });
+
+  it("SellPlan_WithADiscountCode_SaysWhatComesOffTheWalletOfWhatIsLeft", async () => {
+    // §3: 20% off 900,000, so the wallet pays 720,000 of it and not the full price.
+    const api = await profile(1000000, {
+      [`GET /api/members/${reza.id}/discounted-price`]: () =>
+        json(200, { code: "YALDA", fullPrice: 900000, discountAmount: 180000, price: 720000 }),
+      [`POST ${sellPath}`]: () => json(201, activeSubscription),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "فروش اشتراک" }));
+    fireEvent.change(screen.getByLabelText("تعداد جلسات"), { target: { value: "12" } });
+    await screen.findByText("۹۰۰٬۰۰۰ تومان از کیف پول کم می‌شود و ۱۰۰٬۰۰۰ تومان در آن می‌ماند.");
+    fireEvent.change(screen.getByLabelText("کد تخفیف (اختیاری)"), { target: { value: "yalda" } });
+    fireEvent.click(screen.getByRole("button", { name: "اعمال" }));
+
+    expect(
+      await screen.findByText("۷۲۰٬۰۰۰ تومان از کیف پول کم می‌شود و ۲۸۰٬۰۰۰ تومان در آن می‌ماند."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "تأیید فروش" }));
+    await waitFor(() => expect(api.requestsTo("POST", sellPath)).toHaveLength(1));
+    expect(await bodyOf(api.requestsTo("POST", sellPath)[0])).toEqual({
+      sessionCount: 12,
+      discountCode: "YALDA",
+      leaveWallet: false,
     });
   });
 

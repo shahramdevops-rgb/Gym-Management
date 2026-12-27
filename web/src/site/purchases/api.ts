@@ -25,6 +25,31 @@ export function usePlanOffer() {
   });
 }
 
+export const discountQueryKey = [...purchasesQueryKey, "discount"] as const;
+
+/**
+ * What a plan of so many sessions costs this member with a code, or why the code takes nothing off.
+ * Nothing is held by it: the payment asks again as it starts.
+ */
+export function useDiscountedPrice(code: string | null, sessionCount: number) {
+  return useQuery({
+    queryKey: [...discountQueryKey, code, sessionCount],
+    enabled: code !== null,
+    retry: false,
+    // A code can be stopped or used up at any moment: nothing remembered from before.
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await siteApi.GET("/api/site/me/purchases/discounted-price", {
+        params: { query: { Code: code!, SessionCount: sessionCount } },
+      });
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  });
+}
+
 /** Not from the API: what the buying page showed is no longer so (web/src/lib/errors.ts). */
 export const offerChanged = "OnlinePayments.OfferChanged";
 
@@ -33,6 +58,8 @@ interface ShownPurchase {
   sessionCount: number;
   amount: number | undefined;
   startDate: string;
+  /** The code whose price they read (BUSINESS_RULES.md §3 *Discount codes*). */
+  discountCode?: string;
 }
 
 /**
@@ -45,9 +72,9 @@ export function useStartPurchase() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ sessionCount, amount, startDate }: ShownPurchase) => {
+    mutationFn: async ({ sessionCount, amount, startDate, discountCode }: ShownPurchase) => {
       const { data, error } = await siteApi.POST("/api/site/me/purchases", {
-        body: { sessionCount },
+        body: discountCode === undefined ? { sessionCount } : { sessionCount, discountCode },
       });
       if (error !== undefined) {
         throw error;
@@ -57,9 +84,13 @@ export function useStartPurchase() {
       }
       return data;
     },
-    // What the page offers is out of date: its numbers, or whether they can buy at all.
+    // What the page offers is out of date: its numbers, what the code takes off, or whether they can
+    // buy at all.
     onError: () =>
-      queryClient.invalidateQueries({ queryKey: [...purchasesQueryKey, "offer"], exact: true }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...purchasesQueryKey, "offer"], exact: true }),
+        queryClient.invalidateQueries({ queryKey: discountQueryKey }),
+      ]),
   });
 }
 
