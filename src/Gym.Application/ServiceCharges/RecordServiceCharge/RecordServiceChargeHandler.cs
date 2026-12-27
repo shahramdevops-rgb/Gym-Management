@@ -1,7 +1,9 @@
 using Gym.Application.Attendances;
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Domain.Attendances;
 using Gym.Domain.Common;
+using Gym.Domain.Payments;
 using Gym.Domain.ServiceCharges;
 
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +14,10 @@ namespace Gym.Application.ServiceCharges.RecordServiceCharge;
 /// Puts an amount on something used during an open visit, a member's or a guest's — هوازی, or
 /// آنالیز (BUSINESS_RULES.md §7 <i>Gym services</i>, <i>Sale at the desk</i>, <i>Guest visit</i>).
 /// Front desk work, so both roles. The one-per-visit index covers هوازی only, so a visit may have
-/// any number of آنالیز.
+/// any number of آنالیز. A member's هوازی comes off their wallet by itself (§18 <i>By itself</i>).
 /// </summary>
 public sealed class RecordServiceChargeHandler(
-    IAppDbContext db, IGymCalendar calendar, ICurrentUser currentUser)
+    IAppDbContext db, IGymCalendar calendar, TimeProvider time, ICurrentUser currentUser)
 {
     public async Task<Result<ServiceChargeResponse>> Handle(
         Guid attendanceId, RecordServiceChargeCommand command, CancellationToken cancellationToken)
@@ -56,7 +58,18 @@ public sealed class RecordServiceChargeHandler(
             return Result.Failure<ServiceChargeResponse>(ServiceChargeErrors.VisitNotOpen);
         }
 
-        db.ServiceCharges.Add(recorded.Value);
+        var charge = recorded.Value;
+        db.ServiceCharges.Add(charge);
+
+        var paid = 0m;
+        if (charge.MemberId is { } memberId && !command.LeaveWallet)
+        {
+            // Two things paid at once would both see the whole balance (§18).
+            await db.LockMemberAsync(memberId, cancellationToken);
+            paid = await AutomaticWallet.PayForAsync(
+                db, memberId, new PaidItem(PaymentTargetKind.ServiceCharge, charge.Kind), charge.Id,
+                charge.Amount, userId, time.GetUtcNow(), cancellationToken);
+        }
 
         try
         {
@@ -72,6 +85,6 @@ public sealed class RecordServiceChargeHandler(
             return Result.Failure<ServiceChargeResponse>(ServiceChargeErrors.AlreadyCharged);
         }
 
-        return ServiceChargeResponse.From(recorded.Value, netPaid: 0, visitIsOpen: true);
+        return ServiceChargeResponse.From(charge, netPaid: paid, visitIsOpen: true);
     }
 }

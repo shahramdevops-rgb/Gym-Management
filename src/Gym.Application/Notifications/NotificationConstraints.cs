@@ -87,6 +87,12 @@ public static class NotificationConstraints
     /// </summary>
     public const string OneTopStudentPerMemberTrainerAndMonth = "ix_notifications_one_top_student_per_member_trainer_month";
 
+    /// <summary>One <c>WalletCharge</c> per charge of a wallet (BUSINESS_RULES.md §18 <i>The SMS for a charge</i>, task 18.3).</summary>
+    public const string OnePerWalletCharge = "ix_notifications_one_per_wallet_charge";
+
+    /// <summary>Only a wallet charge's SMS names a payment, and it always does (task 18.3).</summary>
+    public const string PaymentOnlyForWalletCharge = "ck_notifications_payment_only_for_wallet_charge";
+
     /// <summary>
     /// Only the SMS about a coaching request name a trainer, and they always do: the trainer's (task
     /// 15.4c), the member's two (task 15.7r), the trainer's about a student's pick (task 15.6d) and the

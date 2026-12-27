@@ -11,17 +11,18 @@ namespace Gym.Application.OnlinePayments;
 
 /// <summary>
 /// Whether a member may buy a plan online today (BUSINESS_RULES.md §17 <i>What is sold, to whom</i>):
-/// an active member of the gym, not a site user, with no plan waiting to start and no earlier payment
-/// still being verified. Asked as a purchase starts, and once more before its money is verified, since
-/// any of these may have changed while the member was at the bank.
+/// an active member of the gym, not a site user, with room for one more plan waiting to start and no
+/// earlier payment still being verified. Asked as a purchase starts, and once more before its money is
+/// verified, since any of these may have changed while the member was at the bank.
 /// </summary>
 internal static class PlanPurchaseRules
 {
-    /// <param name="purchaseId">
-    /// The purchase being decided, which does not stand in its own way; <c>null</c> before there is one.
+    /// <param name="paid">
+    /// The purchase whose money is being decided, which does not stand in its own way; <c>null</c> before
+    /// there is one.
     /// </param>
     public static async Task<Result> CheckAsync(
-        IAppDbContext db, Guid memberId, DateOnly today, Guid? purchaseId, CancellationToken cancellationToken)
+        IAppDbContext db, Guid memberId, DateOnly today, OnlinePayment? paid, CancellationToken cancellationToken)
     {
         var member = await db.Members.AsNoTracking().SingleAsync(row => row.Id == memberId, cancellationToken);
         var canReceive = member.EnsureCanReceiveSubscription();
@@ -38,15 +39,27 @@ internal static class PlanPurchaseRules
         var plans = await db.Subscriptions.AsNoTracking()
             .Where(plan => plan.MemberId == memberId && plan.CancelledAt == null && !plan.IsSingleSession && plan.StartDate > today)
             .ToListAsync(cancellationToken);
-        if (plans.Exists(plan => plan.GetStatus(today) == SubscriptionStatus.Upcoming))
+        if (plans.Count(plan => plan.GetStatus(today) == SubscriptionStatus.Upcoming) >= OnlinePayment.MaxWaitingPlans)
         {
-            return Result.Failure(OnlinePaymentErrors.PlanAlreadyWaiting);
+            return Result.Failure(OnlinePaymentErrors.TooManyPlansWaiting);
+        }
+
+        // Several plans may wait, so this is what tells the next plan bought on purpose from the same one
+        // paid twice: a plan written since the member left for the bank is one they did not know of.
+        if (paid is not null && await db.Subscriptions.AnyAsync(
+            plan => plan.MemberId == memberId && plan.CancelledAt == null && !plan.IsSingleSession && plan.CreatedAt > paid.StartedAt,
+            cancellationToken))
+        {
+            return Result.Failure(OnlinePaymentErrors.PlanRecordedMeanwhile);
         }
 
         // Accepted and not verified yet: its plan may be written any minute, and this one's beside it.
+        // A wallet's charge in the same state brings no plan, so it stands in nobody's way.
+        var paidId = paid?.Id;
         var earlierUnsettled = await db.OnlinePayments.AnyAsync(
             row => row.MemberId == memberId
-                && row.Id != purchaseId
+                && row.Id != paidId
+                && row.SessionCount != null
                 && row.Status == OnlinePaymentStatus.Open
                 && row.AcceptedAt != null,
             cancellationToken);

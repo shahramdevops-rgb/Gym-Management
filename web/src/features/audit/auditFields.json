@@ -4,7 +4,7 @@
     "Subscription": "اشتراک",
     "Attendance": "ورود",
     "Payment": "پرداخت",
-    "OnlinePayment": "خرید آنلاین",
+    "OnlinePayment": "پرداخت آنلاین",
     "ServiceCharge": "خدمت",
     "CafeOrder": "سفارش بوفه",
     "CafeOrderItem": "قلم سفارش بوفه",
@@ -16,7 +16,9 @@
     "Cheque": "چک",
     "Locker": "کمد",
     "PriceList": "قیمت‌ها",
+    "DiscountCode": "کد تخفیف",
     "LastEntrySchedule": "آخرین ورود",
+    "WalletSettings": "تنظیمات کیف پول",
     "Notification": "پیامک",
     "SmsSettings": "تنظیمات پیامک",
     "SmsBroadcast": "پیامک گروهی",
@@ -88,6 +90,8 @@
     "UnitPrice": { "label": "قیمت واحد", "format": "money" },
     "LineTotal": { "label": "جمع", "format": "money" },
     "SessionPrice": { "label": "قیمت هر جلسه", "format": "money" },
+    "DiscountAmount": { "label": "تخفیف", "format": "money" },
+    "DiscountCodeId": { "label": "کد تخفیف", "format": "reference" },
     "SingleVisitPrice": { "label": "قیمت تک‌جلسه", "format": "money" },
     "CostRial": { "label": "هزینه", "format": "rial" },
 
@@ -102,6 +106,8 @@
     "PayableId": { "label": "چک یا قسط", "format": "reference" },
     "ServiceChargeId": { "label": "خدمت", "format": "reference" },
     "CafeOrderId": { "label": "سفارش بوفه", "format": "reference" },
+    "WalletMemberId": { "label": "کیف پول", "format": "reference" },
+    "WalletRequestId": { "format": "hidden" },
     "RoleId": { "label": "نقش", "format": "reference" },
 
     "UserId": { "label": "کاربر", "format": "user" },
@@ -169,6 +175,7 @@
     "AbsentSince": { "label": "غیبت از روز" },
     "BroadcastId": { "label": "پیامک گروهی", "format": "reference" },
     "TimetableChangeId": { "label": "ذخیرهٔ برنامهٔ مربی", "format": "reference" },
+    "PaymentId": { "label": "پرداخت", "format": "reference" },
     "TrainerLinkId": { "label": "مربی عضو", "format": "reference" },
     "PeriodEndsOn": { "label": "روز آخر دورهٔ مربی‌گری" },
     "Text": { "label": "متن" },
@@ -239,6 +246,7 @@
     "RenewalWelcomeEnabled": { "label": "ثبت درخواست تمدید: روشن" },
     "ScheduleRequestEnabled": { "label": "برنامه‌چینی شاگرد: روشن" },
     "TopStudentEnabled": { "label": "شاگرد برتر ماه: روشن" },
+    "WalletChargeEnabled": { "label": "شارژ کیف پول: روشن" },
 
     "Audience": { "label": "گیرندگان", "format": "broadcastAudience" },
     "StopReason": { "label": "دلیل توقف", "format": "broadcastStopReason" },
@@ -277,10 +285,11 @@
   },
   "entityFields": {
     "Payment": { "Kind": { "label": "نوع", "format": "paymentKind" } },
+    "CafeOrder": { "RequestId": { "format": "hidden" } },
     "OnlinePayment": {
       "SessionCount": { "label": "تعداد جلسه" },
       "Status": { "label": "وضعیت", "format": "onlinePaymentStatus" },
-      "StartedAt": { "label": "زمان شروع خرید" },
+      "StartedAt": { "label": "زمان شروع پرداخت" },
       "Authority": { "label": "شناسهٔ درگاه" },
       "AcceptedAt": { "label": "زمان پذیرفتن پول" },
       "CardNumber": { "label": "شمارهٔ کارت" },
@@ -290,6 +299,14 @@
       "RefundTrackingNumber": { "label": "شماره پیگیری واریز به عضو" },
       "RefundSentAt": { "label": "زمان ثبت واریز به عضو" },
       "RefundSentByUserId": { "label": "ثبت‌کنندهٔ واریز به عضو", "format": "user" }
+    },
+    "DiscountCode": {
+      "Code": { "label": "کد" },
+      "Kind": { "label": "نوع", "format": "discountKind" },
+      "Value": { "label": "درصد یا مبلغ" },
+      "LastDay": { "label": "آخرین روز" },
+      "MaxUses": { "label": "حداکثر استفاده" },
+      "StoppedAt": { "label": "زمان توقف" }
     },
     "Payable": { "Kind": { "label": "نوع", "format": "payableKind" } },
     "ServiceCharge": { "Kind": { "label": "نوع", "format": "serviceChargeKind" } },
@@ -441,6 +458,13 @@
       "Wednesday": { "label": "چهارشنبه" },
       "Thursday": { "label": "پنجشنبه" },
       "Friday": { "label": "جمعه" }
+    },
+    "WalletSettings": {
+      "IsEnabled": { "label": "کیف پول روشن" },
+      "IsOnlineEnabled": { "label": "شارژ آنلاین روشن" },
+      "MinCharge": { "label": "کمترین مبلغ شارژ", "format": "money" },
+      "MaxCharge": { "label": "بیشترین مبلغ شارژ", "format": "money" },
+      "MaxBalance": { "label": "سقف موجودی", "format": "money" }
     }
   }
 }

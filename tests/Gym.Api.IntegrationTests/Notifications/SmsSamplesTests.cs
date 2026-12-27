@@ -71,12 +71,17 @@ public sealed class SmsSamplesTests(DatabaseFixture fixture) : DatabaseTestBase(
         samples.TopStudent.Text.ShouldContain("در شهریور نفر اول");
         samples.TopStudent.Parts.ShouldBe(2);
 
+        // Task 18.3: a charge of a wallet that already held something, two parts.
+        samples.WalletCharge.Text.ShouldBe(
+            "علی عزیز، کیف پول شما در باشگاه پاسارگاد ۵۰۰٬۰۰۰ تومان شارژ شد. موجودی پس از شارژ: ۸۰۰٬۰۰۰ تومان. سپاس!\nلغو11");
+        samples.WalletCharge.Parts.ShouldBe(2);
+
         foreach (var sample in new[]
                  {
                      samples.SubscriptionExpiring, samples.LowSessions, samples.Birthday, samples.PayableDue,
                      samples.DailyReport, samples.SubscriptionReceipt, samples.Welcome, samples.DebtReminder,
                      samples.Absence, samples.CoachingPeriodEnding, samples.CoachingWelcome, samples.RenewalWelcome,
-                     samples.ScheduleRequest, samples.TopStudent,
+                     samples.ScheduleRequest, samples.TopStudent, samples.WalletCharge,
                  }.Concat(samples.WelcomeBack))
         {
             sample.Text.ShouldEndWith($"\n{SmsText.OptOut}");

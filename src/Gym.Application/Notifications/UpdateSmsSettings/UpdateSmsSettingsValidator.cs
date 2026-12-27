@@ -33,8 +33,7 @@ public sealed class UpdateSmsSettingsValidator : AbstractValidator<UpdateSmsSett
         RuleFor(command => command.DailyReport).Custom(CheckDailyReport);
         RuleFor(command => command.DebtReminder).Custom(CheckDebtReminder);
 
-        // Nothing to fill in, but left out they would quietly turn the receipt, the welcome, the
-        // welcome back, the broadcast, the trainer's SMS or the cancelled session's SMS off.
+        // Nothing to fill in, but left out they would quietly turn these kinds off.
         RuleFor(command => command.SubscriptionReceipt)
             .NotNull()
             .WithMessage("Every kind must be sent, on or off.")
@@ -72,6 +71,10 @@ public sealed class UpdateSmsSettingsValidator : AbstractValidator<UpdateSmsSett
             .WithMessage("Every kind must be sent, on or off.")
             .WithErrorCode(SmsSettingsErrors.SettingsIncomplete.Code);
         RuleFor(command => command.TopStudent)
+            .NotNull()
+            .WithMessage("Every kind must be sent, on or off.")
+            .WithErrorCode(SmsSettingsErrors.SettingsIncomplete.Code);
+        RuleFor(command => command.WalletCharge)
             .NotNull()
             .WithMessage("Every kind must be sent, on or off.")
             .WithErrorCode(SmsSettingsErrors.SettingsIncomplete.Code);

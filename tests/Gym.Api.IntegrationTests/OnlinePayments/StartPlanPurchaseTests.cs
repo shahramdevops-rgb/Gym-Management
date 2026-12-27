@@ -6,7 +6,7 @@ using Gym.Api.IntegrationTests.Infrastructure;
 using Gym.Api.IntegrationTests.SiteAuth;
 using Gym.Application.Common;
 using Gym.Application.Common.Gateway;
-using Gym.Application.OnlinePayments.StartPlanPurchase;
+using Gym.Application.OnlinePayments;
 using Gym.Domain.Payments;
 using Gym.Infrastructure.OnlinePayments;
 
@@ -234,7 +234,7 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
     {
         var (_, client, token) = await BuyerAsync();
         var started = new List<string>();
-        for (var i = 0; i < StartPlanPurchaseHandler.EarlierAsked + 2; i++)
+        for (var i = 0; i < EarlierPurchases.MostAsked + 2; i++)
         {
             started.Add((await StartOkAsync(client, token)).Authority);
         }
@@ -244,7 +244,7 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
 
         await StartOkAsync(asking, token);
 
-        gateway.Asked.ShouldBe(Enumerable.Reverse(started).Take(StartPlanPurchaseHandler.EarlierAsked));
+        gateway.Asked.ShouldBe(Enumerable.Reverse(started).Take(EarlierPurchases.MostAsked));
     }
 
     [Fact]
@@ -286,20 +286,20 @@ public sealed class StartPlanPurchaseTests(DatabaseFixture fixture) : OnlinePaym
         }));
 
     [Fact]
-    public async Task Start_WithAPlanWaitingToStart_IsRefused()
+    public async Task Start_WithThreePlansWaitingToStart_IsRefused()
     {
         var (member, client, token) = await BuyerAsync();
         var (desk, deskToken, _) = await DeskAsync();
-        await SellAtTheDeskAsync(desk, deskToken, member.Id);
-        using (var withOneRunning = await StartAsync(client, token))
+        await SellWithWaitingAsync(desk, deskToken, member.Id, waiting: 2);
+        using (var withTwoWaiting = await StartAsync(client, token))
         {
-            withOneRunning.StatusCode.ShouldBe(HttpStatusCode.OK, "a plan running now does not stop buying the next one.");
+            withTwoWaiting.StatusCode.ShouldBe(HttpStatusCode.OK, "one running and two waiting leave room for one more.");
         }
 
         await SellAtTheDeskAsync(desk, deskToken, member.Id);
         using var response = await StartAsync(client, token);
 
-        await ShouldFailAsync(response, HttpStatusCode.UnprocessableEntity, "OnlinePayments.PlanAlreadyWaiting");
+        await ShouldFailAsync(response, HttpStatusCode.UnprocessableEntity, "OnlinePayments.TooManyPlansWaiting");
     }
 
     [Fact]

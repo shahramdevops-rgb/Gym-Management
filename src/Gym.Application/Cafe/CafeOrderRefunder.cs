@@ -12,8 +12,8 @@ namespace Gym.Application.Cafe;
 /// </summary>
 /// <remarks>
 /// <b>Money goes back the way it came</b>: one refund per payment method still in credit, so cash
-/// comes back as cash and a card payment is reversed on the card, and no caller has to ask which
-/// method to use.
+/// comes back as cash, a card payment is reversed on the card and what the member's wallet paid is on
+/// it again (§18), and no caller has to ask which method to use.
 /// </remarks>
 public static class CafeOrderRefunder
 {
@@ -35,7 +35,8 @@ public static class CafeOrderRefunder
         foreach (var row in netPaidByMethod)
         {
             var refund = Payment.RegisterRefundForCafeOrder(
-                order.Id, row.NetPaid, row.Method, referenceNumber: null, order.CancelReason!, userId, now);
+                order.Id, row.NetPaid, row.Method, referenceNumber: null, order.CancelReason!, userId, now,
+                WalletSpending.WalletOf(row.Method, order.MemberId));
 
             // The amount comes from rows this application wrote, each already within the money
             // rules, so a failure here is a bug rather than something a user can cause.

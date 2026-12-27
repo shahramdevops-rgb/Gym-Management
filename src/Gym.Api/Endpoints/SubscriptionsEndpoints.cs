@@ -48,19 +48,20 @@ public static class SubscriptionsEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        sales.MapPost("/renew", async (Guid memberId, RenewSubscriptionHandler handler, CancellationToken ct) =>
-                (await handler.Handle(memberId, ct)).ToHttpResult(Created))
+        // The body is optional: a page opened before discount codes (task 17.8) or the wallet (§18) sends none.
+        sales.MapPost("/renew", async (Guid memberId, RenewSubscriptionCommand? command, RenewSubscriptionHandler handler, CancellationToken ct) =>
+                (await handler.Handle(memberId, command ?? new RenewSubscriptionCommand(), ct)).ToHttpResult(Created))
             .WithName("RenewSubscription")
             .Produces<SubscriptionResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        // One visit for today at the single-visit price (BUSINESS_RULES.md §4). No body: the price is
-        // the Owner's setting and the desk types nothing. The policy is named here as well as on the
+        // One visit for today at the single-visit price (BUSINESS_RULES.md §4). The price is the Owner's
+        // setting and the desk types nothing; the optional body is as in renew. The policy is named here as well as on the
         // group, so this endpoint says outright that Staff may use it (the lesson of task 6.5.1).
-        sales.MapPost("/single-visit", async (Guid memberId, SellSingleVisitHandler handler, CancellationToken ct) =>
-                (await handler.Handle(memberId, ct)).ToHttpResult(Created))
+        sales.MapPost("/single-visit", async (Guid memberId, SellSingleVisitCommand? command, SellSingleVisitHandler handler, CancellationToken ct) =>
+                (await handler.Handle(memberId, command ?? new(), ct)).ToHttpResult(Created))
             .RequireAuthorization(Policies.StaffOrOwner)
             .WithName("SellSingleVisit")
             .Produces<SubscriptionResponse>(StatusCodes.Status201Created)

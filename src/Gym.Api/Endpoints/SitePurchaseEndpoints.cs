@@ -4,10 +4,12 @@ using Gym.Api.Authorization;
 using Gym.Api.Common;
 using Gym.Api.Configuration;
 using Gym.Api.Filters;
+using Gym.Application.OnlinePayments.BuyPlanFromWallet;
 using Gym.Application.OnlinePayments.GetMyPurchase;
 using Gym.Application.OnlinePayments.GetPlanOffer;
 using Gym.Application.OnlinePayments.ReturnFromGateway;
 using Gym.Application.OnlinePayments.StartPlanPurchase;
+using Gym.Application.OnlinePayments.StartWalletCharge;
 using Gym.Infrastructure.OnlinePayments;
 
 using Microsoft.Extensions.Options;
@@ -15,9 +17,10 @@ using Microsoft.Extensions.Options;
 namespace Gym.Api.Endpoints;
 
 /// <summary>
-/// A member buys their own plan online (BUSINESS_RULES.md §17, ADR 0012). Starting a purchase and
-/// asking about it are the signed-in member's; the return from the bank is anyone's, because the
-/// browser arrives there on another domain, with no token.
+/// A member buys their own plan in the app: online (BUSINESS_RULES.md §17, ADR 0012), or from their
+/// wallet (§18), which they may charge here too. Starting a purchase and asking about it are the
+/// signed-in member's; the return from the bank is anyone's, because the browser arrives there on
+/// another domain, with no token.
 /// </summary>
 public static class SitePurchaseEndpoints
 {
@@ -28,7 +31,13 @@ public static class SitePurchaseEndpoints
     private const string NotPaidStatus = "NOK";
 
     /// <summary>Added to the purchase's page for such a return: it changes that page's words, nothing else.</summary>
-    public const string CancelledQuery = "?cancelled=1";
+    public const string CancelledQuery = "cancelled=1";
+
+    /// <summary>
+    /// The same for a charge of the wallet (§18): a browser nobody is signed in to cannot ask what was
+    /// paid for, and must not speak of a plan.
+    /// </summary>
+    public const string ChargeQuery = "charge=1";
 
     public static IEndpointRouteBuilder MapSitePurchaseEndpoints(this IEndpointRouteBuilder app)
     {
@@ -56,6 +65,35 @@ public static class SitePurchaseEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
+        // From the wallet (18.5): no bank in between, so the answer is the plan itself. The body names no
+        // member and no wallet: both are the signed-in account's own.
+        purchases.MapPost("/from-wallet", async (ClaimsPrincipal user, BuyPlanFromWalletCommand command, BuyPlanFromWalletHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), command, ct)).ToHttpResult())
+            .AddEndpointFilter<ValidationFilter<BuyPlanFromWalletCommand>>()
+            .RequireRateLimiting(RateLimitingConfiguration.SitePurchasePolicy)
+            .WithName("BuyPlanFromWallet")
+            .Produces<BoughtFromWalletResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // Charging that wallet (18.6): paid at the bank like a plan, and asked about at the same address.
+        app.MapPost($"{SitePaths.Root}/me/wallet/charges", async (ClaimsPrincipal user, StartWalletChargeCommand command, StartWalletChargeHandler handler, CancellationToken ct) =>
+                (await handler.Handle(SiteUser.AccountId(user), command, ct)).ToHttpResult())
+            .WithTags("Site purchases")
+            .RequireAuthorization(Policies.SiteMember)
+            .AddEndpointFilter<ValidationFilter<StartWalletChargeCommand>>()
+            .RequireRateLimiting(RateLimitingConfiguration.SitePurchasePolicy)
+            .WithName("StartWalletCharge")
+            .Produces<StartedChargeResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
         purchases.MapGet("/{purchaseId:guid}", async (Guid purchaseId, ClaimsPrincipal user, GetMyPurchaseHandler handler, CancellationToken ct) =>
                 (await handler.Handle(SiteUser.AccountId(user), purchaseId, ct)).ToHttpResult())
             .WithName("GetMyPurchase")
@@ -69,7 +107,7 @@ public static class SitePurchaseEndpoints
         app.MapGet(ReturnPath, async (string? authority, string? status, ReturnFromGatewayHandler handler, IOptions<OnlinePaymentOptions> options) =>
             {
                 // Not the request's token: a member who closes the page now has already paid.
-                var purchaseId = await handler.Handle(authority, CancellationToken.None);
+                var returned = await handler.Handle(authority, CancellationToken.None);
 
                 if (string.IsNullOrEmpty(options.Value.ResultUrl))
                 {
@@ -78,14 +116,25 @@ public static class SitePurchaseEndpoints
 
                 var resultUrl = options.Value.ResultUrl.TrimEnd('/');
 
-                if (purchaseId is not { } id)
+                if (returned is null)
                 {
                     return Results.Redirect(resultUrl);
                 }
 
-                var cancelled = string.Equals(status, NotPaidStatus, StringComparison.OrdinalIgnoreCase);
+                var words = new List<string>();
+                if (returned.IsWalletCharge)
+                {
+                    words.Add(ChargeQuery);
+                }
 
-                return Results.Redirect($"{resultUrl}/{id}{(cancelled ? CancelledQuery : string.Empty)}");
+                if (string.Equals(status, NotPaidStatus, StringComparison.OrdinalIgnoreCase))
+                {
+                    words.Add(CancelledQuery);
+                }
+
+                var query = words.Count == 0 ? string.Empty : $"?{string.Join('&', words)}";
+
+                return Results.Redirect($"{resultUrl}/{returned.Id}{query}");
             })
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitingConfiguration.SitePaymentReturnPolicy)

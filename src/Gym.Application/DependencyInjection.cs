@@ -88,6 +88,10 @@ using Gym.Application.Coaching.RequestTrainer;
 using Gym.Application.Coaching.SeeMyCoachingNews;
 using Gym.Application.Coaching.SeeMyTopPlaces;
 using Gym.Application.Coaching.SeeStudentNews;
+using Gym.Application.Discounts.CreateDiscountCode;
+using Gym.Application.Discounts.ListDiscountCodes;
+using Gym.Application.Discounts.PreviewDiscount;
+using Gym.Application.Discounts.SetDiscountCodeStopped;
 using Gym.Application.Expenses.CreateExpenseCategory;
 using Gym.Application.Expenses.GetExpense;
 using Gym.Application.Expenses.ListExpenseCategories;
@@ -113,6 +117,7 @@ using Gym.Application.Reports.GetReceivables;
 using Gym.Application.Reports.GetSubscriptionsSnapshot;
 using Gym.Application.Reports.GetTodaySummary;
 using Gym.Application.Reports.GetTopCafeProducts;
+using Gym.Application.Reports.GetWalletsHeld;
 using Gym.Application.Lockers.GetLocker;
 using Gym.Application.Lockers.ListLockers;
 using Gym.Application.Lockers.ListLockerVisitsToday;
@@ -145,6 +150,7 @@ using Gym.Application.Notifications.SendSubscriptionReceipt;
 using Gym.Application.Notifications.SendWelcome;
 using Gym.Application.Notifications.SendSessionCancelledSms;
 using Gym.Application.Notifications.SendTrainerRequestSms;
+using Gym.Application.Notifications.SendWalletChargeSms;
 using Gym.Application.Notifications.SendCoachingWelcome;
 using Gym.Application.Notifications.SendScheduleRequestSms;
 using Gym.Application.Notifications.SendTopStudentSms;
@@ -152,12 +158,14 @@ using Gym.Application.Notifications.SendWelcomeBack;
 using Gym.Application.Notifications.SendDailySms;
 using Gym.Application.Notifications.UpdateSmsSettings;
 using Gym.Application.OnlinePayments;
+using Gym.Application.OnlinePayments.BuyPlanFromWallet;
 using Gym.Application.OnlinePayments.GetMyPurchase;
 using Gym.Application.OnlinePayments.GetPlanOffer;
 using Gym.Application.OnlinePayments.RecordRefundSent;
 using Gym.Application.OnlinePayments.ReturnFromGateway;
 using Gym.Application.OnlinePayments.SettleOnlinePayments;
 using Gym.Application.OnlinePayments.StartPlanPurchase;
+using Gym.Application.OnlinePayments.StartWalletCharge;
 using Gym.Application.Payables.CancelPayable;
 using Gym.Application.Payables.GetPayable;
 using Gym.Application.Payables.ListPayables;
@@ -208,10 +216,12 @@ using Gym.Application.SiteUsers.ListSiteUsers;
 using Gym.Application.SiteUsers.RegisterSiteUser;
 using Gym.Application.SiteRecords.GetMyPlan;
 using Gym.Application.SiteRecords.GetMySpending;
+using Gym.Application.SiteRecords.GetMyWallet;
 using Gym.Application.SiteRecords.ListMyCafeOrders;
 using Gym.Application.SiteRecords.ListMyPayments;
 using Gym.Application.SiteRecords.ListMyPlans;
 using Gym.Application.SiteRecords.ListMyVisits;
+using Gym.Application.SiteRecords.ListMyWalletMovements;
 using Gym.Application.Staff.CreateStaff;
 using Gym.Application.Staff.GetStaff;
 using Gym.Application.Staff.ListStaff;
@@ -245,6 +255,12 @@ using Gym.Application.Trainers.RestartTrainer;
 using Gym.Application.Trainers.SetTrainerPhoto;
 using Gym.Application.Trainers.StopTrainer;
 using Gym.Application.Trainers.UpdateTrainer;
+using Gym.Application.Wallets.ChargeWallet;
+using Gym.Application.Wallets.GetMemberWallet;
+using Gym.Application.Wallets.GetWalletSettings;
+using Gym.Application.Wallets.ListWalletMovements;
+using Gym.Application.Wallets.UpdateWalletSettings;
+using Gym.Application.Wallets.WithdrawFromWallet;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -348,11 +364,17 @@ public static class DependencyInjection
         services.AddScoped<ListMyPlansHandler>();
         services.AddScoped<ListMyPaymentsHandler>();
         services.AddScoped<ListMyCafeOrdersHandler>();
+        services.AddScoped<GetMyWalletHandler>();
+        services.AddScoped<ListMyWalletMovementsHandler>();
 
         // Buying a plan online (BUSINESS_RULES.md §17, ADR 0012, task 17.2).
         services.AddScoped<OnlinePaymentSettler>();
         services.AddScoped<GetPlanOfferHandler>();
+        services.AddScoped<EarlierPurchases>();
+        services.AddScoped<OnlinePaymentOpener>();
         services.AddScoped<StartPlanPurchaseHandler>();
+        services.AddScoped<BuyPlanFromWalletHandler>();
+        services.AddScoped<StartWalletChargeHandler>();
         services.AddScoped<GetMyPurchaseHandler>();
         services.AddScoped<ReturnFromGatewayHandler>();
         services.AddScoped<SettleOnlinePaymentsHandler>();
@@ -474,6 +496,13 @@ public static class DependencyInjection
         services.AddScoped<ListMemberPaymentsHandler>();
         services.AddScoped<SettleMemberDebtHandler>();
 
+        services.AddScoped<GetWalletSettingsHandler>();
+        services.AddScoped<UpdateWalletSettingsHandler>();
+        services.AddScoped<GetMemberWalletHandler>();
+        services.AddScoped<ListWalletMovementsHandler>();
+        services.AddScoped<ChargeWalletHandler>();
+        services.AddScoped<WithdrawFromWalletHandler>();
+
         services.AddScoped<RecordServiceChargeHandler>();
         services.AddScoped<RecordShopSaleHandler>();
         services.AddScoped<ChangeServiceChargeAmountHandler>();
@@ -490,6 +519,7 @@ public static class DependencyInjection
 
         services.AddScoped<GetFinancialReportHandler>();
         services.AddScoped<GetReceivablesHandler>();
+        services.AddScoped<GetWalletsHeldHandler>();
         services.AddScoped<GetAttendanceReportHandler>();
         services.AddScoped<GetSubscriptionsSnapshotHandler>();
         services.AddScoped<GetTopCafeProductsHandler>();
@@ -517,6 +547,11 @@ public static class DependencyInjection
         services.AddScoped<GetProductHandler>();
         services.AddScoped<ListProductsHandler>();
         services.AddScoped<SetProductActiveHandler>();
+
+        services.AddScoped<CreateDiscountCodeHandler>();
+        services.AddScoped<ListDiscountCodesHandler>();
+        services.AddScoped<SetDiscountCodeStoppedHandler>();
+        services.AddScoped<PreviewDiscountHandler>();
 
         services.AddScoped<CreateExpenseCategoryHandler>();
         services.AddScoped<UpdateExpenseCategoryHandler>();
@@ -561,6 +596,8 @@ public static class DependencyInjection
         services.AddScoped<SendScheduleRequestSmsHandler>();
         services.AddScoped<TopStudentSms>();
         services.AddScoped<SendTopStudentSmsHandler>();
+        services.AddScoped<WalletChargeSms>();
+        services.AddScoped<SendWalletChargeSmsHandler>();
         services.AddScoped<CheckSmsDeliveryHandler>();
         services.AddScoped<GetSmsCreditHandler>();
         services.AddScoped<GetSmsSamplesHandler>();

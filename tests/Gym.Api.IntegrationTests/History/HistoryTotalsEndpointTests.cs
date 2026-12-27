@@ -52,7 +52,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         var totals = await SalesTotalsOkAsync(owner, token, TodayRange());
 
         // 900 + 50 + 600 + 200 + 60; paid 100 + 50 + 60; owed 800 + 600 + 200.
-        totals.ShouldBe(new SalesTotalsResponse(1_810_000m, 210_000m, 1_600_000m, 0m, 210_000m, 0m));
+        totals.ShouldBe(new SalesTotalsResponse(1_810_000m, 210_000m, 1_600_000m, 0m, 210_000m, 0m, 0m));
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&source=Analysis")).Amount.ShouldBe(200_000m);
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&source=Other")).Amount.ShouldBe(70_000m);
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&source=CafeOrder"))
-            .ShouldBe(new SalesTotalsResponse(60_000m, 60_000m, 0m, 0m, 60_000m, 0m));
+            .ShouldBe(new SalesTotalsResponse(60_000m, 60_000m, 0m, 0m, 60_000m, 0m, 0m));
     }
 
     [Theory]
@@ -113,11 +113,11 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
 
         // A free plan is paid and adds nothing (§4); a partial payment still owes (§12).
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&paid=Paid"))
-            .ShouldBe(new SalesTotalsResponse(900_000m, 900_000m, 0m, 0m, 900_000m, 0m));
+            .ShouldBe(new SalesTotalsResponse(900_000m, 900_000m, 0m, 0m, 900_000m, 0m, 0m));
         (await SalesTotalsOkAsync(owner, token, TodayRange() + "&paid=Unpaid"))
-            .ShouldBe(new SalesTotalsResponse(1_500_000m, 100_000m, 1_400_000m, 0m, 100_000m, 0m));
+            .ShouldBe(new SalesTotalsResponse(1_500_000m, 100_000m, 1_400_000m, 0m, 100_000m, 0m, 0m));
         (await SalesTotalsOkAsync(owner, token, TodayRange()))
-            .ShouldBe(new SalesTotalsResponse(2_400_000m, 1_000_000m, 1_400_000m, 0m, 1_000_000m, 0m));
+            .ShouldBe(new SalesTotalsResponse(2_400_000m, 1_000_000m, 1_400_000m, 0m, 1_000_000m, 0m, 0m));
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
 
         // Both stay listed under «همه», marked; neither adds to the figures.
         list.TotalCount.ShouldBe(4);
-        totals.ShouldBe(new SalesTotalsResponse(940_000m, 0m, 940_000m, 0m, 0m, 0m));
+        totals.ShouldBe(new SalesTotalsResponse(940_000m, 0m, 940_000m, 0m, 0m, 0m, 0m));
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
 
         var totals = await SalesTotalsOkAsync(owner, token, TodayRange());
 
-        totals.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 0m, 0m, 0m));
+        totals.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 0m, 0m, 0m, 0m));
     }
 
     // ---- Prior debt paid, «پرداخت بدهی قبلی» (6.5.41) ----
@@ -188,7 +188,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         var payments = await PaymentTotalsOkAsync(owner, token, TodayRange());
 
         // The old plan is no sale of today, but its 300,000 came in today: the day's money is both.
-        totals.ShouldBe(new SalesTotalsResponse(900_000m, 100_000m, 800_000m, 300_000m, 400_000m, 0m));
+        totals.ShouldBe(new SalesTotalsResponse(900_000m, 100_000m, 800_000m, 300_000m, 400_000m, 0m, 0m));
         totals.NetPaidWithPriorDebt.ShouldBe(payments.Net);
     }
 
@@ -207,7 +207,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         (await SalesTotalsOkAsync(owner, token, DayRange(Today().AddDays(-3), Today().AddDays(-1)))).PriorDebtPaid.ShouldBe(0m);
         // From the day it was sold on, the plan is a sale of the range: its money is «دریافتی».
         (await SalesTotalsOkAsync(owner, token, DayRange(Today().AddDays(-5), Today())))
-            .ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 300_000m, 0m));
+            .ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 300_000m, 0m, 0m));
     }
 
     [Fact]
@@ -226,9 +226,9 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         var today = await SalesTotalsOkAsync(owner, token, TodayRange());
 
         // «دریافتی» counts today's 200,000 on yesterday's plan; the drawer of yesterday never saw it.
-        thatDay.ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 100_000m, 0m));
+        thatDay.ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 100_000m, 0m, 0m));
         thatDay.NetPaidWithPriorDebt.ShouldBe(thatDaysPayments.Net);
-        today.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 200_000m, 200_000m, 0m));
+        today.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 200_000m, 200_000m, 0m, 0m));
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
 
         var totals = await SalesTotalsOkAsync(owner, token, TodayRange());
 
-        totals.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 250_000m, 250_000m, 0m));
+        totals.ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 250_000m, 250_000m, 0m, 0m));
     }
 
     [Fact]
@@ -289,9 +289,9 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
 
         // With no start, the old plan is a sale of the range itself.
         (await SalesTotalsOkAsync(owner, token, $"memberId={member.Id}"))
-            .ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 300_000m, 0m));
+            .ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 300_000m, 0m, 0m));
         (await SalesTotalsOkAsync(owner, token, $"to={Iso(Today())}"))
-            .ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 300_000m, 0m));
+            .ShouldBe(new SalesTotalsResponse(800_000m, 300_000m, 500_000m, 0m, 300_000m, 0m, 0m));
     }
 
     [Fact]
@@ -332,7 +332,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         var totals = await PaymentTotalsOkAsync(owner, token, TodayRange());
 
         // The cancelled plan's money did move, in and back out: both count (§12 Totals).
-        totals.ShouldBe(new PaymentTotalsResponse(960_000m, 900_000m, 60_000m));
+        totals.ShouldBe(new PaymentTotalsResponse(960_000m, 900_000m, 60_000m, 0m));
     }
 
     [Fact]
@@ -596,7 +596,7 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
     {
         var refund = Payment.RegisterRefundForSubscription(
             subscriptionId, amount, PaymentMethod.Cash, referenceNumber: null, "اضافه پرداخت",
-            paid.ReceivedByUserId!.Value, paid.PaidAt).Value;
+            paid.ReceivedByUserId!.Value, paid.PaidAt, walletMemberId: null).Value;
 
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

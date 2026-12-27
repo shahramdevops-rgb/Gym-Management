@@ -48,6 +48,7 @@ public sealed class SettleMemberDebtHandler(
         // with a different figure changed while the desk was looking. Either way the desk has to
         // look again before any money is spread.
         var items = new List<SettlementItem>();
+        var paidItems = new List<PaidItem>();
         foreach (var ticked in command.Items)
         {
             if (!owed.TryGetValue((ticked.Kind, ticked.Id), out var current) || current.Outstanding != ticked.Outstanding)
@@ -56,12 +57,22 @@ public sealed class SettleMemberDebtHandler(
             }
 
             items.Add(new SettlementItem(current.Kind, current.Id, current.StartDate, current.Outstanding));
+            paidItems.Add(new PaidItem(current.Kind, current.ServiceKind));
         }
 
         var allocated = SettlementAllocator.Allocate(items, command.Amount);
         if (allocated.IsFailure)
         {
             return Result.Failure<SettlementResponse>(allocated.Error);
+        }
+
+        // Every ticked item has to be one a wallet pays for, also one this amount does not reach
+        // (§18): the desk ticked it to be paid this way.
+        var walletMayPay = await WalletSpending.CheckAsync(
+            db, command.Method, memberId, command.Amount, paidItems, cancellationToken);
+        if (walletMayPay.IsFailure)
+        {
+            return Result.Failure<SettlementResponse>(walletMayPay.Error);
         }
 
         // The endpoint's policy requires an authenticated user, so this is a wiring bug if hit.
@@ -75,7 +86,7 @@ public sealed class SettleMemberDebtHandler(
         var payments = new List<SettlementPaymentResponse>();
         foreach (var share in allocated.Value)
         {
-            var registered = Register(share, command, userId, paidAt);
+            var registered = Register(share, command, userId, paidAt, WalletSpending.WalletOf(command.Method, memberId));
             if (registered.IsFailure)
             {
                 return Result.Failure<SettlementResponse>(registered.Error);
@@ -91,10 +102,7 @@ public sealed class SettleMemberDebtHandler(
         await transaction.CommitAsync(cancellationToken);
 
         // §10: each plan this settlement clears earns its member a receipt, as its own form would.
-        foreach (var share in allocated.Value.Where(share => share.Item.Kind == PaymentTargetKind.Subscription))
-        {
-            await receipts.QueueIfEarnedAsync(share.Item.Id, share.Item.Outstanding, share.Amount, cancellationToken);
-        }
+        await receipts.QueueForSettledAsync(allocated.Value, cancellationToken);
 
         var remainingDebt = debt.Sum(item => item.Outstanding) - command.Amount;
 
@@ -102,15 +110,15 @@ public sealed class SettleMemberDebtHandler(
     }
 
     private static Result<Payment> Register(
-        SettlementShare share, SettleMemberDebtCommand command, Guid userId, DateTimeOffset paidAt) =>
+        SettlementShare share, SettleMemberDebtCommand command, Guid userId, DateTimeOffset paidAt, Guid? walletMemberId) =>
         share.Item.Kind switch
         {
             PaymentTargetKind.Subscription => Payment.RegisterForSubscription(
-                share.Item.Id, share.Amount, command.Method, command.ReferenceNumber, userId, paidAt),
+                share.Item.Id, share.Amount, command.Method, command.ReferenceNumber, userId, paidAt, walletMemberId),
             PaymentTargetKind.ServiceCharge => Payment.RegisterForServiceCharge(
-                share.Item.Id, share.Amount, command.Method, command.ReferenceNumber, userId, paidAt),
+                share.Item.Id, share.Amount, command.Method, command.ReferenceNumber, userId, paidAt, walletMemberId),
             PaymentTargetKind.CafeOrder => Payment.RegisterForCafeOrder(
-                share.Item.Id, share.Amount, command.Method, command.ReferenceNumber, userId, paidAt),
+                share.Item.Id, share.Amount, command.Method, command.ReferenceNumber, userId, paidAt, walletMemberId),
             _ => throw new InvalidOperationException($"Unknown payment target kind {share.Item.Kind}."),
         };
 }

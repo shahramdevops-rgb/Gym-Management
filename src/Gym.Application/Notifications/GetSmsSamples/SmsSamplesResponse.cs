@@ -14,6 +14,7 @@ public sealed record SmsSample(string Text, int Parts);
 /// number the settings start at. The member's two after a coaching request (task 15.7r) name the
 /// sample member and a sample trainer; the trainer's about a student's pick (task 15.6d) as the
 /// trainer's SMS. The month's first student's (task 15.7t) is for the month before today's.
+/// The wallet's (task 18.3) is a charge that found money already there, so its two amounts differ.
 /// </summary>
 public sealed record SmsSamplesResponse(
     SmsSample SubscriptionExpiring,
@@ -32,4 +33,5 @@ public sealed record SmsSamplesResponse(
     SmsSample CoachingWelcome,
     SmsSample RenewalWelcome,
     SmsSample ScheduleRequest,
-    SmsSample TopStudent);
+    SmsSample TopStudent,
+    SmsSample WalletCharge);

@@ -60,6 +60,11 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 Plan = new PlanSummary(subscription.DurationDays, subscription.TotalSessions, subscription.IsSingleSession),
                 subscription.IsFree,
                 subscription.FreeReason,
+                subscription.DiscountAmount,
+                DiscountCode = db.DiscountCodes
+                    .Where(code => code.Id == subscription.DiscountCodeId)
+                    .Select(code => code.Code)
+                    .FirstOrDefault(),
                 // Whoever was logged in when it was sold: the audit column every entity carries (§4).
                 subscription.CreatedBy,
                 subscription.CancellationReason,
@@ -67,6 +72,14 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                     payment.SubscriptionId == subscription.Id &&
                     payment.Kind == PaymentKind.Payment &&
                     payment.Method == PaymentMethod.Online),
+                // At the desk the same payment names who entered it. A debt their online charge paid
+                // names nobody either (§18), and is one of a settlement.
+                BoughtFromWallet = db.Payments.Any(payment =>
+                    payment.SubscriptionId == subscription.Id &&
+                    payment.Kind == PaymentKind.Payment &&
+                    payment.Method == PaymentMethod.Wallet &&
+                    payment.ReceivedByUserId == null &&
+                    payment.SettlementId == null),
             })
             .ToDictionaryAsync(
                 subscription => subscription.Id,
@@ -75,7 +88,10 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 {
                     IsFreePlan = subscription.IsFree,
                     FreeReason = subscription.FreeReason,
+                    DiscountAmount = subscription.DiscountAmount,
+                    DiscountCode = subscription.DiscountCode,
                     BoughtOnline = subscription.BoughtOnline,
+                    BoughtFromWallet = subscription.BoughtFromWallet,
                 },
                 cancellationToken);
 
@@ -171,8 +187,16 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
         /// <summary>The Owner's reason for a free plan.</summary>
         public string? FreeReason { get; init; }
 
+        /// <summary>What a discount code took off a plan's price (§3 <i>Discount codes</i>), and its letters.</summary>
+        public decimal DiscountAmount { get; init; }
+
+        public string? DiscountCode { get; init; }
+
         /// <summary>A plan its member bought online (§17); only a subscription can be one.</summary>
         public bool BoughtOnline { get; init; }
+
+        /// <summary>A plan its member bought in the app from their wallet (§18); only a subscription can be one.</summary>
+        public bool BoughtFromWallet { get; init; }
     }
 
     private sealed record PageDetails(
@@ -193,6 +217,8 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 detail.Plan,
                 detail.IsFreePlan,
                 detail.FreeReason,
+                detail.DiscountAmount,
+                detail.DiscountCode,
                 detail.Description,
                 detail.Quantity,
                 detail.CafeItems,
@@ -200,6 +226,7 @@ public sealed class ListSalesHandler(IAppDbContext db, SaleRows saleRows, IUserN
                 sale.SoldAt,
                 detail.RecordedByUserId is { } userId ? UserNames.GetValueOrDefault(userId) : null,
                 detail.BoughtOnline,
+                detail.BoughtFromWallet,
                 sale.UndoneAt,
                 detail.UndoReason,
                 sale.NetPaid,

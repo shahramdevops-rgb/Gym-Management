@@ -6,6 +6,7 @@ using Gym.Domain.Auth;
 using Gym.Domain.Bookings;
 using Gym.Domain.Cafe;
 using Gym.Domain.Coaching;
+using Gym.Domain.Discounts;
 using Gym.Domain.Expenses;
 using Gym.Domain.Lockers;
 using Gym.Domain.Members;
@@ -55,11 +56,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<PriceList> PriceLists => Set<PriceList>();
 
+    public DbSet<DiscountCode> DiscountCodes => Set<DiscountCode>();
+
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
 
     public DbSet<Payment> Payments => Set<Payment>();
 
     public DbSet<OnlinePayment> OnlinePayments => Set<OnlinePayment>();
+    public DbSet<WalletSettings> WalletSettings => Set<WalletSettings>();
 
     public DbSet<Locker> Lockers => Set<Locker>();
 
@@ -152,6 +156,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         }
 
         return Database.ExecuteSqlAsync($"SELECT 1 FROM members WHERE id = {memberId} FOR UPDATE", cancellationToken);
+    }
+
+    /// <summary>The same row lock as <see cref="LockMemberAsync"/>, on one discount code.</summary>
+    public Task LockDiscountCodeAsync(string code, CancellationToken cancellationToken)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("A row lock outside a transaction is released at once; begin one first.");
+        }
+
+        return Database.ExecuteSqlAsync($"SELECT 1 FROM discount_codes WHERE code = {code} FOR UPDATE", cancellationToken);
     }
 
     /// <summary>The same row lock as <see cref="LockMemberAsync"/>, on one trainer.</summary>

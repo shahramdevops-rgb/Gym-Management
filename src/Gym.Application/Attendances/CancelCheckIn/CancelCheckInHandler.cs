@@ -40,8 +40,6 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
             return Result.Failure<AttendanceResponse>(AttendanceErrors.NotFound);
         }
 
-        var now = time.GetUtcNow();
-
         // The endpoint's policy requires an authenticated user, so this is a wiring bug if hit.
         var userId = currentUser.UserId
             ?? throw new InvalidOperationException("Cancel check-in was called without an authenticated user.");
@@ -59,6 +57,10 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
         {
             await db.LockAttendanceAsync(id, cancellationToken);
         }
+
+        // Taken under the lock, as every handler that moves a wallet does (§18): money returned here
+        // after waiting for a charge must not look older than that charge.
+        var now = time.GetUtcNow();
 
         // A guest leaves no debt behind (BUSINESS_RULES.md §7 Guest visit): an order, a هوازی or a
         // sale the desk did not tick stays standing, so it must already be paid.
@@ -137,7 +139,7 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
 
     /// <summary>
     /// BUSINESS_RULES.md §7 <i>Gym services</i>: voided with the check-in's reason, and anything
-    /// already collected goes back the way it came (§5: no wallet, no credit balance).
+    /// already collected goes back the way it came, the part paid from the wallet to it (§5, §18).
     /// </summary>
     private async Task VoidCardioAsync(Guid attendanceId, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
     {

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import {
   json,
@@ -12,6 +12,9 @@ import {
 import { prices, pricesNotSet, pricesResponse } from "@/test/prices";
 import { renderApp } from "@/test/renderApp";
 import { nothingChanged, saveRowOf } from "@/test/saveRow";
+
+/** The page's first card; the others below it have a «ذخیره» of their own. */
+const pricesCard = () => screen.getByRole("region", { name: "قیمت‌ها" });
 
 describe("SettingsPage", () => {
   it("SettingsPage_StaffUser_SeesNoAccessMessage", async () => {
@@ -59,7 +62,7 @@ describe("SettingsPage", () => {
     fireEvent.change(screen.getByLabelText("قیمت تک‌جلسهٔ آزاد (تومان)"), {
       target: { value: "150000" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    fireEvent.click(within(pricesCard()).getByRole("button", { name: "ذخیره" }));
 
     expect(await screen.findByText("تغییرها ثبت شد.")).toBeInTheDocument();
     const saves = api.requestsTo("PUT", "/api/pricing");
@@ -81,7 +84,7 @@ describe("SettingsPage", () => {
     fireEvent.change(await screen.findByLabelText("قیمت هر جلسه برای پلن‌ها (تومان)"), {
       target: { value: "75000" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    fireEvent.click(within(pricesCard()).getByRole("button", { name: "ذخیره" }));
 
     expect(await screen.findByText("قیمت را وارد کنید.")).toBeInTheDocument();
     expect(api.requestsTo("PUT", "/api/pricing")).toHaveLength(0);
@@ -101,13 +104,13 @@ describe("SettingsPage", () => {
     fireEvent.change(screen.getByLabelText("قیمت هر جلسه برای پلن‌ها (تومان)"), {
       target: { value: "90000" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    fireEvent.click(within(pricesCard()).getByRole("button", { name: "ذخیره" }));
 
     expect(
-      await saveRowOf("ذخیره").findByText(/قیمت‌ها هم‌زمان توسط شخص دیگری تغییر کرد/),
+      await saveRowOf("ذخیره", pricesCard()).findByText(/قیمت‌ها هم‌زمان توسط شخص دیگری تغییر کرد/),
     ).toBeInTheDocument();
     expect(
-      saveRowOf("ذخیره").getByRole("button", { name: "بارگذاری اطلاعات تازه" }),
+      saveRowOf("ذخیره", pricesCard()).getByRole("button", { name: "بارگذاری اطلاعات تازه" }),
     ).toBeInTheDocument();
   });
 
@@ -124,10 +127,10 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(sessionPrice).not.toHaveValue(""));
 
     fireEvent.change(sessionPrice, { target: { value: "90000" } });
-    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    fireEvent.click(within(pricesCard()).getByRole("button", { name: "ذخیره" }));
 
     expect(await screen.findByText("تغییرها ثبت شد.")).toBeInTheDocument();
-    expect(saveRowOf("ذخیره").getByText("تغییرها ثبت شد.")).toBeInTheDocument();
+    expect(saveRowOf("ذخیره", pricesCard()).getByText("تغییرها ثبت شد.")).toBeInTheDocument();
   });
 
   it("SettingsPage_SaveWithNothingChanged_SendsNothingAndSaysSoBesideTheButton", async () => {
@@ -140,9 +143,9 @@ describe("SettingsPage", () => {
       expect(screen.getByLabelText("قیمت هر جلسه برای پلن‌ها (تومان)")).not.toHaveValue(""),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    fireEvent.click(within(pricesCard()).getByRole("button", { name: "ذخیره" }));
 
-    expect(await saveRowOf("ذخیره").findByText(nothingChanged)).toBeInTheDocument();
+    expect(await saveRowOf("ذخیره", pricesCard()).findByText(nothingChanged)).toBeInTheDocument();
     expect(api.requestsTo("PUT", "/api/pricing")).toHaveLength(0);
   });
 
@@ -156,7 +159,7 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(sessionPrice).not.toHaveValue(""));
 
     fireEvent.change(sessionPrice, { target: { value: "۷۵٬۰۰۰" } });
-    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    fireEvent.click(within(pricesCard()).getByRole("button", { name: "ذخیره" }));
 
     expect(await screen.findByText(nothingChanged)).toBeInTheDocument();
     expect(api.requestsTo("PUT", "/api/pricing")).toHaveLength(0);
@@ -167,7 +170,7 @@ describe("SettingsPage", () => {
     renderApp("/settings", { session: session() });
     const sessionPrice = await screen.findByLabelText("قیمت هر جلسه برای پلن‌ها (تومان)");
     await waitFor(() => expect(sessionPrice).not.toHaveValue(""));
-    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    fireEvent.click(within(pricesCard()).getByRole("button", { name: "ذخیره" }));
     expect(await screen.findByText(nothingChanged)).toBeInTheDocument();
 
     fireEvent.change(sessionPrice, { target: { value: "80000" } });
@@ -186,8 +189,8 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(sessionPrice).not.toHaveValue(""));
 
     fireEvent.change(sessionPrice, { target: { value: "80000" } });
-    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    fireEvent.click(within(pricesCard()).getByRole("button", { name: "ذخیره" }));
 
-    expect(await saveRowOf("ذخیره").findByRole("alert")).toBeInTheDocument();
+    expect(await saveRowOf("ذخیره", pricesCard()).findByRole("alert")).toBeInTheDocument();
   });
 });

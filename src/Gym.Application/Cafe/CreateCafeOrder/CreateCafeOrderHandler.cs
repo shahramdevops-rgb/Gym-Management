@@ -26,6 +26,10 @@ namespace Gym.Application.Cafe.CreateCafeOrder;
 /// full, an order on a member's account may be paid in part or not at all, and either way what is
 /// left is that member's debt (§5 <i>Member debt</i>) — there is no paid column to keep correct.
 /// </para>
+/// <para>
+/// What a member does not hand over comes off their wallet by itself, as far as it goes (§18 <i>By
+/// itself</i>), unless the desk chose the wallet and the amount, or chose to leave it alone.
+/// </para>
 /// </remarks>
 public sealed class CreateCafeOrderHandler(
     IAppDbContext db, IGymCalendar calendar, TimeProvider time, ICurrentUser currentUser)
@@ -38,6 +42,14 @@ public sealed class CreateCafeOrderHandler(
         // The endpoint's policy requires an authenticated user, so this is a wiring bug if hit.
         var userId = currentUser.UserId
             ?? throw new InvalidOperationException("Creating a cafe order was called without an authenticated user.");
+
+        // Before every other rule: since the first was written the visit may have closed, a product been
+        // switched off or the wallet emptied by this very order, and the desk has to hear that it is written.
+        var isNew = await CafeOrderRequests.CheckNewAsync(db, command, cancellationToken);
+        if (isNew.IsFailure)
+        {
+            return Result.Failure<CafeOrderResponse>(isNew.Error);
+        }
 
         string? memberFullName = null;
         if (command.MemberId is { } memberId)
@@ -133,8 +145,8 @@ public sealed class CreateCafeOrderHandler(
 
         var isGuestVisit = guestName is not null;
         var created = isGuestVisit
-            ? CafeOrder.CreateForGuestVisit(visitId!.Value, lines, calendar.Today(), userId)
-            : CafeOrder.Create(command.MemberId, lines, calendar.Today(), userId, visitId);
+            ? CafeOrder.CreateForGuestVisit(visitId!.Value, lines, calendar.Today(), userId, command.RequestId)
+            : CafeOrder.Create(command.MemberId, lines, calendar.Today(), userId, visitId, command.RequestId);
         if (created.IsFailure)
         {
             return Result.Failure<CafeOrderResponse>(created.Error);
@@ -170,12 +182,39 @@ public sealed class CreateCafeOrderHandler(
             }
         }
 
+        if (command.MemberId is { } walletMemberId)
+        {
+            // An order on a member's account may spend what is on their wallet, and another payment may be
+            // spending it at this moment.
+            await db.LockMemberAsync(walletMemberId, cancellationToken);
+
+            // Asked again under the lock: sent twice at once, the second waited here for the first,
+            // which may have emptied the wallet.
+            isNew = await CafeOrderRequests.CheckNewAsync(db, command, cancellationToken);
+            if (isNew.IsFailure)
+            {
+                return Result.Failure<CafeOrderResponse>(isNew.Error);
+            }
+        }
+
+        if (command.Payment is { Method: PaymentMethod.Wallet } fromWallet)
+        {
+            var walletMayPay = await WalletSpending.CheckAsync(
+                db, fromWallet.Method, command.MemberId, fromWallet.Amount, [new PaidItem(PaymentTargetKind.CafeOrder)], cancellationToken);
+            if (walletMayPay.IsFailure)
+            {
+                return Result.Failure<CafeOrderResponse>(walletMayPay.Error);
+            }
+        }
+
         db.CafeOrders.Add(order);
 
+        var now = time.GetUtcNow();
         if (command.Payment is { } payment && payment.Amount > 0)
         {
             var registered = Payment.RegisterForCafeOrder(
-                order.Id, payment.Amount, payment.Method, payment.ReferenceNumber, userId, time.GetUtcNow());
+                order.Id, payment.Amount, payment.Method, payment.ReferenceNumber, userId, now,
+                WalletSpending.WalletOf(payment.Method, command.MemberId));
             if (registered.IsFailure)
             {
                 return Result.Failure<CafeOrderResponse>(registered.Error);
@@ -184,7 +223,27 @@ public sealed class CreateCafeOrderHandler(
             db.Payments.Add(registered.Value);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        if (command.MemberId is { } payerId && !command.LeaveWallet && command.Payment?.Method != PaymentMethod.Wallet)
+        {
+            paid += await AutomaticWallet.PayForAsync(
+                db, payerId, new PaidItem(PaymentTargetKind.CafeOrder), order.Id, order.TotalAmount - paid,
+                userId, now, cancellationToken);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (UniqueConstraintException exception) when (exception.ConstraintName == CafeConstraints.UniqueOrderRequest)
+        {
+            // Sent twice at once, and the other one won: the same answer as when it comes later. The
+            // failed transaction answers no more questions, so it ends first.
+            await transaction.RollbackAsync(cancellationToken);
+
+            return Result.Failure<CafeOrderResponse>(
+                (await CafeOrderRequests.CheckNewAsync(db, command, cancellationToken)).Error);
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         return CafeOrderResponse.From(order, memberFullName, paid, guestName);

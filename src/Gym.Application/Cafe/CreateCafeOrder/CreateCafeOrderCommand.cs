@@ -23,11 +23,22 @@ namespace Gym.Application.Cafe.CreateCafeOrder;
 /// comes with no <paramref name="MemberId"/>: the order goes under the guest's name and may be
 /// left unpaid until they check out (§7 <i>Guest visit</i>).
 /// </param>
+/// <param name="RequestId">
+/// A new one for each order, and the same one when it is sent again after a lost answer, so it is
+/// written once (BUSINESS_RULES.md §8). Not required: a till opened before a release goes on selling
+/// with the page it has.
+/// </param>
+/// <param name="LeaveWallet">
+/// Whether the member's wallet is left alone this time. Otherwise what <paramref name="Payment"/> leaves
+/// of a member's order comes off it by itself, as far as it goes (§18 <i>By itself</i>).
+/// </param>
 public sealed record CreateCafeOrderCommand(
     Guid? MemberId,
     IReadOnlyList<CafeOrderLine> Items,
     CafeOrderPayment? Payment,
-    Guid? AttendanceId = null);
+    Guid? AttendanceId = null,
+    Guid? RequestId = null,
+    bool LeaveWallet = false);
 
 public sealed record CafeOrderLine(Guid ProductId, int Quantity);
 

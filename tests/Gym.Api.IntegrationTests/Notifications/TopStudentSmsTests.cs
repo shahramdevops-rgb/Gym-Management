@@ -312,7 +312,8 @@ public sealed class TopStudentSmsTests(DatabaseFixture fixture) : DatabaseTestBa
             coachingWelcomeEnabled: false,
             renewalWelcomeEnabled: false,
             scheduleRequestEnabled: false,
-            topStudentEnabled: topStudent).IsSuccess.ShouldBeTrue();
+            topStudentEnabled: topStudent,
+            walletChargeEnabled: false).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

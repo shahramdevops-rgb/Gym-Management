@@ -77,6 +77,11 @@ function useServiceChargeMutation<TArgs, TResult>(request: (args: TArgs) => Prom
         queryClient.invalidateQueries({ queryKey: lockerKeys.all }),
       ]);
     },
+    // «کیف پول» may have been spent on another computer: the balance it is offered with is asked again.
+    // Not waited for, so the reason shows at once whatever the network does.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: memberKeys.wallets });
+    },
   });
 }
 
@@ -84,6 +89,8 @@ export interface RecordServiceChargeInput {
   attendanceId: string;
   kind: ServiceChargeKind;
   amount: string;
+  /** «این بار از کیف پول کم نشود» (§18 *By itself*); a wallet pays هوازی only, whatever this says. */
+  leaveWallet: boolean;
 }
 
 export function useRecordServiceCharge() {

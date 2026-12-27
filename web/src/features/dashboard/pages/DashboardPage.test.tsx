@@ -10,6 +10,7 @@ import {
   reportHandlers,
 } from "@/test/reports";
 import { renderApp } from "@/test/renderApp";
+import { walletOn } from "@/test/wallets";
 
 import { presetRange } from "../range";
 
@@ -841,6 +842,81 @@ describe("DashboardPage", () => {
     expect(rows[0]).toHaveTextContent("۹٬۰۰۰٬۰۰۰ تومان");
     expect(rows[1]).toHaveTextContent("۴ تک‌جلسه فروخته شد");
     expect(rows[3]).not.toHaveTextContent("فروخته شد");
+  });
+
+  it("DashboardPage_WalletsCharged_AreABarOfTheirOwnUnderTheOthers", async () => {
+    // Zero in the test above, where the chart is what it was before there was a wallet (§18).
+    const charged = { received: 2500000, refunded: 500000, net: 2000000 };
+    mockApi({
+      ...dashboard,
+      "GET /api/reports/financial": () =>
+        json(200, {
+          ...financialReport,
+          current: {
+            ...financialReport.current,
+            bySource: financialReport.current.bySource.map((row) =>
+              row.source === "WalletCharge" ? { ...row, money: charged } : row,
+            ),
+          },
+        }),
+    });
+    renderApp("/dashboard", { session: session() });
+
+    const chart = (await screen.findByText("درآمد به تفکیک منبع")).closest(
+      "[data-slot=card]",
+    ) as HTMLElement;
+    const rows = within(chart).getAllByRole("listitem");
+
+    expect(rows).toHaveLength(8);
+    expect(rows[7]).toHaveTextContent("شارژ کیف پول");
+    expect(rows[7]).toHaveTextContent("۲٬۰۰۰٬۰۰۰ تومان");
+  });
+
+  it("DashboardPage_WalletNeverUsed_SaysAndAsksNothingOfIt", async () => {
+    // §18: until a wallet is used the dashboard is exactly what it was before there was one.
+    const api = mockApi(dashboard);
+    renderApp("/dashboard", { session: session() });
+
+    await screen.findByText("دریافتی بوفه");
+    await screen.findByText("کل مطالبات");
+    expect(screen.queryByText(/کیف پول/)).not.toBeInTheDocument();
+    expect(api.requestsTo("GET", "/api/reports/wallets")).toHaveLength(0);
+  });
+
+  it("DashboardPage_WalletInUse_ShowsWhatTheMembersWalletsHold", async () => {
+    mockApi({
+      ...dashboard,
+      "GET /api/wallet-settings": () => json(200, walletOn),
+      "GET /api/reports/wallets": () => json(200, { total: 3250000 }),
+    });
+    renderApp("/dashboard", { session: session() });
+
+    expect(await screen.findByText("موجودی کیف پول اعضا")).toBeInTheDocument();
+    expect(card("موجودی کیف پول اعضا")).toHaveTextContent("۳٬۲۵۰٬۰۰۰ تومان");
+    // Beside what the gym is owed, which stays.
+    expect(screen.getByText("کل مطالبات")).toBeInTheDocument();
+  });
+
+  it("DashboardPage_CafePaidFromWallets_SaysHowMuchApartFromWhatCameIn", async () => {
+    mockApi({
+      ...dashboard,
+      "GET /api/reports/financial": () =>
+        json(200, {
+          ...financialReport,
+          current: {
+            ...financialReport.current,
+            bySource: financialReport.current.bySource.map((row) =>
+              row.source === "Cafe" ? { ...row, fromWallet: 180000 } : row,
+            ),
+          },
+        }),
+    });
+    renderApp("/dashboard", { session: session() });
+
+    await screen.findByText("دریافتی بوفه");
+    expect(card("دریافتی بوفه")).toHaveTextContent("۱٬۲۰۰٬۰۰۰ تومان");
+    expect(card("دریافتی بوفه")).toHaveTextContent("از کیف پول: ۱۸۰٬۰۰۰ تومان، جدا از این مبلغ");
+    expect(card("دریافتی هوازی")).not.toHaveTextContent("کیف پول");
   });
 
   it("DashboardPage_NewMembers_SayTheyAreCountedOnTheirFirstPaidPlansSale", async () => {

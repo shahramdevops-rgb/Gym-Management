@@ -79,7 +79,8 @@ public sealed record StudentsResponse(
                 pair.Link.StartedOn,
                 pair.Member.IsActive,
                 db.CoachingPeriods.Where(period => period.LinkId == pair.Link.Id).Max(period => (DateOnly?)period.EndsOn),
-                pair.Link.MovedToPastOn))
+                pair.Link.MovedToPastOn,
+                db.FixedSchedules.Where(schedule => schedule.LinkId == pair.Link.Id).Max(schedule => (DateOnly?)schedule.EndsOn)))
             .ToListAsync(cancellationToken);
 
         var periodSoonDays = await CoachingPeriods.SoonDaysAsync(db, cancellationToken);
@@ -116,5 +117,17 @@ public sealed record RenewalRequestResponse(
 /// The day the trainer moved this inactive student to «شاگردان قبلی» (15.7s); <c>null</c> while they
 /// are not there. A «تمدید» clears it.
 /// </param>
+/// <param name="ScheduleEndsOn">
+/// The last date of the link's latest «برنامهٔ ثابت» (15.7u); <c>null</c> when it never had one. One
+/// before today is a program that is over, so the list marks the student «بدون سانس», as their
+/// «برنامهٔ ثابت» shows none (<see cref="StudentScheduleResponse"/>).
+/// </param>
 public sealed record StudentResponse(
-    Guid MemberId, string FullName, string PhoneNumber, DateOnly Since, bool IsActive, DateOnly? PeriodEndsOn, DateOnly? MovedToPastOn);
+    Guid MemberId,
+    string FullName,
+    string PhoneNumber,
+    DateOnly Since,
+    bool IsActive,
+    DateOnly? PeriodEndsOn,
+    DateOnly? MovedToPastOn,
+    DateOnly? ScheduleEndsOn);

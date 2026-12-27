@@ -52,6 +52,8 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
 
     private static readonly object TrainerRequestOff = new { enabled = false };
 
+    private static readonly object WalletChargeOff = new { enabled = false };
+
     private static readonly object SessionCancelledOff = new { enabled = false };
 
     private static readonly object CoachingWelcomeOff = new { enabled = false };
@@ -242,6 +244,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
         reread.RenewalWelcome.ShouldBe(new CoachingWelcomeSettingsResponse(true, new TimeOnly(10, 0)));
         reread.ScheduleRequest.ShouldBe(new TrainerRequestSettingsResponse(true, new TimeOnly(10, 0)));
         reread.TopStudent.ShouldBe(new TrainerRequestSettingsResponse(true, new TimeOnly(10, 0)));
+        reread.WalletCharge.ShouldBe(new WalletChargeSettingsResponse(true, new TimeOnly(10, 0)));
     }
 
     // ---- The subscription receipt (task 10.9) ----
@@ -284,6 +287,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
             topStudent = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
@@ -389,6 +393,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
             topStudent = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
@@ -475,6 +480,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
             topStudent = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
@@ -541,6 +547,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
             topStudent = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
@@ -666,6 +673,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
             topStudent = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
@@ -727,6 +735,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
             topStudent = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
@@ -846,10 +855,73 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             coachingWelcome = CoachingWelcomeOff,
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
         await ShouldHaveFieldErrorAsync(response, "topStudent", "Sms.SettingsIncomplete");
+    }
+
+    // ---- The wallet's charge (task 18.3) ----
+
+    [Fact]
+    public async Task Get_Fresh_HasWalletChargeOffWithTheMorningTime()
+    {
+        var (client, token, _) = await OwnerClientAsync();
+
+        var read = await GetOkAsync(client, token);
+
+        read.WalletCharge.ShouldBe(new WalletChargeSettingsResponse(false, SmsSettings.MorningSendTime));
+    }
+
+    [Fact]
+    public async Task Update_WalletChargeOn_IsSavedOnItsOwn()
+    {
+        var (client, token, _) = await OwnerClientAsync();
+        var before = await GetOkAsync(client, token);
+
+        using var response = await UpdateAsync(client, token, Body(
+            before.Version, enabled: true, walletCharge: new { enabled = true }));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var reread = await GetOkAsync(client, token);
+        reread.WalletCharge.Enabled.ShouldBeTrue();
+        reread.SubscriptionReceipt.Enabled.ShouldBeFalse();
+        reread.TopStudent.Enabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Update_WalletChargeLeftOut_Returns400SettingsIncomplete()
+    {
+        var (client, token, _) = await OwnerClientAsync();
+        var read = await GetOkAsync(client, token);
+
+        using var response = await UpdateAsync(client, token, new
+        {
+            enabled = false,
+            subscriptionExpiring = Off,
+            lowSessions = LowSessionsOff,
+            birthday = Off,
+            payableDue = Off,
+            ownerPhone = (string?)null,
+            dailyReport = ReportOff,
+            subscriptionReceipt = ReceiptOff,
+            welcome = WelcomeOff,
+            welcomeBack = WelcomeBackOff,
+            debtReminder = DebtReminderOff,
+            absence = AbsenceOff,
+            broadcast = BroadcastOff,
+            trainerRequest = TrainerRequestOff,
+            sessionCancelled = SessionCancelledOff,
+            coachingPeriodEnding = PeriodEndingAtStart,
+            coachingWelcome = CoachingWelcomeOff,
+            renewalWelcome = CoachingWelcomeOff,
+            scheduleRequest = TrainerRequestOff,
+            topStudent = TrainerRequestOff,
+            version = read.Version,
+        });
+
+        await ShouldHaveFieldErrorAsync(response, "walletCharge", "Sms.SettingsIncomplete");
     }
 
     // ---- The cancelled session's SMS (task 15.6c) ----
@@ -894,6 +966,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
             topStudent = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
@@ -1046,6 +1119,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
             topStudent = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
@@ -1248,6 +1322,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             renewalWelcome = CoachingWelcomeOff,
             scheduleRequest = TrainerRequestOff,
             topStudent = TrainerRequestOff,
+            walletCharge = WalletChargeOff,
             version = read.Version,
         });
 
@@ -1365,7 +1440,8 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
         object? coachingWelcome = null,
         object? renewalWelcome = null,
         object? scheduleRequest = null,
-        object? topStudent = null) =>
+        object? topStudent = null,
+        object? walletCharge = null) =>
         new
         {
             enabled,
@@ -1388,6 +1464,7 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
             renewalWelcome = renewalWelcome ?? CoachingWelcomeOff,
             scheduleRequest = scheduleRequest ?? TrainerRequestOff,
             topStudent = topStudent ?? TrainerRequestOff,
+            walletCharge = walletCharge ?? WalletChargeOff,
             version,
         };
 
@@ -1420,7 +1497,8 @@ public sealed class SmsSettingsEndpointTests(DatabaseFixture fixture) : Database
         coachingWelcome: new { enabled = true },
         renewalWelcome: new { enabled = true },
         scheduleRequest: new { enabled = true },
-        topStudent: new { enabled = true });
+        topStudent: new { enabled = true },
+        walletCharge: new { enabled = true });
 
     private async Task<(HttpClient Client, string Token)> StaffClientAsync()
     {

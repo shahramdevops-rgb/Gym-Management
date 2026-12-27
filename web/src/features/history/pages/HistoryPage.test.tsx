@@ -22,10 +22,13 @@ import {
   shopSale,
   voidedCardio,
   walkInCafePayment,
+  walletCharge,
+  walletGivenBack,
 } from "@/test/history";
 import { reza, membersPage } from "@/test/members";
 import { json, mockApi, owner, session, signedInHandlers, staffUser } from "@/test/mockApi";
 import { renderApp } from "@/test/renderApp";
+import { walletOffAgain } from "@/test/wallets";
 
 import { isoDaysBefore } from "../range";
 
@@ -44,8 +47,10 @@ function handlers(user = owner) {
         priorDebtPaid: 300000,
         netPaidWithPriorDebt: 1560000,
         netPaidWithPriorDebtOnline: 0,
+        fromWallet: 0,
       }),
-    "GET /api/payments/totals": () => json(200, { received: 960000, refunded: 900000, net: 60000 }),
+    "GET /api/payments/totals": () =>
+      json(200, { received: 960000, refunded: 900000, net: 60000, fromWallet: 0 }),
     [`GET /api/members/${reza.id}`]: () => json(200, reza),
     "GET /api/members": () => membersPage([reza]),
   };
@@ -154,6 +159,23 @@ describe("HistoryPage", () => {
     expect(within(walkIn).getByText("بوفه")).toBeInTheDocument();
     expect(within(walkIn).queryByText("لغو شده")).not.toBeInTheDocument();
     expect(within(walkIn).getByText("نقدی")).toBeInTheDocument();
+  });
+
+  it("Payments_WalletChargedAndGivenBack_NamesEachAndWhoseItIs", async () => {
+    mockApi({
+      ...handlers(),
+      "GET /api/payments": () => historyPage([walletGivenBack, walletCharge]),
+    });
+    renderApp("/history?tab=payments", { session: session() });
+
+    await screen.findByText("شارژ کیف پول");
+    const charge = rowWith("شارژ کیف پول");
+    expect(within(charge).getByText(reza.fullName)).toBeInTheDocument();
+    expect(within(charge).getByText("کارت")).toBeInTheDocument();
+    expect(within(charge).getByText(formatMoney(500000))).toBeInTheDocument();
+    const givenBack = rowWith("پس دادن موجودی کیف پول");
+    expect(within(givenBack).getByText("استرداد")).toBeInTheDocument();
+    expect(within(givenBack).getByText(walletGivenBack.reason!)).toBeInTheDocument();
   });
 
   it("Payments_OneSettlement_ShowsOneHeadingWithTheTotalAndItsItemsUnderIt", async () => {
@@ -465,6 +487,22 @@ describe("HistoryPage", () => {
     expect(within(row).getByText(formatMoney(0))).toBeInTheDocument();
   });
 
+  it("Sales_PlanSoldWithACode_SaysWhatItTookOffAndWhichCode", async () => {
+    const discountedSale = {
+      ...planSale,
+      amount: 960000,
+      discountAmount: 240000,
+      discountCode: "YALDA",
+    };
+    mockApi({ ...handlers(), "GET /api/sales": () => historyPage([discountedSale]) });
+    renderApp("/history?tab=sales", { session: session() });
+
+    await screen.findByText("پلن ۱۲ جلسه - ۳۰ روزه");
+    const row = rowWith("پلن ۱۲ جلسه - ۳۰ روزه");
+    expect(row).toHaveTextContent("۲۴۰٬۰۰۰ تومان تخفیف با کد YALDA");
+    expect(within(row).getByText(formatMoney(960000))).toBeInTheDocument();
+  });
+
   it("Sales_EachTab_AsksForItsOwnKind", async () => {
     const api = mockApi(handlers());
     renderApp("/history?tab=sales", { session: session() });
@@ -564,6 +602,102 @@ describe("HistoryPage", () => {
     expect(within(totals).getAllByText(/از درگاه است/)).toHaveLength(1);
     // Nobody at the desk sold it.
     expect(screen.getByText("خرید آنلاین")).toBeInTheDocument();
+  });
+
+  it("Sales_APlanBoughtInTheAppFromTheWallet_IsNotCalledAnOnlineOne", async () => {
+    // «خرید آنلاین» is the bank's money; no bank had a part in this one (§18, 18.5).
+    mockApi({
+      ...handlers(),
+      "GET /api/sales": () =>
+        historyPage([{ ...planSale, recordedByFullName: null, boughtFromWallet: true }]),
+    });
+    renderApp("/history?tab=sales", { session: session() });
+
+    expect(await screen.findByText("خرید در اپ")).toBeInTheDocument();
+    expect(screen.queryByText("خرید آنلاین")).not.toBeInTheDocument();
+  });
+
+  it("Payments_APlanBoughtInTheAppFromTheWallet_SaysSoInPlaceOfAName", async () => {
+    mockApi({
+      ...handlers(),
+      "GET /api/payments": () =>
+        historyPage([{ ...onlinePlanPayment, method: "Wallet", referenceNumber: null }]),
+    });
+    renderApp("/history?tab=payments", { session: session() });
+
+    const row = (await screen.findByText("خرید در اپ")).closest("tr")!;
+    expect(row).toHaveTextContent("کیف پول");
+    expect(row).not.toHaveTextContent("درگاه");
+  });
+
+  it("Totals_SalesPaidFromWallets_SaysHowMuchOfWhatIsPaidTheyAre", async () => {
+    // Without it the day's sales would not add up to the drawer (§18 *In the reports*).
+    mockApi({
+      ...handlers(),
+      "GET /api/sales/totals": () =>
+        json(200, {
+          amount: 2160000,
+          netPaid: 1260000,
+          remaining: 900000,
+          priorDebtPaid: 300000,
+          netPaidWithPriorDebt: 1160000,
+          netPaidWithPriorDebtOnline: 0,
+          fromWallet: 400000,
+        }),
+    });
+    renderApp("/history?tab=sales", { session: session() });
+
+    const totals = await screen.findByRole("region", { name: "جمع" });
+    const paid = within(totals).getByText("دریافتی").parentElement!;
+    expect(paid).toHaveTextContent(`${formatMoney(400000)} آن از کیف پول است`);
+    expect(within(totals).getAllByText(/از کیف پول است/)).toHaveLength(1);
+  });
+
+  it("Totals_PaymentsFromWallets_AreATileOfTheirOwn", async () => {
+    mockApi({
+      ...handlers(),
+      "GET /api/payments/totals": () =>
+        json(200, { received: 960000, refunded: 900000, net: 60000, fromWallet: 250000 }),
+    });
+    renderApp("/history?tab=payments", { session: session() });
+
+    const totals = await screen.findByRole("region", { name: "جمع" });
+    expect(within(totals).getByText(/^از کیف پول/).nextSibling).toHaveTextContent(
+      formatMoney(250000),
+    );
+  });
+
+  it("Payments_WalletNeverUsed_ListsNoWalletInItsFilters", async () => {
+    mockApi(handlers());
+    renderApp("/history?tab=payments", { session: session() });
+
+    await screen.findByText("انصراف عضو");
+    expect(screen.queryByRole("option", { name: "کیف پول" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "شارژ کیف پول" })).not.toBeInTheDocument();
+    const totals = await screen.findByRole("region", { name: "جمع" });
+    expect(within(totals).queryByText(/کیف پول/)).not.toBeInTheDocument();
+  });
+
+  it("Payments_WalletInUse_FiltersByItsChargesAndByWhatWasPaidFromIt", async () => {
+    const api = mockApi({
+      ...handlers(),
+      "GET /api/wallet-settings": () => json(200, walletOffAgain),
+    });
+    renderApp("/history?tab=payments", { session: session() });
+
+    await screen.findByRole("option", { name: "شارژ کیف پول" });
+    fireEvent.change(screen.getByLabelText("بابت"), { target: { value: "Wallet" } });
+    await waitFor(() =>
+      expect(queryOf(api.requestsTo("GET", "/api/payments").at(-1)).get("Source")).toBe("Wallet"),
+    );
+
+    fireEvent.change(screen.getByLabelText("بابت"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("روش پرداخت"), { target: { value: "Wallet" } });
+    await waitFor(() => {
+      const query = queryOf(api.requestsTo("GET", "/api/payments").at(-1));
+      expect(query.get("Method")).toBe("Wallet");
+      expect(query.has("Source")).toBe(false);
+    });
   });
 
   it("Totals_PaymentsSection_OwnerSeesReceivedRefundedAndNet", async () => {

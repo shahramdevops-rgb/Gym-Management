@@ -60,7 +60,7 @@ async function cardOf(title: string) {
 
 describe("MyPlanCard", () => {
   it("MyPlan_Current_ShowsSessionsLeftTheEndAndWhatIsPaid", async () => {
-    renderHome({ "GET /api/site/me/plan": () => json(200, { current: plan, next: null }) });
+    renderHome({ "GET /api/site/me/plan": () => json(200, { current: plan, waiting: [] }) });
 
     const card = await cardOf("اشتراک من");
     expect(await card.findByText("۱۲ جلسه - ۳۰ روزه")).toBeInTheDocument();
@@ -73,15 +73,33 @@ describe("MyPlanCard", () => {
   });
 
   it("MyPlan_BoughtForLater_ShowsTheNextPlanAndItsStart", async () => {
-    renderHome({ "GET /api/site/me/plan": () => json(200, { current: plan, next }) });
+    renderHome({ "GET /api/site/me/plan": () => json(200, { current: plan, waiting: [next] }) });
 
     const card = await cardOf("اشتراک من");
     expect(await card.findByText(/پلن بعدی/)).toHaveTextContent("۱۴۰۵/۰۸/۱۸");
   });
 
+  it("MyPlan_SeveralBoughtForLater_ListsThemInTurn", async () => {
+    const last = { ...next, id: `${next.id}-2`, totalSessions: 20, startDate: "2026-12-09" };
+    renderHome({
+      "GET /api/site/me/plan": () => json(200, { current: plan, waiting: [next, last] }),
+    });
+
+    const card = await cardOf("اشتراک من");
+    const line = await card.findByRole("list", { name: "پلن‌های در صف" });
+    expect(
+      within(line)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "پلن بعدی: ۱۲ جلسه - ۳۰ روزه، از ۱۴۰۵/۰۸/۱۸",
+      "بعد از آن: ۲۰ جلسه - ۳۰ روزه، از ۱۴۰۵/۰۹/۱۸",
+    ]);
+  });
+
   it("MyPlan_Frozen_SaysSinceWhen", async () => {
     const frozen = { ...plan, status: "Frozen", frozenSince: "2026-10-25", paymentStatus: "Paid" };
-    renderHome({ "GET /api/site/me/plan": () => json(200, { current: frozen, next: null }) });
+    renderHome({ "GET /api/site/me/plan": () => json(200, { current: frozen, waiting: [] }) });
 
     const card = await cardOf("اشتراک من");
     expect(await card.findByText("از ۱۴۰۵/۰۸/۰۳ فریز است.")).toBeInTheDocument();
@@ -91,7 +109,7 @@ describe("MyPlanCard", () => {
   it("MyPlan_FreePlan_SaysFreeAndNeverWhy", async () => {
     // §15 (6.5.39): «رایگان» where the plan shows what is paid; the Owner's reason is not sent.
     const free = { ...plan, price: 0, netPaid: 0, paymentStatus: "Paid", isFree: true };
-    renderHome({ "GET /api/site/me/plan": () => json(200, { current: free, next: null }) });
+    renderHome({ "GET /api/site/me/plan": () => json(200, { current: free, waiting: [] }) });
 
     const card = await cardOf("اشتراک من");
     expect(await card.findByText("رایگان")).toBeInTheDocument();
@@ -331,6 +349,50 @@ describe("MyHistoryCard", () => {
     expect(row).toHaveTextContent("−۲۰۰٬۰۰۰ تومان");
     expect(api.requestsTo("GET", "/api/site/me/payments")).toHaveLength(1);
     expect(api.requestsTo("GET", "/api/site/me/plans")).toHaveLength(0);
+  });
+
+  it("MyHistory_WalletChargedAndPaidFrom_NamesTheChargeAndTheMethod", async () => {
+    const charge = {
+      id: "0199a000-0000-7000-8000-000000000702",
+      targetKind: "Wallet",
+      targetId: "0199a000-0000-7000-8000-000000000101",
+      subscriptionPlan: null,
+      serviceKind: null,
+      serviceDescription: null,
+      kind: "Payment",
+      amount: 500_000,
+      method: "Card",
+      referenceNumber: null,
+      paidAt: "2026-10-20T09:00:00Z",
+      onlineRefund: null,
+      settlement: null,
+    };
+    const givenBack = {
+      ...charge,
+      id: "0199a000-0000-7000-8000-000000000703",
+      kind: "Refund",
+      amount: 70_000,
+    };
+    const drink = {
+      ...charge,
+      id: "0199a000-0000-7000-8000-000000000704",
+      targetKind: "CafeOrder",
+      amount: 30_000,
+      method: "Wallet",
+    };
+    renderHome({
+      "GET /api/site/me/payments": () => json(200, page([givenBack, drink, charge])),
+    });
+    const card = await cardOf("سوابق من");
+
+    fireEvent.click(await card.findByRole("tab", { name: "پرداخت‌ها" }));
+
+    const rows = await card.findAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("پس دادن موجودی کیف پول");
+    expect(rows[0]).toHaveTextContent("−۷۰٬۰۰۰ تومان");
+    expect(rows[1]).toHaveTextContent(/بوفه.*کیف پول/);
+    expect(rows[2]).toHaveTextContent("شارژ کیف پول");
+    expect(rows[2]).toHaveTextContent("۵۰۰٬۰۰۰ تومان");
   });
 
   it("MyHistory_RefundOfAnOnlinePlan_SaysWhenTheMoneyComesThenItsTrackingNumber", async () => {

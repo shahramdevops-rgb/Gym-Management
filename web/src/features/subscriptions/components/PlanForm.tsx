@@ -1,9 +1,14 @@
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { FormField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DiscountBox, DiscountedPriceLine } from "@/features/discounts/components/DiscountBox";
+import { useDiscount } from "@/features/discounts/useDiscount";
 import { usePrices } from "@/features/settings/api";
+import { useAutomaticWallet } from "@/features/wallets/automatic";
+import { AutomaticWalletNote } from "@/features/wallets/components/AutomaticWalletNote";
 import { errorMessage } from "@/lib/errors";
 import { formatMoney, toPersianDigits } from "@/lib/format";
 import { applyServerErrors, withPersianDigits, zodResolver } from "@/lib/forms";
@@ -24,9 +29,18 @@ const codeFields = {
 /** The plan the desk built: so many sessions; the days follow from them (BUSINESS_RULES.md §3). */
 export interface PlanChoice {
   sessionCount: number;
+  /** A discount code whose price was on the screen (§3 *Discount codes*); left out without one. */
+  discountCode?: string;
+  /** «این بار از کیف پول کم نشود» (§18 *By itself*). */
+  leaveWallet: boolean;
 }
 
 interface PlanFormProps {
+  /**
+   * Who it is sold to: a discount code may be one member's, and works once for each; and it comes off
+   * their wallet by itself when there is money on it (§18).
+   */
+  memberId: string;
   /** What the button says: selling from the profile, or selling and letting the member in. */
   submitLabel: string;
   /** Sends the sale. A rejection is a problem from the API; the form shows it where it belongs. */
@@ -46,7 +60,7 @@ interface PlanFormProps {
  * Used under the profile's subscription card, and in the check-in box on the locker map, where the
  * same press also lets the member in (roadmap 6.5.7).
  */
-export function PlanForm({ submitLabel, onSubmit, onCancel }: PlanFormProps) {
+export function PlanForm({ memberId, submitLabel, onSubmit, onCancel }: PlanFormProps) {
   const prices = usePrices();
 
   const form = useForm({
@@ -54,21 +68,26 @@ export function PlanForm({ submitLabel, onSubmit, onCancel }: PlanFormProps) {
     defaultValues: emptyAssignSubscriptionValues,
   });
   const sessionsText = useWatch({ control: form.control, name: "sessionCount" });
-
-  const submit = form.handleSubmit(async (values) => {
-    try {
-      // The schema has already checked it parses.
-      await onSubmit({ sessionCount: parseWholeNumber(values.sessionCount)! });
-    } catch (problem) {
-      applyServerErrors(problem, form.setError, codeFields);
-    }
-  });
+  const [leaveWallet, setLeaveWallet] = useState(false);
+  const wallet = useAutomaticWallet(memberId, form.formState.isSubmitting);
 
   const { errors, isSubmitting } = form.formState;
   const sessionPrice = prices.data?.sessionPrice ?? null;
   const priceNotSet = prices.isSuccess && sessionPrice === null;
   const sessions = parseWholeNumber(sessionsText);
   const days = sessions === null ? null : planDaysFor(sessions);
+  const discount = useDiscount(memberId, days === null ? null : sessions);
+
+  const submit = form.handleSubmit(async (values) => {
+    try {
+      // The schema has already checked it parses.
+      const sessionCount = parseWholeNumber(values.sessionCount)!;
+      await onSubmit({ sessionCount, discountCode: discount.code, leaveWallet });
+    } catch (problem) {
+      discount.askAgain();
+      applyServerErrors(problem, form.setError, codeFields);
+    }
+  });
 
   return (
     <form className="space-y-3" onSubmit={submit} noValidate>
@@ -100,6 +119,7 @@ export function PlanForm({ submitLabel, onSubmit, onCancel }: PlanFormProps) {
             value={days === null ? "" : toPersianDigits(days)}
           />
         </div>
+        <DiscountBox discount={discount} />
       </div>
 
       {sessionPrice !== null && (
@@ -115,9 +135,27 @@ export function PlanForm({ submitLabel, onSubmit, onCancel }: PlanFormProps) {
           )}
         </p>
       )}
+      <DiscountedPriceLine discount={discount} />
+
+      <AutomaticWalletNote
+        balance={wallet}
+        amount={
+          discount.price !== null
+            ? String(discount.price.price)
+            : sessionPrice === null || sessions === null || days === null
+              ? null
+              : multiplyMoney(sessionPrice, sessions)
+        }
+        leave={leaveWallet}
+        onLeaveChange={setLeaveWallet}
+      />
 
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={isSubmitting || !prices.isSuccess || priceNotSet}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={isSubmitting || !prices.isSuccess || priceNotSet || !discount.isSettled}
+        >
           {isSubmitting ? "در حال ثبت…" : submitLabel}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>

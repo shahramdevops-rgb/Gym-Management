@@ -53,6 +53,7 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
   Card: "کارت",
   BankTransfer: "انتقال بانکی",
   Online: "درگاه",
+  Wallet: "کیف پول",
 };
 
 const serviceKindLabels: Record<ServiceKind, string> = {
@@ -80,6 +81,8 @@ export const spendingLabels: Record<SpendingSource, string> = {
   SingleSession: "تک‌جلسه‌ای",
   ...serviceKindLabels,
   Cafe: cafeLabel,
+  // Never one of them: a charge is not a cost until it pays for something (§18).
+  WalletCharge: "شارژ کیف پول",
 };
 
 /** A purchase's lines in one: «قهوه ×۲، کیک». */

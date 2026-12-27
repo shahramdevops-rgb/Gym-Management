@@ -1,17 +1,19 @@
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Subscriptions;
 
 namespace Gym.Domain.Payments;
 
 /// <summary>
-/// One attempt by a member to pay online for a plan of their own (BUSINESS_RULES.md §17, ADR 0012):
-/// what they are buying, the amount fixed as it started, and what became of it.
+/// One attempt by a member to pay online for a plan of their own (BUSINESS_RULES.md §17, ADR 0012), or
+/// to put money on their wallet (§18, ADR 0013): what it is for, the amount fixed as it started, and
+/// what became of it.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Not money.</b> The money is the <see cref="Payment"/> this leads to, written only once the
 /// gateway has verified it, together with the plan. An attempt that comes to nothing leaves no plan,
-/// no payment and no debt, only this row.
+/// no money on the wallet and no debt, only this row.
 /// </para>
 /// <para>
 /// <b>Money that came is always recorded.</b> <see cref="MarkPaid"/> therefore refuses only a second
@@ -19,8 +21,9 @@ namespace Gym.Domain.Payments;
 /// stands in its way, because the gateway, not this row, knows whether money moved.
 /// </para>
 /// <para>
-/// The shop's orders will use the same row (roadmap 16.6), with a target of their own beside the
-/// plan's numbers.
+/// <b>One of two things.</b> A plan has its sessions and their price; a wallet's charge has neither,
+/// because the amount is all there is to it (<see cref="IsWalletCharge"/>). The shop's orders will use
+/// the same row (roadmap 16.6), with a target of their own beside these.
 /// </para>
 /// </remarks>
 public sealed class OnlinePayment : Entity
@@ -29,6 +32,12 @@ public sealed class OnlinePayment : Entity
     public const decimal MinAmount = 1_000m;
 
     public const decimal MaxAmount = 100_000_000m;
+
+    /// <summary>
+    /// With this many plans waiting to start, a member buys no other online (§17 <i>What is sold, to
+    /// whom</i>): plans are bought at today's price, so without a limit a year of them could be.
+    /// </summary>
+    public const int MaxWaitingPlans = 3;
 
     /// <summary>Zarinpal's authority has 36 characters.</summary>
     public const int AuthorityMaxLength = 50;
@@ -46,14 +55,29 @@ public sealed class OnlinePayment : Entity
 
     public Guid MemberId { get; private set; }
 
-    /// <summary>The plan's sessions; its days follow from them (§3).</summary>
-    public int SessionCount { get; private set; }
+    /// <summary>The plan's sessions; its days follow from them (§3). <c>null</c> for a wallet's charge.</summary>
+    public int? SessionCount { get; private set; }
 
-    /// <summary>The price of one session as the payment started: a price changed meanwhile does not reach it (§17).</summary>
-    public decimal SessionPrice { get; private set; }
+    /// <summary>
+    /// The price of one session as the payment started: a price changed meanwhile does not reach it
+    /// (§17). <c>null</c> for a wallet's charge.
+    /// </summary>
+    public decimal? SessionPrice { get; private set; }
 
-    /// <summary>What the member pays, in Toman: the plan's whole price.</summary>
+    /// <summary>What a discount code took off the plan's price, fixed as the payment started; 0 without one (§3).</summary>
+    public decimal DiscountAmount { get; private set; }
+
+    /// <summary>The code it came from; set exactly when something was taken off.</summary>
+    public Guid? DiscountCodeId { get; private set; }
+
+    /// <summary>What the member pays, in Toman: the plan's whole price less the discount, or what goes on the wallet.</summary>
     public decimal Amount { get; private set; }
+
+    /// <summary>
+    /// Whether it puts money on the member's wallet (§18 <i>Charging it</i>) rather than buying a plan.
+    /// The database cannot read this; a query asks for an empty <see cref="SessionCount"/>.
+    /// </summary>
+    public bool IsWalletCharge => SessionCount is null;
 
     public OnlinePaymentStatus Status { get; private set; }
 
@@ -110,7 +134,8 @@ public sealed class OnlinePayment : Entity
     /// A member starts to buy a plan of <paramref name="sessionCount"/> sessions at today's session
     /// price. Whether this member may buy is the caller's to check: it takes their other plans.
     /// </summary>
-    public static Result<OnlinePayment> StartPlan(Guid memberId, int sessionCount, decimal sessionPrice, DateTimeOffset startedAt)
+    public static Result<OnlinePayment> StartPlan(
+        Guid memberId, int sessionCount, decimal sessionPrice, DateTimeOffset startedAt, AppliedDiscount? discount = null)
     {
         var days = Subscription.DurationDaysFor(sessionCount);
         if (days.IsFailure)
@@ -118,22 +143,35 @@ public sealed class OnlinePayment : Entity
             return Result.Failure<OnlinePayment>(days.Error);
         }
 
-        var amount = sessionCount * sessionPrice;
-        if (amount is < MinAmount or > MaxAmount || amount * RialsPerToman % 1 != 0)
-        {
-            return Result.Failure<OnlinePayment>(OnlinePaymentErrors.AmountNotPayable);
-        }
-
-        return new OnlinePayment
-        {
-            MemberId = memberId,
-            SessionCount = sessionCount,
-            SessionPrice = sessionPrice,
-            Amount = amount,
-            Status = OnlinePaymentStatus.Open,
-            StartedAt = startedAt,
-        };
+        return Start(memberId, sessionCount, sessionPrice, sessionCount * sessionPrice - (discount?.Amount ?? 0m), startedAt, discount);
     }
+
+    /// <summary>
+    /// A member starts to put <paramref name="amount"/> on their own wallet (BUSINESS_RULES.md §18).
+    /// Whether the gym takes such a charge now is the caller's to check: it takes the Owner's settings
+    /// and what the wallet holds.
+    /// </summary>
+    public static Result<OnlinePayment> StartWalletCharge(Guid memberId, decimal amount, DateTimeOffset startedAt) =>
+        Start(memberId, sessionCount: null, sessionPrice: null, amount, startedAt, discount: null);
+
+    private static Result<OnlinePayment> Start(
+        Guid memberId, int? sessionCount, decimal? sessionPrice, decimal amount, DateTimeOffset startedAt, AppliedDiscount? discount) =>
+        amount is < MinAmount or > MaxAmount || amount * RialsPerToman % 1 != 0
+            ? Result.Failure<OnlinePayment>(OnlinePaymentErrors.AmountNotPayable)
+            : new OnlinePayment
+            {
+                MemberId = memberId,
+                SessionCount = sessionCount,
+                SessionPrice = sessionPrice,
+                DiscountAmount = discount?.Amount ?? 0m,
+                DiscountCodeId = discount?.CodeId,
+                Amount = amount,
+                Status = OnlinePaymentStatus.Open,
+                StartedAt = startedAt,
+            };
+
+    /// <summary>What its plan is sold with; <c>null</c> without a code.</summary>
+    public AppliedDiscount? Discount => DiscountCodeId is { } codeId ? new AppliedDiscount(codeId, DiscountAmount) : null;
 
     /// <summary>The gateway accepted it: from now on the member can pay, under this name.</summary>
     public void SendToBank(string authority)
@@ -149,7 +187,7 @@ public sealed class OnlinePayment : Entity
     }
 
     /// <summary>
-    /// The member has paid and the plan can be sold to them: the gateway is about to be asked to verify
+    /// The member has paid and the gym takes the money: the gateway is about to be asked to verify
     /// the money. Written first, so an answer that never arrives is not mistaken for no money. A
     /// failed attempt paid on a second try opens again.
     /// </summary>
@@ -208,7 +246,8 @@ public sealed class OnlinePayment : Entity
     /// <summary>
     /// Its plan was cancelled and <paramref name="refundPaymentId"/> was written for the money (§17
     /// <i>Cancelling and giving the money back</i>). Only cancelling calls this, once: a cancelled
-    /// plan cannot be cancelled again, so anything else is a bug.
+    /// plan cannot be cancelled again, so anything else is a bug. A wallet's charge has no plan to
+    /// cancel: its money is given back from the wallet (§18 <i>Money back</i>).
     /// </summary>
     public void OweRefund(Guid refundPaymentId)
     {
@@ -217,7 +256,7 @@ public sealed class OnlinePayment : Entity
             throw new ArgumentException("A refund's id cannot be empty.", nameof(refundPaymentId));
         }
 
-        if (Status != OnlinePaymentStatus.Paid || RefundPaymentId is not null)
+        if (IsWalletCharge || Status != OnlinePaymentStatus.Paid || RefundPaymentId is not null)
         {
             throw new InvalidOperationException("This online payment has no money to give back.");
         }

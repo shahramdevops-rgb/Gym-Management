@@ -247,6 +247,31 @@ public sealed class NotificationTests
     }
 
     [Fact]
+    public void ForWalletCharge_GoesToTheMemberAboutTheCharge()
+    {
+        var memberId = Guid.NewGuid();
+        var paymentId = Guid.NewGuid();
+
+        var notification = Notification.ForWalletCharge(memberId, paymentId, Phone, Text);
+
+        notification.Kind.ShouldBe(NotificationKind.WalletCharge);
+        notification.MemberId.ShouldBe(memberId);
+        notification.PaymentId.ShouldBe(paymentId);
+        notification.Recipient.ShouldBe(Phone);
+        notification.Text.ShouldBe(Text);
+        notification.Status.ShouldBe(NotificationStatus.Pending);
+        notification.SubscriptionId.ShouldBeNull();
+        notification.ReportDate.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ForWalletCharge_EmptyMemberOrPaymentId_Throws()
+    {
+        Should.Throw<ArgumentException>(() => Notification.ForWalletCharge(Guid.Empty, Guid.NewGuid(), Phone, Text));
+        Should.Throw<ArgumentException>(() => Notification.ForWalletCharge(Guid.NewGuid(), Guid.Empty, Phone, Text));
+    }
+
+    [Fact]
     public void ForTopStudent_EmptyMemberId_Throws() =>
         Should.Throw<ArgumentException>(() => Notification.ForTopStudent(Guid.Empty, Guid.NewGuid(), new DateOnly(2026, 10, 23), Phone, Text));
 

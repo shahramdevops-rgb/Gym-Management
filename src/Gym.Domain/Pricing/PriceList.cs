@@ -1,4 +1,5 @@
 using Gym.Domain.Common;
+using Gym.Domain.Subscriptions;
 
 namespace Gym.Domain.Pricing;
 
@@ -43,6 +44,12 @@ public sealed class PriceList : Entity
 
     /// <summary>One single-session (تک‌جلسه‌ای) visit.</summary>
     public decimal? SingleVisitPrice { get; private set; }
+
+    /// <summary>
+    /// What the largest plan the desk can build costs today (BUSINESS_RULES.md §3: 30 sessions);
+    /// <c>null</c> while there is no session price. A wallet must be able to hold it (§18).
+    /// </summary>
+    public decimal? LargestPlanPrice => Subscription.MaxSessionCount * SessionPrice;
 
     /// <summary>Postgres <c>xmin</c>, so a stale edit cannot overwrite a newer one.</summary>
     public uint Version { get; private set; }

@@ -23,13 +23,16 @@ import {
   TrendingUp,
   UserPlus,
   Wallet,
+  WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import { useSearchParams } from "react-router";
 
+import { NewBadge } from "@/components/NewBadge";
 import { PageHero } from "@/components/PageHero";
 import { Alert } from "@/components/ui/alert";
 import { paymentMethodLabels, type PaymentMethod } from "@/features/payments/api";
+import { useIsWalletInUse, walletNewUntil } from "@/features/wallets/api";
 import { errorMessage, errorMessages } from "@/lib/errors";
 import {
   formatDate,
@@ -55,6 +58,7 @@ import {
   useReceivables,
   useSubscriptionsSnapshot,
   useTopCafeProducts,
+  useWalletsHeld,
   type FinancialPeriod,
   type FinancialReport,
 } from "../api";
@@ -109,16 +113,20 @@ const methodLabels: Record<PaymentMethod, string> = {
   BankTransfer: "انتقال",
   Online: "درگاه",
   Cash: "نقد",
+  Wallet: "کیف پول",
 };
 
 /**
  * The sources in the dashboard's order (cafe above فروشگاه), each bar the money received, and on
  * the plan and single-visit bars how many were sold in the range (§12 *Financial report*).
+ *
+ * «شارژ کیف پول» is left out while it is zero: until a wallet is used the dashboard is exactly what
+ * it was before there was one (§18 *In the reports*).
  */
 function bySourceItems(period: FinancialPeriod): BarListItem[] {
   return revenueSourceOrder.flatMap((source) => {
     const row = period.bySource.find((item) => item.source === source);
-    if (row === undefined) {
+    if (row === undefined || (source === "WalletCharge" && Number(row.money.net) === 0)) {
       return [];
     }
 
@@ -169,6 +177,8 @@ export function DashboardPage() {
   const cafeProducts = useTopCafeProducts(range, { enabled: canAsk });
   const absenceSms = useAbsenceSmsEffect();
   const receivables = useReceivables();
+  // Nothing of the wallets, not even a request, until the Owner switches them on (§18).
+  const walletsHeld = useWalletsHeld({ enabled: useIsWalletInUse() });
   const plans = useSubscriptionsSnapshot();
   const attention = useNeedsAttention();
 
@@ -180,6 +190,7 @@ export function DashboardPage() {
     cafeProducts,
     absenceSms,
     receivables,
+    walletsHeld,
     plans,
     attention,
   ].find((query) => query.isError);
@@ -378,7 +389,24 @@ export function DashboardPage() {
                 />
               </dl>
             )}
-            {receivables.isSuccess && <ReceivablesCard data={receivables.data} />}
+            {walletsHeld.isSuccess ? (
+              // What the gym is owed, and under it what it owes its members.
+              <div className="space-y-4">
+                {receivables.isSuccess && <ReceivablesCard data={receivables.data} />}
+                <dl>
+                  <StatCard
+                    label="موجودی کیف پول اعضا"
+                    badge={<NewBadge until={walletNewUntil} />}
+                    tone="sky"
+                    icon={WalletCards}
+                    value={formatMoney(walletsHeld.data.total)}
+                    hint="پول پیش‌پرداخت اعضا که هنوز خرج نشده؛ مال آن‌هاست و سود باشگاه نیست"
+                  />
+                </dl>
+              </div>
+            ) : (
+              receivables.isSuccess && <ReceivablesCard data={receivables.data} />
+            )}
           </div>
         </section>
       )}
@@ -589,7 +617,8 @@ function ReceivedCard({
  * One source's money that came in during the range, old debts included, refunds taken off: one
  * figure, without the methods (asked by the developer, 1405/07/14: «دریافتی بوفه», then
  * «دریافتی هوازی»). It is part of «دریافتی», and the card says so, so the two are not added
- * together.
+ * together. What was paid for it from the members' wallets came in on the day they were charged, so
+ * it is not in the figure but on a line of its own, when there is any (§18 *In the reports*).
  */
 function SourceReceivedCard({
   icon,
@@ -604,6 +633,7 @@ function SourceReceivedCard({
   const previous = report.previous.bySource.find((row) => row.source === source);
   const total = current?.money.net ?? 0;
   const totalBefore = previous?.money.net ?? 0;
+  const fromWallet = current?.fromWallet ?? 0;
   const name = revenueSourceLabels[source];
 
   return (
@@ -612,6 +642,11 @@ function SourceReceivedCard({
       icon={icon}
       value={formatMoney(total)}
       hint={`پول ${name} که در بازه آمد، منهای بازگشت‌ها؛ جزئی از «دریافتی» است`}
+      note={
+        Number(fromWallet) === 0
+          ? undefined
+          : `از کیف پول: ${formatMoney(fromWallet)}، جدا از این مبلغ`
+      }
       comparison={{
         current: total,
         previous: totalBefore,

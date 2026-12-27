@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Domain.Members;
 
 namespace Gym.Application.Members.ListMembers;
@@ -27,6 +28,9 @@ public sealed class MemberListRow
 
     /// <summary>Tagged «پلن رایگان»: the plan the list shows is a free one that has not ended.</summary>
     public bool OnFreePlan { get; init; }
+
+    /// <summary>What is on their wallet now (§18), by <see cref="WalletLedger"/>'s sum; zero without one.</summary>
+    public decimal WalletBalance { get; init; }
 }
 
 /// <summary>Builds <see cref="MemberListRow"/>s from the members a query has already narrowed.</summary>
@@ -112,6 +116,10 @@ public static class MemberListRows
                     .OrderByDescending(subscription => subscription.EndDate)
                     .Select(subscription => subscription.UsedSessions < subscription.TotalSessions)
                     .FirstOrDefault(),
+
+                WalletBalance = db.Payments
+                    .Where(payment => payment.WalletMemberId == member.Id)
+                    .Sum(WalletLedger.Movement),
             })
             .Select(row => new
             {
@@ -119,6 +127,7 @@ public static class MemberListRows
                 row.LastCheckInAt,
                 row.SingleVisitOn,
                 row.OnFreePlan,
+                row.WalletBalance,
 
                 // A deactivated member has been let go, so nobody is chasing their renewal (§9).
                 Ended = row.Member.IsActive && row.HadPlan && !row.HasLivePlan,
@@ -136,6 +145,7 @@ public static class MemberListRows
                 LastVisitWasSingleSession = row.SingleVisitOn != null && !(row.Ended && row.EndedAfterSingleVisit),
                 PlanEnded = row.Ended && (row.SingleVisitOn == null || row.EndedAfterSingleVisit),
                 OnFreePlan = row.OnFreePlan,
+                WalletBalance = row.WalletBalance,
             });
     }
 }

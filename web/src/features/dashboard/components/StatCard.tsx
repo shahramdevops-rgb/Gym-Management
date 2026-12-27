@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Minus, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { stateEdge } from "@/lib/edges";
 import { formatPercent } from "@/lib/format";
@@ -19,6 +20,8 @@ export interface Comparison {
 
 interface StatCardProps {
   label: string;
+  /** Beside the label, such as a `NewBadge`. */
+  badge?: ReactNode;
   value: string;
   /**
    * The card's edge and icon in a colour of its own. Without one, the page's: «خلاصهٔ بازه» is all
@@ -28,6 +31,8 @@ interface StatCardProps {
   icon: LucideIcon;
   /** One line under the figure: what it counts, or what it is made of. */
   hint?: string;
+  /** One more line, about money that is not in the figure. */
+  note?: string;
   comparison?: Comparison;
   /** A share out of 100 drawn as a thin bar under the figure (a rate); null draws none. */
   progress?: number | null;
@@ -61,10 +66,12 @@ export interface BreakdownRow {
  */
 export function StatCard({
   label,
+  badge,
   value,
   tone,
   icon: Icon,
   hint,
+  note,
   comparison,
   progress,
   outcome,
@@ -82,6 +89,7 @@ export function StatCard({
     >
       <dt className="pe-12 text-sm text-muted-foreground">
         {label}
+        {badge !== undefined && <span className="ms-1.5">{badge}</span>}
         <span
           aria-hidden
           className="absolute end-4 top-4 grid size-10 place-items-center rounded-xl tone-soft tone-ink"
@@ -131,6 +139,7 @@ export function StatCard({
       {hint !== undefined && (
         <dd className={cn("text-xs text-muted-foreground", besideBreakdown)}>{hint}</dd>
       )}
+      {note !== undefined && <dd className={cn("text-xs font-medium", besideBreakdown)}>{note}</dd>}
     </div>
   );
 }

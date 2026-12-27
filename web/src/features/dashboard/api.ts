@@ -52,6 +52,8 @@ export const revenueSourceOrder: RevenueSource[] = [
   "Miscellaneous",
   "Analysis",
   "Other",
+  // Drawn only when there is something to draw (§18): see `bySourceItems` on the dashboard.
+  "WalletCharge",
 ];
 
 /**
@@ -63,7 +65,7 @@ export const soldCountNouns: Partial<Record<RevenueSource, string>> = {
   SingleSession: "تک‌جلسه",
 };
 
-/** The seven sources in the API's own order, and their names on screen (§12 *Financial report*). */
+/** The sources in the API's own order, and their names on screen (§12 *Financial report*, §18). */
 export const revenueSourceLabels: Record<RevenueSource, string> = {
   Membership: "پلن",
   SingleSession: "تک‌جلسه‌ای",
@@ -72,6 +74,7 @@ export const revenueSourceLabels: Record<RevenueSource, string> = {
   Analysis: "آنالیز",
   Other: "متفرقه",
   Cafe: "بوفه",
+  WalletCharge: "شارژ کیف پول",
 };
 
 /**
@@ -89,6 +92,8 @@ export const reportKeys = {
   absenceSms: () => [...reportKeys.all, "absence-sms"] as const,
   cafeProducts: (range: ReportRange) => [...reportKeys.all, "cafe-products", range] as const,
   receivables: () => [...reportKeys.all, "receivables"] as const,
+  /** What all the wallets hold together (§18). */
+  walletsHeld: () => [...reportKeys.all, "wallets"] as const,
   subscriptions: () => [...reportKeys.all, "subscriptions"] as const,
   needsAttention: () => [...reportKeys.all, "needs-attention"] as const,
   today: () => [...reportKeys.all, "today"] as const,
@@ -99,7 +104,7 @@ function rangeQuery(range: ReportRange) {
 }
 
 interface RangeOptions {
-  /** False while the range is one the API would refuse. */
+  /** False while the range is one the API would refuse, or there is nothing to ask about. */
   enabled: boolean;
 }
 
@@ -193,6 +198,24 @@ export function useReceivables() {
     queryKey: reportKeys.receivables(),
     queryFn: async () => {
       const { data, error } = await api.GET("/api/reports/receivables");
+      if (error !== undefined) {
+        throw error;
+      }
+      return data;
+    },
+  });
+}
+
+/**
+ * What is on every member's wallet together, now (§18 *In the reports*): money the gym holds and
+ * has not earned yet. Asked for only while the wallet is in use.
+ */
+export function useWalletsHeld({ enabled }: RangeOptions) {
+  return useQuery({
+    queryKey: reportKeys.walletsHeld(),
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/reports/wallets");
       if (error !== undefined) {
         throw error;
       }

@@ -1,4 +1,5 @@
 using Gym.Api.IntegrationTests.Infrastructure;
+using Gym.Api.IntegrationTests.SiteAuth;
 using Gym.Application.Common;
 using Gym.Application.Common.Gateway;
 using Gym.Application.Notifications.SendSubscriptionReceipt;
@@ -38,6 +39,25 @@ public sealed class SettleOnlinePaymentsTests(DatabaseFixture fixture) : OnlineP
         (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
         (await PlansAsync()).ShouldHaveSingleItem();
         (await PaymentsAsync()).ShouldHaveSingleItem().ReceivedByUserId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Run_AWalletChargedByAMemberWhoNeverCameBack_IsOnTheWalletOnce()
+    {
+        var (member, client, token) = await BuyerAsync();
+        await TestWallets.ConfigureAsync(Fixture, isOnlineEnabled: true);
+        using var started = await SendAsync(client, token, HttpMethod.Post, "/api/site/me/wallet/charges", new { amount = 500_000m });
+        var id = (await started.ReadJsonAsync()).GetProperty("id").GetGuid();
+        Bank.Tell((await RowAsync(id)).Authority.ShouldNotBeNull(), GatewayPaymentState.Paid);
+
+        await Task.WhenAll(RunAsync(TimeSpan.FromMinutes(3)), RunAsync(TimeSpan.FromMinutes(3)));
+        await RunAsync(TimeSpan.FromMinutes(5));
+
+        (await RowAsync(id)).Status.ShouldBe(OnlinePaymentStatus.Paid);
+        var charge = (await PaymentsAsync()).ShouldHaveSingleItem();
+        charge.WalletMemberId.ShouldBe(member.Id);
+        charge.Amount.ShouldBe(500_000m);
+        (await PlansAsync()).ShouldBeEmpty();
     }
 
     [Fact]

@@ -923,6 +923,84 @@ public sealed class MemberQueryTests(DatabaseFixture fixture) : DatabaseTestBase
         page.Items.ShouldHaveSingleItem().Id.ShouldBe(reza.Id);
     }
 
+    // ---- The wallet (18.10: the «کیف پول» column and filter) ----
+
+    [Fact]
+    public async Task ListMembers_WalletChargedSpentAndReturned_ShowsTheBalanceNow()
+    {
+        // The same sum as the member's own page (WalletLedger), written into the list's query: each of
+        // the rows that move a wallet has to count the same way here.
+        await TestWallets.ConfigureAsync(Fixture);
+        var (client, token) = await OwnerClientAsync();
+        var member = await CreateMemberAsync(client, token, "رضا", "09121234567");
+        var other = await CreateMemberAsync(client, token, "علی", "09351234567");
+
+        await TestWallets.ChargeOkAsync(client, token, member.Id, 1_000_000m);
+        (await SingleAsync(client, token, member.Id)).WalletBalance.ShouldBe(1_000_000m);
+
+        // The plan comes off the wallet by itself (§18).
+        var plan = await SellSubscriptionAsync(client, token, member.Id, 900_000m);
+        (await SingleAsync(client, token, member.Id)).WalletBalance.ShouldBe(100_000m);
+
+        using var cancelled = await client.SendAsync(
+            new HttpRequestMessage(HttpMethod.Post, $"/api/subscriptions/{plan.Id}/cancel")
+            {
+                Content = JsonContent.Create(new { reason = "اشتباه در ثبت" }),
+            }.WithBearer(token),
+            TestContext.Current.CancellationToken);
+        cancelled.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var listed = await SingleAsync(client, token, member.Id);
+        listed.WalletBalance.ShouldBe(1_000_000m);
+        listed.WalletBalance.ShouldBe(await TestWallets.BalanceAsync(client, token, member.Id));
+        (await SingleAsync(client, token, other.Id)).WalletBalance.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task ListMembers_WalletOnly_ListsOnlyMembersWithMoneyOnTheirWalletAndCountsThemBeforePaging()
+    {
+        await TestWallets.ConfigureAsync(Fixture);
+        var (client, token) = await StaffClientAsync();
+        var first = await CreateMemberAsync(client, token, "الف", "09121234561");
+        await CreateMemberAsync(client, token, "ب هرگز شارژ نکرده", "09121234562");
+        var spent = await CreateMemberAsync(client, token, "پ همه را خرج کرده", "09121234563");
+        var second = await CreateMemberAsync(client, token, "ت", "09121234564");
+        await TestWallets.ChargeOkAsync(client, token, first.Id, 200_000m);
+        await TestWallets.ChargeOkAsync(client, token, spent.Id, 900_000m);
+        await SellSubscriptionAsync(client, token, spent.Id, 900_000m);
+        await TestWallets.ChargeOkAsync(client, token, second.Id, 300_000m);
+
+        var page1 = await ListAsync(client, token, "?walletOnly=true&page=1&pageSize=1");
+        var page2 = await ListAsync(client, token, "?walletOnly=true&page=2&pageSize=1");
+
+        page1.TotalCount.ShouldBe(2);
+        page1.Items.ShouldHaveSingleItem().Id.ShouldBe(first.Id);
+        page2.Items.ShouldHaveSingleItem().Id.ShouldBe(second.Id);
+        page2.Items[0].WalletBalance.ShouldBe(300_000m);
+    }
+
+    [Fact]
+    public async Task ListMembers_WalletOnlyWithStatusAndSearch_AppliesAll()
+    {
+        // A deactivated member's money is still theirs (§18), so the desk can look for whose is left.
+        await TestWallets.ConfigureAsync(Fixture);
+        var (client, token) = await StaffClientAsync();
+        var active = await CreateMemberAsync(client, token, "رضا احمدی", "09121234561");
+        var inactive = await CreateMemberAsync(client, token, "رضا کریمی", "09121234562");
+        var otherName = await CreateMemberAsync(client, token, "علی کریمی", "09121234563");
+        foreach (var member in new[] { active, inactive, otherName })
+        {
+            await TestWallets.ChargeOkAsync(client, token, member.Id, 200_000m);
+        }
+
+        await PostOkAsync(client, token, $"{MembersPath}/{inactive.Id}/deactivate");
+        await PostOkAsync(client, token, $"{MembersPath}/{otherName.Id}/deactivate");
+
+        var page = await ListAsync(client, token, $"?walletOnly=true&isActive=false&search={Uri.EscapeDataString("رضا")}");
+
+        page.Items.ShouldHaveSingleItem().Id.ShouldBe(inactive.Id);
+    }
+
     // ---- Name search ----
 
     [Fact]

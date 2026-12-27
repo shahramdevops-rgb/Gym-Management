@@ -1,9 +1,13 @@
-import { useAssignSubscription } from "../api";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { paymentKeys } from "@/features/payments/api";
+
+import { useAssignSubscription, type Subscription } from "../api";
 import { PlanForm } from "./PlanForm";
 
 interface AssignSubscriptionFormProps {
   memberId: string;
-  onDone: () => void;
+  onDone: (sold: Subscription) => void;
   onCancel: () => void;
 }
 
@@ -18,13 +22,18 @@ export function AssignSubscriptionForm({
   onCancel,
 }: AssignSubscriptionFormProps) {
   const assign = useAssignSubscription();
+  const queryClient = useQueryClient();
 
   return (
     <PlanForm
+      memberId={memberId}
       submitLabel="تأیید فروش"
       onSubmit={async (plan) => {
-        await assign.mutateAsync({ memberId, ...plan });
-        onDone();
+        const sold = await assign.mutateAsync({ memberId, ...plan });
+        // What the wallet paid of it belongs in «پرداخت‌ها» too. Here and not in the hook, because
+        // payments/api already imports subscriptions/api.
+        void queryClient.invalidateQueries({ queryKey: paymentKeys.all });
+        onDone(sold);
       }}
       onCancel={onCancel}
     />

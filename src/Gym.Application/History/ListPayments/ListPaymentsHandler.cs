@@ -36,7 +36,8 @@ public sealed class ListPaymentsHandler(
         var totalCount = await payments.CountAsync(cancellationToken);
 
         // The labels are correlated subqueries; at most one of each trio finds a row, since a
-        // payment belongs to exactly one thing (§5).
+        // payment belongs to exactly one thing (§5). A wallet's charge is on none of the three and
+        // names its member itself (§18).
         var page = await payments
             .OrderByDescending(payment => payment.PaidAt)
             .ThenByDescending(payment => payment.Id)
@@ -48,6 +49,7 @@ public sealed class ListPaymentsHandler(
                 payment.SubscriptionId,
                 payment.ServiceChargeId,
                 payment.CafeOrderId,
+                payment.WalletMemberId,
                 SubscriptionMemberId = db.Subscriptions
                     .Where(subscription => subscription.Id == payment.SubscriptionId)
                     .Select(subscription => (Guid?)subscription.MemberId)
@@ -123,7 +125,7 @@ public sealed class ListPaymentsHandler(
             .Select(row => new
             {
                 Payment = row,
-                MemberId = row.SubscriptionMemberId ?? row.ServiceChargeMemberId ?? row.CafeOrderMemberId,
+                MemberId = row.SubscriptionMemberId ?? row.ServiceChargeMemberId ?? row.CafeOrderMemberId ?? row.WalletMemberId,
             })
             .ToList();
 
@@ -140,8 +142,8 @@ public sealed class ListPaymentsHandler(
         var items = rows
             .Select(row => new HistoryPaymentResponse(
                 row.Payment.Id,
-                SourceOf(row.Payment.SubscriptionId, row.Payment.ServiceChargeId),
-                row.Payment.SubscriptionId ?? row.Payment.ServiceChargeId ?? row.Payment.CafeOrderId!.Value,
+                SourceOf(row.Payment.SubscriptionId, row.Payment.ServiceChargeId, row.Payment.CafeOrderId),
+                row.Payment.SubscriptionId ?? row.Payment.ServiceChargeId ?? row.Payment.CafeOrderId ?? row.Payment.WalletMemberId!.Value,
                 row.MemberId,
                 row.MemberId is { } id ? memberNames.GetValueOrDefault(id) : null,
                 row.Payment.CafeGuestName ?? row.Payment.ChargeGuestName,
@@ -166,8 +168,9 @@ public sealed class ListPaymentsHandler(
         return new PagedResponse<HistoryPaymentResponse>(items, query.Page, query.PageSize, totalCount);
     }
 
-    private static PaymentTargetKind SourceOf(Guid? subscriptionId, Guid? serviceChargeId) =>
+    private static PaymentTargetKind SourceOf(Guid? subscriptionId, Guid? serviceChargeId, Guid? cafeOrderId) =>
         subscriptionId is not null ? PaymentTargetKind.Subscription
         : serviceChargeId is not null ? PaymentTargetKind.ServiceCharge
-        : PaymentTargetKind.CafeOrder;
+        : cafeOrderId is not null ? PaymentTargetKind.CafeOrder
+        : PaymentTargetKind.Wallet;
 }

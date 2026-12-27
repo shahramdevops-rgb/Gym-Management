@@ -2,10 +2,18 @@ import type { ComponentProps } from "react";
 
 import { SelectField } from "@/components/FormField";
 
+import { formatMoney } from "@/lib/format";
+
 import { paymentMethodLabels, paymentMethods } from "../api";
 
 type PaymentMethodFieldProps = Omit<ComponentProps<typeof SelectField>, "label" | "children"> & {
   label?: string;
+  /**
+   * What is on the member's wallet (`usePaymentWallet`), when this may be paid from it
+   * (BUSINESS_RULES.md §18): «کیف پول» is then the last choice, with its balance. Null or left out,
+   * the list is the desk's three methods.
+   */
+  walletBalance?: string | null;
 };
 
 /**
@@ -16,6 +24,7 @@ type PaymentMethodFieldProps = Omit<ComponentProps<typeof SelectField>, "label" 
  */
 export function PaymentMethodField({
   label = "روش پرداخت",
+  walletBalance = null,
   ...selectProps
 }: PaymentMethodFieldProps) {
   return (
@@ -26,6 +35,11 @@ export function PaymentMethodField({
           {paymentMethodLabels[method]}
         </option>
       ))}
+      {walletBalance !== null && (
+        <option value="Wallet">
+          {paymentMethodLabels.Wallet} ({formatMoney(walletBalance)})
+        </option>
+      )}
     </SelectField>
   );
 }

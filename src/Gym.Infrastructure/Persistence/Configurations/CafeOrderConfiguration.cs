@@ -1,3 +1,4 @@
+using Gym.Application.Cafe;
 using Gym.Domain.Attendances;
 using Gym.Domain.Cafe;
 using Gym.Domain.Members;
@@ -64,6 +65,12 @@ public sealed class CafeOrderConfiguration : IEntityTypeConfiguration<CafeOrder>
 
         // The board and check-out both ask "what did this visit buy?".
         builder.HasIndex(order => order.AttendanceId);
+
+        // An order sent twice is written once (BUSINESS_RULES.md §8), whatever the handler checked.
+        builder.HasIndex(order => order.RequestId)
+            .IsUnique()
+            .HasFilter("request_id IS NOT NULL")
+            .HasDatabaseName(CafeConstraints.UniqueOrderRequest);
 
         builder.Ignore(order => order.IsCancelled);
 

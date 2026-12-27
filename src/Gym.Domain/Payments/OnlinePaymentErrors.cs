@@ -9,10 +9,21 @@ public static class OnlinePaymentErrors
         "OnlinePayments.Closed",
         "Buying online is not open.");
 
-    /// <summary>§17 <i>What is sold, to whom</i>: one plan waiting at most. The desk may still sell one.</summary>
-    public static readonly Error PlanAlreadyWaiting = Error.BusinessRule(
-        "OnlinePayments.PlanAlreadyWaiting",
-        "The member already has a plan that has not started, so another cannot be bought online.");
+    /// <summary>
+    /// §17 <i>What is sold, to whom</i>: at most <see cref="OnlinePayment.MaxWaitingPlans"/> plans waiting
+    /// to start. The desk may still sell one.
+    /// </summary>
+    public static readonly Error TooManyPlansWaiting = Error.BusinessRule(
+        "OnlinePayments.TooManyPlansWaiting",
+        "The member has as many plans waiting to start as can be bought online, so another cannot be until one of them starts.");
+
+    /// <summary>
+    /// §17 <i>The payment</i>: another plan of the member's was recorded after this payment started, so
+    /// this one was most likely paid by mistake. Its money goes back.
+    /// </summary>
+    public static readonly Error PlanRecordedMeanwhile = Error.BusinessRule(
+        "OnlinePayments.PlanRecordedMeanwhile",
+        "Another plan was recorded for this member after this payment started, so the payment was not accepted.");
 
     /// <summary>§17 <i>What is sold, to whom</i>: a site user (§16) buys their first plan at the desk.</summary>
     public static readonly Error MembersOnly = Error.BusinessRule(
@@ -34,6 +45,22 @@ public static class OnlinePaymentErrors
     public static readonly Error EarlierPaymentRecorded = Error.BusinessRule(
         "OnlinePayments.EarlierPaymentRecorded",
         "An earlier online payment of this member was found paid and its plan has just been recorded, so another was not started.");
+
+    /// <summary>
+    /// What the member read before saying yes is no longer so: the Owner changed the price, or another
+    /// plan of theirs moved the first day. Nothing is sold at other numbers than the ones they saw (§18).
+    /// </summary>
+    public static readonly Error OfferChanged = Error.Conflict(
+        "OnlinePayments.OfferChanged",
+        "The price or the first day of this plan changed since it was shown; nothing was sold.");
+
+    /// <summary>
+    /// A purchase from the wallet whose answer was lost, asked about again after the gym cancelled its plan
+    /// (§18 <i>In the app</i>). The money is back on the wallet; buying it again is for the member to say.
+    /// </summary>
+    public static readonly Error BoughtPlanCancelled = Error.BusinessRule(
+        "OnlinePayments.BoughtPlanCancelled",
+        "This purchase was recorded and its plan has been cancelled since, so it was not bought again.");
 
     /// <summary>The gateway takes whole Rials between its own two limits.</summary>
     public static readonly Error AmountNotPayable = Error.BusinessRule(

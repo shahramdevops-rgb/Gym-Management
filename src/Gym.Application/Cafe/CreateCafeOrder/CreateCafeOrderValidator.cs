@@ -23,6 +23,11 @@ public sealed class CreateCafeOrderValidator : AbstractValidator<CreateCafeOrder
                 .WithMessage(CafeOrderErrors.QuantityInvalid.Description);
         });
 
+        RuleFor(command => command.RequestId)
+            .NotEqual(Guid.Empty)
+            .WithErrorCode(CafeOrderErrors.RequestIdInvalid.Code)
+            .WithMessage(CafeOrderErrors.RequestIdInvalid.Description);
+
         // The payment block is optional; when it is there it follows every ordinary payment rule.
         When(command => command.Payment is not null, () =>
         {

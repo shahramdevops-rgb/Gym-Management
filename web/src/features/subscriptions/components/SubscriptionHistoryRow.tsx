@@ -128,6 +128,11 @@ export function SubscriptionHistoryRow({
           {subscription.isFree && (
             <div className="text-xs text-muted-foreground">{subscription.freeReason}</div>
           )}
+          {isPositiveMoney(subscription.discountAmount) && (
+            <div className="text-xs text-muted-foreground">
+              {formatMoney(subscription.discountAmount)} تخفیف
+            </div>
+          )}
         </TableCell>
         {/* When it was sold, paid or not: payments carry their own times in «پرداخت‌ها». */}
         <TableCell label="تاریخ فروش">{formatDateTime(subscription.createdAt)}</TableCell>
@@ -241,8 +246,11 @@ export function SubscriptionHistoryRow({
                 <>— رایگان: {subscription.freeReason}</>
               ) : (
                 <>
-                  — قیمت {formatMoney(subscription.price)}، پرداخت‌شده{" "}
-                  {formatMoney(subscription.netPaid)}
+                  — قیمت {formatMoney(subscription.price)}
+                  {isPositiveMoney(subscription.discountAmount) && (
+                    <> (با {formatMoney(subscription.discountAmount)} تخفیف)</>
+                  )}
+                  ، پرداخت‌شده {formatMoney(subscription.netPaid)}
                   {isPositiveMoney(remaining) && <> — مانده {formatMoney(remaining)}</>}
                 </>
               )}
@@ -250,6 +258,7 @@ export function SubscriptionHistoryRow({
             {error !== null && <Alert variant="destructive">{error}</Alert>}
             {action === "payment" && (
               <RegisterPaymentForm
+                memberId={subscription.memberId}
                 subscriptionId={subscription.id}
                 onDone={() => done("پرداخت ثبت شد.")}
                 onCancel={() => setAction(null)}
@@ -258,6 +267,7 @@ export function SubscriptionHistoryRow({
             {action === "cancel" && (
               <CancelSubscriptionForm
                 subscriptionId={subscription.id}
+                memberId={subscription.memberId}
                 netPaid={subscription.netPaid}
                 boughtOnline={subscription.boughtOnline}
                 onDone={() => done(cancelledMessage(subscription))}

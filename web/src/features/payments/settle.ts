@@ -32,8 +32,8 @@ export interface SettleDebtInput {
  * money lands on subscriptions, هوازی charges and cafe orders alike, so every cache that shows
  * any of them is refreshed — the board's rows included.
  *
- * A refusal because the debt changed also refreshes the debt, so the list the desk looks at again
- * is the new one rather than the one that was just refused.
+ * A refusal because the debt or the wallet changed also refreshes both, so what the desk looks at
+ * again is the new one rather than the one that was just refused.
  */
 export function useSettleDebt() {
   const queryClient = useQueryClient();
@@ -59,6 +59,7 @@ export function useSettleDebt() {
       ]);
     },
     onError: async (_problem, { memberId }) => {
+      void queryClient.invalidateQueries({ queryKey: memberKeys.wallets });
       await queryClient.invalidateQueries({ queryKey: memberKeys.debt(memberId) });
     },
   });

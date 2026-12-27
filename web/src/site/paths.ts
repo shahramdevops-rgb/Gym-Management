@@ -36,11 +36,21 @@ export const sitePaths = {
   myAttendance: "/my-attendance",
   /** «اشتراک و سوابق من»: the member's area of one who is also a trainer (15.7r). */
   membership: "/membership",
+  /** The member's «کیف پول من» (18.5): the balance and everything that moved it. */
+  wallet: "/wallet",
   /** «خرید پلن» (17.3); the public page's `/app/buy` leads here. */
   buy: "/buy",
+  /**
+   * The same, opened on a number of sessions, and on the discount code typed for them (17.8): back from
+   * charging the wallet for that plan (18.6).
+   */
+  buySessions: (sessions: number, code?: string) =>
+    `/buy?sessions=${sessions}${code === undefined ? "" : `&code=${encodeURIComponent(code)}`}`,
   /** What became of one purchase (17.3): where the member lands when they are back from the bank. */
   purchase: (purchaseId: string) => `/purchases/${purchaseId}`,
   purchasePattern: "/purchases/:purchaseId",
+  /** The same of a charge of the wallet (18.6): the word tells the page what it is before the gym does. */
+  charge: (chargeId: string) => `/purchases/${chargeId}?charge=1`,
   /** The same for a return that names no payment of the gym (`OnlinePayments:ResultUrl`). */
   purchases: "/purchases",
 } as const;

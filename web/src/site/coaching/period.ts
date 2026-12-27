@@ -116,7 +116,8 @@ export function daysLeftText(daysLeft: number): string {
 /**
  * The short mark in «شاگردان من»: only when the trainer has something to do. Days left read «۲ روز»,
  * without «مانده», and the last one «روز آخر» (the developer, 1405/08/20: the mark stays small),
- * from `soonDays` days left (`soonDaysOf`).
+ * from `soonDays` days left (`soonDaysOf`). The list leaves out «دوره را مشخص کنید» since 15.7u; the
+ * home and the profile still ask this function whether the period needs the trainer.
  */
 export function periodMark(state: PeriodState, soonDays: number): string | null {
   switch (state.kind) {

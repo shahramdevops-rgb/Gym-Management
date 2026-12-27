@@ -27,6 +27,7 @@ type FieldFormat =
   | "paymentKind"
   | "paymentMethod"
   | "onlinePaymentStatus"
+  | "discountKind"
   | "payableKind"
   | "serviceChargeKind"
   | "notificationKind"
@@ -91,6 +92,7 @@ const enumLabels: Record<string, Record<string, string>> = {
     Failed: "ناموفق",
     NotAccepted: "پذیرفته نشد",
   },
+  discountKind: { Percent: "درصد", Amount: "مبلغ" },
   payableKind: payableKindLabels,
   serviceChargeKind: serviceChargeKindLabels,
   notificationKind: smsKindLabels,

@@ -180,8 +180,9 @@ export function useCheckIn() {
     onSuccess: (_attendance, { sale }) =>
       Promise.all([
         invalidateAttendance(queryClient),
-        // A sale adds to what the member owes, which the member's own queries show.
+        // A sale adds to what the member owes, or comes off their wallet as a payment (§18).
         sale === undefined ? null : queryClient.invalidateQueries({ queryKey: memberKeys.all }),
+        sale === undefined ? null : queryClient.invalidateQueries({ queryKey: paymentKeys.all }),
       ]),
   });
 }

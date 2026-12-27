@@ -22,6 +22,8 @@ import type { Member } from "../api";
 
 interface MembersTableProps {
   members: Member[];
+  /** The «کیف پول» column, only while the gym uses wallets (BUSINESS_RULES.md §18 *In the panel*). */
+  showWallet: boolean;
   /**
    * Check-out from the row of someone inside, shown only where a caller passes it (the member
    * list). It opens a confirmation first (BUSINESS_RULES.md §7 *Confirming at the front desk*).
@@ -35,10 +37,10 @@ interface MembersTableProps {
 
 /**
  * Search results and the member list: name (a link to the profile) with its tags, phone, the
- * sessions of their plan, debt. No status column (removed by the developer, roadmap 6.5.34): the
- * filter above the list already splits active from inactive.
+ * sessions of their plan, debt, and what is on their wallet. No status column (removed by the
+ * developer, roadmap 6.5.34): the filter above the list already splits active from inactive.
  */
-export function MembersTable({ members, deskActions }: MembersTableProps) {
+export function MembersTable({ members, showWallet, deskActions }: MembersTableProps) {
   return (
     <Table>
       <TableHeader>
@@ -47,6 +49,7 @@ export function MembersTable({ members, deskActions }: MembersTableProps) {
           <TableHead>موبایل</TableHead>
           <TableHead>جلسات</TableHead>
           <TableHead>بدهی</TableHead>
+          {showWallet && <TableHead>کیف پول</TableHead>}
           {deskActions !== undefined && (
             <TableHead>
               <span className="sr-only">عملیات</span>
@@ -84,6 +87,11 @@ export function MembersTable({ members, deskActions }: MembersTableProps) {
             <TableCell label="بدهی">
               <MemberDebt value={member.debt} />
             </TableCell>
+            {showWallet && (
+              <TableCell label="کیف پول">
+                <WalletBalance value={member.walletBalance} />
+              </TableCell>
+            )}
             {deskActions !== undefined && (
               <TableCell>
                 <DeskButtons member={member} {...deskActions} />
@@ -161,6 +169,15 @@ function PlanSessions({ plan }: { plan: Member["plan"] }) {
 function MemberDebt({ value }: { value: Member["debt"] }) {
   // Solid red like «پرداخت‌نشده».
   return isPositiveMoney(value) ? <Badge variant="destructive">{formatMoney(value)}</Badge> : null;
+}
+
+/**
+ * What is on the wallet, beside the debt and never taken off it (BUSINESS_RULES.md §18). Nothing for
+ * an empty one, as for a debt of nothing. In a violet of its own (asked by the developer, 1405/10/06):
+ * red, amber, orange and green already mean something else on this page.
+ */
+function WalletBalance({ value }: { value: Member["walletBalance"] }) {
+  return isPositiveMoney(value) ? <Badge variant="wallet">{formatMoney(value)}</Badge> : null;
 }
 
 /** Solid like every state tag: green while they may come in, grey once deactivated. */

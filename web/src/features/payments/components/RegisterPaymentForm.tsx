@@ -4,12 +4,14 @@ import { Controller, useForm } from "react-hook-form";
 import { FormField, MoneyField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { usePaymentWallet } from "@/features/wallets/api";
 import { stateEdge } from "@/lib/edges";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
 import { normalizeMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 import { useRegisterPayment } from "../api";
+import { paymentMethodWidth, walletCodeFields, walletProblem } from "../fromWallet";
 import {
   emptyRegisterPaymentValues,
   registerPaymentSchema,
@@ -25,9 +27,12 @@ const codeFields = {
   "Payments.MethodInvalid": "method",
   "Payments.ReferenceNumberTooLong": "referenceNumber",
   "Payments.Overpayment": "amount",
+  ...walletCodeFields,
 } as const;
 
 interface RegisterPaymentFormProps {
+  /** Whose plan it is: they may pay it from their wallet (BUSINESS_RULES.md §18). */
+  memberId: string;
   subscriptionId: string;
   onDone: () => void;
   onCancel: () => void;
@@ -35,11 +40,13 @@ interface RegisterPaymentFormProps {
 
 /** Opens under a subscription's row in the history table: partial or full payment (BUSINESS_RULES.md §5). */
 export function RegisterPaymentForm({
+  memberId,
   subscriptionId,
   onDone,
   onCancel,
 }: RegisterPaymentFormProps) {
   const registerPayment = useRegisterPayment();
+  const wallet = usePaymentWallet(memberId);
   // The checked values waiting for "was the money received?"; nothing is sent before the answer.
   const [toConfirm, setToConfirm] = useState<RegisterPaymentValues | null>(null);
 
@@ -48,7 +55,14 @@ export function RegisterPaymentForm({
     defaultValues: emptyRegisterPaymentValues,
   });
 
-  const onSubmit = form.handleSubmit((values) => setToConfirm(values));
+  const onSubmit = form.handleSubmit((values) => {
+    const problem = walletProblem(values.method, values.amount, wallet);
+    if (problem !== null) {
+      form.setError("amount", { type: "manual", message: problem });
+      return;
+    }
+    setToConfirm(values);
+  });
 
   async function send(values: RegisterPaymentValues) {
     try {
@@ -92,8 +106,12 @@ export function RegisterPaymentForm({
             )}
           />
         </div>
-        <div className="w-36">
-          <PaymentMethodField error={errors.method?.message} {...form.register("method")} />
+        <div className={paymentMethodWidth(wallet)}>
+          <PaymentMethodField
+            walletBalance={wallet}
+            error={errors.method?.message}
+            {...form.register("method")}
+          />
         </div>
         <div className="min-w-40 flex-1">
           <FormField
@@ -125,6 +143,7 @@ export function RegisterPaymentForm({
             ? null
             : { amount: normalizeMoney(toConfirm.amount), method: toConfirm.method }
         }
+        walletBalance={wallet}
         pending={registerPayment.isPending}
         onConfirm={() => {
           if (toConfirm !== null) {

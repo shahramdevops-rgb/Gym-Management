@@ -35,7 +35,9 @@ public sealed class GetMySpendingHandler(IAppDbContext db, IGymCalendar calendar
         var start = calendar.StartOfDayUtc(query.From!.Value);
         var end = calendar.StartOfDayUtc(query.To!.Value.AddDays(1));
 
+        // A wallet's charge is not a cost yet: it is counted the day it pays for something (§18).
         var payments = await db.PaymentsOfMember(member.Value.Id)
+            .OnItems()
             .Where(payment => payment.PaidAt >= start && payment.PaidAt < end)
             .Select(payment => new
             {
@@ -48,11 +50,12 @@ public sealed class GetMySpendingHandler(IAppDbContext db, IGymCalendar calendar
                     .Where(charge => charge.Id == payment.ServiceChargeId)
                     .Select(charge => (ServiceChargeKind?)charge.Kind)
                     .FirstOrDefault(),
+                IsCafeOrder = payment.CafeOrderId != null,
             })
             .ToListAsync(cancellationToken);
 
         var parts = payments
-            .GroupBy(payment => RevenueSources.Of(payment.IsSingleSession, payment.ServiceKind))
+            .GroupBy(payment => RevenueSources.Of(payment.IsSingleSession, payment.ServiceKind, payment.IsCafeOrder))
             .Select(group => new MySpendingPartResponse(group.Key, group.Sum(payment => payment.Amount)))
             .Where(part => part.Amount != 0)
             .OrderBy(part => part.Source)

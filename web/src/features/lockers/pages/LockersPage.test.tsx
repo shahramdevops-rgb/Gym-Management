@@ -780,7 +780,7 @@ describe("LockersPage", () => {
     expect(checkIns).toHaveLength(2);
     expect(await checkIns[1]!.clone().json()).toEqual({
       lockerId: lockerId(12),
-      sale: { kind: "SingleVisit" },
+      sale: { kind: "SingleVisit", leaveWallet: false },
     });
     // The old two-step sale is gone: nothing is sold without its check-in.
     expect(
@@ -814,7 +814,7 @@ describe("LockersPage", () => {
     expect(checkIns).toHaveLength(2);
     expect(await checkIns[1]!.clone().json()).toEqual({
       lockerId: lockerId(12),
-      sale: { kind: "Membership", sessionCount: 12 },
+      sale: { kind: "Membership", sessionCount: 12, leaveWallet: false },
     });
     expect(api.requestsTo("POST", `/api/members/${reza.id}/subscriptions`)).toHaveLength(0);
   });
@@ -865,7 +865,12 @@ describe("LockersPage", () => {
     expect(checkIns).toHaveLength(2);
     expect(await checkIns[1]!.clone().json()).toEqual({
       lockerId: lockerId(12),
-      sale: { kind: "FreeMembership", sessionCount: 12, reason: "بستگان درجه یک" },
+      sale: {
+        kind: "FreeMembership",
+        sessionCount: 12,
+        reason: "بستگان درجه یک",
+        leaveWallet: true,
+      },
     });
     // Given with the check-in, never on its own from the box.
     expect(api.requestsTo("POST", `/api/members/${reza.id}/subscriptions/free`)).toHaveLength(0);

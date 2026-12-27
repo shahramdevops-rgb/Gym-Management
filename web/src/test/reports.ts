@@ -15,6 +15,16 @@ import { json } from "./mockApi";
 
 const zero = { received: 0, refunded: 0, net: 0 };
 
+/** A source with no money and no sale in the range. */
+const nothing = {
+  money: zero,
+  fromWallet: 0,
+  sold: 0,
+  soldAmount: 0,
+  soldPaid: 0,
+  soldOwed: 0,
+};
+
 const noMethods: FinancialPeriod["byMethod"] = [
   { method: "Card", money: zero },
   { method: "BankTransfer", money: zero },
@@ -28,13 +38,14 @@ function period(overrides: Partial<FinancialPeriod>): FinancialPeriod {
     to: "2026-10-04",
     revenue: zero,
     bySource: [
-      { source: "Membership", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
-      { source: "SingleSession", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
-      { source: "Cardio", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
-      { source: "Miscellaneous", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
-      { source: "Analysis", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
-      { source: "Other", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
-      { source: "Cafe", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
+      { source: "Membership", ...nothing },
+      { source: "SingleSession", ...nothing },
+      { source: "Cardio", ...nothing },
+      { source: "Miscellaneous", ...nothing },
+      { source: "Analysis", ...nothing },
+      { source: "Other", ...nothing },
+      { source: "Cafe", ...nothing },
+      { source: "WalletCharge", ...nothing },
     ],
     byMethod: noMethods,
     receivedByMethod: noMethods,
@@ -64,6 +75,7 @@ export const financialReport: FinancialReport = {
       {
         source: "Membership",
         money: { received: 9000000, refunded: 0, net: 9000000 },
+        fromWallet: 0,
         sold: 12,
         soldAmount: 10800000,
         soldPaid: 9000000,
@@ -72,30 +84,34 @@ export const financialReport: FinancialReport = {
       {
         source: "SingleSession",
         money: { received: 600000, refunded: 0, net: 600000 },
+        fromWallet: 0,
         sold: 4,
         soldAmount: 600000,
         soldPaid: 600000,
         soldOwed: 0,
       },
-      { source: "Cardio", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
+      { source: "Cardio", ...nothing },
       {
         source: "Miscellaneous",
         money: { received: 1200000, refunded: 0, net: 1200000 },
+        fromWallet: 0,
         sold: 3,
         soldAmount: 1200000,
         soldPaid: 1200000,
         soldOwed: 0,
       },
-      { source: "Analysis", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
-      { source: "Other", money: zero, sold: 0, soldAmount: 0, soldPaid: 0, soldOwed: 0 },
+      { source: "Analysis", ...nothing },
+      { source: "Other", ...nothing },
       {
         source: "Cafe",
         money: { received: 1200000, refunded: 0, net: 1200000 },
+        fromWallet: 0,
         sold: 30,
         soldAmount: 1200000,
         soldPaid: 1200000,
         soldOwed: 0,
       },
+      { source: "WalletCharge", ...nothing },
     ],
     byMethod: [
       { method: "Card", money: { received: 9000000, refunded: 0, net: 9000000 } },

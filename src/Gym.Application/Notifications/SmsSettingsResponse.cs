@@ -26,6 +26,7 @@ public sealed record SmsSettingsResponse(
     CoachingWelcomeSettingsResponse RenewalWelcome,
     TrainerRequestSettingsResponse ScheduleRequest,
     TrainerRequestSettingsResponse TopStudent,
+    WalletChargeSettingsResponse WalletCharge,
     uint Version)
 {
     public static SmsSettingsResponse From(SmsSettings settings)
@@ -57,6 +58,7 @@ public sealed record SmsSettingsResponse(
             new CoachingWelcomeSettingsResponse(settings.RenewalWelcomeEnabled, SmsSettings.MorningSendTime),
             new TrainerRequestSettingsResponse(settings.ScheduleRequestEnabled, SmsSettings.MorningSendTime),
             new TrainerRequestSettingsResponse(settings.TopStudentEnabled, SmsSettings.MorningSendTime),
+            new WalletChargeSettingsResponse(settings.WalletChargeEnabled, SmsSettings.MorningSendTime),
             settings.Version);
     }
 }

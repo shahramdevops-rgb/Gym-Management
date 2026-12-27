@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, type APIRequestContext } from "@playwright/test";
 
 import { owner } from "./stack";
@@ -204,6 +206,60 @@ export async function seedMember(
     phoneNumber,
     birthDate,
     notes: null,
+  });
+}
+
+/**
+ * The wallet opened by the Owner, as «تنظیمات» does it (18.4), with limits every spec can live with.
+ * `wallet.spec.ts` sees it switched off first, so a spec that opens it runs after that one. Charging
+ * online (18.6) is the second switch, off unless it is asked for.
+ */
+export async function openWallets(api: APIRequestContext, { online = false } = {}) {
+  const token = await ownerToken(api);
+  const response = await api.get("/api/wallet-settings", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const { version } = (await response.json()) as { version: number };
+  await send(api, token, "PUT", "/api/wallet-settings", {
+    isEnabled: true,
+    isOnlineEnabled: online,
+    minCharge: 50_000,
+    maxCharge: 3_000_000,
+    maxBalance: 5_000_000,
+    version,
+  });
+}
+
+/** A discount code of 20% for anyone, good for a month (roadmap 17.8). */
+export async function seedDiscountCode(api: APIRequestContext, code: string) {
+  const lastDay = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  await send(api, await ownerToken(api), "POST", "/api/discount-codes", {
+    code,
+    kind: "Percent",
+    value: 20,
+    lastDay,
+  });
+}
+
+/** A member the desk has just registered, with this much charged on their wallet by card (18.5). */
+export async function seedMemberWithWallet(
+  api: APIRequestContext,
+  member: { fullName: string; phoneNumber: string; birthDate: string },
+  amount: number,
+) {
+  const token = await ownerToken(api);
+  const { fullName, phoneNumber, birthDate } = member;
+  const created = await send(api, token, "POST", "/api/members", {
+    fullName,
+    phoneNumber,
+    birthDate,
+    notes: null,
+  });
+  await send(api, token, "POST", `/api/members/${created!.id}/wallet/charges`, {
+    amount,
+    method: "Card",
+    referenceNumber: null,
+    requestId: randomUUID(),
   });
 }
 

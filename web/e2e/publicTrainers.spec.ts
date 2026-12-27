@@ -126,10 +126,12 @@ test("PublicTrainers_SeveralWithHours_AreTheDeckAndSayTheirWeek", async ({ page 
   await first.click();
   await expect(first.getByText("روزهای زوج: ۱۰ تا ۱۲ و ۱۷ تا ۲۰")).toBeVisible();
   await expect(first.getByText("سه‌شنبه: ۱۹ تا ۲۱:۳۰")).toBeVisible();
-  // The button is on the card however long its text is.
-  const box = (await first.boundingBox())!;
-  const button = (await first.getByRole("link", { name: "انتخاب این مربی" }).boundingBox())!;
-  expect(button.y + button.height).toBeLessThan(box.y + box.height);
+  // The button is on the card however long its text is, once the card has stopped turning.
+  await expect(async () => {
+    const box = (await first.boundingBox())!;
+    const button = (await first.getByRole("link", { name: "انتخاب این مربی" }).boundingBox())!;
+    expect(button.y + button.height).toBeLessThan(box.y + box.height);
+  }).toPass({ timeout: 5_000 });
 
   // The same answer again turns no card back; a changed one is shown at once.
   await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
@@ -153,9 +155,11 @@ test("PublicTrainers_TheApiDoesNotAnswer_ThePageKeepsItsOwnCards", async ({ page
   const card = page.getByRole("article", { name: "علی شریفی پور" });
   await card.scrollIntoViewIfNeeded();
   await expect(card.getByText("مربی بادی‌کراس")).toBeVisible();
+  await expect(card.getByText("تخصص: حجم، تفکیک و کاهش وزن", { exact: true })).toBeVisible();
   // Nothing that changes by itself: a number typed here would be an old one one day.
   await expect(page.locator("#coaches").getByText("شاگرد فعال")).toHaveCount(0);
   await card.click();
+  await expect(card.getByText("بدنسازی نچرال + فیزیکال فیتنس + اصلاحی و سلامتی")).toBeVisible();
   await expect(card.getByRole("link", { name: "انتخاب این مربی" })).toHaveAttribute(
     "href",
     "/app/trainers",

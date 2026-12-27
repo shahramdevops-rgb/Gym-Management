@@ -10,10 +10,11 @@ import { MyDetailsCard } from "../records/MyDetailsCard";
 import { MyHistoryCard } from "../records/MyHistoryCard";
 import { MyPlanCard } from "../records/MyPlanCard";
 import { MySpendingCard } from "../records/MySpendingCard";
+import { MyWalletCard } from "../wallet/MyWalletCard";
 
 /**
- * The member's area (BUSINESS_RULES.md §15): their plan, debt, what the month cost, trainer,
- * sessions, history and details (15.4, 15.5, 15.5c, 15.6b), or the notice of a membership the desk
+ * The member's area (BUSINESS_RULES.md §15): their plan, debt, wallet (§18, 18.5), what the month cost,
+ * trainer, sessions, history and details (15.4, 15.5, 15.5c, 15.6b), or the notice of a membership the desk
  * deactivated. On the home for a member who is not a trainer; on «اشتراک و سوابق من» for one who is
  * (15.7r), and then without «مربی من», since a trainer picks no trainer. «شاگرد برتر ماه» (15.7t)
  * comes right under «خبر مربی».
@@ -34,6 +35,7 @@ export function MemberCards({ isActive, isTrainer }: { isActive: boolean; isTrai
       <MyTopPlaceCard />
       <MyPlanCard />
       <MyDebtCard />
+      <MyWalletCard />
       <MySpendingCard />
       {!isTrainer && <MyTrainerCard />}
       <MySessionsCard />

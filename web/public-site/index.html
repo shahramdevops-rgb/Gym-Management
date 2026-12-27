@@ -775,9 +775,9 @@
         The cards are «مربیان» of the panel (roadmap 14.1, BUSINESS_RULES.md §15 "A trainer's
         card"): site.js asks the API (/api/site/trainers) and puts one card per trainer who has a
         photo there in place of the ones below, with their hours and their active students.
-        The two below are what the page shows when it gets no answer: the name, the photo and the
-        title, nothing that changes by itself. Their photos (img/coach-1.webp, coach-2.webp) are the
-        gym's own.
+        The two below are what the page shows when it gets no answer: the name, the photo, the title
+        and, once the gym has given it, the specialty; nothing that changes by itself. Their photos
+        (img/coach-1.webp, coach-2.webp) are the gym's own.
       -->
       <section class="coaches" id="coaches" aria-labelledby="coaches-title" data-coaches>
         <div class="section-head wrap" data-reveal>
@@ -798,9 +798,18 @@
                   <p class="coach__num">۰۱</p>
                   <h3 class="coach__name">علی شریفی پور</h3>
                   <p class="coach__role">مربی بادی‌کراس</p>
+                  <p class="coach__role coach__role--short">تخصص: حجم، تفکیک و کاهش وزن</p>
                   <span class="coach__sheen" aria-hidden="true"></span>
                 </div>
                 <div class="coach__face coach__back">
+                  <dl class="coach__about">
+                    <div>
+                      <dt>تخصص</dt>
+                      <dd>حجم، تفکیک و کاهش وزن</dd>
+                      <dd>بدنسازی نچرال + فیزیکال فیتنس + اصلاحی و سلامتی</dd>
+                      <dd>بادی‌کراس: تلفیق بدنسازی + کراس‌فیت + اصلاحی سلامتی</dd>
+                    </div>
+                  </dl>
                   <p class="coach__note">ساعت‌ها و مشخصات این مربی در اپ باشگاه است.</p>
                   <!-- 15.4d: /app/trainers is redirected to the app's «انتخاب مربی» (Caddy on the
                        server, web/vite.site.config.ts in development); a signed-out visitor signs in

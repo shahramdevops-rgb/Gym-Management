@@ -170,6 +170,7 @@ try
     app.MapSubscriptionsEndpoints();
     app.MapPaymentsEndpoints();
     app.MapOnlinePaymentsEndpoints();
+    app.MapWalletsEndpoints();
     app.MapLockersEndpoints();
     app.MapAttendanceEndpoints();
     app.MapServiceChargesEndpoints();
@@ -177,6 +178,7 @@ try
     app.MapProductsEndpoints();
     app.MapCafeOrdersEndpoints();
     app.MapExpenseCategoriesEndpoints();
+    app.MapDiscountCodesEndpoints();
     app.MapExpensesEndpoints();
     app.MapPayablesEndpoints();
     app.MapSmsEndpoints();

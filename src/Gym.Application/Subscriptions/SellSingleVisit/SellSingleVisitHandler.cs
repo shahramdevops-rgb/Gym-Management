@@ -12,14 +12,17 @@ namespace Gym.Application.Subscriptions.SellSingleVisit;
 /// </summary>
 public sealed class SellSingleVisitHandler(IAppDbContext db, SubscriptionSeller seller)
 {
-    public async Task<Result<SubscriptionResponse>> Handle(Guid memberId, CancellationToken cancellationToken)
+    public async Task<Result<SubscriptionResponse>> Handle(
+        Guid memberId, SellSingleVisitCommand command, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(command);
+
         var member = await db.Members.AsNoTracking().SingleOrDefaultAsync(m => m.Id == memberId, cancellationToken);
         if (member is null)
         {
             return Result.Failure<SubscriptionResponse>(MemberErrors.NotFound);
         }
 
-        return await seller.SellSingleVisitAsync(member, cancellationToken);
+        return await seller.SellSingleVisitAsync(member, command.LeaveWallet, cancellationToken);
     }
 }

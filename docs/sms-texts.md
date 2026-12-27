@@ -354,3 +354,16 @@ trainer's students (BUSINESS_RULES.md §15 *The month's top students*).
 - **Two parts** with «لغو11», even with the longest names and ۱۰۰٪ (`SmsTextTests`). «همین‌طور
   ادامه بده!» was left out: it made three.
 - One per student, trainer and month; the second and third places get none.
+
+### A wallet charged at the desk (`WalletCharge`, to the member)
+
+Approved by the developer with 18.3's plan on 1405/10/03 (2026-12-24). Sent when money is put on a
+member's wallet at the desk (BUSINESS_RULES.md §18 *The SMS for a charge*).
+
+```
+{name} عزیز، کیف پول شما در باشگاه پاسارگاد {amount} تومان شارژ شد. موجودی پس از شارژ: {balance} تومان. سپاس!
+```
+
+- `{balance}`: what the wallet held right after this charge, not when the message goes.
+- **Two parts** with «لغو11», whatever the amounts (`SmsTextTests`). The settings page's sample is a
+  charge of ۵۰۰٬۰۰۰ that makes ۸۰۰٬۰۰۰.

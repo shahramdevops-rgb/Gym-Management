@@ -78,14 +78,26 @@ public sealed class GetPlanOfferTests(DatabaseFixture fixture) : OnlinePaymentTe
     }
 
     [Fact]
-    public async Task Offer_WithAPlanWaitingToStart_SaysWhyNot()
+    public async Task Offer_WithPlansWaitingToStart_StartsAfterTheLastOfThem()
     {
         var (member, client, token) = await BuyerAsync();
         var (desk, deskToken, _) = await DeskAsync();
-        await SellAtTheDeskAsync(desk, deskToken, member.Id);
-        await SellAtTheDeskAsync(desk, deskToken, member.Id);
+        await SellWithWaitingAsync(desk, deskToken, member.Id, waiting: 2);
 
-        Refusal(await OfferAsync(client, token)).ShouldBe("OnlinePayments.PlanAlreadyWaiting");
+        var offer = await OfferAsync(client, token);
+
+        Refusal(offer).ShouldBeNull();
+        offer.GetProperty("startDate").GetString().ShouldBe(Iso((await PlansAsync())[^1].EndDate.AddDays(1)));
+    }
+
+    [Fact]
+    public async Task Offer_WithThreePlansWaitingToStart_SaysWhyNot()
+    {
+        var (member, client, token) = await BuyerAsync();
+        var (desk, deskToken, _) = await DeskAsync();
+        await SellWithWaitingAsync(desk, deskToken, member.Id, waiting: 3);
+
+        Refusal(await OfferAsync(client, token)).ShouldBe("OnlinePayments.TooManyPlansWaiting");
     }
 
     [Fact]
@@ -115,6 +127,58 @@ public sealed class GetPlanOfferTests(DatabaseFixture fixture) : OnlinePaymentTe
         using var client = Fixture.CreateClient(new Dictionary<string, string?> { [$"{OnlinePaymentOptions.SectionName}:Enabled"] = "false" });
 
         Refusal(await OfferAsync(client, await SignInAsync(client))).ShouldBe("OnlinePayments.Closed");
+    }
+
+    // ---- With money on their wallet (BUSINESS_RULES.md §18, task 18.5) ----
+
+    [Fact]
+    public async Task Offer_WithNothingOnTheWallet_DoesNotSpeakOfOne()
+    {
+        var (_, client, token) = await BuyerAsync();
+        await TestWallets.ConfigureAsync(Fixture);
+
+        var offer = await OfferAsync(client, token);
+
+        offer.GetProperty("canPayOnline").GetBoolean().ShouldBeTrue();
+        offer.GetProperty("wallet").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Offer_WithABalance_SaysHowMuchAndWhetherTheDeskTakesMore(bool isEnabled)
+    {
+        var (member, client, token) = await BuyerAsync();
+        await ChargeAsync(member.Id, 100_000m);
+        await TestWallets.ConfigureAsync(Fixture, isEnabled);
+
+        var offer = await OfferAsync(client, token);
+
+        Refusal(offer).ShouldBeNull();
+        offer.GetProperty("wallet").GetProperty("balance").GetDecimal().ShouldBe(100_000m);
+        offer.GetProperty("wallet").GetProperty("canBeCharged").GetBoolean().ShouldBe(isEnabled);
+    }
+
+    [Theory]
+    [InlineData(5 * 150_000, null)]
+    [InlineData((5 * 150_000) - 1, "OnlinePayments.Closed")]
+    public async Task Offer_WhileTheGatewayIsClosed_IsOpenOnlyToAWalletThatHoldsTheSmallestPlan(int balance, string? refusal)
+    {
+        var (member, _, _) = await BuyerAsync();
+        await ChargeAsync(member.Id, balance);
+        using var client = Fixture.CreateClient(new Dictionary<string, string?> { [$"{OnlinePaymentOptions.SectionName}:Enabled"] = "false" });
+
+        var offer = await OfferAsync(client, await SignInAsync(client));
+
+        Refusal(offer).ShouldBe(refusal);
+        offer.GetProperty("canPayOnline").GetBoolean().ShouldBeFalse();
+    }
+
+    private async Task ChargeAsync(Guid memberId, decimal amount)
+    {
+        var (desk, deskToken, _) = await DeskAsync();
+        await TestWallets.ConfigureAsync(Fixture);
+        await TestWallets.ChargeOkAsync(desk, deskToken, memberId, amount);
     }
 
     [Fact]
