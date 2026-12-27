@@ -106,6 +106,7 @@ export function SaleAtCheckInOffer({
       {planHere && open === "plan" && (
         <section aria-label="فروش اشتراک" className="rounded-lg border p-3">
           <PlanForm
+            memberId={memberId}
             submitLabel="فروش و ثبت ورود"
             onSubmit={onSellPlan}
             onCancel={() => setOpen(null)}

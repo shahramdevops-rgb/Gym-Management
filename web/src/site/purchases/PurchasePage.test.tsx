@@ -15,6 +15,7 @@ const open = {
   sessionCount: 12,
   durationDays: 45,
   amount: 1_080_000,
+  discountAmount: 0,
   startedAt: "2026-10-31T08:00:00Z",
   referenceNumber: null,
   startDate: null,
@@ -50,6 +51,13 @@ describe("PurchasePage", () => {
     expect(screen.getByText("۱٬۰۸۰٬۰۰۰ تومان")).toBeInTheDocument();
     expect(screen.getByText("۱۸۷۳۵۳۰۱")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "صفحهٔ اول" })).toHaveAttribute("href", "/");
+  });
+
+  it("Purchase_PaidWithACode_SaysWhatItTookOff", async () => {
+    renderPurchase(() => json(200, { ...paid, amount: 864_000, discountAmount: 216_000 }));
+
+    expect(await screen.findByText("۸۶۴٬۰۰۰ تومان")).toBeInTheDocument();
+    expect(screen.getByText("تخفیف").parentElement).toHaveTextContent("۲۱۶٬۰۰۰ تومان");
   });
 
   it("Purchase_PaidThoughTheAddressSaysCancelled_BelievesTheGymsRecord", async () => {

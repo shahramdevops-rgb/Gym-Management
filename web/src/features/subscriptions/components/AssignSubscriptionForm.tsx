@@ -21,6 +21,7 @@ export function AssignSubscriptionForm({
 
   return (
     <PlanForm
+      memberId={memberId}
       submitLabel="تأیید فروش"
       onSubmit={async (plan) => {
         await assign.mutateAsync({ memberId, ...plan });

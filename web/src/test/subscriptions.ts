@@ -20,6 +20,7 @@ export const activeSubscription: Subscription = {
   isSingleSession: false,
   isFree: false,
   freeReason: null,
+  discountAmount: 0,
   version: 1,
   createdAt: "2026-09-01T06:30:00Z",
   netPaid: 400000,

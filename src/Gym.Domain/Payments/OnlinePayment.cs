@@ -1,4 +1,5 @@
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Subscriptions;
 
 namespace Gym.Domain.Payments;
@@ -58,7 +59,13 @@ public sealed class OnlinePayment : Entity
     /// <summary>The price of one session as the payment started: a price changed meanwhile does not reach it (§17).</summary>
     public decimal SessionPrice { get; private set; }
 
-    /// <summary>What the member pays, in Toman: the plan's whole price.</summary>
+    /// <summary>What a discount code took off the plan's price, fixed as the payment started; 0 without one (§3).</summary>
+    public decimal DiscountAmount { get; private set; }
+
+    /// <summary>The code it came from; set exactly when something was taken off.</summary>
+    public Guid? DiscountCodeId { get; private set; }
+
+    /// <summary>What the member pays, in Toman: the plan's whole price, less the discount.</summary>
     public decimal Amount { get; private set; }
 
     public OnlinePaymentStatus Status { get; private set; }
@@ -116,7 +123,8 @@ public sealed class OnlinePayment : Entity
     /// A member starts to buy a plan of <paramref name="sessionCount"/> sessions at today's session
     /// price. Whether this member may buy is the caller's to check: it takes their other plans.
     /// </summary>
-    public static Result<OnlinePayment> StartPlan(Guid memberId, int sessionCount, decimal sessionPrice, DateTimeOffset startedAt)
+    public static Result<OnlinePayment> StartPlan(
+        Guid memberId, int sessionCount, decimal sessionPrice, DateTimeOffset startedAt, AppliedDiscount? discount = null)
     {
         var days = Subscription.DurationDaysFor(sessionCount);
         if (days.IsFailure)
@@ -124,7 +132,7 @@ public sealed class OnlinePayment : Entity
             return Result.Failure<OnlinePayment>(days.Error);
         }
 
-        var amount = sessionCount * sessionPrice;
+        var amount = sessionCount * sessionPrice - (discount?.Amount ?? 0m);
         if (amount is < MinAmount or > MaxAmount || amount * RialsPerToman % 1 != 0)
         {
             return Result.Failure<OnlinePayment>(OnlinePaymentErrors.AmountNotPayable);
@@ -135,11 +143,16 @@ public sealed class OnlinePayment : Entity
             MemberId = memberId,
             SessionCount = sessionCount,
             SessionPrice = sessionPrice,
+            DiscountAmount = discount?.Amount ?? 0m,
+            DiscountCodeId = discount?.CodeId,
             Amount = amount,
             Status = OnlinePaymentStatus.Open,
             StartedAt = startedAt,
         };
     }
+
+    /// <summary>What its plan is sold with; <c>null</c> without a code.</summary>
+    public AppliedDiscount? Discount => DiscountCodeId is { } codeId ? new AppliedDiscount(codeId, DiscountAmount) : null;
 
     /// <summary>The gateway accepted it: from now on the member can pay, under this name.</summary>
     public void SendToBank(string authority)

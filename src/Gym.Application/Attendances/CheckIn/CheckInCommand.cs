@@ -23,10 +23,14 @@ public sealed record CheckInCommand(Guid? LockerId, CheckInSale? Sale = null);
 /// Why a free plan is given (BUSINESS_RULES.md §4 <i>Free plan</i>). Only for
 /// <see cref="CheckInSaleKind.FreeMembership"/>, where it is required.
 /// </param>
+/// <param name="DiscountCode">
+/// As it was typed (§3 <i>Discount codes</i>). Only for <see cref="CheckInSaleKind.Membership"/>.
+/// </param>
 public sealed record CheckInSale(
     [property: JsonConverter(typeof(JsonStringEnumConverter<CheckInSaleKind>))] CheckInSaleKind Kind,
     int? SessionCount = null,
-    string? Reason = null);
+    string? Reason = null,
+    string? DiscountCode = null);
 
 public enum CheckInSaleKind
 {

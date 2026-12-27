@@ -1,8 +1,10 @@
 using Gym.Application.Coaching;
 using Gym.Application.Common;
 using Gym.Application.Common.Gateway;
+using Gym.Application.Discounts;
 using Gym.Application.Pricing;
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Notifications;
 using Gym.Domain.Payments;
 using Gym.Domain.Pricing;
@@ -74,18 +76,16 @@ public sealed partial class StartPlanPurchaseHandler(
             return Result.Failure<StartedPurchaseResponse>(PricingErrors.SessionPriceNotSet);
         }
 
-        var started = OnlinePayment.StartPlan(memberId, command.SessionCount, sessionPrice, time.GetUtcNow());
+        var startDate = await PlanPurchaseRules.StartDateAsync(db, memberId, today, cancellationToken);
+
+        // Saved before the gateway hears of it, so there is no payment there the gym has no row for.
+        var started = await SaveStartedAsync(memberId, command, sessionPrice, today, cancellationToken);
         if (started.IsFailure)
         {
             return Result.Failure<StartedPurchaseResponse>(started.Error);
         }
 
-        var startDate = await PlanPurchaseRules.StartDateAsync(db, memberId, today, cancellationToken);
-
-        // Saved before the gateway hears of it, so there is no payment there the gym has no row for.
         var payment = started.Value;
-        db.OnlinePayments.Add(payment);
-        await db.SaveChangesAsync(cancellationToken);
 
         var opened = await gateway.StartAsync(
             new GatewayPaymentRequest(payment.Id, payment.Amount, Description(payment.SessionCount)), cancellationToken);
@@ -101,6 +101,43 @@ public sealed partial class StartPlanPurchaseHandler(
         await db.SaveChangesAsync(cancellationToken);
 
         return new StartedPurchaseResponse(payment.Id, payUrl, payment.Amount, startDate);
+    }
+
+    /// <summary>
+    /// The payment with its price, and the discount of its code, both fixed now. From this row on it holds
+    /// one use of the code (§3), so the code is asked under its lock.
+    /// </summary>
+    private async Task<Result<OnlinePayment>> SaveStartedAsync(
+        Guid memberId, StartPlanPurchaseCommand command, decimal sessionPrice, DateOnly today, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        await db.LockMemberAsync(memberId, cancellationToken);
+
+        var now = time.GetUtcNow();
+        AppliedDiscount? discount = null;
+        if (!string.IsNullOrWhiteSpace(command.DiscountCode))
+        {
+            var taken = await DiscountRules.TakeAsync(
+                db, command.DiscountCode, memberId, command.SessionCount * sessionPrice, today, now, cancellationToken);
+            if (taken.IsFailure)
+            {
+                return Result.Failure<OnlinePayment>(taken.Error);
+            }
+
+            discount = taken.Value;
+        }
+
+        var started = OnlinePayment.StartPlan(memberId, command.SessionCount, sessionPrice, now, discount);
+        if (started.IsFailure)
+        {
+            return started;
+        }
+
+        db.OnlinePayments.Add(started.Value);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return started;
     }
 
     /// <summary>

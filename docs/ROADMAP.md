@@ -6454,6 +6454,18 @@ The developer's word on 1405/10/06: in its own turn, not now. Accepted that day:
 - [ ] An item paid or cancelled at the desk meanwhile: the payment is not accepted, and nothing is taken
       twice
 
+### 17.8 Discount codes (کد تخفیف)
+Asked by the developer on 1405/10/06 (2026-12-27); planned since 1405/07/15 under "Future — Discount
+codes", whose questions are answered in §3 *Discount codes*. Merged into `main` on 2026-12-27, not
+released.
+- [x] The Owner's page «کدهای تخفیف»: make one, stop it, start it again, how often it was used
+- [x] The code on a plan sold at the desk: sold, renewed, or sold at the locker
+- [x] The code in the app, on the buying page
+- [x] The full price, the discount and what is paid kept apart on every sale, and shown in the profile and
+      the history
+- [x] A member's second use refused by the database too
+- [ ] With the wallet (§18), on its own branch: a plan bought from it in the app
+
 Later, not in this phase: the shop's own payment (16.6).
 
 ---
@@ -6524,17 +6536,18 @@ SMS telling them, which may count as advertising.
 - [x] Only on the day itself, or within some days of it?
 
 ## Future — Discount codes (کد تخفیف)
+**Moved to 17.8 on 1405/10/06**; kept here for the questions, answered in §3 *Discount codes*.
 Planned by the developer on 1405/07/15 (2026-10-07), for later. Its own phase, because it touches
 every sale and the financial report. Sending a code by SMS is advertising, from the gym's line like
 every SMS since 1405/07/16 (see the birthday entry above).
 
-- [ ] What it applies to: plans, single visits, the cafe?
-- [ ] A percentage or a fixed amount?
-- [ ] Single use or many; one member's or anyone's; an expiry date
-- [ ] Who makes them (presumably the Owner only), and the audit log
-- [ ] How a sale with a discount is recorded: the full price and a discount line, or the final price
+- [x] What it applies to: plans, single visits, the cafe?
+- [x] A percentage or a fixed amount?
+- [x] Single use or many; one member's or anyone's; an expiry date
+- [x] Who makes them (presumably the Owner only), and the audit log
+- [x] How a sale with a discount is recorded: the full price and a discount line, or the final price
       only; the financial report's figures follow from that
-- [ ] A code used twice refused by the database too (a unique index), not only by the code
+- [x] A code used twice refused by the database too (a unique index), not only by the code
 
 ## Future — Member accounts on the public site (حساب اعضا)
 Phase 14's task 14.6 (1405/07/26). **Decided on 1405/08/03 and moved to Phase 15**; kept here for

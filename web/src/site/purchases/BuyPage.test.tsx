@@ -124,6 +124,105 @@ describe("BuyPage", () => {
     expect(screen.getByRole("button", { name: "۸ جلسه" })).toBeDisabled();
   });
 
+  // ---- A discount code (BUSINESS_RULES.md §3 *Discount codes*, roadmap 17.8) ----
+
+  const discounted = "GET /api/site/me/purchases/discounted-price";
+  /** As the server does: 20% off what so many sessions cost at 90,000 each. */
+  const twentyPercent: Handler = (request) => {
+    const query = new URL(request.url).searchParams;
+    const fullPrice = Number(query.get("SessionCount")) * 90_000;
+    return json(200, {
+      code: "YALDA",
+      fullPrice,
+      discountAmount: fullPrice / 5,
+      price: (fullPrice * 4) / 5,
+    });
+  };
+
+  async function applyCode(code: string) {
+    fireEvent.click(await screen.findByRole("button", { name: "کد تخفیف دارم" }));
+    fireEvent.change(screen.getByLabelText("کد تخفیف"), { target: { value: code } });
+    fireEvent.click(screen.getByRole("button", { name: "اعمال" }));
+  }
+
+  it("Buy_WithACode_ShowsThePriceBeforeAndAfterAndPaysWhatIsLeft", async () => {
+    const { requestsTo } = renderBuy({
+      [discounted]: twentyPercent,
+      "POST /api/site/me/purchases": () =>
+        json(200, { id: purchaseId, payUrl, amount: 864_000, startDate: planOffer().startDate }),
+    });
+
+    await applyCode("yalda");
+
+    expect(await screen.findByText(/۲۱۶٬۰۰۰ تومان تخفیف/)).toBeInTheDocument();
+    expect(screen.getByText("۱٬۰۸۰٬۰۰۰ تومان")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "پرداخت ۸۶۴٬۰۰۰ تومان" }));
+
+    await waitFor(() => expect(leaveForPayment).toHaveBeenCalledExactlyOnceWith(payUrl));
+    expect(await requestsTo("POST", "/api/site/me/purchases")[0]!.json()).toEqual({
+      sessionCount: 12,
+      discountCode: "YALDA",
+    });
+  });
+
+  it("Buy_ACodeTypedAndNotApplied_HoldsThePaymentBack", async () => {
+    renderBuy({ [discounted]: twentyPercent });
+
+    fireEvent.click(await screen.findByRole("button", { name: "کد تخفیف دارم" }));
+    fireEvent.change(screen.getByLabelText("کد تخفیف"), { target: { value: "YALDA" } });
+
+    expect(screen.getByRole("button", { name: /^پرداخت/ })).toBeDisabled();
+    expect(screen.getByText(/«اعمال» را بزنید/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("کد تخفیف"), { target: { value: "" } });
+    expect(screen.getByRole("button", { name: /^پرداخت/ })).toBeEnabled();
+  });
+
+  it("Buy_AnotherNumberWithACode_AsksAgainAndTakingItOffGivesTheFullPriceBack", async () => {
+    renderBuy({ [discounted]: twentyPercent });
+    await applyCode("YALDA");
+    await screen.findByRole("button", { name: "پرداخت ۸۶۴٬۰۰۰ تومان" });
+
+    fireEvent.click(screen.getByRole("button", { name: "۱۰ جلسه" }));
+    expect(await screen.findByRole("button", { name: "پرداخت ۷۲۰٬۰۰۰ تومان" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "برداشتن" }));
+    expect(screen.getByRole("button", { name: "پرداخت ۹۰۰٬۰۰۰ تومان" })).toBeEnabled();
+  });
+
+  it("Buy_ACodeThatDoesNotFit_SaysWhy", async () => {
+    renderBuy({ [discounted]: () => problem(422, "Discounts.AlreadyUsed") });
+
+    await applyCode("YALDA");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "از این کد تخفیف قبلاً استفاده شده است. هر عضو یک بار می‌تواند.",
+    );
+    expect(screen.getByRole("button", { name: /^پرداخت/ })).toBeDisabled();
+    expect(screen.getByText("برای خرید بدون کد، آن را پاک کنید.")).toBeInTheDocument();
+  });
+
+  it("Buy_TheCodeIsStoppedMeanwhile_SaysSoAndAsksAboutItAgain", async () => {
+    let isStopped = false;
+    renderBuy({
+      [discounted]: (request) =>
+        isStopped ? problem(422, "Discounts.Stopped") : twentyPercent(request),
+      "POST /api/site/me/purchases": () => {
+        isStopped = true;
+        return problem(422, "Discounts.Stopped");
+      },
+    });
+    await applyCode("YALDA");
+    fireEvent.click(await screen.findByRole("button", { name: "پرداخت ۸۶۴٬۰۰۰ تومان" }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "پرداخت ۸۶۴٬۰۰۰ تومان" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getAllByText("این کد تخفیف دیگر فعال نیست.").length).toBeGreaterThan(0);
+    expect(leaveForPayment).not.toHaveBeenCalled();
+  });
+
   it("Buy_SeenAgainAfterLeavingForTheBank_AsksWhatBecameOfThePurchase", async () => {
     const { router } = renderBuy();
     fireEvent.click(await screen.findByRole("button", { name: /^پرداخت/ }));

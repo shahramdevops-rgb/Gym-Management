@@ -177,6 +177,7 @@ try
     app.MapProductsEndpoints();
     app.MapCafeOrdersEndpoints();
     app.MapExpenseCategoriesEndpoints();
+    app.MapDiscountCodesEndpoints();
     app.MapExpensesEndpoints();
     app.MapPayablesEndpoints();
     app.MapSmsEndpoints();

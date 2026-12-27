@@ -1,4 +1,5 @@
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Pricing;
 
 namespace Gym.Domain.Subscriptions;
@@ -61,6 +62,10 @@ public sealed class Subscription : Entity
 
     public Guid MemberId { get; private set; }
 
+    /// <summary>
+    /// What is asked for it: the full price, less a discount code's (BUSINESS_RULES.md §3 <i>Discount
+    /// codes</i>). Debts, payments and income all read this one.
+    /// </summary>
     /// <summary>What the member paid for it: the price of the day of the sale, never recalculated.</summary>
     public decimal Price { get; private set; }
 
@@ -107,6 +112,15 @@ public sealed class Subscription : Entity
     /// <summary>Why the Owner gave it free; set exactly when <see cref="IsFree"/> is.</summary>
     public string? FreeReason { get; private set; }
 
+    /// <summary>What a discount code took off the full price; 0 without one.</summary>
+    public decimal DiscountAmount { get; private set; }
+
+    /// <summary>The code it came from; set exactly when something was taken off.</summary>
+    public Guid? DiscountCodeId { get; private set; }
+
+    /// <summary>What the plan would have cost without a discount code.</summary>
+    public decimal FullPrice => Price + DiscountAmount;
+
     /// <summary>Postgres <c>xmin</c> (configured in task 4.2): two check-ins cannot both use the last session.</summary>
     public uint Version { get; private set; }
 
@@ -143,8 +157,9 @@ public sealed class Subscription : Entity
     /// <param name="sessionPrice">
     /// <see cref="PriceList.SessionPrice"/> as it is today; <c>null</c> while the Owner has not set it.
     /// </param>
+    /// <param name="discount">What a discount code takes off this very price; <c>null</c> without one.</param>
     public static Result<Subscription> CreateMembership(
-        Guid memberId, int sessionCount, decimal? sessionPrice, DateOnly startDate)
+        Guid memberId, int sessionCount, decimal? sessionPrice, DateOnly startDate, AppliedDiscount? discount = null)
     {
         var durationDays = DurationDaysFor(sessionCount);
         if (durationDays.IsFailure)
@@ -165,10 +180,18 @@ public sealed class Subscription : Entity
             return Result.Failure<Subscription>(SubscriptionErrors.PriceTooLarge);
         }
 
+        if (discount is not null && (discount.Amount <= 0 || discount.Amount >= price))
+        {
+            // The code worked its discount out from this price, so another one was handed over.
+            throw new InvalidOperationException("The discount does not belong to this plan's price.");
+        }
+
         return new Subscription
         {
             MemberId = memberId,
-            Price = price,
+            Price = price - (discount?.Amount ?? 0m),
+            DiscountAmount = discount?.Amount ?? 0m,
+            DiscountCodeId = discount?.CodeId,
             DurationDays = durationDays.Value,
             TotalSessions = sessionCount,
             StartDate = startDate,
