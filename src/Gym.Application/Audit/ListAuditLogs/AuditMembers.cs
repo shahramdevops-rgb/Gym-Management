@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Domain.Announcements;
 using Gym.Domain.Attendances;
 using Gym.Domain.Audit;
 using Gym.Domain.Cafe;
@@ -39,6 +40,8 @@ public static class AuditMembers
     private const string NotificationType = nameof(Notification);
     private const string PaymentType = nameof(Payment);
     private const string OnlinePaymentType = nameof(OnlinePayment);
+    private const string AnnouncementType = nameof(Announcement);
+    private const string SeenAnnouncementType = nameof(SeenAnnouncement);
 
     /// <summary>The rows of one member, as a filter the database runs.</summary>
     /// <remarks>
@@ -56,6 +59,8 @@ public static class AuditMembers
         var items = db.CafeOrderItems.Where(item => orders.Contains(item.OrderId)).Select(item => item.Id);
         var notifications = db.Notifications.Where(notification => notification.MemberId == memberId).Select(notification => notification.Id);
         var purchases = db.OnlinePayments.Where(online => online.MemberId == memberId).Select(online => online.Id);
+        var announcements = db.Announcements.Where(announcement => announcement.MemberId == memberId).Select(announcement => announcement.Id);
+        var seen = db.SeenAnnouncements.Where(row => row.MemberId == memberId).Select(row => row.Id);
         var payments = db.Payments
             .Where(payment =>
                 payment.WalletMemberId == memberId ||
@@ -73,7 +78,9 @@ public static class AuditMembers
             (log.EntityType == CafeOrderItemType && items.Select(id => id.ToString()).Contains(log.EntityId)) ||
             (log.EntityType == NotificationType && notifications.Select(id => id.ToString()).Contains(log.EntityId)) ||
             (log.EntityType == PaymentType && payments.Select(id => id.ToString()).Contains(log.EntityId)) ||
-            (log.EntityType == OnlinePaymentType && purchases.Select(id => id.ToString()).Contains(log.EntityId)));
+            (log.EntityType == OnlinePaymentType && purchases.Select(id => id.ToString()).Contains(log.EntityId)) ||
+            (log.EntityType == AnnouncementType && announcements.Select(id => id.ToString()).Contains(log.EntityId)) ||
+            (log.EntityType == SeenAnnouncementType && seen.Select(id => id.ToString()).Contains(log.EntityId)));
     }
 
     /// <summary>
@@ -138,6 +145,16 @@ public static class AuditMembers
             ids => db.OnlinePayments.Where(online => ids.Contains(online.Id))
                 .Select(online => new KeyValuePair<Guid, Guid?>(online.Id, online.MemberId)),
             cancellationToken);
+        var announcementMembers = await MembersOfAsync(
+            KeysOf(rows, AnnouncementType),
+            ids => db.Announcements.Where(announcement => ids.Contains(announcement.Id))
+                .Select(announcement => new KeyValuePair<Guid, Guid?>(announcement.Id, announcement.MemberId)),
+            cancellationToken);
+        var seenMembers = await MembersOfAsync(
+            KeysOf(rows, SeenAnnouncementType),
+            ids => db.SeenAnnouncements.Where(seen => ids.Contains(seen.Id))
+                .Select(seen => new KeyValuePair<Guid, Guid?>(seen.Id, seen.MemberId)),
+            cancellationToken);
 
         var memberOfRow = new Dictionary<Guid, Guid>();
         foreach (var row in rows)
@@ -157,6 +174,8 @@ public static class AuditMembers
                 CafeOrderItemType => items.TryGetValue(key, out var item) ? orderMembers.GetValueOrDefault(item.OrderId) : null,
                 NotificationType => notificationMembers.GetValueOrDefault(key),
                 OnlinePaymentType => purchaseMembers.GetValueOrDefault(key),
+                AnnouncementType => announcementMembers.GetValueOrDefault(key),
+                SeenAnnouncementType => seenMembers.GetValueOrDefault(key),
                 PaymentType => payments.TryGetValue(key, out var payment) ? PaymentMember(payment.SubscriptionId, payment.ServiceChargeId, payment.CafeOrderId) ?? payment.WalletMemberId : null,
                 _ => (Guid?)null,
             };

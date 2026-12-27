@@ -1,3 +1,4 @@
+import { announcementAudienceLabels } from "@/features/announcements/api";
 import { payableKindLabels } from "@/features/payables/api";
 import { paymentMethodLabels } from "@/features/payments/api";
 import { serviceChargeKindLabels } from "@/features/serviceCharges/api";
@@ -28,6 +29,7 @@ type FieldFormat =
   | "paymentMethod"
   | "onlinePaymentStatus"
   | "discountKind"
+  | "announcementAudience"
   | "payableKind"
   | "serviceChargeKind"
   | "notificationKind"
@@ -75,6 +77,8 @@ export const signInEntityTypes: readonly string[] = [
   "SignInCodeSend",
   "SiteAccount",
   "SiteRefreshToken",
+  // Who saw what (17.9): one announcement would fill a day of the log.
+  "SeenAnnouncement",
 ];
 
 /** Every kind of record the log may hold, with its Persian name, in the JSON's order. */
@@ -93,6 +97,7 @@ const enumLabels: Record<string, Record<string, string>> = {
     NotAccepted: "پذیرفته نشد",
   },
   discountKind: { Percent: "درصد", Amount: "مبلغ" },
+  announcementAudience: announcementAudienceLabels,
   payableKind: payableKindLabels,
   serviceChargeKind: serviceChargeKindLabels,
   notificationKind: smsKindLabels,

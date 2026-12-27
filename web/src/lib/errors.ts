@@ -361,6 +361,20 @@ export const errorMessages: Record<string, string> = {
   "Discounts.CoversTheWholePrice":
     "این تخفیف به اندازهٔ قیمت این پلن یا بیشتر از آن است. برای پلنی با جلسات بیشتر می‌شود از آن استفاده کرد.",
 
+  // Announcements (17.9): the Owner's form
+  "Announcements.TitleRequired": "عنوان اعلان را بنویسید.",
+  "Announcements.TitleTooLong": "عنوان اعلان حداکثر ۸۰ حرف است.",
+  "Announcements.TextRequired": "متن اعلان را بنویسید.",
+  "Announcements.TextTooLong": "متن اعلان حداکثر ۱۰۰۰ حرف است.",
+  "Announcements.AudienceInvalid": "انتخاب کنید اعلان برای چه کسانی است.",
+  "Announcements.EndedWithinDaysInvalid": "تعداد روز باید از ۱ تا ۳۶۵۰ باشد.",
+  "Announcements.MemberRequired": "عضوی را که اعلان برای اوست انتخاب کنید.",
+  "Announcements.LastDayInPast": "آخرین روز نمی‌تواند پیش از امروز باشد.",
+  "Announcements.LastDayAfterCode": "آخرین روز اعلان نمی‌تواند بعد از آخرین روز کد تخفیفش باشد.",
+  "Announcements.CodeIsOneMembers":
+    "این کد تخفیف فقط برای یک عضو است. اعلان هم باید فقط برای همان عضو باشد.",
+  "Announcements.NotFound": "این اعلان پیدا نشد. صفحه را تازه کنید.",
+
   // Buying a plan on the site (17.2)
   "OnlinePayments.Closed": "خرید آنلاین هنوز باز نشده است. برای خرید پلن به باشگاه مراجعه کنید.",
   "OnlinePayments.MembersOnly":

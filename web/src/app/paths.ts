@@ -26,6 +26,8 @@ export const paths = {
   payables: "/payables",
   /** The Owner's discount codes, "کدهای تخفیف" (BUSINESS_RULES.md §3 *Discount codes*, 17.8). */
   discountCodes: "/discount-codes",
+  /** What the Owner tells the members in their app, "اعلان‌ها" (BUSINESS_RULES.md §19, 17.9). */
+  announcements: "/announcements",
   /** Which SMS the gym sends and when, "تنظیمات پیامک" (BUSINESS_RULES.md §10). */
   smsSettings: "/sms-settings",
   /** Every SMS sent, its cost and its resend, "پیامک‌ها" (BUSINESS_RULES.md §10 *The SMS history*). */

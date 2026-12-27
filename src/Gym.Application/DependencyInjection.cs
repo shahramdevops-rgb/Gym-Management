@@ -3,6 +3,11 @@ using FluentValidation;
 using Gym.Application.Accounts.RenameUser;
 using Gym.Application.Accounts.SetPassword;
 using Gym.Application.Accounts.UnlockUser;
+using Gym.Application.Announcements.CreateAnnouncement;
+using Gym.Application.Announcements.GetMyAnnouncements;
+using Gym.Application.Announcements.ListAnnouncements;
+using Gym.Application.Announcements.SeeMyAnnouncements;
+using Gym.Application.Announcements.TakeBackAnnouncement;
 using Gym.Application.Attendances.AutoCheckout;
 using Gym.Application.Attendances.CardioOnlyCheckIn;
 using Gym.Application.Attendances.CancelCheckIn;
@@ -552,6 +557,12 @@ public static class DependencyInjection
         services.AddScoped<ListDiscountCodesHandler>();
         services.AddScoped<SetDiscountCodeStoppedHandler>();
         services.AddScoped<PreviewDiscountHandler>();
+
+        services.AddScoped<CreateAnnouncementHandler>();
+        services.AddScoped<ListAnnouncementsHandler>();
+        services.AddScoped<TakeBackAnnouncementHandler>();
+        services.AddScoped<GetMyAnnouncementsHandler>();
+        services.AddScoped<SeeMyAnnouncementsHandler>();
 
         services.AddScoped<CreateExpenseCategoryHandler>();
         services.AddScoped<UpdateExpenseCategoryHandler>();

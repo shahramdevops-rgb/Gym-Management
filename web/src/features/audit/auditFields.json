@@ -17,6 +17,8 @@
     "Locker": "کمد",
     "PriceList": "قیمت‌ها",
     "DiscountCode": "کد تخفیف",
+    "Announcement": "اعلان",
+    "SeenAnnouncement": "دیدن اعلان",
     "LastEntrySchedule": "آخرین ورود",
     "WalletSettings": "تنظیمات کیف پول",
     "Notification": "پیامک",
@@ -308,6 +310,14 @@
       "MaxUses": { "label": "حداکثر استفاده" },
       "StoppedAt": { "label": "زمان توقف" }
     },
+    "Announcement": {
+      "Title": { "label": "عنوان" },
+      "Audience": { "label": "برای", "format": "announcementAudience" },
+      "EndedWithinDays": { "label": "پلن تا چند روز پیش تمام شده" },
+      "LastDay": { "label": "آخرین روز" },
+      "TakenBackAt": { "label": "زمان برداشتن" }
+    },
+    "SeenAnnouncement": { "AnnouncementId": { "label": "اعلان", "format": "reference" } },
     "Payable": { "Kind": { "label": "نوع", "format": "payableKind" } },
     "ServiceCharge": { "Kind": { "label": "نوع", "format": "serviceChargeKind" } },
     "Notification": { "Kind": { "label": "نوع", "format": "notificationKind" } },

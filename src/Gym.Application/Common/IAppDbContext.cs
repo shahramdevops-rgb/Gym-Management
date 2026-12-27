@@ -1,3 +1,4 @@
+using Gym.Domain.Announcements;
 using Gym.Domain.Attendances;
 using Gym.Domain.Audit;
 using Gym.Domain.Auth;
@@ -55,6 +56,10 @@ public interface IAppDbContext
     DbSet<PriceList> PriceLists { get; }
 
     DbSet<DiscountCode> DiscountCodes { get; }
+
+    DbSet<Announcement> Announcements { get; }
+
+    DbSet<SeenAnnouncement> SeenAnnouncements { get; }
 
     DbSet<Subscription> Subscriptions { get; }
 

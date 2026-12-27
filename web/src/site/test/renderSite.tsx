@@ -157,6 +157,7 @@ export const emptyRecords = {
       joinedAt: "2026-09-01T08:00:00Z",
       signedUpAt: "2026-10-28T09:00:00Z",
     }),
+  "GET /api/site/me/announcements": () => json(200, { items: [] }),
   "GET /api/site/me/plan": () => json(200, { current: null, waiting: [] }),
   "GET /api/site/me/debt": () => json(200, { total: 0, items: [] }),
   "GET /api/site/me/wallet": () =>

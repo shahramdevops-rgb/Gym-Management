@@ -38,6 +38,8 @@ export const sitePaths = {
   membership: "/membership",
   /** The member's «کیف پول من» (18.5): the balance and everything that moved it. */
   wallet: "/wallet",
+  /** The member's «اعلان‌ها», opened from the bell (17.9). */
+  announcements: "/announcements",
   /** «خرید پلن» (17.3); the public page's `/app/buy` leads here. */
   buy: "/buy",
   /**
@@ -46,6 +48,8 @@ export const sitePaths = {
    */
   buySessions: (sessions: number, code?: string) =>
     `/buy?sessions=${sessions}${code === undefined ? "" : `&code=${encodeURIComponent(code)}`}`,
+  /** The same with an announcement's code typed (17.9); the member still chooses the sessions. */
+  buyWithCode: (code: string) => `/buy?code=${encodeURIComponent(code)}`,
   /** What became of one purchase (17.3): where the member lands when they are back from the bank. */
   purchase: (purchaseId: string) => `/purchases/${purchaseId}`,
   purchasePattern: "/purchases/:purchaseId",

@@ -3007,3 +3007,18 @@ The question that started this was whether a gym that is entirely internal — I
 - **A filter runs before the count.** Taking 50 rows and then dropping the empty wallets would leave short pages and a wrong total beside the title.
 - **A colour is a word.** On this page red is a debt, green is inside, amber is an ended plan and orange is a free one. The wallet got a colour none of them uses, under its own name (`--wallet`), so changing it later changes nothing else.
 - **My notes:**
+
+## 17.9 Announcements in the app (اعلان‌ها)
+
+The Owner writes one in the panel; the members' app shows it on the home, and keeps it on a page. Two new tables: `announcements`, and `seen_announcements` with one row per member who pressed «دیدم».
+
+- **Ask who it is for when it is read, not when it is written.** A row per member at the moment of writing would be a copy of the members' list of that day: whoever's plan ends tomorrow would be missing, and whoever bought a plan would still be told to come back. The announcement keeps the *rule* («plan over in the last 90 days»), and the rule is asked each time the app is opened.
+- **Store only what nobody can work out.** Who should see it follows from the plans, so it is not stored. Who *has* seen it follows from nothing, so it is.
+- **The rule is a method, and the database only narrows.** `Announcement.IsFor` decides in the domain, where a unit test needs no database. The query brings the few announcements that are still shown, and the member's own plans; both are small, so nothing is lost by deciding in memory.
+- **Make "once" the database's word.** Two presses can come together. The member is locked first, so the second waits and finds the row; the unique index is there for the day somebody writes a path that forgets the lock.
+- **Judge many as you judge one.** Each announcement may carry a code, and asking about each code alone is the N+1 problem. `DiscountRules` learned to judge a list, and judging one code became judging a list of one, so there is still one place that says why a code does not work.
+- **An explicit act is simpler than a guess.** The first version called opening the page "seen", which needed an effect that reported it by itself, and a mark kept apart so it did not vanish before it was read. With «دیدم» both went away: a press is one request, and the number the Owner reads means what it says.
+- **Answers can arrive out of order.** Two quick presses are two requests, and each answer is the whole list. If the first came back last, it would show the second as new again. TanStack Query's mutation `scope` sends them one after another.
+- **Offer only the door that opens.** «خرید با این کد» asks the same question as the buying page (`usePlanOffer`), so the button and the page cannot disagree. While buying is closed the member reads what does work: tell the code to the desk.
+- **A log can be complete and unreadable.** Every seen row is audited like everything else, and one announcement would bury a day of real changes. The rows are kept and the screen hides them until asked, like the sign-ins.
+- **My notes:**

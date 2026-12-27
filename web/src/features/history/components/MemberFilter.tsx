@@ -24,6 +24,11 @@ interface MemberFilterProps {
   onChange: (memberId: string | undefined) => void;
   /** What the box is for, where it is not a filter: the member a discount code is made for (17.8). */
   label?: string;
+  /**
+   * Whether nobody chosen means everyone, as in a filter. False where one member must be chosen: who an
+   * announcement is for (17.9).
+   */
+  everyone?: boolean;
 }
 
 /**
@@ -31,7 +36,12 @@ interface MemberFilterProps {
  * one (BUSINESS_RULES.md §12 History). Only the id is kept in the URL, so the chosen member's name
  * is read back from the API after a reload.
  */
-export function MemberFilter({ memberId, onChange, label = "عضو" }: MemberFilterProps) {
+export function MemberFilter({
+  memberId,
+  onChange,
+  label = "عضو",
+  everyone = true,
+}: MemberFilterProps) {
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedCallback(
@@ -66,7 +76,7 @@ export function MemberFilter({ memberId, onChange, label = "عضو" }: MemberFil
             }}
           >
             <X aria-hidden />
-            همهٔ اعضا
+            {everyone ? "همهٔ اعضا" : "عضو دیگر"}
           </Button>
         </div>
       </div>
@@ -84,7 +94,7 @@ export function MemberFilter({ memberId, onChange, label = "عضو" }: MemberFil
         <Input
           id="history-member"
           type="search"
-          placeholder="همهٔ اعضا — یا نام یا موبایل…"
+          placeholder={everyone ? "همهٔ اعضا — یا نام یا موبایل…" : "نام یا موبایل…"}
           className={cn("ps-9", filterEdge)}
           value={text}
           onChange={(event) => {

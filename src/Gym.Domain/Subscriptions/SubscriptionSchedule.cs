@@ -267,6 +267,26 @@ public static class SubscriptionSchedule
     }
 
     /// <summary>
+    /// The day the member's plans were over (BUSINESS_RULES.md §19, the announcements' «پلن تمام‌شده‌ها»):
+    /// the last day of the latest one, or today while that day has not passed and its sessions have run out:
+    /// a plan does not remember the day of its last session, so it is counted from its last day. <c>null</c>
+    /// while a plan is active, frozen or in the line, for someone who never had one, and after a free plan,
+    /// which nobody is reminded to renew (§4 <i>Free plan</i>).
+    /// </summary>
+    public static DateOnly? PlansOverSince(DateOnly today, IEnumerable<Subscription> memberSubscriptions)
+    {
+        ArgumentNullException.ThrowIfNull(memberSubscriptions);
+
+        var memberships = Memberships(memberSubscriptions);
+        var isOver = memberships.TrueForAll(subscription =>
+            subscription.GetStatus(today) is SubscriptionStatus.Expired or SubscriptionStatus.Exhausted);
+
+        return isOver && memberships.MaxBy(subscription => subscription.EndDate) is { IsFree: false } latest
+            ? (latest.EndDate < today ? latest.EndDate : today)
+            : null;
+    }
+
+    /// <summary>
     /// The member's subscriptions that take part in the calendar: not cancelled, and not a single
     /// visit. Cancelled ones cover no dates; single visits are outside the ordering entirely.
     /// </summary>

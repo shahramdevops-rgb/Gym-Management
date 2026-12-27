@@ -470,6 +470,66 @@ public sealed class SubscriptionScheduleTests
         SubscriptionSchedule.CurrentPlan(Today, [cancelled, singleVisit]).ShouldBeNull();
     }
 
+    [Fact]
+    public void PlansOverSince_ExpiredPlans_IsTheLastDayOfTheLatest()
+    {
+        var older = Sell(new DateOnly(2026, 6, 1));
+        var latest = Sell(new DateOnly(2026, 7, 1)); // ended 2026-07-30
+
+        SubscriptionSchedule.PlansOverSince(Today, [latest, older]).ShouldBe(new DateOnly(2026, 7, 30));
+    }
+
+    /// <summary>The last day is still a day of the plan (§4); it is over from the day after.</summary>
+    [Fact]
+    public void PlansOverSince_OnTheLastDay_IsNullUntilTheDayAfter()
+    {
+        var plan = Sell(new DateOnly(2026, 8, 12)); // ends 2026-09-10, today
+
+        SubscriptionSchedule.PlansOverSince(Today, [plan]).ShouldBeNull();
+        SubscriptionSchedule.PlansOverSince(Today.AddDays(1), [plan]).ShouldBe(Today);
+    }
+
+    [Fact]
+    public void PlansOverSince_SessionsUsedUpBeforeTheLastDay_IsToday()
+    {
+        var exhausted = SellExhausted(new DateOnly(2026, 9, 1), usedOn: new DateOnly(2026, 9, 5));
+
+        SubscriptionSchedule.PlansOverSince(Today, [exhausted]).ShouldBe(Today);
+    }
+
+    [Fact]
+    public void PlansOverSince_APlanRunningFrozenOrInTheLine_IsNull()
+    {
+        var ended = Sell(new DateOnly(2026, 7, 1));
+        var frozen = Sell(new DateOnly(2026, 9, 1));
+        frozen.Freeze(new DateOnly(2026, 9, 5), MaxFreezeDays);
+
+        SubscriptionSchedule.PlansOverSince(Today, [ended, Sell(new DateOnly(2026, 9, 1))]).ShouldBeNull();
+        SubscriptionSchedule.PlansOverSince(Today, [ended, frozen]).ShouldBeNull();
+        SubscriptionSchedule.PlansOverSince(Today, [ended, Sell(new DateOnly(2026, 10, 1))]).ShouldBeNull();
+    }
+
+    [Fact]
+    public void PlansOverSince_NeverAPlan_IsNull()
+    {
+        var cancelled = Sell(Today);
+        cancelled.Cancel("اشتباه در ثبت", Today, Now);
+        var singleVisit = Subscription.CreateSingleVisit(MemberId, 120_000m, new DateOnly(2026, 9, 1)).Value;
+
+        SubscriptionSchedule.PlansOverSince(Today, []).ShouldBeNull();
+        SubscriptionSchedule.PlansOverSince(Today, [cancelled, singleVisit]).ShouldBeNull();
+    }
+
+    /// <summary>§4 Free plan: nobody is reminded to renew one, but a paid plan after it counts again.</summary>
+    [Fact]
+    public void PlansOverSince_TheLatestWasFree_IsNull()
+    {
+        var free = Subscription.CreateFreeMembership(MemberId, 10, "بستگان درجه یک", new DateOnly(2026, 7, 1)).Value;
+
+        SubscriptionSchedule.PlansOverSince(Today, [Sell(new DateOnly(2026, 6, 1)), free]).ShouldBeNull();
+        SubscriptionSchedule.PlansOverSince(Today, [free, Sell(new DateOnly(2026, 8, 1))]).ShouldBe(new DateOnly(2026, 8, 30));
+    }
+
     private static Subscription Sell(DateOnly start) =>
         Subscription.CreateMembership(MemberId, 10, 100_000m, start).Value;
 
