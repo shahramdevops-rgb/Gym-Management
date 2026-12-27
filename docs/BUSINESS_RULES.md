@@ -159,6 +159,7 @@ Decided with the developer, 1405/07/04, task 11.6 (ADR 0004). A plain per-accoun
 | Give a free plan (پلن رایگان, §4 *Free plan*) | ✅ | ❌ |
 | Use a discount code on a plan's sale, and see its price with it (کد تخفیف, §3 *Discount codes*) | ✅ | ✅ |
 | Make, see, stop and start again the discount codes (§3 *Discount codes*) | ✅ | ❌ |
+| Write, see and take back the announcements in the members' app (اعلان‌ها, §19) | ✅ | ❌ |
 | Voids (outside the cafe), and the refunds they write (§5) | ✅ | ❌ |
 | Record that the money of a cancelled online plan was sent to the member's card (§17) | ✅ | ❌ |
 | Gym service charges: record, change the amount, void (§7 *Gym services*) | ✅ | ✅ |
@@ -2187,11 +2188,13 @@ Decided with the developer on 1405/07/18 (2026-10-10), task 11.1.
 - **Sign-in rows hidden by default.** Refresh tokens and trusted devices (`RefreshToken`,
   `TrustedDevice`) are about half the log and say only that someone logged in or stayed logged in.
   They are left out unless the Owner turns on «نمایش ورودها و دستگاه‌ها», or chooses one of those
-  kinds of record as the filter.
+  kinds of record as the filter. The rows that say a member saw an announcement (§19) are hidden
+  with them, for the same reason (17.9).
 - **The member's name beside the row** wherever the record belongs to a member: the member itself,
   a subscription, a visit, a service charge, a cafe order and its lines, an SMS, a payment
-  through the subscription, charge or order it pays for, and a purchase on the site (§17, since
-  17.4). The member filter finds the same rows.
+  through the subscription, charge or order it pays for, a purchase on the site (§17, since
+  17.4), and an announcement for that one member or one they saw (§19, since 17.9). The member
+  filter finds the same rows.
 - **The changes in Persian:** each field under a Persian label, money with `formatMoney`, dates in
   Jalali, yes/no and the kinds (payment method, charge kind, …) in Persian. A field with no label
   yet shows its English name, so a new field never breaks the page. Not shown, because they say
@@ -4787,3 +4790,66 @@ All accepted.
 - **The wallet is not shown on the main domain while the eNamad is reviewed**, and the terms and
   returns pages get its part before charging online opens, approved by the Owner. *Accepted.* The texts
   are drafted in docs/wallet-site-texts.md (18.6) and are not on the site.
+
+## 19. Announcements (اعلان‌ها)
+
+Asked by the developer on 1405/10/06 (2026-12-27), roadmap 17.9: a way to tell the members something in
+their app, without an SMS. The plan was laid out by Claude the same day and accepted («طبق برنامه بساز»);
+a line that was not in it says so.
+
+### What one is
+- **Only the Owner writes them**, on «اعلان‌ها» in the panel. Staff and the shop admin do not see the page.
+- **An announcement has**: a title, a text, who it is for, the last day it is shown, and, if the Owner
+  wants, **one discount code** (§3 *Discount codes*).
+- **Who it is for**, one of three:
+  - **«همهٔ اعضای فعال»**: every active member.
+  - **«پلن تمام‌شده‌ها»**: every active member whose plan is over and who has none running, frozen or in the
+    line, when it was over **in the last 90 days**. The Owner may type another number of days.
+  - **«یک عضو»**: the one member chosen.
+- **It costs nothing and it is quiet**: no SMS, and nothing sounds on the phone. Only a member who opens
+  the app sees it. Sending a code by SMS is roadmap 17.10.
+- **Members only.** Trainers get none as trainers. One who is also a member finds the member's bell on
+  «اشتراک و سوابق من», with the rest of their member's area (§15).
+
+### In the panel
+- «اعلان‌ها» lists them, the newest first, each with who it is for, its last day, its code, **how many
+  members have seen it**, and whether it is still shown.
+- **«برداشتن»** takes one out of the app at once. It asks first.
+- Every announcement, and taking one back, is in the audit log (§11).
+
+### In the app
+- **A new announcement is on the member's home itself**, large and whole, with **«دیدم»** under it. Pressed,
+  it leaves the home and stays on the page «اعلان‌ها» (the developer, 1405/10/06, after seeing the first
+  version, which had only a bell with a number).
+- **A bell at the top of the member's home** opens «اعلان‌ها», where every announcement is, seen or not.
+- An announcement with a code shows **the code, «کپی»**, and **«خرید با این کد»**, which opens the buying
+  page with the code typed. The button is there only when the member can buy in the app now (§17), so not
+  before buying opens.
+- «خبر مربی» (§15 *A member and their trainer*) stays as it is, a card of its own.
+
+### Details
+*Decided by Claude during task 17.9; pending review.*
+- **Who it is for is worked out as the member opens the app**, not when it is written. Someone whose plan
+  is over tomorrow sees one for «پلن تمام‌شده‌ها» tomorrow, and one who buys a plan sees it no more.
+- **A plan is over** from the day after its last day, or as soon as its sessions are used up. The days are
+  counted from its last day, also when the sessions ran out sooner. Single visits are not plans (§4). A
+  member whose latest plan was a free one is not in the group: nobody is reminded to renew a free plan
+  (§4 *Free plan*).
+- **In no group**: a deactivated member, who sees only the notice (§15), and a site user (§16 *Site
+  users*), as in the SMS broadcast (§10 *The broadcast*).
+- A title is at most 80 characters and a text at most 1000. The days of «پلن تمام‌شده‌ها» are 1 to 3650.
+- The last day is counted in, in the gym's time zone, and is required. It cannot be before today, nor after
+  the last day of its code (`Announcements.LastDayAfterCode`).
+- A code that is one member's goes only on an announcement for that very member
+  (`Announcements.CodeIsOneMembers`), and a code that was stopped or whose last day has passed goes on none.
+- **A code that stops working for a member says why in place of the code**: they used it, all its uses are
+  taken, or the gym stopped it. The announcement itself stays until its last day or «برداشتن».
+- **It is not changed once it is made**, since some have already read it: the Owner takes it back and
+  writes another. It is never deleted.
+- **Seen means that the member pressed «دیدم»**, on the home or on «اعلان‌ها». It is counted once per member,
+  enforced by the database, and stays counted when they are no longer in its group.
+- **The home shows at most three new ones**, the newest first; «دیدم» brings the next. The bell then says
+  how many more wait. A session the trainer cancelled (§15) comes before them.
+- When the member cannot buy in the app, the code says to tell it to the desk, which takes codes too (§3).
+- The audit log's rows of who saw what are hidden with the sign-in rows (§11 *The audit screen*), or one
+  announcement would fill a day of it.

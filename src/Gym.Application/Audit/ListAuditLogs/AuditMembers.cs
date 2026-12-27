@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Domain.Announcements;
 using Gym.Domain.Attendances;
 using Gym.Domain.Audit;
 using Gym.Domain.Cafe;
@@ -41,6 +42,8 @@ public static class AuditMembers
     private const string OnlinePaymentType = nameof(OnlinePayment);
     private const string OnlinePaymentItemType = nameof(OnlinePaymentItem);
     private const string OnlineRefundType = nameof(OnlineRefund);
+    private const string AnnouncementType = nameof(Announcement);
+    private const string SeenAnnouncementType = nameof(SeenAnnouncement);
 
     /// <summary>The rows of one member, as a filter the database runs.</summary>
     /// <remarks>
@@ -60,6 +63,8 @@ public static class AuditMembers
         var purchases = db.OnlinePayments.Where(online => online.MemberId == memberId).Select(online => online.Id);
         var purchaseItems = db.OnlinePaymentItems.Where(item => purchases.Contains(item.OnlinePaymentId)).Select(item => item.Id);
         var onlineRefunds = db.OnlineRefunds.Where(refund => purchases.Contains(refund.OnlinePaymentId)).Select(refund => refund.Id);
+        var announcements = db.Announcements.Where(announcement => announcement.MemberId == memberId).Select(announcement => announcement.Id);
+        var seen = db.SeenAnnouncements.Where(row => row.MemberId == memberId).Select(row => row.Id);
         var payments = db.Payments
             .Where(payment =>
                 payment.WalletMemberId == memberId ||
@@ -79,7 +84,9 @@ public static class AuditMembers
             (log.EntityType == PaymentType && payments.Select(id => id.ToString()).Contains(log.EntityId)) ||
             (log.EntityType == OnlinePaymentType && purchases.Select(id => id.ToString()).Contains(log.EntityId)) ||
             (log.EntityType == OnlinePaymentItemType && purchaseItems.Select(id => id.ToString()).Contains(log.EntityId)) ||
-            (log.EntityType == OnlineRefundType && onlineRefunds.Select(id => id.ToString()).Contains(log.EntityId)));
+            (log.EntityType == OnlineRefundType && onlineRefunds.Select(id => id.ToString()).Contains(log.EntityId)) ||
+            (log.EntityType == AnnouncementType && announcements.Select(id => id.ToString()).Contains(log.EntityId)) ||
+            (log.EntityType == SeenAnnouncementType && seen.Select(id => id.ToString()).Contains(log.EntityId)));
     }
 
     /// <summary>
@@ -156,6 +163,16 @@ public static class AuditMembers
                 .Join(db.OnlinePayments, refund => refund.OnlinePaymentId, online => online.Id,
                     (refund, online) => new KeyValuePair<Guid, Guid?>(refund.Id, online.MemberId)),
             cancellationToken);
+        var announcementMembers = await MembersOfAsync(
+            KeysOf(rows, AnnouncementType),
+            ids => db.Announcements.Where(announcement => ids.Contains(announcement.Id))
+                .Select(announcement => new KeyValuePair<Guid, Guid?>(announcement.Id, announcement.MemberId)),
+            cancellationToken);
+        var seenMembers = await MembersOfAsync(
+            KeysOf(rows, SeenAnnouncementType),
+            ids => db.SeenAnnouncements.Where(seen => ids.Contains(seen.Id))
+                .Select(seen => new KeyValuePair<Guid, Guid?>(seen.Id, seen.MemberId)),
+            cancellationToken);
 
         var memberOfRow = new Dictionary<Guid, Guid>();
         foreach (var row in rows)
@@ -177,6 +194,8 @@ public static class AuditMembers
                 OnlinePaymentType => purchaseMembers.GetValueOrDefault(key),
                 OnlinePaymentItemType => purchaseItemMembers.GetValueOrDefault(key),
                 OnlineRefundType => onlineRefundMembers.GetValueOrDefault(key),
+                AnnouncementType => announcementMembers.GetValueOrDefault(key),
+                SeenAnnouncementType => seenMembers.GetValueOrDefault(key),
                 PaymentType => payments.TryGetValue(key, out var payment) ? PaymentMember(payment.SubscriptionId, payment.ServiceChargeId, payment.CafeOrderId) ?? payment.WalletMemberId : null,
                 _ => (Guid?)null,
             };

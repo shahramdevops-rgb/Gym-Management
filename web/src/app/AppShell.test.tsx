@@ -164,7 +164,7 @@ describe("AppShell", () => {
       .getAllByText("جدید")
       .map((badge) => badge.closest("a")?.textContent?.replace("جدید", ""));
     // «تنظیمات» for the wallet (18.4), whose week is set again on the night it is released.
-    expect(marked).toEqual(["مربیان", "کدهای تخفیف", "تنظیمات"]);
+    expect(marked).toEqual(["مربیان", "کدهای تخفیف", "اعلان‌ها", "تنظیمات"]);
   });
 
   it("AppShell_AWeekAfterTheNewestRelease_MarksNothing", async () => {

@@ -140,6 +140,7 @@ public sealed class QueryCountTests(DatabaseFixture fixture) : DatabaseTestBase(
             "/api/expenses/categories",
             "/api/payables",
             "/api/payables/due-soon",
+            "/api/announcements",
             "/api/audit-logs",
             $"/api/audit-logs?memberId={member.MemberId}",
             "/api/audit-logs/users",
@@ -212,6 +213,12 @@ public sealed class QueryCountTests(DatabaseFixture fixture) : DatabaseTestBase(
             });
         await PostAsync(
             client, token, TestGuests.GuestCheckInPath, new { guestName = $"مهمان {number}", lockerId = TestLockers.IdOf(40 + number) });
+
+        await PostAsync(
+            client,
+            token,
+            "/api/announcements",
+            new { title = $"اعلان {number}", text = "متن", audience = "OneMember", memberId = member.Id, lastDay = Today().AddDays(3) });
 
         await AddBirthdaySmsAsync(member);
 

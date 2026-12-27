@@ -77,14 +77,14 @@ export async function changeOwnerPassword(api: APIRequestContext) {
 }
 
 /**
- * The Owner's first login (the seeded password must be changed), the gym's prices, a staff
- * account past its own first login, and a member holding a 10-session plan.
+ * The gym's prices, a staff account past its own first login, and a member holding a 10-session
+ * plan. The Owner's first login too, if no spec before this one has made it.
  */
 export async function seedFrontDesk(api: APIRequestContext) {
-  const ownerToken = await changeOwnerPassword(api);
-  await setPrices(api, ownerToken);
+  const token = await ownerToken(api);
+  await setPrices(api, token);
 
-  await send(api, ownerToken, "POST", "/api/staff", {
+  await send(api, token, "POST", "/api/staff", {
     userName: staff.userName,
     fullName: staff.fullName,
     temporaryPassword: staff.temporaryPassword,
@@ -92,13 +92,13 @@ export async function seedFrontDesk(api: APIRequestContext) {
   const staffFirst = await login(api, staff.userName, staff.temporaryPassword);
   await changePassword(api, staffFirst.accessToken, staff.temporaryPassword, staff.password);
 
-  const created = await send(api, ownerToken, "POST", "/api/members", {
+  const created = await send(api, token, "POST", "/api/members", {
     fullName: member.fullName,
     phoneNumber: member.phoneNumber,
     notes: null,
     birthDate: member.birthDate,
   });
-  await send(api, ownerToken, "POST", `/api/members/${created!.id}/subscriptions`, {
+  await send(api, token, "POST", `/api/members/${created!.id}/subscriptions`, {
     sessionCount: 10,
   });
 }

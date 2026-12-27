@@ -3019,3 +3019,18 @@ The question that started this was whether a gym that is entirely internal — I
 - **"Exactly one" is a claim to be proved, not a comment.** The refund looked for *the* online payment of an item, since an item is paid whole. The review found the case with two: the desk corrects a هوازی from 40,000 to 60,000 in the seconds after the gym's yes, and the member pays the rest online too. `SingleAsync` would then have failed on every try to void it. When you write "exactly one", ask who else can change the thing between the two moments.
 - **Remember what was left out, not what was chosen.** The page keeps the unticked ids. A new debt that appears while the page is open is then ticked like all the others; with a list of ticked ids it would have been silently left unpaid.
 - **My notes:**
+
+## 17.9 Announcements in the app (اعلان‌ها)
+
+The Owner writes one in the panel; the members' app shows it on the home, and keeps it on a page. Two new tables: `announcements`, and `seen_announcements` with one row per member who pressed «دیدم».
+
+- **Ask who it is for when it is read, not when it is written.** A row per member at the moment of writing would be a copy of the members' list of that day: whoever's plan ends tomorrow would be missing, and whoever bought a plan would still be told to come back. The announcement keeps the *rule* («plan over in the last 90 days»), and the rule is asked each time the app is opened.
+- **Store only what nobody can work out.** Who should see it follows from the plans, so it is not stored. Who *has* seen it follows from nothing, so it is.
+- **The rule is a method, and the database only narrows.** `Announcement.IsFor` decides in the domain, where a unit test needs no database. The query brings the few announcements that are still shown, and the member's own plans; both are small, so nothing is lost by deciding in memory.
+- **Make "once" the database's word.** Two presses can come together. The member is locked first, so the second waits and finds the row; the unique index is there for the day somebody writes a path that forgets the lock.
+- **Judge many as you judge one.** Each announcement may carry a code, and asking about each code alone is the N+1 problem. `DiscountRules` learned to judge a list, and judging one code became judging a list of one, so there is still one place that says why a code does not work.
+- **An explicit act is simpler than a guess.** The first version called opening the page "seen", which needed an effect that reported it by itself, and a mark kept apart so it did not vanish before it was read. With «دیدم» both went away: a press is one request, and the number the Owner reads means what it says.
+- **Answers can arrive out of order.** Two quick presses are two requests, and each answer is the whole list. If the first came back last, it would show the second as new again. TanStack Query's mutation `scope` sends them one after another.
+- **Offer only the door that opens.** «خرید با این کد» asks the same question as the buying page (`usePlanOffer`), so the button and the page cannot disagree. While buying is closed the member reads what does work: tell the code to the desk.
+- **A log can be complete and unreadable.** Every seen row is audited like everything else, and one announcement would bury a day of real changes. The rows are kept and the screen hides them until asked, like the sign-ins.
+- **My notes:**

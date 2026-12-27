@@ -1,5 +1,7 @@
 import { Alert } from "@/components/ui/alert";
 
+import { AnnouncementBell } from "../announcements/AnnouncementBell";
+import { NewAnnouncements } from "../announcements/NewAnnouncements";
 import { CancelledSessionsCard } from "../bookings/CancelledSessionsCard";
 import { MySessionsCard } from "../bookings/MySessionsCard";
 import { MyCoachingNewsCard } from "../coaching/CoachingNewsCard";
@@ -17,7 +19,8 @@ import { MyWalletCard } from "../wallet/MyWalletCard";
  * trainer, sessions, history and details (15.4, 15.5, 15.5c, 15.6b), or the notice of a membership the desk
  * deactivated. On the home for a member who is not a trainer; on «اشتراک و سوابق من» for one who is
  * (15.7r), and then without «مربی من», since a trainer picks no trainer. «شاگرد برتر ماه» (15.7t)
- * comes right under «خبر مربی».
+ * comes right under «خبر مربی». The bell of «اعلان‌ها» and the new announcements
+ * (§19, 17.9) are above them all; only a cancelled session, which is near and theirs, comes before one.
  */
 export function MemberCards({ isActive, isTrainer }: { isActive: boolean; isTrainer: boolean }) {
   if (!isActive) {
@@ -30,7 +33,9 @@ export function MemberCards({ isActive, isTrainer }: { isActive: boolean; isTrai
 
   return (
     <>
+      <AnnouncementBell />
       <CancelledSessionsCard />
+      <NewAnnouncements />
       <MyCoachingNewsCard />
       <MyTopPlaceCard />
       <MyPlanCard />

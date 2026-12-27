@@ -1,5 +1,6 @@
 using Gym.Application.Common;
 using Gym.Application.Subscriptions;
+using Gym.Domain.Announcements;
 using Gym.Domain.Attendances;
 using Gym.Domain.Audit;
 using Gym.Domain.Auth;
@@ -57,6 +58,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PriceList> PriceLists => Set<PriceList>();
 
     public DbSet<DiscountCode> DiscountCodes => Set<DiscountCode>();
+
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+
+    public DbSet<SeenAnnouncement> SeenAnnouncements => Set<SeenAnnouncement>();
 
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
 

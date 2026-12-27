@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using Gym.Application.Common;
 using Gym.Application.Common.Paging;
+using Gym.Domain.Announcements;
 using Gym.Domain.Audit;
 using Gym.Domain.Auth;
 using Gym.Domain.SiteAuth;
@@ -20,10 +21,14 @@ public sealed class ListAuditLogsHandler(IAppDbContext db, IGymCalendar calendar
     /// <summary>
     /// The sign-in rows, left out unless asked for: about half the log, and each says only that
     /// someone logged in or stayed logged in. The site's sign-in rows too (task 15.1): its codes,
-    /// accounts and sessions.
+    /// accounts and sessions. And the members who saw an announcement (task 17.9), a row for each of
+    /// them, which would fill a day of the log.
     /// </summary>
     public static readonly IReadOnlyList<string> SignInEntityTypes =
-        [nameof(RefreshToken), nameof(TrustedDevice), nameof(SignInCode), nameof(SignInCodeSend), nameof(SiteAccount), nameof(SiteRefreshToken)];
+        [
+            nameof(RefreshToken), nameof(TrustedDevice), nameof(SignInCode), nameof(SignInCodeSend), nameof(SiteAccount),
+            nameof(SiteRefreshToken), nameof(SeenAnnouncement),
+        ];
 
     public async Task<PagedResponse<AuditLogResponse>> Handle(ListAuditLogsQuery query, CancellationToken cancellationToken)
     {

@@ -40,23 +40,49 @@ public static class DiscountRules
             return Result.Failure<AppliedDiscount>(DiscountErrors.NotFound);
         }
 
-        var usable = code.EnsureUsableBy(memberId, today);
-        if (usable.IsFailure)
+        var refusals = await RefusalsAsync(db, [code], memberId, today, now, cancellationToken);
+
+        return refusals.TryGetValue(code.Id, out var refusal)
+            ? Result.Failure<AppliedDiscount>(refusal)
+            : code.ApplyTo(fullPrice);
+    }
+
+    /// <summary>
+    /// Why this member cannot use some of these codes, by the code's id; one that is missing may be used,
+    /// as far as the code goes: what it takes off a price is another question. Asked of all of them at
+    /// once, so a list of announcements (§19) asks no more often for ten codes than for one.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<Guid, Error>> RefusalsAsync(
+        IAppDbContext db, IReadOnlyCollection<DiscountCode> codes, Guid memberId, DateOnly today, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(codes);
+
+        var refusals = new Dictionary<Guid, Error>();
+        foreach (var code in codes)
         {
-            return Result.Failure<AppliedDiscount>(usable.Error);
+            var usable = code.EnsureUsableBy(memberId, today);
+            if (usable.IsFailure)
+            {
+                refusals[code.Id] = usable.Error;
+            }
         }
 
-        if (await HasUsedAsync(db, code.Id, memberId, cancellationToken))
+        var left = codes.Where(code => !refusals.ContainsKey(code.Id)).ToList();
+        foreach (var codeId in await UsedByAsync(db, [.. left.Select(code => code.Id)], memberId, cancellationToken))
         {
-            return Result.Failure<AppliedDiscount>(DiscountErrors.AlreadyUsed);
+            refusals[codeId] = DiscountErrors.AlreadyUsed;
         }
 
-        if (code.MaxUses is { } maxUses && await CountTakenAsync(db, code.Id, memberId, now, cancellationToken) >= maxUses)
+        var counted = left.Where(code => code.MaxUses is not null && !refusals.ContainsKey(code.Id)).ToList();
+        var taken = await CountTakenAsync(db, [.. counted.Select(code => code.Id)], memberId, now, cancellationToken);
+        foreach (var code in counted.Where(code => taken.GetValueOrDefault(code.Id) >= code.MaxUses))
         {
-            return Result.Failure<AppliedDiscount>(DiscountErrors.UsedUp);
+            refusals[code.Id] = DiscountErrors.UsedUp;
         }
 
-        return code.ApplyTo(fullPrice);
+        return refusals;
     }
 
     /// <summary>
@@ -80,37 +106,62 @@ public static class DiscountRules
     }
 
     /// <summary>
-    /// A plan of theirs that stands, or one being paid for that the gym has said yes to: its plan may be
-    /// written any minute, and money that has come is never refused over a code.
+    /// The codes among these the member has used: on a plan of theirs that stands, or on one being paid for
+    /// that the gym has said yes to: its plan may be written any minute, and money that has come is never
+    /// refused over a code.
     /// </summary>
-    private static async Task<bool> HasUsedAsync(IAppDbContext db, Guid codeId, Guid memberId, CancellationToken cancellationToken) =>
-        await db.Subscriptions.AnyAsync(
-            plan => plan.DiscountCodeId == codeId && plan.MemberId == memberId && plan.CancelledAt == null, cancellationToken)
-        || await db.OnlinePayments.AnyAsync(
-            payment => payment.DiscountCodeId == codeId && payment.MemberId == memberId
-                && payment.Status == OnlinePaymentStatus.Open && payment.AcceptedAt != null,
-            cancellationToken);
+    private static async Task<List<Guid>> UsedByAsync(
+        IAppDbContext db, List<Guid> codeIds, Guid memberId, CancellationToken cancellationToken)
+    {
+        if (codeIds.Count == 0)
+        {
+            return [];
+        }
+
+        var onPlans = db.Subscriptions
+            .Where(plan => plan.DiscountCodeId != null && codeIds.Contains(plan.DiscountCodeId.Value)
+                && plan.MemberId == memberId && plan.CancelledAt == null)
+            .Select(plan => plan.DiscountCodeId!.Value);
+        var onPayments = db.OnlinePayments
+            .Where(payment => payment.DiscountCodeId != null && codeIds.Contains(payment.DiscountCodeId.Value)
+                && payment.MemberId == memberId
+                && payment.Status == OnlinePaymentStatus.Open && payment.AcceptedAt != null)
+            .Select(payment => payment.DiscountCodeId!.Value);
+
+        return await onPlans.Union(onPayments).ToListAsync(cancellationToken);
+    }
 
     /// <summary>
-    /// The uses already taken: plans that stand, and other members' payments on their way. This member's
-    /// own open payments are not counted, or someone who gave up at the bank would stand in their own way;
-    /// nor is one of a member whose plan with the code stands, who is counted by that plan.
+    /// The uses already taken of each code: plans that stand, and other members' payments on their way. This
+    /// member's own open payments are not counted, or someone who gave up at the bank would stand in their
+    /// own way; nor is one of a member whose plan with the code stands, who is counted by that plan. A code
+    /// nobody has used is missing.
     /// </summary>
-    private static async Task<int> CountTakenAsync(
-        IAppDbContext db, Guid codeId, Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
+    private static async Task<Dictionary<Guid, int>> CountTakenAsync(
+        IAppDbContext db, List<Guid> codeIds, Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (codeIds.Count == 0)
+        {
+            return [];
+        }
+
         var heldSince = now - HoldFor;
 
-        return await db.Subscriptions.CountAsync(
-                plan => plan.DiscountCodeId == codeId && plan.CancelledAt == null, cancellationToken)
-            + await db.OnlinePayments
-                .Where(payment => payment.DiscountCodeId == codeId && payment.MemberId != memberId
-                    && payment.Status == OnlinePaymentStatus.Open
-                    && (payment.AcceptedAt != null || payment.StartedAt > heldSince)
-                    && !db.Subscriptions.Any(plan => plan.DiscountCodeId == codeId
-                        && plan.MemberId == payment.MemberId && plan.CancelledAt == null))
-                .Select(payment => payment.MemberId)
-                .Distinct()
-                .CountAsync(cancellationToken);
+        // One plan that stands per member and code (a unique index), so a member is one use either way.
+        var onPlans = db.Subscriptions
+            .Where(plan => plan.DiscountCodeId != null && codeIds.Contains(plan.DiscountCodeId.Value) && plan.CancelledAt == null)
+            .Select(plan => new { CodeId = plan.DiscountCodeId!.Value, plan.MemberId });
+        var onPayments = db.OnlinePayments
+            .Where(payment => payment.DiscountCodeId != null && codeIds.Contains(payment.DiscountCodeId.Value)
+                && payment.MemberId != memberId
+                && payment.Status == OnlinePaymentStatus.Open
+                && (payment.AcceptedAt != null || payment.StartedAt > heldSince))
+            .Select(payment => new { CodeId = payment.DiscountCodeId!.Value, payment.MemberId });
+
+        // A union keeps one row for a member found on both sides, or with two payments open.
+        return await onPlans.Union(onPayments)
+            .GroupBy(use => use.CodeId)
+            .Select(uses => new { CodeId = uses.Key, Count = uses.Count() })
+            .ToDictionaryAsync(uses => uses.CodeId, uses => uses.Count, cancellationToken);
     }
 }

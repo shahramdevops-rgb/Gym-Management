@@ -12,6 +12,7 @@ import {
   History,
   KeyRound,
   LockKeyhole,
+  Megaphone,
   MessageSquareText,
   MessagesSquare,
   Package,
@@ -26,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { announcementsNewUntil } from "@/features/announcements/api";
 import { gymRoles, type Role } from "@/features/auth/api";
 import { discountCodesNewUntil } from "@/features/discounts/api";
 import { trainerCardNewUntil } from "@/features/trainers/trainerCard";
@@ -131,6 +133,13 @@ export const navigation: NavigationGroup[] = [
         icon: TicketPercent,
         roles: ["Owner"],
         newUntil: discountCodesNewUntil,
+      },
+      {
+        to: paths.announcements,
+        label: "اعلان‌ها",
+        icon: Megaphone,
+        roles: ["Owner"],
+        newUntil: announcementsNewUntil,
       },
       {
         to: paths.settings,
