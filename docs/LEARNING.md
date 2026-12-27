@@ -2875,3 +2875,14 @@ The question that started this was whether a gym that is entirely internal — I
 - **`Max` over nothing needs a nullable type.** `Max(schedule => (DateOnly?)schedule.EndsOn)` gives `null` for a student with no program; without the cast it would fail, since a `DateOnly` cannot be empty.
 - **A mark on every row says nothing.** The inactive students never have a program, so marking them would only add noise.
 - **My notes:**
+
+## 17.6 Several plans in the line (چند پلن در صف)
+
+- **A limit can be doing two jobs.** "One waiting plan at most" was a business limit and also the only thing that stopped a second payment made by mistake. Raising the number alone would have opened that door. Each job got its own rule: a number (three), and a check for the mistake.
+- **Tell a mistake from a wish by what the person knew.** A plan written after the member left for the bank is one they had not seen when they decided. Comparing two moments (`CreatedAt > StartedAt`) says it in one line, with no new column and no migration.
+- **A tighter rule can also fix an old gap.** Two bank pages opened before the first plan used to give two plans, a case the rules admitted. The same comparison closes it, and the test that recorded the gap now asserts the opposite.
+- **Ask once, when the page opens.** The plans are read again each time the page is seen again, as after the bank. If the question followed that data, it would appear in the middle of a payment and remove the page that was waiting for its result. `useState(() => …)` keeps the first answer.
+- **Raising a limit makes rare cases ordinary.** Moving the queue up always moved only the first plan in it. With one plan waiting that was the whole queue; with three, the others stayed on their old dates and left days of nothing between two paid plans. The code that had to change was not in the feature at all.
+- **A kept copy may be shown, never decided from.** The home's cached plans are fine to draw while fresh ones load, but a question asked only once must wait for the fresh answer (`isFetchedAfterMount`).
+- **A name is part of the interface.** «تمدید» led to the right page and nobody found it: to the reader it meant "the same plan again". The code was correct and the feature was still missing.
+- **My notes:**

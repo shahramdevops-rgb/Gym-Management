@@ -4368,7 +4368,7 @@ export interface components {
         };
         MyPlanResponse: {
             current: null | components["schemas"]["SitePlanResponse"];
-            next: null | components["schemas"]["SitePlanResponse"];
+            waiting: components["schemas"]["SitePlanResponse"][];
         };
         MyPurchaseResponse: {
             /** Format: uuid */

@@ -356,6 +356,34 @@ public sealed class CheckInEndpointTests(DatabaseFixture fixture) : DatabaseTest
     }
 
     [Fact]
+    public async Task CheckIn_ExhaustedWithSeveralQueuedPlans_BringsTheWholeLineForward()
+    {
+        // Bought one after another in the app (BUSINESS_RULES.md §17): all of them move, so no days
+        // of nothing open up between two paid plans.
+        var (staffClient, staffToken) = await StaffClientAsync();
+        var member = await AddMemberAsync();
+        await AddPlanAsync();
+        var today = Today();
+        await InsertSubscriptionAsync(member.Id, today.AddDays(-5), today.AddDays(24), usedSessions: 10);
+        await InsertSubscriptionAsync(member.Id, today.AddDays(25), today.AddDays(54));
+        await InsertSubscriptionAsync(member.Id, today.AddDays(55), today.AddDays(84));
+        await InsertSubscriptionAsync(member.Id, today.AddDays(85), today.AddDays(114));
+
+        using var response = await CheckInAsync(staffClient, staffToken, member.Id);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await StoredSubscriptionsAsync(member.Id))
+            .Where(s => s.StartDate >= today)
+            .OrderBy(s => s.StartDate)
+            .Select(s => (s.StartDate, s.EndDate))
+            .ShouldBe([
+                (today, today.AddDays(29)),
+                (today.AddDays(30), today.AddDays(59)),
+                (today.AddDays(60), today.AddDays(89)),
+            ]);
+    }
+
+    [Fact]
     public async Task CheckIn_ExhaustedOnItsFirstDayWithAQueuedRenewal_Returns422SubscriptionsNextStartsTomorrow()
     {
         var (staffClient, staffToken) = await StaffClientAsync();

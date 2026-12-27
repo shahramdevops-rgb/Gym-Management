@@ -15,12 +15,14 @@ import { SiteFrame } from "../components/SiteFrame";
 import { gymSiteAddress, sitePaths } from "../paths";
 import { usePlanOffer, useStartPurchase, type PlanOffer } from "./api";
 import { leaveForPayment } from "./leave";
+import { AskAboutTheNextPlan } from "./NextPlanQuestion";
 import { commonSessions, daysFor, earlierPaymentRecorded, membersOnly, priceFor } from "./offer";
 
 /**
  * «خرید پلن» (BUSINESS_RULES.md §17, roadmap 17.3): the member picks the number of sessions, sees the
  * days, the first day and the price as they pick, and pays at the bank. Someone who cannot buy now
- * reads why instead. Opened from «اشتراک من» and from the public page's `/app/buy`, after signing in.
+ * reads why instead, and someone with a plan in the line is asked first whether they want the next one
+ * too. Opened from «اشتراک من» and from the public page's `/app/buy`, after signing in.
  */
 export function BuyPage() {
   const me = useSiteMe();
@@ -51,7 +53,9 @@ export function BuyPage() {
       ) : offer.data.refusal !== null ? (
         <CannotBuy refusal={offer.data.refusal} />
       ) : (
-        <PlanPicker offer={offer.data} />
+        <AskAboutTheNextPlan>
+          <PlanPicker offer={offer.data} />
+        </AskAboutTheNextPlan>
       )}
     </SiteFrame>
   );
@@ -119,7 +123,7 @@ function PlanPicker({ offer }: { offer: PlanOffer }) {
     );
 
   // They have the plan they came for: no button here for a second one by mistake. Someone who does
-  // want the next plan too finds «تمدید» on the home.
+  // want the next plan too finds «خرید پلن جدید» on the home.
   if ((start.error as { code?: string } | null)?.code === earlierPaymentRecorded) {
     return <CannotBuy refusal={earlierPaymentRecorded} />;
   }

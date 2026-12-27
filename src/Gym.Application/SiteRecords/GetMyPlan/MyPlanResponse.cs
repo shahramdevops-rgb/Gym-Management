@@ -9,5 +9,8 @@ namespace Gym.Application.SiteRecords.GetMyPlan;
 /// frozen one, else the soonest bought for later, else the one that ended last. <c>null</c> for a
 /// member who never had one.
 /// </param>
-/// <param name="Next">The soonest plan bought for later after <paramref name="Current"/>, or <c>null</c>.</param>
-public sealed record MyPlanResponse(SitePlanResponse? Current, SitePlanResponse? Next);
+/// <param name="Waiting">
+/// The plans bought for later besides <paramref name="Current"/>, the soonest first: several may wait,
+/// each for the one before it (§17 <i>What is sold, to whom</i>).
+/// </param>
+public sealed record MyPlanResponse(SitePlanResponse? Current, IReadOnlyList<SitePlanResponse> Waiting);

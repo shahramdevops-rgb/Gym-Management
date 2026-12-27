@@ -419,6 +419,19 @@ public sealed class Subscription : Entity
     }
 
     /// <summary>
+    /// Moves a queued subscription earlier by <paramref name="days"/>, because the one it waits behind
+    /// started early by that many days (BUSINESS_RULES.md §4). The opposite of
+    /// <see cref="ShiftQueued"/>; which subscriptions wait behind which is the caller's to know.
+    /// </summary>
+    public void BringForward(int days)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(days);
+
+        StartDate = StartDate.AddDays(-days);
+        EndDate = EndDate.AddDays(-days);
+    }
+
+    /// <summary>
     /// Cancels a subscription nobody has used yet (BUSINESS_RULES.md §4 Cancel, decided
     /// 1405/06/31 — replaces the earlier task 4.1 rule that any status could be cancelled). A
     /// service that has been consumed is not un-sold, and an expired or exhausted subscription is

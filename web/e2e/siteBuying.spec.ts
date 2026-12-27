@@ -126,7 +126,23 @@ test("Buy_PaidAtTheBank_WritesThePlanOnceHoweverOftenTheyReturn", async ({ page 
   });
   await expect(plan).toContainText("۱۶ جلسه");
   await expect(plan).toContainText("پرداخت‌شده");
-  await expect(plan.getByRole("link", { name: "تمدید" })).toBeVisible();
+
+  // The next plan (17.6): with only one running nothing is asked, and it waits for the first to end.
+  await plan.getByRole("link", { name: "خرید پلن جدید" }).click();
+  await page.getByRole("button", { name: "۸ جلسه" }).click();
+  await page.getByRole("button", { name: "پرداخت ۷۲۰٬۰۰۰ تومان" }).click();
+  await page.getByRole("link", { name: "پرداخت" }).click();
+  await expect(page.getByRole("heading", { name: "پلن شما ثبت شد" })).toBeVisible();
+  expect(written(buyer.stored)).toBe("2|2|2160000");
+  await page.getByRole("link", { name: "صفحهٔ اول" }).click();
+  await expect(plan.getByRole("list", { name: "پلن‌های در صف" })).toContainText("۸ جلسه - ۳۰ روزه");
+
+  // One more, now that one waits: the page says what they have and asks first.
+  await plan.getByRole("link", { name: "خرید پلن جدید" }).click();
+  await expect(page.getByText("می‌خواهید پلن بعدی را هم بخرید؟")).toBeVisible();
+  await shot(page, "0-app-next-plan");
+  await page.getByRole("button", { name: "ادامه" }).click();
+  await expect(page.getByRole("button", { name: "پرداخت ۷۲۰٬۰۰۰ تومان" })).toBeEnabled();
 });
 
 test("Buy_PaidAndNeverCameBack_FindsThatPlanInsteadOfSellingAnother", async ({ page, request }) => {

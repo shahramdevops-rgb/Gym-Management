@@ -68,12 +68,13 @@ public sealed class SiteRecordsTests(DatabaseFixture fixture) : DatabaseTestBase
     // ---- The plan now and the one bought for later ----
 
     [Fact]
-    public async Task Plan_ActivePlanAndOneBoughtForLater_ReturnsBoth()
+    public async Task Plan_ActivePlanAndTwoBoughtForLater_ReturnsThemInTurn()
     {
         var member = await AddMemberAsync(MemberPhone);
         var (owner, ownerToken) = await OwnerClientAsync();
         var current = await SellAsync(owner, ownerToken, member.Id, 900_000m);
         var later = await SellAsync(owner, ownerToken, member.Id, 500_000m);
+        var last = await SellAsync(owner, ownerToken, member.Id, 600_000m);
         await PayAsync(owner, ownerToken, current.Id, 300_000m);
         using var client = Fixture.CreateClient();
         var token = await SignInAsync(client, MemberPhone);
@@ -86,9 +87,9 @@ public sealed class SiteRecordsTests(DatabaseFixture fixture) : DatabaseTestBase
         now.GetProperty("remainingSessions").GetInt32().ShouldBe(10);
         now.GetProperty("netPaid").GetDecimal().ShouldBe(300_000m);
         now.GetProperty("paymentStatus").GetString().ShouldBe("Partial");
-        var next = body.GetProperty("next");
-        next.GetProperty("id").GetGuid().ShouldBe(later.Id);
-        next.GetProperty("status").GetString().ShouldBe("Upcoming");
+        var waiting = body.GetProperty("waiting").EnumerateArray().ToList();
+        waiting.Select(plan => plan.GetProperty("id").GetGuid()).ShouldBe([later.Id, last.Id]);
+        waiting.ShouldAllBe(plan => plan.GetProperty("status").GetString() == "Upcoming");
     }
 
     [Fact]
@@ -101,7 +102,7 @@ public sealed class SiteRecordsTests(DatabaseFixture fixture) : DatabaseTestBase
         var body = await GetOkAsync(client, PlanPath, token);
 
         body.GetProperty("current").ValueKind.ShouldBe(JsonValueKind.Null);
-        body.GetProperty("next").ValueKind.ShouldBe(JsonValueKind.Null);
+        body.GetProperty("waiting").GetArrayLength().ShouldBe(0);
     }
 
     // ---- Debt ----

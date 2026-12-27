@@ -157,6 +157,40 @@ public sealed class SubscriptionScheduleTests
     }
 
     [Fact]
+    public void InEffectToday_ExhaustedWithSeveralQueued_BringsTheWholeLineForward()
+    {
+        var exhausted = SellExhausted(new DateOnly(2026, 9, 1), usedOn: new DateOnly(2026, 9, 5));
+        var first = Sell(new DateOnly(2026, 10, 1));   // ends 2026-10-30
+        var second = Sell(new DateOnly(2026, 10, 31)); // ends 2026-11-29
+        var third = Sell(new DateOnly(2026, 11, 30));
+
+        SubscriptionSchedule.InEffectToday(Today, [third, exhausted, second, first]).ShouldBe(first);
+
+        // Each still starts the day after the one before it, with every day it was sold with.
+        first.EndDate.ShouldBe(new DateOnly(2026, 10, 9));
+        second.StartDate.ShouldBe(new DateOnly(2026, 10, 10));
+        second.EndDate.ShouldBe(new DateOnly(2026, 11, 8));
+        third.StartDate.ShouldBe(new DateOnly(2026, 11, 9));
+        third.EndDate.ShouldBe(new DateOnly(2026, 12, 8));
+    }
+
+    [Fact]
+    public void InEffectToday_ExhaustedWithAGapInTheLine_LeavesThePlansAfterTheGap()
+    {
+        // The plan between the two was cancelled, and cancelling moves nothing earlier (§4).
+        var exhausted = SellExhausted(new DateOnly(2026, 9, 1), usedOn: new DateOnly(2026, 9, 5));
+        var first = Sell(new DateOnly(2026, 10, 1));
+        var cancelled = Sell(new DateOnly(2026, 10, 31));
+        cancelled.Cancel("اشتباه در ثبت", Today, Now);
+        var afterTheGap = Sell(new DateOnly(2026, 11, 30));
+
+        SubscriptionSchedule.InEffectToday(Today, [exhausted, first, cancelled, afterTheGap]).ShouldBe(first);
+
+        cancelled.StartDate.ShouldBe(new DateOnly(2026, 10, 31));
+        afterTheGap.StartDate.ShouldBe(new DateOnly(2026, 11, 30));
+    }
+
+    [Fact]
     public void InEffectToday_ExhaustedOnItsFirstDay_DoesNotPromote()
     {
         var exhausted = SellExhausted(Today, usedOn: Today);
