@@ -23,6 +23,8 @@ export default defineConfig({
     ignoreHTTPSErrors: true,
     // The Chrome already installed on this machine, so there is no browser to download.
     channel: "chrome",
+    // The public page's foot asks the eNamad's host for its mark (17.5): the tests never reach it.
+    launchOptions: { args: ["--host-resolver-rules=MAP trustseal.enamad.ir ~NOTFOUND"] },
     locale: "fa-IR",
     timezoneId: "Asia/Tehran",
     trace: "retain-on-failure",

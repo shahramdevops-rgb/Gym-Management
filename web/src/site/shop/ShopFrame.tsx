@@ -67,7 +67,7 @@ const sitePages = [
 
 /**
  * The foot of every page of the main domain (roadmap 16.9, BUSINESS_RULES.md §16 "Pages the eNamad
- * needs"): the site's pages, then the address with its postal code, the landline and the email,
+ * needs"): the site's pages, then the address with its postal code, the telephone and the email,
  * the same as the public page's foot (web/public-site). They are the eNamad applicant's documents':
  * change them only together with those papers, and on every page at once.
  */
@@ -94,8 +94,8 @@ function ShopFooter() {
           ۶۷۱۵۷۶۵۸۶۱
           <br />
           تلفن{" "}
-          <a href="tel:+988334245031" dir="ltr" className="hover:text-primary">
-            ۰۸۳ ۳۴۲۴ ۵۰۳۱
+          <a href="tel:+989939386787" dir="ltr" className="hover:text-primary">
+            ۰۹۹۳ ۹۳۸ ۶۷۸۷
           </a>{" "}
           · ایمیل{" "}
           <a href="mailto:javad.persiangulf@gmail.com" dir="ltr" className="hover:text-primary">
