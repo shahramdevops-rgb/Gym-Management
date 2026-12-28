@@ -71,14 +71,14 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   built the same day on `task/17.2-payment-core`, 17.3, buying in the app, on
   `task/17.3-buy-in-app` on top of it, and 17.4, online plans in the panel, on
   `task/17.4-online-in-panel` on top of that; the three merged on 1405/10/04, with buying closed, not
-  released; then 17.5, which waits for the gateway (the eNamad arrived on 1405/10/06). 17.6, several plans in the line,
-  merged on 1405/10/06, not released. 17.9, announcements in the members' app, built the same day, not
-  released; 17.10, a code sent by SMS, built after it, not released
+  released; then 17.5, which waits for the gateway (the eNamad arrived on 1405/10/06). 17.6, several plans
+  in the line, merged on 1405/10/06, not released. 17.9, announcements in the members' app, built the same
+  day, not released; 17.10, a code sent by SMS, merged on 1405/10/07, not released
 - **The wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24), built on its own branch
   and merged into `main` on 1405/10/06 (2026-12-27) on the developer's word, not released: 18.0 to 18.6,
   18.8 (what it pays by itself), 18.9 (with a discount code) and 18.10 (in the members' list). Both its
   switches are off until the Owner turns them on. 18.11, what is cancelled goes to the wallet, built the
-  same day, not released
+  same day, merged on 1405/10/07, not released. No code is left in either phase
 
 ---
 
@@ -6528,6 +6528,8 @@ Built on `task/17.10-code-sms`, not released. One migration, which only adds col
       both also on the broadcast's own card
 - [x] A ready text with the code, what it takes off and its last day, which the Owner can edit
 - [x] Whoever has used the code left out; a code that stops working in the middle stops the broadcast
+- [x] Reviewed, and the full test run and e2e with 18.11 in it, before it was merged: backend 5247 (1880 domain,
+      3367 integration), frontend 2003, e2e 53 (the shop's two are skipped while it is hidden)
 - [ ] The Owner's word on the ready text of a code and on the lines of §10 and §19 marked pending review
 - [ ] `codeSmsNewUntil` set to one week after the night it is released
 
@@ -6773,6 +6775,8 @@ plan.
       had been sent leaves it again by bank transfer, with its number; `Down` turns them back
 - [x] The figures: the money moves from the item's source to «شارژ کیف پول», «رفته به کیف پول» in the totals of
       «پرداخت‌ها», each case of §18's table held by a test
+- [x] Reviewed (`code-reviewer`): an undo takes back only the amount the Owner read (`Payments.HandoverChanged`),
+      and says what an earlier cancel of the same settlement already put on the wallet
 - [ ] The returns page's new text (docs/wallet-site-texts.md), to be approved by the Owner. It belongs to the
       night of the release, not to the opening of the online charge
 - [ ] `neverReceivedNewUntil` set to one week after the night it is released
