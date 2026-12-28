@@ -270,7 +270,7 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   becomes a charge of the wallet.
 - **Where the money of a cancelled thing goes is `CancelledMoney`** (roadmap 18.11), one place for a plan, a هوازی, a sale
   and a cafe order: on the member's wallet, or back the way it came. The handler cancels, holds the member's lock, calls
-  `ReturnAsync` and saves. `PreviewCancelHandler` answers the same question before the cancel, so no form works it out.
+  `ReturnAsync` (`ReturnOrUndoAsync` where the Owner may say the money never came) and saves. `PreviewCancelHandler` answers the same question before the cancel, so no form works it out.
 - **`Handovers` finds everything that was handed over with one payment** (its settlement, or the payment alone) and undoes
   it: for «این پول دریافت نشده بود», from the list of payments and from a cancel alike.
 - **Charging a wallet online is the same core (roadmap 18.6, ADR 0013):** an `OnlinePayment` with the purpose

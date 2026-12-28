@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { attendanceKeys } from "@/features/attendance/api";
 import { cafeKeys } from "@/features/cafe/api";
+import { historyKeys } from "@/features/history/api";
 import { lockerKeys } from "@/features/lockers/api";
 import { memberKeys } from "@/features/members/api";
 import { paymentKeys } from "@/features/payments/api";
@@ -143,7 +144,7 @@ export function useWalletMovements(memberId: string, page: number) {
 
 /**
  * What to read again once money has moved between a wallet and anything it pays for: the member's
- * balance, plans, visits, cafe orders, payments and the map, and whether the gym's wallet was ever used,
+ * balance, plans, visits, cafe orders, payments, the histories and the map, and whether the gym's wallet was ever used,
  * since the first cancel of something paid starts it (§18), whatever its switch says.
  */
 export function useMoneyRefresh(): () => Promise<void> {
@@ -159,6 +160,8 @@ export function useMoneyRefresh(): () => Promise<void> {
         attendanceKeys.all,
         cafeKeys.all,
         lockerKeys.all,
+        // Its payments can be undone on the page itself, with the totals above them (18.11).
+        historyKeys.all,
       ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
   };

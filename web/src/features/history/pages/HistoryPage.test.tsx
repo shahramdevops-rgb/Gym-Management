@@ -341,9 +341,9 @@ describe("HistoryPage", () => {
       ...handlers(),
       "GET /api/payments": () => historyPage([standing]),
       [`GET /api/payments/${standing.id}/handover`]: () =>
-        json(200, { amount: 950000, method: "Card", paidAt: standing.paidAt, items }),
+        json(200, { amount: 950000, items, alreadyOnWallet: 0 }),
       [`POST /api/payments/${standing.id}/undo`]: () =>
-        json(200, { amount: 950000, method: "Card", paidAt: standing.paidAt, items }),
+        json(200, { amount: 950000, items, alreadyOnWallet: 0 }),
     });
     renderApp("/history?tab=payments", { session: session() });
 
@@ -364,7 +364,13 @@ describe("HistoryPage", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "بله، دریافت نشده بود" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(await api.requestsTo("POST", undo).at(0)!.json()).toEqual({ reason: "کارتش نکشید" });
+    expect(await api.requestsTo("POST", undo).at(0)!.json()).toEqual({
+      reason: "کارتش نکشید",
+      amount: 950000,
+    });
+    // The list and the totals on this very page changed with it.
+    await waitFor(() => expect(api.requestsTo("GET", "/api/payments")).toHaveLength(2));
+    expect(api.requestsTo("GET", "/api/payments/totals")).toHaveLength(2);
   });
 
   it("Payments_StaffAskingForFourDaysAgo_SaysSoWithoutAskingTheApi", async () => {

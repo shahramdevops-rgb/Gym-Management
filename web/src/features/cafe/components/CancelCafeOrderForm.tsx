@@ -4,7 +4,11 @@ import { useForm } from "react-hook-form";
 import { FormField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { cancelledMoneyText, useCancelPreview } from "@/features/payments/cancelledMoney";
+import {
+  amountToUndo,
+  cancelledMoneyText,
+  useCancelPreview,
+} from "@/features/payments/cancelledMoney";
 import { CancelledMoneyNote } from "@/features/payments/components/CancelledMoneyNote";
 import { useMoneyRefresh } from "@/features/wallets/api";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
@@ -51,13 +55,21 @@ export function CancelCafeOrderForm({
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      await cancelOrder.mutateAsync({ id: orderId, reason: values.reason, neverReceived });
+      await cancelOrder.mutateAsync({
+        id: orderId,
+        reason: values.reason,
+        neverReceivedAmount: amountToUndo(preview.data, neverReceived),
+      });
       if (paid) {
         await refresh();
       }
       onDone(cancelledMoneyText(preview.data, neverReceived));
     } catch (problem) {
       applyServerErrors(problem, form.setError, codeFields);
+      // The money may be what changed: the form shows it as it is now.
+      if (paid) {
+        void preview.refetch();
+      }
     }
   });
 

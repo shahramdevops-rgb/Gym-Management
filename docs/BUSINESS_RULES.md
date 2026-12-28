@@ -1938,8 +1938,12 @@ broadcast changes: its switch, its hours, its 3 parts, the figures before sendin
     sending and continuing, with the code's own reason (§3 *Discount codes*). It is asked about again
     **before every message**: when it stops working in the middle, the broadcast stops with «کد تخفیفش دیگر
     کار نمی‌کند», and «ادامه ارسال» goes on once the code works again.
-  - A payment started with the code and not finished holds a use of it for its 30 minutes (§3), so that
-    member gets no SMS then.
+  - Used means that a plan of theirs with it stands, or that the gym has said yes to a payment with it. A
+    payment only started holds a use against the next buyer for its 30 minutes (§3), but it may come to
+    nothing: whoever is at the bank's page at that moment still gets the SMS, and such a payment on the last
+    use does not stop a broadcast.
+  - The automatic resend (*Sending*) leaves a message whose code no longer works, or whose member has used
+    it since. The Owner's resend is still allowed.
   - The form warns, and does not refuse, when the code has fewer uses left than the SMS has recipients, and
     when the text does not name the code.
   - One member's SMS is under their name in the audit log.
@@ -4617,6 +4621,12 @@ them would be paid with it by itself.
   - It is offered only for a member's own payment on something not cancelled, taken at the desk and still
     standing. A guest's and a walk-in's money goes back the way it came with the cancel, so the drawer comes
     right with that alone; so does that of فروشگاه, آنالیز and متفرقه.
+  - **What is undone is what the Owner read.** The form sends back the amount it showed; when money was
+    entered or something was cancelled since, nothing is undone or cancelled (`Payments.HandoverChanged`)
+    and the form shows the amount as it is now.
+  - **One thing of a «تسویه یکجا» was cancelled before, and its part is on the wallet already**: undoing the
+    rest leaves that part where it is, and the form says how much it is and that it comes off the wallet as a
+    mistake (*Money back* above).
   - It comes off «دریافتی» of **the day it is undone**, not of the day it was entered: that day's figures were
     already read, and may have gone out in the daily report.
   - A payment on something that had a refund of its own by hand (before 6.5.37) cannot be undone.

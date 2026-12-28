@@ -136,7 +136,7 @@ describe("BroadcastCard", () => {
     expect(await screen.findByText("(۱ نفر)")).toBeInTheDocument();
     fireEvent.click(sendButton());
 
-    await screen.findByRole("dialog");
+    expect(await screen.findByRole("dialog")).toHaveTextContent("به ۱ نفر (رضا احمدی)");
     expect(
       await api.requestsTo("POST", "/api/sms/broadcasts/preview")[0]!.clone().json(),
     ).toMatchObject({ audience: "OneMember", endedWithinDays: null, memberId: reza.id });

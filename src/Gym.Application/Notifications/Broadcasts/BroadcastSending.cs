@@ -60,7 +60,7 @@ public sealed partial class BroadcastSending(
         ArgumentNullException.ThrowIfNull(broadcast);
 
         return broadcast.DiscountCodeId is { } codeId
-            ? await DiscountRules.WhyNotToTellAsync(db, codeId, calendar.Today(), time.GetUtcNow(), cancellationToken)
+            ? await DiscountRules.WhyNotToTellAsync(db, codeId, calendar.Today(), cancellationToken)
             : null;
     }
 

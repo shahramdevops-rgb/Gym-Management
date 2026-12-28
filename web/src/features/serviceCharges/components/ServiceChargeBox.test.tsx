@@ -139,7 +139,14 @@ describe("ServiceChargeBox", () => {
     await renderLocker(() => withCharge(visit, { netPaid: 10000 }), {
       "GET /api/payments/cancel-preview": () =>
         answers
-          ? json(200, { toWallet: 10000, givenBack: 0, takenAtTheDesk: 0, paidTogether: [] })
+          ? json(200, {
+              toWallet: 10000,
+              givenBack: 0,
+              takenAtTheDesk: 0,
+              paidTogether: [],
+              toUndo: 0,
+              alreadyOnWallet: 0,
+            })
           : problem(500, "Server.Unexpected"),
     });
 

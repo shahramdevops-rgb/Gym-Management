@@ -3933,8 +3933,8 @@ export interface components {
         };
         CancelCafeOrderCommand: {
             reason: string;
-            /** @default false */
-            neverReceived: boolean;
+            /** Format: double */
+            neverReceivedAmount?: null | number | string;
         };
         CancelCheckInCommand: {
             voidCardio: null | boolean;
@@ -3960,11 +3960,15 @@ export interface components {
             /** Format: double */
             takenAtTheDesk: number | string;
             paidTogether: components["schemas"]["HandoverItemResponse"][];
+            /** Format: double */
+            toUndo: number | string;
+            /** Format: double */
+            alreadyOnWallet: number | string;
         };
         CancelSubscriptionCommand: {
             reason: string;
-            /** @default false */
-            neverReceived: boolean;
+            /** Format: double */
+            neverReceivedAmount?: null | number | string;
         };
         CardioOnlyCheckInCommand: {
             /** Format: uuid */
@@ -4417,6 +4421,8 @@ export interface components {
             /** Format: double */
             amount: number | string;
             items: components["schemas"]["HandoverItemResponse"][];
+            /** Format: double */
+            alreadyOnWallet: number | string;
         };
         HistoryAttendanceResponse: {
             /** Format: uuid */
@@ -6851,6 +6857,8 @@ export interface components {
         };
         UndoPaymentCommand: {
             reason: string;
+            /** Format: double */
+            amount: number | string;
         };
         UpdateExpenseCategoryCommand: {
             name: string;
@@ -7022,8 +7030,8 @@ export interface components {
         };
         VoidServiceChargeCommand: {
             reason: string;
-            /** @default false */
-            neverReceived: boolean;
+            /** Format: double */
+            neverReceivedAmount?: null | number | string;
         };
         WaitingStudentResponse: {
             /** Format: uuid */

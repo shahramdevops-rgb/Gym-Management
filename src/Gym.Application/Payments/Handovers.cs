@@ -135,6 +135,40 @@ public static class Handovers
             .ToList();
     }
 
+    /// <summary>A handover as the Owner reads it before and after undoing it.</summary>
+    public static async Task<HandoverResponse> RespondAsync(
+        IAppDbContext db, IReadOnlyCollection<Payment> standing, CancellationToken cancellationToken) =>
+        new(
+            standing.Sum(payment => payment.Amount),
+            await DescribeAsync(db, standing, cancellationToken),
+            await AlreadyOnWalletAsync(db, standing, cancellationToken));
+
+    /// <summary>
+    /// What else came in the same settlements as these payments and is on the wallet by now, its item having
+    /// been cancelled before: it no longer stands, so undoing the rest leaves it where it is.
+    /// </summary>
+    public static async Task<decimal> AlreadyOnWalletAsync(
+        IAppDbContext db, IReadOnlyCollection<Payment> standing, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(standing);
+
+        var settlements = standing.Select(payment => payment.SettlementId).OfType<Guid>().Distinct().ToList();
+
+        return settlements.Count == 0
+            ? 0m
+            : await db.Payments
+                .Where(payment => payment.Kind == PaymentKind.Payment
+                    && payment.SettlementId != null && settlements.Contains(payment.SettlementId.Value))
+                .Where(payment => db.Payments.Any(other =>
+                    other.ArrivedBy == payment.Method
+                    && ((other.SubscriptionId != null && other.SubscriptionId == payment.SubscriptionId)
+                        || (other.ServiceChargeId != null && other.ServiceChargeId == payment.ServiceChargeId)
+                        || (other.CafeOrderId != null && other.CafeOrderId == payment.CafeOrderId))))
+                .Where(payment => !db.Payments.Any(other => other.UndoesPaymentId == payment.Id))
+                .SumAsync(payment => payment.Amount, cancellationToken);
+    }
+
     private static PaymentTargetKind KindOf(Payment payment) =>
         payment.SubscriptionId is not null ? PaymentTargetKind.Subscription
         : payment.ServiceChargeId is not null ? PaymentTargetKind.ServiceCharge

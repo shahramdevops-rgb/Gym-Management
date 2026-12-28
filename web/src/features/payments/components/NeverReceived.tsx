@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 import { neverReceivedNewUntil, useHandover, useUndoPayment } from "../cancelledMoney";
 import { undoPaymentSchema } from "../schemas";
-import { HandoverItems } from "./HandoverItems";
+import { AlreadyOnWalletNote, HandoverItems } from "./HandoverItems";
 
 const codeFields = {
   "Payments.RefundReasonRequired": "reason",
@@ -78,8 +78,11 @@ function NeverReceivedForm({ paymentId, onClose }: { paymentId: string; onClose:
   });
 
   const onSubmit = form.handleSubmit(async ({ reason }) => {
+    if (handover.data === undefined) {
+      return;
+    }
     try {
-      await undo.mutateAsync({ id: paymentId, reason });
+      await undo.mutateAsync({ id: paymentId, reason, amount: handover.data.amount });
       onClose();
     } catch (problem) {
       applyServerErrors(problem, form.setError, codeFields);
@@ -115,6 +118,7 @@ function NeverReceivedForm({ paymentId, onClose }: { paymentId: string; onClose:
               : "این موارد که با هم پرداخت شده بودند، دوباره بدهی عضو می‌شوند:"}
           </p>
           <HandoverItems items={handover.data.items} />
+          <AlreadyOnWalletNote amount={handover.data.alreadyOnWallet} />
           <FormField label="دلیل" error={errors.reason?.message} {...form.register("reason")} />
           <div className={cn("flex gap-2", dialogActionsClassName)}>
             <Button type="submit" size="sm" variant="destructive" disabled={isSubmitting}>

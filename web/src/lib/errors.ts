@@ -427,6 +427,8 @@ export const errorMessages: Record<string, string> = {
     "فقط پولی که پذیرش برای یک عضو ثبت کرده می‌تواند «دریافت‌نشده» ثبت شود.",
   "Payments.NoLongerStands":
     "این پرداخت همین حالا برگشت خورده یا موردش لغو شده است. صفحه را تازه کنید.",
+  "Payments.HandoverChanged":
+    "از وقتی این فرم باز شد، پول ثبت‌شده عوض شده است. مبلغ تازه را ببینید و اگر درست است دوباره تأیید کنید.",
   "Payments.OnlyTheOwnerUndoes": "فقط مدیر می‌تواند بگوید این پول دریافت نشده بود.",
   "Payments.HistoryTooFarBack": "کارمندان فقط پرداخت‌های امروز و ۳ روز قبل از آن را می‌بینند.",
   "Payments.InvalidDateRange": "بازهٔ تاریخ نامعتبر است.",

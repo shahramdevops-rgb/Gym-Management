@@ -28,29 +28,47 @@ public static class CancelledMoney
     /// was paid. The caller has cancelled it, holds its lock, and saves.
     /// </summary>
     /// <param name="reason">The cancel's own.</param>
+    public static Task ReturnAsync(
+        IAppDbContext db, CancelledItem item, string reason, Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        ReturnAsync(db, item, reason, undone: [], userId, now, cancellationToken);
+
+    /// <summary>The same, for a form where the Owner may say that the money never came.</summary>
     /// <param name="neverReceived">
-    /// The Owner says that what the desk entered as taken for it never came: that part goes nowhere, and all
-    /// that was entered in the same handover is undone with it (<see cref="Handovers"/>). See
-    /// <see cref="CheckMayUndo"/>.
+    /// Set when the Owner says that what the desk entered as taken for it never came: that part goes nowhere,
+    /// and all that was entered in the same handover is undone with it (<see cref="Handovers"/>). It is the
+    /// whole of it as the Owner read it; when money has come or gone since, nothing is undone
+    /// (<see cref="PaymentErrors.HandoverChanged"/>). See <see cref="CheckMayUndo"/>.
     /// </param>
-    public static async Task ReturnAsync(
-        IAppDbContext db, CancelledItem item, string reason, bool neverReceived, Guid userId, DateTimeOffset now,
+    public static async Task<Result> ReturnOrUndoAsync(
+        IAppDbContext db, CancelledItem item, string reason, decimal? neverReceived, Guid userId, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(item);
 
-        var paidByMethod = await PaymentLedger.GetNetPaidByMethodAsync(db, item.Kind, item.Id, cancellationToken);
-        if (paidByMethod.Count == 0)
+        IReadOnlyList<Payment> undone = [];
+        if (neverReceived is { } shown)
         {
-            return;
+            var standing = await Handovers.StandingOfItemAsync(db, item.Kind, item.Id, cancellationToken);
+            if (standing.Sum(payment => payment.Amount) != shown)
+            {
+                return Result.Failure(PaymentErrors.HandoverChanged);
+            }
+
+            undone = Handovers.Undo(db, standing, reason, userId, now);
         }
 
-        var undone = neverReceived
-            ? Handovers.Undo(db, await Handovers.StandingOfItemAsync(db, item.Kind, item.Id, cancellationToken), reason, userId, now)
-            : [];
+        await ReturnAsync(db, item, reason, undone, userId, now, cancellationToken);
 
-        foreach (var (method, netPaid) in paidByMethod)
+        return Result.Success();
+    }
+
+    /// <param name="undone">Rows just added for payments that never came; the rest of the item's money goes on.</param>
+    private static async Task ReturnAsync(
+        IAppDbContext db, CancelledItem item, string reason, IReadOnlyList<Payment> undone, Guid userId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        foreach (var (method, netPaid) in await PaymentLedger.GetNetPaidByMethodAsync(db, item.Kind, item.Id, cancellationToken))
         {
             var left = netPaid - undone.Where(row => row.Method == method && IsOn(row, item)).Sum(row => row.Amount);
             if (left <= 0)
@@ -74,11 +92,11 @@ public static class CancelledMoney
     }
 
     /// <summary>Staff cancel a هوازی and a cafe order too, but only the Owner says that its money never came.</summary>
-    public static Result CheckMayUndo(bool neverReceived, ICurrentUser currentUser)
+    public static Result CheckMayUndo(decimal? neverReceived, ICurrentUser currentUser)
     {
         ArgumentNullException.ThrowIfNull(currentUser);
 
-        return neverReceived && !currentUser.IsOwner
+        return neverReceived is not null && !currentUser.IsOwner
             ? Result.Failure(PaymentErrors.OnlyTheOwnerUndoes)
             : Result.Success();
     }

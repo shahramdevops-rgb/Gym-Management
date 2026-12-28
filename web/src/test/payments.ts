@@ -52,7 +52,15 @@ export function paymentsPage(items: PaymentHistoryItem[], totalCount = items.len
 export function cancelPreview(preview: Partial<CancelPreview>): Record<string, Handler> {
   return {
     "GET /api/payments/cancel-preview": () =>
-      json(200, { toWallet: 0, givenBack: 0, takenAtTheDesk: 0, paidTogether: [], ...preview }),
+      json(200, {
+        toWallet: 0,
+        givenBack: 0,
+        takenAtTheDesk: 0,
+        paidTogether: [],
+        toUndo: 0,
+        alreadyOnWallet: 0,
+        ...preview,
+      }),
   };
 }
 

@@ -5,7 +5,11 @@ import { FormField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { dialogActionsClassName } from "@/components/ui/dialogActions";
-import { cancelledMoneyText, useCancelPreview } from "@/features/payments/cancelledMoney";
+import {
+  amountToUndo,
+  cancelledMoneyText,
+  useCancelPreview,
+} from "@/features/payments/cancelledMoney";
 import { CancelledMoneyNote } from "@/features/payments/components/CancelledMoneyNote";
 import { useMoneyRefresh } from "@/features/wallets/api";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
@@ -53,13 +57,21 @@ export function VoidServiceChargeForm({
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      await voidCharge.mutateAsync({ id: serviceChargeId, reason: values.reason, neverReceived });
+      await voidCharge.mutateAsync({
+        id: serviceChargeId,
+        reason: values.reason,
+        neverReceivedAmount: amountToUndo(preview.data, neverReceived),
+      });
       if (paid) {
         await refresh();
       }
       onDone(cancelledMoneyText(preview.data, neverReceived));
     } catch (problem) {
       applyServerErrors(problem, form.setError, codeFields);
+      // The money may be what changed: the form shows it as it is now.
+      if (paid) {
+        void preview.refetch();
+      }
     }
   });
 

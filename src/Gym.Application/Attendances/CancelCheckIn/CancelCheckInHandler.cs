@@ -161,7 +161,7 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
             }
 
             await CancelledMoney.ReturnAsync(
-                db, CancelledItem.Of(charge), CancelReason, neverReceived: false, userId, now, cancellationToken);
+                db, CancelledItem.Of(charge), CancelReason, userId, now, cancellationToken);
         }
     }
 
@@ -208,7 +208,7 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
             }
 
             await CancelledMoney.ReturnAsync(
-                db, CancelledItem.Of(sale), CancelReason, neverReceived: false, userId, now, cancellationToken);
+                db, CancelledItem.Of(sale), CancelReason, userId, now, cancellationToken);
         }
 
         return Result.Success();
@@ -249,7 +249,7 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
             }
 
             await CancelledMoney.ReturnAsync(
-                db, CancelledItem.Of(order), CancelReason, neverReceived: false, userId, now, cancellationToken);
+                db, CancelledItem.Of(order), CancelReason, userId, now, cancellationToken);
         }
 
         return Result.Success();

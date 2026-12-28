@@ -26,7 +26,7 @@ public sealed class PreviewCancelHandler(IAppDbContext db)
         var paid = (await PaymentLedger.GetNetPaidByMethodAsync(db, item.Kind, item.Id, cancellationToken)).Sum(row => row.NetPaid);
         if (item.WalletMemberId is null || paid == 0)
         {
-            return new CancelPreviewResponse(ToWallet: 0m, GivenBack: paid, TakenAtTheDesk: 0m, PaidTogether: []);
+            return new CancelPreviewResponse(ToWallet: 0m, GivenBack: paid, TakenAtTheDesk: 0m, PaidTogether: [], ToUndo: 0m, AlreadyOnWallet: 0m);
         }
 
         var standing = await Handovers.StandingOfItemAsync(db, item.Kind, item.Id, cancellationToken);
@@ -36,7 +36,9 @@ public sealed class PreviewCancelHandler(IAppDbContext db)
             ToWallet: paid,
             GivenBack: 0m,
             TakenAtTheDesk: ofItem.Sum(payment => payment.Amount),
-            PaidTogether: await Handovers.DescribeAsync(db, standing.Except(ofItem).ToList(), cancellationToken));
+            PaidTogether: await Handovers.DescribeAsync(db, standing.Except(ofItem).ToList(), cancellationToken),
+            ToUndo: standing.Sum(payment => payment.Amount),
+            AlreadyOnWallet: await Handovers.AlreadyOnWalletAsync(db, standing, cancellationToken));
     }
 
     private async Task<CancelledItem?> FindAsync(PaymentTargetKind kind, Guid id, CancellationToken cancellationToken)
@@ -81,5 +83,15 @@ public sealed record PreviewCancelQuery(PaymentTargetKind TargetKind, Guid Targe
 /// The other things paid in the same «تسویه یکجا»: saying that the money never came undoes their payments
 /// too, and they are owed again.
 /// </param>
+/// <param name="ToUndo">
+/// All that saying so undoes: <paramref name="TakenAtTheDesk"/> and what <paramref name="PaidTogether"/> lists.
+/// It is sent back with the cancel, so nothing that was entered since is undone unread.
+/// </param>
+/// <param name="AlreadyOnWallet">As in <see cref="HandoverResponse.AlreadyOnWallet"/>.</param>
 public sealed record CancelPreviewResponse(
-    decimal ToWallet, decimal GivenBack, decimal TakenAtTheDesk, IReadOnlyList<HandoverItemResponse> PaidTogether);
+    decimal ToWallet,
+    decimal GivenBack,
+    decimal TakenAtTheDesk,
+    IReadOnlyList<HandoverItemResponse> PaidTogether,
+    decimal ToUndo,
+    decimal AlreadyOnWallet);

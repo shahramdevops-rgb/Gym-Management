@@ -3045,6 +3045,7 @@ A cancel used to give the money back the way it came. Now it puts it on the memb
 - **"Undo" is a new entry that points back.** A payment is never deleted. The undoing row carries `UndoesPaymentId`; a unique index makes "undone twice" impossible, whatever the code does.
 - **Undo what was handed over, not what was written down.** Three debts settled together are three rows and one swipe of a card. If the swipe never happened, none of the three came. The natural unit was the settlement, not the row.
 - **A permission can be a sentence.** Staff may cancel but may not say "it never came", since that is how money disappears. Refusing silently would leave them stuck; the form tells them what to do instead.
+- **Send back what was read.** Between reading a form and pressing its button, the desk may enter more money. "Undo everything on this plan" would then undo money the Owner never saw. So the button sends the amount the form showed, and the server refuses when it is no longer that. The lock keeps two writes apart; only this keeps a write and an old reading apart.
 - **Removing is also a migration.** The table that goes away had rows. `Up` turns each into what it means under the new rule (money on a wallet, or money already sent), and `Down` turns them back. A test writes rows in the old shape, migrates, and compares the figures.
 - **My notes:**
 

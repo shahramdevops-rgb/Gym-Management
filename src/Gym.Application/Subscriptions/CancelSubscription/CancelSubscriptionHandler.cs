@@ -50,8 +50,12 @@ public sealed class CancelSubscriptionHandler(
             return Result.Failure<SubscriptionResponse>(cancelled.Error);
         }
 
-        await CancelledMoney.ReturnAsync(
-            db, CancelledItem.Of(subscription), subscription.CancellationReason!, command.NeverReceived, userId, now, cancellationToken);
+        var returned = await CancelledMoney.ReturnOrUndoAsync(
+            db, CancelledItem.Of(subscription), subscription.CancellationReason!, command.NeverReceivedAmount, userId, now, cancellationToken);
+        if (returned.IsFailure)
+        {
+            return Result.Failure<SubscriptionResponse>(returned.Error);
+        }
 
         try
         {

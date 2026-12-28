@@ -90,8 +90,12 @@ public static class DiscountRules
     /// all its uses are taken (one member's own: they have used it). <c>null</c> when it still works. For a
     /// message that brings one (§10 <i>The broadcast</i>).
     /// </summary>
+    /// <remarks>
+    /// A payment only started holds its use against the next buyer (<see cref="HoldFor"/>) but is not counted
+    /// here: it may come to nothing in minutes, and would stop a broadcast half way.
+    /// </remarks>
     public static async Task<Error?> WhyNotToTellAsync(
-        IAppDbContext db, Guid codeId, DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
+        IAppDbContext db, Guid codeId, DateOnly today, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
 
@@ -102,12 +106,25 @@ public static class DiscountRules
         }
 
         // Anyone's code is asked for a member who is nobody: what is left is what the code says of itself.
-        var refusals = await RefusalsAsync(db, [code], code.MemberId ?? Guid.Empty, today, now, cancellationToken);
+        var usable = code.EnsureUsableBy(code.MemberId ?? Guid.Empty, today);
+        if (usable.IsFailure)
+        {
+            return usable.Error;
+        }
 
-        return refusals.GetValueOrDefault(code.Id);
+        var users = UsersOf(db, codeId);
+        if (code.MemberId is { } onlyMember && await users.ContainsAsync(onlyMember, cancellationToken))
+        {
+            return DiscountErrors.AlreadyUsed;
+        }
+
+        return code.MaxUses is { } most && await users.CountAsync(cancellationToken) >= most ? DiscountErrors.UsedUp : null;
     }
 
-    /// <summary>The members who have used a code, as a filter the database runs.</summary>
+    /// <summary>
+    /// The members who have used a code, each once, as a filter the database runs: a plan of theirs with it
+    /// stands, or the gym has said yes to a payment with it.
+    /// </summary>
     public static IQueryable<Guid> UsersOf(IAppDbContext db, Guid codeId)
     {
         ArgumentNullException.ThrowIfNull(db);

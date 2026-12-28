@@ -26,7 +26,7 @@ public sealed class CancelCafeOrderHandler(IAppDbContext db, TimeProvider time, 
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var mayUndo = CancelledMoney.CheckMayUndo(command.NeverReceived, currentUser);
+        var mayUndo = CancelledMoney.CheckMayUndo(command.NeverReceivedAmount, currentUser);
         if (mayUndo.IsFailure)
         {
             return Result.Failure<CafeOrderResponse>(mayUndo.Error);
@@ -69,8 +69,12 @@ public sealed class CancelCafeOrderHandler(IAppDbContext db, TimeProvider time, 
             return Result.Failure<CafeOrderResponse>(cancelled.Error);
         }
 
-        await CancelledMoney.ReturnAsync(
-            db, CancelledItem.Of(order), order.CancelReason!, command.NeverReceived, userId, now, cancellationToken);
+        var returned = await CancelledMoney.ReturnOrUndoAsync(
+            db, CancelledItem.Of(order), order.CancelReason!, command.NeverReceivedAmount, userId, now, cancellationToken);
+        if (returned.IsFailure)
+        {
+            return Result.Failure<CafeOrderResponse>(returned.Error);
+        }
 
         try
         {

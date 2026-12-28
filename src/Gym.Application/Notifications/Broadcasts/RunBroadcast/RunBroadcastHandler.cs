@@ -146,7 +146,7 @@ public sealed partial class RunBroadcastHandler(
         }
 
         return broadcast.DiscountCodeId is { } codeId
-            && await DiscountRules.WhyNotToTellAsync(db, codeId, calendar.Today(), time.GetUtcNow(), cancellationToken) is not null
+            && await DiscountRules.WhyNotToTellAsync(db, codeId, calendar.Today(), cancellationToken) is not null
                 ? BroadcastStopReason.CodeNotWorking
                 : null;
     }

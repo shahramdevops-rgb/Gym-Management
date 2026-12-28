@@ -254,8 +254,11 @@ export function useUnfreezeSubscription() {
 export interface CancelInput {
   id: string;
   reason: string;
-  /** «این پول دریافت نشده بود», the Owner's alone (§18): then its money goes on no wallet. */
-  neverReceived: boolean;
+  /**
+   * «این پول دریافت نشده بود», the Owner's alone (§18): all that is undone, as the form showed it, and
+   * then its money goes on no wallet. Null when it is not ticked.
+   */
+  neverReceivedAmount: number | string | null;
 }
 
 export function useCancelSubscription() {

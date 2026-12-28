@@ -13,6 +13,7 @@ using Gym.Application.Notifications.ListSmsMessages;
 using Gym.Domain.Discounts;
 using Gym.Domain.Members;
 using Gym.Domain.Notifications;
+using Gym.Domain.Payments;
 using Gym.Domain.Subscriptions;
 using Gym.Infrastructure.Calendar;
 using Gym.Infrastructure.Persistence;
@@ -318,6 +319,24 @@ public sealed class BroadcastTests(DatabaseFixture fixture) : DatabaseTestBase(f
 
         result.Error.ShouldBe(DiscountErrors.UsedUp);
         (await BroadcastsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Run_TheLastUseHeldByAPaymentOnlyStarted_DoesNotStopIt()
+    {
+        // §3 holds it for 30 minutes against the next buyer; it may come to nothing, and the SMS go on.
+        await TurnOnAsync();
+        var code = await AddCodeAsync(maxUses: 1);
+        var paying = await AddMemberAsync("علی رضایی");
+        await AddMemberAsync("سارا کریمی");
+        await StartPaymentAsync(paying.Id, code);
+
+        var sent = (await SendAsync(new SendBroadcastCommand(Text, BroadcastAudience.ActiveMembers, DiscountCodeId: code.Id))).Value;
+        var sender = new ScriptedSmsSender();
+        var run = await RunAsync(sent.Id, sender);
+
+        run.Status.ShouldBe(BroadcastStatus.Finished);
+        sender.Requests.Count.ShouldBe(2);
     }
 
     [Fact]
@@ -934,6 +953,18 @@ public sealed class BroadcastTests(DatabaseFixture fixture) : DatabaseTestBase(f
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         return code;
+    }
+
+    /// <summary>A plan being bought online with the code, its buyer on the bank's page.</summary>
+    private async Task StartPaymentAsync(Guid memberId, DiscountCode code)
+    {
+        var payment = OnlinePayment.StartPlan(
+            memberId, 10, 90_000m, At(Today, 10, 10), new AppliedDiscount(code.Id, code.ApplyTo(900_000m).Value.Amount)).Value;
+
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.OnlinePayments.Add(payment);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task SetCodeStoppedAsync(Guid id, bool stopped)

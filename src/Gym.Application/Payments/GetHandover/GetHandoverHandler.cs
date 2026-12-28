@@ -27,7 +27,6 @@ public sealed class GetHandoverHandler(IAppDbContext db)
                 payment.WasTakenAtTheDesk ? PaymentErrors.NoLongerStands : PaymentErrors.CannotBeUndone);
         }
 
-        return new HandoverResponse(
-            standing.Sum(row => row.Amount), await Handovers.DescribeAsync(db, standing, cancellationToken));
+        return await Handovers.RespondAsync(db, standing, cancellationToken);
     }
 }

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import type { DiscountCode } from "@/features/discounts/api";
 import { MemberFilter } from "@/features/history/components/MemberFilter";
+import { useMember } from "@/features/members/api";
 import { parseWholeNumber } from "@/features/subscriptions/schemas";
 import { errorMessage, errorMessages } from "@/lib/errors";
 import { formatMoney, toPersianDigits } from "@/lib/format";
@@ -110,6 +111,10 @@ export function BroadcastForm({
   }
 
   const group = groupOf(audience);
+  // A one-member code comes with its member's name; anyone else picked here is asked for.
+  const chosen = useMember(group.memberId ?? "", {
+    enabled: group.memberId !== null && ownersOnly === null,
+  });
   const codeId = code?.id ?? null;
   const figures = useBroadcastGroup(group, codeId);
   const longestName = figures.data?.longestFirstName ?? "";
@@ -260,7 +265,10 @@ export function BroadcastForm({
         >
           <DialogContent onOpenAutoFocus={(event) => event.preventDefault()}>
             <BroadcastConfirm
-              group={broadcastGroupText({ ...group, memberFullName: code?.memberFullName ?? null })}
+              group={broadcastGroupText({
+                ...group,
+                memberFullName: chosen.data?.fullName ?? code?.memberFullName ?? null,
+              })}
               preview={preview}
               pending={sending.isPending}
               error={sending.isError ? errorMessage(sending.error) : null}

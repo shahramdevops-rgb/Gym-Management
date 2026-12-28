@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { serviceChargeLabel } from "@/features/serviceCharges/api";
 import { planLabel } from "@/features/subscriptions/planLabel";
@@ -62,16 +62,22 @@ export function useHandover(paymentId: string) {
   });
 }
 
+interface UndoInput {
+  id: string;
+  reason: string;
+  /** The whole handover as the box showed it. */
+  amount: number | string;
+}
+
 /** «این پول دریافت نشده بود» of one payment, with the reason. Owner only. */
 export function useUndoPayment() {
-  const queryClient = useQueryClient();
   const refresh = useMoneyRefresh();
 
   return useMutation({
-    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+    mutationFn: async ({ id, ...body }: UndoInput) => {
       const { data, error } = await api.POST("/api/payments/{id}/undo", {
         params: { path: { id } },
-        body: { reason },
+        body,
       });
       if (error !== undefined) {
         throw error;
@@ -79,9 +85,9 @@ export function useUndoPayment() {
       return data;
     },
     onSuccess: refresh,
-    // Most likely somebody was first: the list behind the box then shows it. Not waited for.
+    // Most likely somebody was first: the box and the list behind it then show it. Not waited for.
     onError: () => {
-      void queryClient.invalidateQueries({ queryKey: paymentKeys.all });
+      void refresh();
     },
   });
 }
@@ -99,6 +105,14 @@ export function handoverItemLabel(item: HandoverItem): string {
     case "Wallet":
       return "بوفه";
   }
+}
+
+/** What the cancel is told to undo: the very amount the form showed, so nothing entered since goes with it. */
+export function amountToUndo(
+  preview: CancelPreview | undefined,
+  neverReceived: boolean,
+): number | string | null {
+  return neverReceived && preview !== undefined ? preview.toUndo : null;
 }
 
 /** What stays to go on the wallet, once what never came is left out. */
@@ -125,8 +139,8 @@ export function cancelledMoneyText(
     isPositiveMoney(preview.givenBack)
       ? `${formatMoney(preview.givenBack)} به همان روش پرداخت بازگردانده شد.`
       : "",
-    neverReceived && isPositiveMoney(preview.takenAtTheDesk)
-      ? `${formatMoney(preview.takenAtTheDesk)} دریافت‌نشده از دریافتی کم شد.`
+    neverReceived && isPositiveMoney(preview.toUndo)
+      ? `${formatMoney(preview.toUndo)} دریافت‌نشده از دریافتی کم شد.`
       : "",
   ]
     .filter((sentence) => sentence !== "")

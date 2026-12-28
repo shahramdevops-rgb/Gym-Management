@@ -25,7 +25,7 @@ public sealed class VoidServiceChargeHandler(IAppDbContext db, TimeProvider time
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var mayUndo = CancelledMoney.CheckMayUndo(command.NeverReceived, currentUser);
+        var mayUndo = CancelledMoney.CheckMayUndo(command.NeverReceivedAmount, currentUser);
         if (mayUndo.IsFailure)
         {
             return Result.Failure<ServiceChargeResponse>(mayUndo.Error);
@@ -55,8 +55,12 @@ public sealed class VoidServiceChargeHandler(IAppDbContext db, TimeProvider time
             return Result.Failure<ServiceChargeResponse>(voided.Error);
         }
 
-        await CancelledMoney.ReturnAsync(
-            db, CancelledItem.Of(charge), charge.VoidReason!, command.NeverReceived, userId, now, cancellationToken);
+        var returned = await CancelledMoney.ReturnOrUndoAsync(
+            db, CancelledItem.Of(charge), charge.VoidReason!, command.NeverReceivedAmount, userId, now, cancellationToken);
+        if (returned.IsFailure)
+        {
+            return Result.Failure<ServiceChargeResponse>(returned.Error);
+        }
 
         try
         {

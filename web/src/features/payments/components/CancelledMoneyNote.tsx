@@ -9,7 +9,7 @@ import { formatMoney } from "@/lib/format";
 import { isPositiveMoney } from "@/lib/money";
 
 import { moneyToWallet, neverReceivedNewUntil, type CancelPreview } from "../cancelledMoney";
-import { HandoverItems } from "./HandoverItems";
+import { AlreadyOnWalletNote, HandoverItems } from "./HandoverItems";
 
 interface CancelledMoneyNoteProps {
   preview: UseQueryResult<CancelPreview>;
@@ -50,7 +50,7 @@ export function CancelledMoneyNote({
     );
   }
 
-  const { givenBack, takenAtTheDesk, paidTogether } = preview.data;
+  const { givenBack, takenAtTheDesk, paidTogether, toUndo } = preview.data;
   const toWallet = moneyToWallet(preview.data, neverReceived);
   const mayBeAMistake = isPositiveMoney(takenAtTheDesk);
 
@@ -87,13 +87,14 @@ export function CancelledMoneyNote({
       )}
       {mayBeAMistake && isOwner && neverReceived && (
         <>
-          <p>{formatMoney(takenAtTheDesk)} از «دریافتی» امروز کم می‌شود و به کیف پول نمی‌رود.</p>
+          <p>{formatMoney(toUndo)} از «دریافتی» امروز کم می‌شود و به کیف پول نمی‌رود.</p>
           {paidTogether.length > 0 && (
             <>
               <p>این‌ها هم با همان پول یکجا تسویه شده بودند و دوباره بدهی عضو می‌شوند:</p>
               <HandoverItems items={paidTogether} />
             </>
           )}
+          <AlreadyOnWalletNote amount={preview.data.alreadyOnWallet} />
         </>
       )}
     </Alert>

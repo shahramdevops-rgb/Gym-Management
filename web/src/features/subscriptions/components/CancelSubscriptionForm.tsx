@@ -4,7 +4,11 @@ import { useForm } from "react-hook-form";
 import { TextareaField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { cancelledMoneyText, useCancelPreview } from "@/features/payments/cancelledMoney";
+import {
+  amountToUndo,
+  cancelledMoneyText,
+  useCancelPreview,
+} from "@/features/payments/cancelledMoney";
 import { CancelledMoneyNote } from "@/features/payments/components/CancelledMoneyNote";
 import { useMoneyRefresh } from "@/features/wallets/api";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
@@ -55,7 +59,7 @@ export function CancelSubscriptionForm({
       await cancelSubscription.mutateAsync({
         id: subscriptionId,
         reason: normalizePersianText(values.reason),
-        neverReceived,
+        neverReceivedAmount: amountToUndo(preview.data, neverReceived),
       });
       // Refreshed here, not in the hook, because the wallet's api already imports this feature's.
       if (paid) {
@@ -64,6 +68,10 @@ export function CancelSubscriptionForm({
       onDone(cancelledMoneyText(preview.data, neverReceived));
     } catch (problem) {
       applyServerErrors(problem, form.setError, codeFields);
+      // The money may be what changed: the form shows it as it is now.
+      if (paid) {
+        void preview.refetch();
+      }
     }
   });
 

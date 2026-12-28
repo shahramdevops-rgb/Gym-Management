@@ -89,7 +89,7 @@ describe("CafeOrdersPage", () => {
       "سفارش لغو شد. ۵۰٬۰۰۰ تومان به همان روش پرداخت بازگردانده شد.",
     );
     const [request] = api.requestsTo("POST", `/api/cafe/orders/${walkInOrder.id}/cancel`);
-    expect(await request!.json()).toEqual({ reason: "دو بار زده شد", neverReceived: false });
+    expect(await request!.json()).toEqual({ reason: "دو بار زده شد", neverReceivedAmount: null });
   });
 
   it("Orders_CancelAMembersPaidOrder_SaysItGoesOnTheirWallet", async () => {

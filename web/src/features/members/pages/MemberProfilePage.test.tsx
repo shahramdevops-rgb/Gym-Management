@@ -827,7 +827,7 @@ describe("MemberProfilePage", () => {
       ),
     ).toBeInTheDocument();
     const [cancel] = api.requestsTo("POST", `/api/subscriptions/${paidQueued.id}/cancel`);
-    expect(await cancel!.json()).toEqual({ reason: "انصراف عضو", neverReceived: false });
+    expect(await cancel!.json()).toEqual({ reason: "انصراف عضو", neverReceivedAmount: null });
   });
 
   it("Subscription_CancelWhatWasNeverPaid_ShowsWhatElseIsOwedAgainAndSendsTheTick", async () => {
@@ -839,6 +839,7 @@ describe("MemberProfilePage", () => {
       ...cancelPreview({
         toWallet: 900000,
         takenAtTheDesk: 900000,
+        toUndo: 930000,
         paidTogether: [
           {
             paymentId: "p2",
@@ -869,13 +870,55 @@ describe("MemberProfilePage", () => {
 
     expect(
       await screen.findByText(
-        "اشتراک لغو شد. ۹۰۰٬۰۰۰ تومان دریافت‌نشده از دریافتی کم شد.",
+        "اشتراک لغو شد. ۹۳۰٬۰۰۰ تومان دریافت‌نشده از دریافتی کم شد.",
         {},
         { timeout: 3000 },
       ),
     ).toBeInTheDocument();
     const [cancel] = api.requestsTo("POST", `/api/subscriptions/${paidQueued.id}/cancel`);
-    expect(await cancel!.json()).toEqual({ reason: "کارتش نکشید", neverReceived: true });
+    expect(await cancel!.json()).toEqual({ reason: "کارتش نکشید", neverReceivedAmount: 930000 });
+  });
+
+  it("Subscription_TheMoneyChangedSinceTheFormWasRead_ShowsTheNewAmountAndAsksAgain", async () => {
+    const paidQueued = { ...queuedRenewal, netPaid: 900000, paymentStatus: "Paid" as const };
+    let taken = 500000;
+    const api = mockApi({
+      ...signedInHandlers(owner),
+      [`GET /api/members/${reza.id}`]: () => json(200, reza),
+      [`GET /api/members/${reza.id}/subscriptions`]: () => subscriptionsPage([paidQueued]),
+      "GET /api/payments/cancel-preview": () =>
+        json(200, {
+          toWallet: taken,
+          givenBack: 0,
+          takenAtTheDesk: taken,
+          paidTogether: [],
+          toUndo: taken,
+          alreadyOnWallet: 50000,
+        }),
+      [`POST /api/subscriptions/${paidQueued.id}/cancel`]: () => {
+        taken = 900000;
+        return problem(409, "Payments.HandoverChanged");
+      },
+    });
+    renderApp(`/members/${reza.id}`, { session: session() });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^لغو اشتراک / }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /این پول دریافت نشده بود/ }));
+    // What an earlier cancel put on the wallet stays there, and the Owner is told.
+    expect(screen.getByText(/قبلاً با یک لغو به کیف پول عضو رفته است/)).toHaveTextContent(
+      "۵۰٬۰۰۰ تومان",
+    );
+    fireEvent.change(screen.getByLabelText("دلیل لغو"), { target: { value: "کارتش نکشید" } });
+    fireEvent.click(screen.getByRole("button", { name: "تأیید لغو" }));
+
+    expect(await screen.findByText(/پول ثبت‌شده عوض شده است/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/۹۰۰٬۰۰۰ تومان از «دریافتی» امروز کم می‌شود/),
+    ).toBeInTheDocument();
+    const cancel = `/api/subscriptions/${paidQueued.id}/cancel`;
+    expect(await api.requestsTo("POST", cancel).at(0)!.json()).toMatchObject({
+      neverReceivedAmount: 500000,
+    });
   });
 
   // ---- History tabs (task 4.6) ----

@@ -122,6 +122,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                 name: "member_id",
                 table: "sms_broadcasts");
 
+            // The groups and the reason that did not exist before become the nearest that did, so going back
+            // refuses no row.
+            migrationBuilder.Sql("UPDATE sms_broadcasts SET audience = 'ActiveMembers' WHERE audience IN ('PlanEnded', 'OneMember')");
+            migrationBuilder.Sql("UPDATE sms_broadcasts SET stop_reason = 'Error' WHERE stop_reason = 'CodeNotWorking'");
+
             migrationBuilder.AddCheckConstraint(
                 name: "ck_sms_broadcasts_audience",
                 table: "sms_broadcasts",

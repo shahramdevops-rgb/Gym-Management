@@ -47,13 +47,18 @@ public sealed class UndoPaymentHandler(IAppDbContext db, TimeProvider time, ICur
             return Result.Failure<HandoverResponse>(PaymentErrors.NoLongerStands);
         }
 
+        if (standing.Sum(row => row.Amount) != command.Amount)
+        {
+            return Result.Failure<HandoverResponse>(PaymentErrors.HandoverChanged);
+        }
+
+        var response = await Handovers.RespondAsync(db, standing, cancellationToken);
         Handovers.Undo(db, standing, command.Reason, userId, time.GetUtcNow());
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return new HandoverResponse(
-            standing.Sum(row => row.Amount), await Handovers.DescribeAsync(db, standing, cancellationToken));
+        return response;
     }
 
     /// <summary>Whose item it paid for; <c>null</c> for a guest's and a walk-in's.</summary>

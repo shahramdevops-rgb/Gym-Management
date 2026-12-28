@@ -9,7 +9,11 @@ namespace Gym.Application.Payments;
 /// <summary>One handover of money whose payments still stand (BUSINESS_RULES.md §18, <see cref="Handovers"/>).</summary>
 /// <param name="Amount">All of it: the sum of the items.</param>
 /// <param name="Items">What it had paid, one or more, each owed again once it is undone.</param>
-public sealed record HandoverResponse(decimal Amount, IReadOnlyList<HandoverItemResponse> Items);
+/// <param name="AlreadyOnWallet">
+/// The part of the same «تسویه یکجا» whose item was cancelled before: that money went on the member's wallet
+/// and is not undone with the rest, so the Owner takes it off there.
+/// </param>
+public sealed record HandoverResponse(decimal Amount, IReadOnlyList<HandoverItemResponse> Items, decimal AlreadyOnWallet);
 
 /// <summary>
 /// One payment of a handover that would be undone with the others (BUSINESS_RULES.md §18), labelled as a row

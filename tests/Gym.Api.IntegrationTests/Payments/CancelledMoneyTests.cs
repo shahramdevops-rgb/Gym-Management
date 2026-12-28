@@ -182,7 +182,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         await PayAsync(desk, "subscriptions", plan.Id, 500_000m, "Card");
         await PayAsync(desk, "subscriptions", plan.Id, 400_000m, "Cash");
 
-        await CancelAsync(desk, $"/api/subscriptions/{plan.Id}/cancel", neverReceived: true);
+        await CancelAsync(desk, $"/api/subscriptions/{plan.Id}/cancel", neverReceived: PlanPrice);
 
         var refunds = await RefundsAsync();
         refunds.Select(refund => (refund.Method, refund.Amount, refund.WalletMemberId)).ShouldBe(
@@ -203,7 +203,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         await PayAsync(desk, "subscriptions", plan.Id, 200_000m, "Wallet");
         await PayAsync(desk, "subscriptions", plan.Id, 700_000m, "Cash");
 
-        await CancelAsync(desk, $"/api/subscriptions/{plan.Id}/cancel", neverReceived: true);
+        await CancelAsync(desk, $"/api/subscriptions/{plan.Id}/cancel", neverReceived: 700_000m);
 
         (await TestWallets.BalanceAsync(desk.Client, desk.Token, member.Id)).ShouldBe(200_000m);
         (await RefundsAsync()).Select(refund => (refund.Method, refund.Amount, Undoes: refund.UndoesPaymentId != null)).ShouldBe(
@@ -220,7 +220,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         var order = await OrderAsync(desk, member.Id);
         await SettleAsync(desk, member.Id, CardioPrice + OrderPrice, "Cash", cardio.Id, order.Id);
 
-        await CancelAsync(desk, $"/api/service-charges/{cardio.Id}/void", neverReceived: true);
+        await CancelAsync(desk, $"/api/service-charges/{cardio.Id}/void", neverReceived: CardioPrice + OrderPrice);
 
         var debt = await DebtAsync(desk, member.Id);
         debt.Items.Select(item => (item.Id, item.Outstanding)).ShouldBe([(plan.Id, PlanPrice), (order.Id, OrderPrice)], ignoreOrder: true);
@@ -240,12 +240,57 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         await PayAsync(desk, kind, id, 20_000m, "Cash");
 
         using var refused = await SendAsync(
-            desk, HttpMethod.Post, $"/api/{kind}/{id}/{verb}", new { reason = "انصراف", neverReceived = true });
+            desk, HttpMethod.Post, $"/api/{kind}/{id}/{verb}", new { reason = "انصراف", neverReceivedAmount = 20_000m });
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await refused.ReadErrorCodeAsync()).ShouldBe("Payments.OnlyTheOwnerUndoes");
         (await RefundsAsync()).ShouldBeEmpty();
         (await PreviewAsync(desk, kind == "cafe/orders" ? "CafeOrder" : "ServiceCharge", id)).ToWallet.ShouldBe(20_000m);
+    }
+
+    [Fact]
+    public async Task Cancel_MoneyEnteredAfterTheFormWasRead_IsRefusedAndUndoesNothing()
+    {
+        // The Owner read 100,000 on the form; the desk took 40,000 more before they pressed.
+        var desk = await DeskAsync(Roles.Owner);
+        var member = await AddMemberAsync();
+        var plan = await SellPlanAsync(desk, member.Id);
+        await PayAsync(desk, "subscriptions", plan.Id, 100_000m, "Cash");
+        var shown = (await PreviewAsync(desk, "Subscription", plan.Id)).ToUndo;
+        await PayAsync(desk, "subscriptions", plan.Id, 40_000m, "Cash");
+
+        using var refused = await SendAsync(
+            desk, HttpMethod.Post, $"/api/subscriptions/{plan.Id}/cancel", new { reason = "انصراف", neverReceivedAmount = shown });
+
+        shown.ShouldBe(100_000m);
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await refused.ReadErrorCodeAsync()).ShouldBe("Payments.HandoverChanged");
+        (await RefundsAsync()).ShouldBeEmpty();
+        (await SendOkAsync<SubscriptionResponse>(desk, HttpMethod.Get, $"/api/subscriptions/{plan.Id}")).CancelledAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Cancel_OneOfASettlement_IsSaidWhenTheRestTurnsOutNeverToHaveCome()
+    {
+        // Its part is on the wallet already and no longer stands, so undoing the rest leaves it there: the
+        // Owner is told, and takes it off the wallet (§18 Money back).
+        var desk = await DeskAsync(Roles.Owner);
+        var member = await AddMemberAsync();
+        await SellPlanAsync(desk, member.Id);
+        var cardio = await CardioAsync(desk, member.Id);
+        var order = await OrderAsync(desk, member.Id);
+        await SettleAsync(desk, member.Id, CardioPrice + OrderPrice, "Cash", cardio.Id, order.Id);
+        await CancelAsync(desk, $"/api/service-charges/{cardio.Id}/void");
+        var ofOrder = (await HistoryAsync(desk)).Single(row => row.CanBeUndone);
+
+        var preview = await PreviewAsync(desk, "CafeOrder", order.Id);
+        var handover = await SendOkAsync<HandoverResponse>(desk, HttpMethod.Get, $"/api/payments/{ofOrder.Id}/handover");
+        var undone = await SendOkAsync<HandoverResponse>(desk, HttpMethod.Post, UndoPath(ofOrder.Id), NeverCame(OrderPrice));
+
+        (preview.ToUndo, preview.AlreadyOnWallet).ShouldBe((OrderPrice, CardioPrice));
+        (handover.Amount, handover.AlreadyOnWallet).ShouldBe((OrderPrice, CardioPrice));
+        (undone.Amount, undone.AlreadyOnWallet).ShouldBe((OrderPrice, CardioPrice));
+        (await TestWallets.BalanceAsync(desk.Client, desk.Token, member.Id)).ShouldBe(CardioPrice);
     }
 
     // ---- «این پول دریافت نشده بود», one payment alone ----
@@ -260,7 +305,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         await TestLockers.CheckInOkAsync(desk.Client, desk.Token, member.Id);
 
         var handover = await SendOkAsync<HandoverResponse>(desk, HttpMethod.Get, $"/api/payments/{paid.Id}/handover");
-        var undone = await SendOkAsync<HandoverResponse>(desk, HttpMethod.Post, UndoPath(paid.Id), Never);
+        var undone = await SendOkAsync<HandoverResponse>(desk, HttpMethod.Post, UndoPath(paid.Id), NeverCame(PlanPrice));
 
         var item = handover.Items.ShouldHaveSingleItem();
         (handover.Amount, item.PaymentId, item.TargetKind).ShouldBe((PlanPrice, paid.Id, PaymentTargetKind.Subscription));
@@ -286,7 +331,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         var before = await HistoryAsync(desk);
         before.ShouldAllBe(row => row.CanBeUndone && !row.NeverReceived);
 
-        var undone = await SendOkAsync<HandoverResponse>(desk, HttpMethod.Post, UndoPath(before[0].Id), Never);
+        var undone = await SendOkAsync<HandoverResponse>(desk, HttpMethod.Post, UndoPath(before[0].Id), NeverCame(CardioPrice + OrderPrice));
 
         (undone.Amount, undone.Items.Count).ShouldBe((CardioPrice + OrderPrice, 2));
         (await PreviewAsync(desk, "CafeOrder", order.Id)).ToWallet.ShouldBe(0m);
@@ -300,6 +345,25 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
     }
 
     [Fact]
+    public async Task Undo_AnotherAmountThanTheOwnerRead_IsRefusedAndUndoesNothing()
+    {
+        // They read the whole settlement; one of its things was cancelled before they pressed.
+        var desk = await DeskAsync(Roles.Owner);
+        var member = await AddMemberAsync();
+        await SellPlanAsync(desk, member.Id);
+        var cardio = await CardioAsync(desk, member.Id);
+        var order = await OrderAsync(desk, member.Id);
+        await SettleAsync(desk, member.Id, CardioPrice + OrderPrice, "Cash", cardio.Id, order.Id);
+        await CancelAsync(desk, $"/api/service-charges/{cardio.Id}/void");
+        var ofOrder = (await HistoryAsync(desk)).Single(row => row.CanBeUndone);
+
+        await ShouldFailAsync(
+            desk, UndoPath(ofOrder.Id), HttpStatusCode.Conflict, "Payments.HandoverChanged", NeverCame(CardioPrice + OrderPrice));
+
+        (await RefundsAsync()).ShouldHaveSingleItem().UndoesPaymentId.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Undo_ManyAtOnce_UndoesItOnce()
     {
         var desk = await DeskAsync(Roles.Owner);
@@ -307,7 +371,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         var plan = await SellPlanAsync(desk, member.Id);
         var paid = await PayAsync(desk, "subscriptions", plan.Id, PlanPrice, "Cash");
 
-        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SendAsync(desk, HttpMethod.Post, UndoPath(paid.Id), Never)));
+        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SendAsync(desk, HttpMethod.Post, UndoPath(paid.Id), NeverCame(PlanPrice))));
 
         answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).ShouldBe(1);
         foreach (var refused in answers.Where(answer => answer.StatusCode != HttpStatusCode.OK))
@@ -332,7 +396,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         var paid = await PayAsync(desk, "subscriptions", plan.Id, PlanPrice, "Cash");
 
         var answers = await Task.WhenAll(
-            SendAsync(desk, HttpMethod.Post, UndoPath(paid.Id), Never),
+            SendAsync(desk, HttpMethod.Post, UndoPath(paid.Id), NeverCame(PlanPrice)),
             SendAsync(desk, HttpMethod.Post, $"/api/subscriptions/{plan.Id}/cancel", new { reason = "انصراف" }));
 
         // Whichever came first: one row takes it off the plan, to nowhere or to the wallet.
@@ -366,7 +430,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         await ShouldFailAsync(desk, UndoPath(charge.PaymentId), HttpStatusCode.UnprocessableEntity, "Payments.CannotBeUndone");
         await ShouldFailAsync(desk, UndoPath(walkIn.Id), HttpStatusCode.UnprocessableEntity, "Payments.CannotBeUndone");
         await ShouldFailAsync(desk, UndoPath(Guid.CreateVersion7()), HttpStatusCode.NotFound, "Payments.NotFound");
-        using var noReason = await SendAsync(desk, HttpMethod.Post, UndoPath(cancelled.Id), new { reason = "  " });
+        using var noReason = await SendAsync(desk, HttpMethod.Post, UndoPath(cancelled.Id), new { reason = "  ", amount = 100_000m });
         noReason.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await HistoryAsync(desk)).ShouldAllBe(row => !row.CanBeUndone);
     }
@@ -379,7 +443,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         var plan = await SellPlanAsync(desk, member.Id);
         var paid = await PayAsync(desk, "subscriptions", plan.Id, 100_000m, "Cash");
 
-        using var undo = await SendAsync(desk, HttpMethod.Post, UndoPath(paid.Id), Never);
+        using var undo = await SendAsync(desk, HttpMethod.Post, UndoPath(paid.Id), NeverCame(100_000m));
         using var handover = await SendAsync(desk, HttpMethod.Get, $"/api/payments/{paid.Id}/handover");
 
         undo.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -435,7 +499,7 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         var member = await AddMemberAsync();
         var plan = await SellPlanAsync(desk, member.Id);
         var paid = await PayAsync(desk, "subscriptions", plan.Id, 100_000m, "Cash");
-        await SendOkAsync<HandoverResponse>(desk, HttpMethod.Post, UndoPath(paid.Id), Never);
+        await SendOkAsync<HandoverResponse>(desk, HttpMethod.Post, UndoPath(paid.Id), NeverCame(100_000m));
 
         var exception = await Should.ThrowAsync<PostgresException>(() => ExecuteAsync(
             """
@@ -449,7 +513,8 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
 
     // ---- Helpers ----
 
-    private static object Never { get; } = new { reason = "پول نیامده بود" };
+    /// <summary>What the box sends: the reason, and the whole amount the Owner read in it.</summary>
+    private static object NeverCame(decimal amount) => new { reason = "پول نیامده بود", amount };
 
     private sealed record Desk(HttpClient Client, string Token);
 
@@ -532,9 +597,10 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         });
     }
 
-    private static async Task CancelAsync(Desk desk, string path, bool neverReceived = false)
+    /// <param name="neverReceived">All that the form said would be undone, when the Owner ticks that it never came.</param>
+    private static async Task CancelAsync(Desk desk, string path, decimal? neverReceived = null)
     {
-        using var response = await SendAsync(desk, HttpMethod.Post, path, new { reason = "انصراف", neverReceived });
+        using var response = await SendAsync(desk, HttpMethod.Post, path, new { reason = "انصراف", neverReceivedAmount = neverReceived });
         response.StatusCode.ShouldBe(HttpStatusCode.OK, path);
     }
 
@@ -590,9 +656,9 @@ public sealed class CancelledMoneyTests(DatabaseFixture fixture) : DatabaseTestB
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 
-    private static async Task ShouldFailAsync(Desk desk, string path, HttpStatusCode status, string code)
+    private static async Task ShouldFailAsync(Desk desk, string path, HttpStatusCode status, string code, object? body = null)
     {
-        using var response = await SendAsync(desk, HttpMethod.Post, path, Never);
+        using var response = await SendAsync(desk, HttpMethod.Post, path, body ?? NeverCame(100_000m));
 
         response.StatusCode.ShouldBe(status, code);
         (await response.ReadErrorCodeAsync()).ShouldBe(code);

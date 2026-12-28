@@ -63,6 +63,14 @@ public static class PaymentErrors
         "This payment was undone already, or what it paid for has been cancelled since.");
 
     /// <summary>
+    /// What the Owner read as never received is not what stands now: a payment was entered, or something it
+    /// had paid for was cancelled, since the form was opened. Undoing it unread could take off money that came.
+    /// </summary>
+    public static readonly Error HandoverChanged = Error.Conflict(
+        "Payments.HandoverChanged",
+        "The money to undo has changed since it was shown.");
+
+    /// <summary>
     /// Staff cancel a هوازی and a cafe order, but only the Owner says that its money never came: otherwise
     /// someone could take the money and say so.
     /// </summary>
