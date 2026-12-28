@@ -914,10 +914,6 @@
                 <dd>۶۷۱۵۷۶۵۸۶۱</dd>
               </div>
               <div>
-                <dt>تلفن ثابت</dt>
-                <dd><a href="tel:+988334245031" dir="ltr">۰۸۳ ۳۴۲۴ ۵۰۳۱</a></dd>
-              </div>
-              <div>
                 <dt>تلفن همراه</dt>
                 <dd><a href="tel:+989939386787" dir="ltr">۰۹۹۳ ۹۳۸ ۶۷۸۷</a></dd>
               </div>
@@ -1021,10 +1017,10 @@
 
     <footer class="footer">
       <p class="footer__word" aria-hidden="true">پاسارگاد</p>
-      <!-- The eNamad asks for the address with its postal code, a landline and an email at the foot
+      <!-- The eNamad asks for the address with its postal code, a telephone and an email at the foot
            of the site too (roadmap 16.9, BUSINESS_RULES.md §16): the same on every page of this
            host (contact/, plans/, privacy/ and the rest). -->
-      <div class="footer__info wrap">
+      <div class="footer__info footer__info--enamad wrap">
         <nav class="footer__links" aria-label="صفحه‌های سایت">
           <a href="./plans/">قیمت‌ها</a>
           <a href="./about/">دربارهٔ ما</a>
@@ -1036,9 +1032,17 @@
         <address class="footer__address">
           کرمانشاه، کارمندان، خیابان ۱۸ متری پاسارگاد، کوچه دبیرستان فلسطین، طبقه همکف · کدپستی
           ۶۷۱۵۷۶۵۸۶۱<br />
-          تلفن <a href="tel:+988334245031" dir="ltr">۰۸۳ ۳۴۲۴ ۵۰۳۱</a> · ایمیل
+          تلفن <a href="tel:+989939386787" dir="ltr">۰۹۹۳ ۹۳۸ ۶۷۸۷</a> · ایمیل
           <a href="mailto:javad.persiangulf@gmail.com" dir="ltr">javad.persiangulf@gmail.com</a>
         </address>
+        <!-- The eNamad's mark (roadmap 17.5), exactly as enamad.ir gave it on 1405/10/06: they forbid
+             any change to it, and a rel="noopener noreferrer" keeps the picture from showing. So
+             Prettier leaves it alone, and a test holds it (EnamadMarkTests). Its picture comes from
+             their host, which the public host's Content-Security-Policy lets in (deploy/Caddyfile). -->
+        <div class="footer__enamad" role="group" aria-label="نماد اعتماد الکترونیکی" data-enamad>
+          <!-- prettier-ignore -->
+          <a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9455262&Code=6pr9NYDmYiZeFyoA8GiU41i5OhiX7irH'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9455262&Code=6pr9NYDmYiZeFyoA8GiU41i5OhiX7irH' alt='' style='cursor:pointer' code='6pr9NYDmYiZeFyoA8GiU41i5OhiX7irH'></a>
+        </div>
       </div>
       <div class="footer__bar wrap">
         <span class="logo footer__logo" aria-hidden="true"></span>

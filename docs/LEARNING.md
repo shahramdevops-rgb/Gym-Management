@@ -3060,3 +3060,11 @@ A cancel used to give the money back the way it came. Now it puts it on the memb
 - **Put the exclusion in the query.** "Everyone but those who used it" is a condition inside the members' query, not a list of ids brought out and compared afterwards. The count on the screen and the send use the same query, so they cannot disagree.
 - **A generated type is only as good as its source.** The API's document described the group as a number because a query string was the first place it met it. The fix was the order of two endpoints, not a cast in the browser.
 - **My notes:**
+
+## 17.5 The eNamad's mark (نشان اینماد)
+
+- **A Content-Security-Policy fails in silence.** The public host allowed only its own files, so the mark's picture would have been missing on the server while every development page showed it. When something from another host is added, the policy opens for that one host and that one kind: `img-src`, not `default-src`.
+- **`Referer` is how the other side knows who is asking.** The eNamad gives the picture only to the site it was granted to. `referrerpolicy='origin'` sends the site's address and nothing of the page; `rel="noreferrer"`, which we add to other links out of habit, would send nothing, and the mark would not show.
+- **Text that must not change needs a guard, not a comment.** Prettier would have rewritten the quotes on the next commit. `prettier-ignore` stops the tool, and a test holds the exact text against people.
+- **Plan for the picture that does not come.** It belongs to another server and may be a day late. The white plate behind it is drawn only when the picture has a size, so a late picture leaves nothing odd behind.
+- **My notes:**
