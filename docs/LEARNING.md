@@ -3034,3 +3034,11 @@ The Owner writes one in the panel; the members' app shows it on the home, and ke
 - **Offer only the door that opens.** «خرید با این کد» asks the same question as the buying page (`usePlanOffer`), so the button and the page cannot disagree. While buying is closed the member reads what does work: tell the code to the desk.
 - **A log can be complete and unreadable.** Every seen row is audited like everything else, and one announcement would bury a day of real changes. The rows are kept and the screen hides them until asked, like the sign-ins.
 - **My notes:**
+
+## 17.5 The eNamad's mark (نشان اینماد)
+
+- **A Content-Security-Policy fails in silence.** The public host allowed only its own files, so the mark's picture would have been missing on the server while every development page showed it. When something from another host is added, the policy opens for that one host and that one kind: `img-src`, not `default-src`.
+- **`Referer` is how the other side knows who is asking.** The eNamad gives the picture only to the site it was granted to. `referrerpolicy='origin'` sends the site's address and nothing of the page; `rel="noreferrer"`, which we add to other links out of habit, would send nothing, and the mark would not show.
+- **Text that must not change needs a guard, not a comment.** Prettier would have rewritten the quotes on the next commit. `prettier-ignore` stops the tool, and a test holds the exact text against people.
+- **Plan for the picture that does not come.** It belongs to another server and may be a day late. The white plate behind it is drawn only when the picture has a size, so a late picture leaves nothing odd behind.
+- **My notes:**

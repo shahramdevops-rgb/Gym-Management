@@ -178,7 +178,9 @@
 		# Only the site's own files may load. Its scripts are files (site.js),
 		# never inline, so script-src needs no 'unsafe-inline'. Nothing is fetched from another
 		# host: the prices, the trainers and their photos come from this host's own /api/site.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		# The one exception is the picture of the eNamad's mark at the foot of the page (17.5): it has to
+		# come from their host, and only pictures may.
+		Content-Security-Policy "default-src 'self'; img-src 'self' https://trustseal.enamad.ir; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		-Server
 	}

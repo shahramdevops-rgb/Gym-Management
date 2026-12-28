@@ -71,7 +71,7 @@ Next: **members and trainers on the site (Phase 15):** 15.0 is done (ADR 0010 ac
   built the same day on `task/17.2-payment-core`, 17.3, buying in the app, on
   `task/17.3-buy-in-app` on top of it, and 17.4, online plans in the panel, on
   `task/17.4-online-in-panel` on top of that; the three merged on 1405/10/04, with buying closed, not
-  released; then 17.5, which waits for the eNamad and the gateway. 17.6, several plans in the line,
+  released; then 17.5, which waits for the gateway (the eNamad arrived on 1405/10/06). 17.6, several plans in the line,
   merged on 1405/10/06, not released. 17.9, announcements in the members' app, built the same day, not
   released; 17.10, a code sent by SMS, queued after it
 - **The wallet (Phase 18)**, asked by the developer on 1405/10/03 (2026-12-24), built on its own branch
@@ -6427,8 +6427,14 @@ merge and release together. One migration (`AddOnlineRefunds`): empty columns on
 - [x] Walked at 390 px, light and dark; e2e with the pretend bank: bought, cancelled, sent back, read in the app
 
 ### 17.5 Buying opens (باز شدن خرید)
-- [ ] Outside the code: the eNamad arrived and its mark is on the site's foot; the Zarinpal gateway
-      for `pasargadgymplus.ir`, in the manager's name
+- [x] Outside the code: the eNamad arrived on 1405/10/06 (2026-12-27), valid until 1407/10/06, the
+      ordinary one with one star
+- [x] Its mark at the foot of the first page, letter for letter, its picture let in by the public host's
+      Content-Security-Policy (`EnamadMarkTests`); and the disconnected landline off every page, the
+      mobile in its place (§16). Looked at at 390 and 1280 px with their sample picture, and without it
+- [ ] Both on the server. The eNamad says its picture may take 24 hours to show after that; on
+      1405/10/06 its address still answered 403
+- [ ] Outside the code: the Zarinpal gateway for `pasargadgymplus.ir`, in the manager's name
 - [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
       and its refund, then buying is opened
 - **What could be made ready before the gateway is in `main`** (merged on the developer's word on 1405/10/06,

@@ -2762,7 +2762,7 @@ main > section[id] {
 }
 
 /* The eNamad's details at the foot of every page (roadmap 16.9): the pages, then the address,
-   the postal code, the landline and the email. */
+   the postal code, the telephone and the email. */
 .footer__info {
   display: grid;
   gap: 1rem;
@@ -2787,6 +2787,30 @@ main > section[id] {
 .footer__links a:hover,
 .footer__address a:hover {
   color: var(--bronze);
+}
+
+/* The eNamad's mark on the first page (roadmap 17.5): under the address on a phone, across from it
+   on a computer. Its writing is black on nothing, so it stands on a white plate, which waits for
+   the picture (site.js) and never shows empty. */
+.footer__enamad {
+  justify-self: start;
+  line-height: 0;
+}
+
+.footer__enamad.is-in {
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+@media (min-width: 900px) {
+  .footer__info--enamad {
+    grid-template-columns: 1fr auto;
+  }
+
+  .footer__enamad {
+    grid-area: 1 / 2 / span 2;
+  }
 }
 
 /* ---------- Pages of their own: «تماس با ما», «حریم خصوصی» (roadmap 16.9) ----------

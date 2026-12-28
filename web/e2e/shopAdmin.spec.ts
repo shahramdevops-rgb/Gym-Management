@@ -325,6 +325,22 @@ test.skip("Showcase_TheApiDoesNotAnswer_ThePublicPageKeepsItsShelves", async ({ 
   await expect(section.getByRole("link", { name: "همهٔ کالاها" })).toBeHidden();
 });
 
+test("EnamadMark_AtTheFootOfThePublicPage_ShowsItsPicture", async ({ page }) => {
+  // The mark's picture is on the eNamad's host (17.5), so the public host's Content-Security-Policy,
+  // which only this stack and the server send, has to let it in. Any picture stands in for theirs.
+  await page.route("https://trustseal.enamad.ir/logo.aspx**", (route) =>
+    route.fulfill({ path: "public-site/img/favicon.png", contentType: "image/png" }),
+  );
+  await page.goto(publicURL);
+  const mark = page.getByRole("group", { name: "نماد اعتماد الکترونیکی" });
+  await mark.scrollIntoViewIfNeeded();
+  await expect(mark.locator("a")).toHaveAttribute(
+    "href",
+    /^https:\/\/trustseal\.enamad\.ir\/\?id=/,
+  );
+  await expect(mark).toHaveClass(/is-in/);
+});
+
 test("EnamadPages_OnThePublicAddress_OpenFromTheFootOfEveryPage", async ({ page }) => {
   // The eNamad's pages (16.9): static files on the public host, reached from
   // the foot of the gym's page, which carries the applicant's details too.
@@ -334,9 +350,9 @@ test("EnamadPages_OnThePublicAddress_OpenFromTheFootOfEveryPage", async ({ page 
   await foot.getByRole("link", { name: "تماس با ما" }).click();
   await expect(page).toHaveURL(`${publicURL}/contact/`);
   await expect(page.getByRole("heading", { level: 1, name: "باشگاه پاسارگاد پلاس" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "۰۸۳ ۳۴۲۴ ۵۰۳۱" })).toHaveAttribute(
+  await expect(page.getByRole("main").getByRole("link", { name: "۰۹۹۳ ۹۳۸ ۶۷۸۷" })).toHaveAttribute(
     "href",
-    "tel:+988334245031",
+    "tel:+989939386787",
   );
   // The page's own files one folder up, with their fingerprint (web/Dockerfile), and styled.
   await expect(page.locator('link[rel="stylesheet"]')).toHaveAttribute(

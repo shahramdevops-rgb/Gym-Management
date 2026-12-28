@@ -4077,9 +4077,12 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
   eNamad calls that landline and reads out a code; a privacy page is often named among the pages.
 - **The contact details are the applicant's documents'** (the developer, 1405/08/27, from the
   form they filled for the SMS line): the address «کرمانشاه، کارمندان، خیابان ۱۸ متری پاسارگاد،
-  کوچه دبیرستان فلسطین، طبقه همکف», postal code ۶۷۱۵۷۶۵۸۶۱, the landline ۰۸۳ ۳۴۲۴ ۵۰۳۱, the mobile
+  کوچه دبیرستان فلسطین، طبقه همکف», postal code ۶۷۱۵۷۶۵۸۶۱, the mobile
   ۰۹۹۳ ۹۳۸ ۶۷۸۷ (the one the page already had) and the email javad.persiangulf@gmail.com, under the
   name «باشگاه پاسارگاد پلاس». *Decided by the developer.*
+  - **No landline on the site** (the developer, 1405/10/06): the one from that form is disconnected,
+    so it came off every page, and the mobile stands in its place at the foot and on `/plans/`.
+    A landline comes back only when the gym has one.
   - **That address is the site's address everywhere**: it replaces «کارمندان، خیابان عصر انقلاب،
     ۱۸ متری فرهنگیان» on the public page's «ساعت کاری و نشانی» and in what search engines read.
     The Neshan and Balad links stay as they are (the same place). *Decided by the developer.*
@@ -4088,7 +4091,7 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
   - **Nothing else of the applicant's is on the site**: no person's name, national code, birth date
     or anything else from that form.
 - **The contact page («تماس با ما») is a page of its own**, `pasargadgymplus.ir/contact/`: the
-  name, the address and postal code, the landline, the mobile, the email, Instagram, the hours and
+  name, the address and postal code, the mobile, the email, Instagram, the hours and
   the two route buttons. A static page like the public page, so it keeps serving while the
   application is down; **no form**: a form means keeping messages and fighting spam, and the
   eNamad asks for none; a customer's messages come with orders (16.8). *Proposed by Claude.*
@@ -4097,7 +4100,7 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
   and the Owner approves it before it is released. The Owner approved the first text on
   1405/08/27.
 - **The foot of every page of the main domain** (the public page, these pages and the shop's pages)
-  carries the address with its postal code, the landline and the email, and the links to the pages
+  carries the address with its postal code, the mobile and the email, and the links to the pages
   that exist. *Proposed by Claude.*
 - **Returns («بازگشت کالا»)**, decided by the developer on 1405/08/27 from Claude's proposals:
   - **7 working days from delivery to withdraw without a reason** (article 37's minimum); the
@@ -4350,6 +4353,13 @@ and is sent to the card from there (§18 *What is cancelled goes to the wallet f
   Owner asks the member for the full number; it is not kept.
 
 ### What the eNamad sees
+- **The eNamad was granted on 1405/10/06**, valid until 1407/10/06: the ordinary one, with one star, for
+  `pasargadgymplus.ir`, its activity a sports club (باشگاه ورزشی بدنسازی). Its record on enamad.ir is
+  public and shows the applicant's name, the address and a landline an acquaintance lent for the
+  form; that landline is not put on the site (§16 *No landline on the site*).
+- **Its mark stands at the foot of the first page, exactly as the eNamad gave it**: they forbid any
+  change to the code or a picture of the mark in its place. *Asked by the developer* (1405/10/06). The
+  mark is for the main domain only, so it is not in the members' app. *Proposed by Claude.*
 - **The eNamad is applied for with the plans** as well as the shop, or before it: an application
   wants at least one real product or service with its price, its description and how it is
   delivered, and the prices page gives it one without waiting for the shop's goods. *Proposed by

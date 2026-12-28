@@ -29,6 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
   townMap();
   topbar();
   dock();
+  enamad();
 });
 
 // ---------- Behind a whole photo ----------
@@ -1426,4 +1427,17 @@ function dock() {
   new IntersectionObserver(([entry]) => bar.classList.toggle("is-on", !entry.isIntersecting), {
     threshold: 0.1,
   }).observe(hero);
+}
+
+// ---------- The eNamad's mark: its white plate comes with the picture ----------
+// The picture is on the eNamad's own host and may be late or missing (they say up to a day after
+// the mark is put on a site); without this an empty white square would stand in its place.
+
+function enamad() {
+  const mark = document.querySelector("[data-enamad]");
+  if (!mark) return;
+  const img = mark.querySelector("img");
+  const show = () => mark.classList.toggle("is-in", img.naturalWidth > 0);
+  img.addEventListener("load", show);
+  if (img.complete) show();
 }

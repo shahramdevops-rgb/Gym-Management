@@ -183,9 +183,9 @@ describe("the shop's showcase", () => {
     expect(pages[3]).toHaveAttribute("href", "/public-site/contact/");
     expect(pages[5]).toHaveAttribute("href", "/public-site/returns/");
     expect(foot.getByText(/کدپستی ۶۷۱۵۷۶۵۸۶۱/)).toBeInTheDocument();
-    expect(foot.getByRole("link", { name: "۰۸۳ ۳۴۲۴ ۵۰۳۱" })).toHaveAttribute(
+    expect(foot.getByRole("link", { name: "۰۹۹۳ ۹۳۸ ۶۷۸۷" })).toHaveAttribute(
       "href",
-      "tel:+988334245031",
+      "tel:+989939386787",
     );
     expect(foot.getByRole("link", { name: "javad.persiangulf@gmail.com" })).toHaveAttribute(
       "href",
