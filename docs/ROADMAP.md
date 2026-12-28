@@ -6433,8 +6433,10 @@ merge and release together. One migration (`AddOnlineRefunds`): empty columns on
 - [x] Its mark at the foot of the first page, letter for letter, its picture let in by the public host's
       Content-Security-Policy (`EnamadMarkTests`); and the disconnected landline off every page, the
       mobile in its place (§16). Looked at at 390 and 1280 px with their sample picture, and without it
-- [ ] Both on the server. The eNamad says its picture may take 24 hours to show after that; on
-      1405/10/06 its address still answered 403
+- [x] **Released 1405/10/07 (2026-12-28), 13:26, as `20261228-1326-b3922b53`** (previous
+      `20261224-1947-ca917168`), so the gateway could be applied for: only the mark, the landline and the
+      proof file, on top of what was live (tag `server-2026-12-28`), no migration. **Nothing else of `main`
+      is in it.** Checked on the live site: the eNamad's own picture shows, the old number is on no page
 - [ ] Outside the code: the Zarinpal gateway for `pasargadgymplus.ir`, in the manager's name
 - [ ] The merchant code in the server's settings (proposed and confirmed first), one real purchase
       and its refund, then buying is opened
