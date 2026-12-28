@@ -83,14 +83,7 @@ export async function changeOwnerPassword(api: APIRequestContext) {
 export async function seedFrontDesk(api: APIRequestContext) {
   const token = await ownerToken(api);
   await setPrices(api, token);
-
-  await send(api, token, "POST", "/api/staff", {
-    userName: staff.userName,
-    fullName: staff.fullName,
-    temporaryPassword: staff.temporaryPassword,
-  });
-  const staffFirst = await login(api, staff.userName, staff.temporaryPassword);
-  await changePassword(api, staffFirst.accessToken, staff.temporaryPassword, staff.password);
+  await seedStaff(api, staff);
 
   const created = await send(api, token, "POST", "/api/members", {
     fullName: member.fullName,
@@ -101,6 +94,18 @@ export async function seedFrontDesk(api: APIRequestContext) {
   await send(api, token, "POST", `/api/members/${created!.id}/subscriptions`, {
     sessionCount: 10,
   });
+}
+
+/** A staff account past its own first login. */
+export async function seedStaff(api: APIRequestContext, account: typeof staff) {
+  const { userName, fullName, temporaryPassword, password } = account;
+  await send(api, await ownerToken(api), "POST", "/api/staff", {
+    userName,
+    fullName,
+    temporaryPassword,
+  });
+  const first = await login(api, userName, temporaryPassword);
+  await changePassword(api, first.accessToken, temporaryPassword, password);
 }
 
 /** The prices every plan is sold at; setting them twice changes nothing. */
@@ -309,6 +314,70 @@ export async function seedMemberWithDebt(
     payment: null,
     leaveWallet: true,
   });
+}
+
+/**
+ * A member whose 12-session plan (1,080,000) and cafe order (140,000) were settled in one swipe of the
+ * card (18.11). Its id is given back.
+ */
+export async function seedMemberSettledTogether(
+  api: APIRequestContext,
+  member: { fullName: string; phoneNumber: string; birthDate: string },
+): Promise<string> {
+  const token = await ownerToken(api);
+  await setPrices(api, token);
+  const { fullName, phoneNumber, birthDate } = member;
+  const details = { fullName, phoneNumber, birthDate, notes: null };
+  const { id } = (await send(api, token, "POST", "/api/members", details))!;
+  const plan = await send(api, token, "POST", `/api/members/${id}/subscriptions`, {
+    sessionCount: 12,
+  });
+  const name = `شیک ${randomUUID().slice(0, 8)}`;
+  const category = await send(api, token, "POST", "/api/cafe/categories", { name });
+  const product = await send(api, token, "POST", "/api/cafe/products", {
+    name,
+    categoryId: category!.id,
+    price: 140_000,
+  });
+  const order = await send(api, token, "POST", "/api/cafe/orders", {
+    memberId: id,
+    items: [{ productId: product!.id, quantity: 1 }],
+    payment: null,
+  });
+  await send(api, token, "POST", `/api/members/${id}/settlements`, {
+    amount: 1_220_000,
+    method: "Card",
+    referenceNumber: null,
+    items: [
+      { kind: "Subscription", id: plan!.id, outstanding: 1_080_000 },
+      { kind: "CafeOrder", id: order!.id, outstanding: 140_000 },
+    ],
+  });
+  return id;
+}
+
+/**
+ * A member with a 12-session plan nobody has used, 500,000 of it paid by card, so it can still be
+ * cancelled (18.11). Its id is given back.
+ */
+export async function seedMemberWithUnusedPlan(
+  api: APIRequestContext,
+  member: { fullName: string; phoneNumber: string; birthDate: string },
+): Promise<string> {
+  const token = await ownerToken(api);
+  await setPrices(api, token);
+  const { fullName, phoneNumber, birthDate } = member;
+  const details = { fullName, phoneNumber, birthDate, notes: null };
+  const { id } = (await send(api, token, "POST", "/api/members", details))!;
+  const plan = await send(api, token, "POST", `/api/members/${id}/subscriptions`, {
+    sessionCount: 12,
+  });
+  await send(api, token, "POST", `/api/subscriptions/${plan!.id}/payments`, {
+    amount: 500_000,
+    method: "Card",
+    referenceNumber: null,
+  });
+  return id;
 }
 
 /**
