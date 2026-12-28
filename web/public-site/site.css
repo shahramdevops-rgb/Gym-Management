@@ -2742,6 +2742,7 @@ main > section[id] {
 
 .footer__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   padding-block: 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
@@ -2759,6 +2760,28 @@ main > section[id] {
 
 .footer__instagram:hover {
   color: var(--bronze);
+}
+
+/* Who made the site, asked by the developer: a quiet line of its own on a phone, in the row on a
+   computer. */
+.footer__credit {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+}
+
+.footer__credit a:hover {
+  color: var(--bronze);
+}
+
+@media (min-width: 900px) {
+  .footer__credit {
+    flex-basis: auto;
+    order: 1;
+  }
+
+  .footer__instagram {
+    order: 2;
+  }
 }
 
 /* The eNamad's details at the foot of every page (roadmap 16.9): the pages, then the address,

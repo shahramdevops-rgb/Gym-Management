@@ -4128,6 +4128,9 @@ accepted ("all the proposals"), except the two the developer said themselves, ma
 - **The foot of every page of the main domain** (the public page, these pages and the shop's pages)
   carries the address with its postal code, the mobile and the email, and the links to the pages
   that exist. *Proposed by Claude.*
+- **Under it, who made the site**: «طراحی سایت: mahdiazghandi.ir», small and quiet, on the public page
+  and its six pages, never beside the eNamad's mark, and not in the panel or the app. *Asked by the
+  developer* (1405/10/07); the gym agrees.
 - **Returns («بازگشت کالا»)**, decided by the developer on 1405/08/27 from Claude's proposals:
   - **7 working days from delivery to withdraw without a reason** (article 37's minimum); the
     buyer tells the shop through its contact ways (until 16.8's messages) and pays the postage back.
