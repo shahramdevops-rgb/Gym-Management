@@ -237,7 +237,7 @@ public sealed class ServiceChargeEndpointTests(DatabaseFixture fixture) : Databa
     /// came in by.
     /// </summary>
     [Fact]
-    public async Task Void_PaidCharge_RefundsWhatWasCollectedByTheSameMethod()
+    public async Task Void_PaidCharge_PutsWhatWasCollectedOnTheMembersWallet()
     {
         var (client, token) = await StaffClientAsync();
         var visit = await CheckedInMemberAsync(client, token);
@@ -252,8 +252,9 @@ public sealed class ServiceChargeEndpointTests(DatabaseFixture fixture) : Databa
 
         var refunds = (await StoredPaymentsAsync(charge.Id)).Where(p => p.Kind == PaymentKind.Refund).ToList();
         refunds.Count.ShouldBe(2);
-        refunds.Single(r => r.Method == PaymentMethod.Card).Amount.ShouldBe(6_000m);
-        refunds.Single(r => r.Method == PaymentMethod.Cash).Amount.ShouldBe(4_000m);
+        refunds.ShouldAllBe(r => r.Method == PaymentMethod.Wallet && r.WalletMemberId == visit.MemberId);
+        refunds.Single(r => r.ArrivedBy == PaymentMethod.Card).Amount.ShouldBe(6_000m);
+        refunds.Single(r => r.ArrivedBy == PaymentMethod.Cash).Amount.ShouldBe(4_000m);
         refunds.ShouldAllBe(r => r.Reason == "روی عضو اشتباه ثبت شد");
     }
 

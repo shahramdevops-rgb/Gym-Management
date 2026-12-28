@@ -62,6 +62,8 @@ function MovementRow({ movement }: { movement: WalletMovement }) {
         <span>
           {formatDateTime(movement.paidAt)}
           {handedOver && ` · ${paymentMethodLabels[movement.method]}`}
+          {movement.arrivedBy !== null &&
+            ` · پرداخت شده بود: ${paymentMethodLabels[movement.arrivedBy]}`}
           {movement.referenceNumber !== null && (
             <>
               {" · "}

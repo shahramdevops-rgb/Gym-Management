@@ -137,9 +137,10 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         var totals = await SalesTotalsOkAsync(owner, token, TodayRange());
         var list = await SalesOkAsync(owner, token, TodayRange());
 
-        // Both stay listed under «همه», marked; neither adds to the figures.
+        // Both stay listed under «همه», marked; neither adds to the figures. The new هوازی was paid at once
+        // from the 50,000 the void had put on the wallet (§18).
         list.TotalCount.ShouldBe(4);
-        totals.ShouldBe(new SalesTotalsResponse(940_000m, 0m, 940_000m, 0m, 0m, 0m, 0m));
+        totals.ShouldBe(new SalesTotalsResponse(940_000m, 40_000m, 900_000m, 0m, 0m, 0m, FromWallet: 40_000m));
     }
 
     [Fact]
@@ -325,14 +326,21 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
         var (owner, token) = await OwnerClientAsync();
         var subscription = await AssignOkAsync(owner, token, (await AddMemberAsync("علی رضایی")).Id, price: 900_000m);
         await PayOkAsync(owner, token, $"/api/subscriptions/{subscription.Id}/payments", 900_000m, "Cash");
-        // Cancelling refunds the 900,000 itself (BUSINESS_RULES.md §4 Cancel, 6.5.37).
+        // Cancelling puts the 900,000 on the wallet, and the Owner gives it back (BUSINESS_RULES.md §18).
         await PostOkAsync(owner, token, $"/api/subscriptions/{subscription.Id}/cancel", new { reason = "انصراف" });
         await WalkInOrderAsync(owner, token, 60_000m);
 
-        var totals = await PaymentTotalsOkAsync(owner, token, TodayRange());
+        // Still in the drawer: nothing was handed over yet.
+        (await PaymentTotalsOkAsync(owner, token, TodayRange()))
+            .ShouldBe(new PaymentTotalsResponse(960_000m, 0m, 960_000m, FromWallet: 0m, ToWallet: 900_000m));
+
+        await PostOkAsync(
+            owner, token, $"/api/members/{subscription.MemberId}/wallet/withdrawals",
+            new { amount = 900_000m, method = "Cash", reason = "درخواست عضو", requestId = Guid.CreateVersion7() });
 
         // The cancelled plan's money did move, in and back out: both count (§12 Totals).
-        totals.ShouldBe(new PaymentTotalsResponse(960_000m, 900_000m, 60_000m, 0m));
+        (await PaymentTotalsOkAsync(owner, token, TodayRange()))
+            .ShouldBe(new PaymentTotalsResponse(960_000m, 900_000m, 60_000m, FromWallet: 0m, ToWallet: 900_000m));
     }
 
     [Fact]
@@ -594,9 +602,9 @@ public sealed class HistoryTotalsEndpointTests(DatabaseFixture fixture) : Databa
     /// </summary>
     private async Task RefundAsync(Guid subscriptionId, decimal amount, Application.Payments.PaymentResponse paid)
     {
-        var refund = Payment.RegisterRefundForSubscription(
-            subscriptionId, amount, PaymentMethod.Cash, referenceNumber: null, "اضافه پرداخت",
-            paid.ReceivedByUserId!.Value, paid.PaidAt, walletMemberId: null).Value;
+        var refund = Payment.GiveBack(
+            PaymentTargetKind.Subscription, subscriptionId, amount, PaymentMethod.Cash, "اضافه پرداخت",
+            paid.ReceivedByUserId!.Value, paid.PaidAt).Value;
 
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

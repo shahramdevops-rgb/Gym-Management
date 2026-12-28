@@ -793,7 +793,7 @@ public sealed class SmsAudienceTests
     [Fact]
     public void IsInBroadcastGroup_ActiveMembers_TakesEveryActiveMemberWithOrWithoutAPlan()
     {
-        SmsAudience.IsInBroadcastGroup(BroadcastAudience.ActiveMembers, memberIsActive: true, [], Today).ShouldBeTrue();
+        SmsAudience.IsInBroadcastGroup(BroadcastGroup.ActiveMembers, Guid.Empty, memberIsActive: true, [], Today).ShouldBeTrue();
     }
 
     [Theory]
@@ -801,20 +801,20 @@ public sealed class SmsAudienceTests
     [InlineData(BroadcastAudience.MembersWithUsablePlan)]
     public void IsInBroadcastGroup_DeactivatedMember_IsInNoGroup(BroadcastAudience audience)
     {
-        SmsAudience.IsInBroadcastGroup(audience, memberIsActive: false, [StartedDaysAgo(3)], Today).ShouldBeFalse();
+        SmsAudience.IsInBroadcastGroup(BroadcastGroup.Create(audience).Value, Guid.Empty, memberIsActive: false, [StartedDaysAgo(3)], Today).ShouldBeFalse();
     }
 
     [Fact]
     public void IsInBroadcastGroup_PlanGroupWithAUsablePlan_IsIn()
     {
-        SmsAudience.IsInBroadcastGroup(BroadcastAudience.MembersWithUsablePlan, true, [EndingIn(-5), StartedDaysAgo(3)], Today)
+        SmsAudience.IsInBroadcastGroup(BroadcastGroup.MembersWithUsablePlan, Guid.Empty, true, [EndingIn(-5), StartedDaysAgo(3)], Today)
             .ShouldBeTrue();
     }
 
     [Fact]
     public void IsInBroadcastGroup_PlanGroupWithoutAPlan_IsOut()
     {
-        SmsAudience.IsInBroadcastGroup(BroadcastAudience.MembersWithUsablePlan, true, [], Today).ShouldBeFalse();
+        SmsAudience.IsInBroadcastGroup(BroadcastGroup.MembersWithUsablePlan, Guid.Empty, true, [], Today).ShouldBeFalse();
     }
 
     [Fact]
@@ -825,7 +825,7 @@ public sealed class SmsAudienceTests
         var queued = Subscription.CreateMembership(MemberId, Sessions, 1m, Today.AddDays(1)).Value;
 
         SmsAudience.IsInBroadcastGroup(
-                BroadcastAudience.MembersWithUsablePlan, true, [frozen, queued, EndingIn(-1), WithSessionsLeft(0)], Today)
+                BroadcastGroup.MembersWithUsablePlan, Guid.Empty, true, [frozen, queued, EndingIn(-1), WithSessionsLeft(0)], Today)
             .ShouldBeFalse();
     }
 
@@ -834,10 +834,50 @@ public sealed class SmsAudienceTests
     {
         var visit = Subscription.CreateSingleVisit(MemberId, 1m, Today).Value;
 
-        SmsAudience.IsInBroadcastGroup(BroadcastAudience.MembersWithUsablePlan, true, [visit], Today).ShouldBeFalse();
+        SmsAudience.IsInBroadcastGroup(BroadcastGroup.MembersWithUsablePlan, Guid.Empty, true, [visit], Today).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(-90, true)]
+    [InlineData(-91, false)]
+    [InlineData(0, false)]
+    public void IsInBroadcastGroup_PlanEnded_CountsTheDaysSinceItsLastDay(int daysLeft, bool isIn) =>
+        IsInPlanEnded(EndingIn(daysLeft)).ShouldBe(isIn);
+
+    [Fact]
+    public void IsInBroadcastGroup_PlanEndedWithAPlanAfterItOrNoneEver_IsOut()
+    {
+        var queued = Subscription.CreateMembership(MemberId, Sessions, 1m, Today.AddDays(1)).Value;
+        var frozen = StartedDaysAgo(5);
+        frozen.Freeze(Today, maxFreezeDays: 30).IsSuccess.ShouldBeTrue();
+
+        IsInPlanEnded(EndingIn(-1), queued).ShouldBeFalse();
+        IsInPlanEnded(EndingIn(-10), frozen).ShouldBeFalse();
+        IsInPlanEnded().ShouldBeFalse();
+        IsInPlanEnded(FreeEndingIn(-1)).ShouldBeFalse("nobody is reminded to renew a free plan (§4).");
+    }
+
+    [Fact]
+    public void IsInBroadcastGroup_PlanEndedWithItsSessionsUsedUp_IsIn() =>
+        IsInPlanEnded(WithSessionsLeft(0)).ShouldBeTrue();
+
+    [Fact]
+    public void IsInBroadcastGroup_OneMember_TakesThemAlone()
+    {
+        var group = BroadcastGroup.Create(BroadcastAudience.OneMember, memberId: MemberId).Value;
+
+        SmsAudience.IsInBroadcastGroup(group, MemberId, memberIsActive: true, [], Today).ShouldBeTrue();
+        SmsAudience.IsInBroadcastGroup(group, Guid.NewGuid(), memberIsActive: true, [], Today).ShouldBeFalse();
+        SmsAudience.IsInBroadcastGroup(group, MemberId, memberIsActive: false, [], Today).ShouldBeFalse();
     }
 
     // ---- Helpers ----
+
+    /// <summary>In «پلن تمام‌شده‌ها» of the last 90 days.</summary>
+    private static bool IsInPlanEnded(params Subscription[] plans) =>
+        SmsAudience.IsInBroadcastGroup(
+            BroadcastGroup.Create(BroadcastAudience.PlanEnded, 90).Value, MemberId, memberIsActive: true, plans, Today);
 
     /// <summary>A 10-session, 30-day plan that began <paramref name="daysAgo"/> days before today.</summary>
     private static Subscription StartedDaysAgo(int daysAgo) =>

@@ -57,7 +57,8 @@ public sealed class DailyReportTests(DatabaseFixture fixture) : DatabaseTestBase
         await PayOkAsync(client, token, $"/api/subscriptions/{plan.Id}/payments", 300_000m, "Cash");
         await TestLockers.CheckInOkAsync(client, token, withPlan.Id);
 
-        // A plan sold by mistake, paid by transfer, then cancelled: refunded by transfer, not sold.
+        // A plan sold by mistake, paid by transfer, then cancelled: not sold, and the money stays with the
+        // gym, on the member's wallet (§18 What is cancelled).
         var mistake = await AssignOkAsync(client, token, (await AddMemberAsync("سارا امینی")).Id);
         await PayOkAsync(client, token, $"/api/subscriptions/{mistake.Id}/payments", 100_000m, "BankTransfer");
         await PostOkAsync(client, token, $"/api/subscriptions/{mistake.Id}/cancel", new { reason = "اشتباه در ثبت" });
@@ -80,10 +81,10 @@ public sealed class DailyReportTests(DatabaseFixture fixture) : DatabaseTestBase
             CheckIns: 2,
             PlansSold: 1,
             SingleVisitsSold: 1,
-            Received: 1_050_000m,
+            Received: 1_150_000m,
             Cash: 450_000m,
             Card: 600_000m,
-            BankTransfer: 0m,
+            BankTransfer: 100_000m,
             Online: 0m));
 
         // The same day on the dashboard says the same.

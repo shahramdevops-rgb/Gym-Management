@@ -16,8 +16,6 @@ namespace Gym.Application.Subscriptions;
 /// <param name="Price">What is asked for it, a discount code's already taken off (§3 <i>Discount codes</i>).</param>
 /// <param name="DiscountAmount">What the code took off; the full price is this and <see cref="Price"/> together. 0 without one.</param>
 /// <param name="NetPaid">Payments minus refunds for this subscription (BUSINESS_RULES.md §4).</param>
-/// <param name="PaidOnline">What of <see cref="NetPaid"/> was paid at the gateway, for the plan or later as a debt
-/// (BUSINESS_RULES.md §17): cancelling it leaves that much to send back to the member's card.</param>
 /// <param name="PaymentStatus">Calculated from <see cref="NetPaid"/> and <see cref="Price"/>; never stored.</param>
 public sealed record SubscriptionResponse(
     Guid Id,
@@ -41,13 +39,11 @@ public sealed record SubscriptionResponse(
     uint Version,
     DateTimeOffset CreatedAt,
     decimal NetPaid,
-    decimal PaidOnline,
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentStatus>))] PaymentStatus PaymentStatus)
 {
-    public static SubscriptionResponse From(Subscription subscription, DateOnly today, ItemMoney money)
+    public static SubscriptionResponse From(Subscription subscription, DateOnly today, decimal netPaid)
     {
         ArgumentNullException.ThrowIfNull(subscription);
-        ArgumentNullException.ThrowIfNull(money);
 
         return new SubscriptionResponse(
             subscription.Id,
@@ -70,8 +66,7 @@ public sealed record SubscriptionResponse(
             subscription.DiscountAmount,
             subscription.Version,
             subscription.CreatedAt,
-            money.NetPaid,
-            money.PaidOnline,
-            PaymentStatusCalculator.Calculate(subscription.Price, money.NetPaid));
+            netPaid,
+            PaymentStatusCalculator.Calculate(subscription.Price, netPaid));
     }
 }

@@ -1,5 +1,6 @@
 using Gym.Application.Common;
 using Gym.Application.Common.Sms;
+using Gym.Application.Discounts;
 using Gym.Application.Notifications.CheckSmsDelivery;
 using Gym.Domain.Notifications;
 
@@ -31,7 +32,8 @@ namespace Gym.Application.Notifications.ResendCancelledSms;
 /// <para>
 /// <b>The switches hold</b>: with all SMS or the message's kind off, nothing is resent, as the
 /// settings page says nothing is sent. The Owner's resend is still allowed then. And the sending
-/// hours: what is still cancelled when they end stays so, with the Owner's resend.
+/// hours: what is still cancelled when they end stays so, with the Owner's resend. So does a message that
+/// brings a discount code (task 17.10) once the code no longer works, or its member has used it.
 /// </para>
 /// <para>
 /// No HTTP endpoint calls this; Gym.Infrastructure/Jobs runs it with Hangfire, never two at once.
@@ -68,7 +70,7 @@ public sealed partial class ResendCancelledSmsHandler(
                 && notification.SentAt >= startOfToday
                 && notification.SentAt <= lastSentBy)
             .OrderBy(notification => notification.SentAt)
-            .Select(notification => new { notification.Id, notification.Kind })
+            .Select(notification => new { notification.Id, notification.Kind, notification.BroadcastId, notification.MemberId })
             .ToListAsync(cancellationToken);
         if (cancelled.Count == 0)
         {
@@ -81,6 +83,12 @@ public sealed partial class ResendCancelledSmsHandler(
             // Read again for each one: a request may take up to 30 seconds, and 22:00 may come between.
             if (!settings.For(message.Kind).Enabled
                 || !SmsSettings.IsWithinSendingHours(message.Kind, calendar.TimeOfDay()))
+            {
+                continue;
+            }
+
+            if (message.BroadcastId is { } broadcastId
+                && await BringsNothingAsync(broadcastId, message.MemberId, cancellationToken))
             {
                 continue;
             }
@@ -100,6 +108,19 @@ public sealed partial class ResendCancelledSmsHandler(
         LogResent(logger, cancelled.Count, resent);
 
         return resent;
+    }
+
+    /// <summary>Whether a broadcast's message brings a discount code that is of no use to its member by now.</summary>
+    private async Task<bool> BringsNothingAsync(Guid broadcastId, Guid? memberId, CancellationToken cancellationToken)
+    {
+        var codeId = await db.SmsBroadcasts
+            .Where(broadcast => broadcast.Id == broadcastId)
+            .Select(broadcast => broadcast.DiscountCodeId)
+            .SingleAsync(cancellationToken);
+
+        return codeId is { } code
+            && (await DiscountRules.WhyNotToTellAsync(db, code, calendar.Today(), cancellationToken) is not null
+                || (memberId is { } member && await DiscountRules.UsersOf(db, code).ContainsAsync(member, cancellationToken)));
     }
 
     /// <returns>How its request went; <c>null</c> when it was not made (someone else changed the message first).</returns>

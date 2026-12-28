@@ -1,10 +1,14 @@
+import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { FormField, JalaliDateField, SelectField, TextareaField } from "@/components/FormField";
+import { NewBadge } from "@/components/NewBadge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { discountText } from "@/features/discounts/api";
+import { discountText, type DiscountCode } from "@/features/discounts/api";
 import { MemberFilter } from "@/features/history/components/MemberFilter";
+import { codeSmsNewUntil, useSmsSettings } from "@/features/sms/api";
+import { isSmsHour } from "@/features/sms/broadcastText";
 import { toneButton } from "@/lib/edges";
 import { errorMessage } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
@@ -37,7 +41,8 @@ const codeFields = {
 } as const;
 
 interface AnnouncementFormProps {
-  onDone: (announcement: Announcement) => void;
+  /** @param sms Set when the Owner also wants an SMS (roadmap 17.10), with the code the announcement has. */
+  onDone: (announcement: Announcement, sms: { code: DiscountCode | null } | null) => void;
   onCancel: () => void;
 }
 
@@ -53,6 +58,8 @@ export function AnnouncementForm({ onDone, onCancel }: AnnouncementFormProps) {
     defaultValues: emptyAnnouncementValues,
   });
   const audience = useWatch({ control: form.control, name: "audience" });
+  const [alsoSms, setAlsoSms] = useState(false);
+  const noSms = useWhyNoSms();
 
   /** A code brings its own limits: the announcement ends with it, and one member's is for them alone. */
   function chooseCode(id: string) {
@@ -74,7 +81,9 @@ export function AnnouncementForm({ onDone, onCancel }: AnnouncementFormProps) {
 
   const submit = form.handleSubmit(async (values) => {
     try {
-      onDone(await create.mutateAsync(toInput(values)));
+      const announcement = await create.mutateAsync(toInput(values));
+      const code = codes.data?.find((found) => found.id === values.discountCodeId) ?? null;
+      onDone(announcement, alsoSms && noSms === null ? { code } : null);
     } catch (problem) {
       applyServerErrors(problem, form.setError, codeFields);
     }
@@ -198,9 +207,27 @@ export function AnnouncementForm({ onDone, onCancel }: AnnouncementFormProps) {
         </div>
       </div>
 
+      <div className="space-y-1">
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-sm has-disabled:cursor-not-allowed has-disabled:text-muted-foreground">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={alsoSms && noSms === null}
+            disabled={noSms !== null}
+            onChange={(event) => setAlsoSms(event.target.checked)}
+          />
+          با پیامک هم خبر بده
+          <NewBadge until={codeSmsNewUntil} />
+        </label>
+        <p className="text-xs leading-6 text-muted-foreground">
+          {noSms !== null && noSms !== ""
+            ? noSms
+            : "بعد از گذاشتن اعلان، متن پیامک، تعداد گیرندگان و هزینه را می‌بینید و تأیید می‌کنید."}
+        </p>
+      </div>
+
       <p className="text-xs leading-6 text-muted-foreground">
-        اعلان در اپ باشگاه دیده می‌شود؛ پیامکی فرستاده نمی‌شود. بعد از ساختن عوض نمی‌شود؛ هر وقت
-        بخواهید آن را برمی‌دارید.
+        اعلان در اپ باشگاه دیده می‌شود. بعد از ساختن عوض نمی‌شود؛ هر وقت بخواهید آن را برمی‌دارید.
       </p>
 
       <div className="flex gap-2">
@@ -219,4 +246,21 @@ export function AnnouncementForm({ onDone, onCancel }: AnnouncementFormProps) {
       </div>
     </form>
   );
+}
+
+/** Why an SMS cannot go out now, in words; empty until the settings are read, null when it can. */
+function useWhyNoSms(): string | null {
+  const settings = useSmsSettings();
+
+  if (settings.isPending) {
+    return "";
+  }
+  if (settings.isError) {
+    return "تنظیمات پیامک خوانده نشد؛ اعلان بدون پیامک گذاشته می‌شود.";
+  }
+  if (!settings.data.enabled || !settings.data.broadcast.enabled) {
+    return "پیامک گروهی در «تنظیمات پیامک» خاموش است.";
+  }
+
+  return isSmsHour() ? null : "پیامک فقط بین ساعت ۸ تا ۲۲ فرستاده می‌شود.";
 }

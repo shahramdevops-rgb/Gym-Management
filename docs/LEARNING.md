@@ -3035,6 +3035,32 @@ The Owner writes one in the panel; the members' app shows it on the home, and ke
 - **A log can be complete and unreadable.** Every seen row is audited like everything else, and one announcement would bury a day of real changes. The rows are kept and the screen hides them until asked, like the sign-ins.
 - **My notes:**
 
+## 18.11 What is cancelled goes to the wallet first (پول لغو اول به کیف پول)
+
+A cancel used to give the money back the way it came. Now it puts it on the member's wallet, and giving it out is a second step the Owner takes. Three refunders became one class, one table and one list on the dashboard went away.
+
+- **Add a fact, not a row.** "Refund by card, then charge the wallet" is how an accountant would say it, but our screens add up refunds, and none was given. One row that also remembers *how the money had come* (`ArrivedBy`) keeps every total right by itself. Before adding a second row that must always agree with the first, ask whether one more column says the same.
+- **The third copy is the signal.** Plans, هوازی and the cafe each had a refunder, almost the same. The new rule would have been written three times, and one day only twice. `CancelledMoney` holds it once, and each handler only says *what* was cancelled (`CancelledItem.Of`).
+- **Ask before, do after, with one rule.** The form has to say where the money goes before the button is pressed. If the browser worked it out, there would be two rules. So the server answers the question (`cancel-preview`) with the code that will do it.
+- **"Undo" is a new entry that points back.** A payment is never deleted. The undoing row carries `UndoesPaymentId`; a unique index makes "undone twice" impossible, whatever the code does.
+- **Undo what was handed over, not what was written down.** Three debts settled together are three rows and one swipe of a card. If the swipe never happened, none of the three came. The natural unit was the settlement, not the row.
+- **A permission can be a sentence.** Staff may cancel but may not say "it never came", since that is how money disappears. Refusing silently would leave them stuck; the form tells them what to do instead.
+- **Send back what was read.** Between reading a form and pressing its button, the desk may enter more money. "Undo everything on this plan" would then undo money the Owner never saw. So the button sends the amount the form showed, and the server refuses when it is no longer that. The lock keeps two writes apart; only this keeps a write and an old reading apart.
+- **Removing is also a migration.** The table that goes away had rows. `Up` turns each into what it means under the new rule (money on a wallet, or money already sent), and `Down` turns them back. A test writes rows in the old shape, migrates, and compares the figures.
+- **My notes:**
+
+## 17.10 A discount code by SMS (ارسال پیامک از کد تخفیف)
+
+«ارسال پیامک» beside a code, and a tick on a new announcement. No new sender was written: a broadcast learned two more groups and to carry a code.
+
+- **Extend the engine, not the feature.** Sending safely (once per member, stop, continue, credit, hours) was already solved for the broadcast. A "send this code" of its own would have solved it again, worse. So the code became one column on the broadcast, and everything else came for free.
+- **A choice with its own data is a value object.** «پلن تمام‌شده‌ها» needs days, «یک عضو» needs a member, the other two need nothing. As three loose parameters, every caller could mix them wrongly. `BroadcastGroup.Create` is the one place that says which goes with which, and a check constraint says the same in the database.
+- **Check again where time passes.** The code works when the Owner presses send, and may be stopped a minute later with two hundred messages still to go. A job that runs for a while asks its conditions before every step, not once at the start.
+- **Two steps instead of one transaction.** Making the announcement and sending the SMS could have been one request. But the SMS costs money and needs its own yes, and half of it can fail. The tick only opens the next form, so each part is done, or not done, on its own.
+- **Put the exclusion in the query.** "Everyone but those who used it" is a condition inside the members' query, not a list of ids brought out and compared afterwards. The count on the screen and the send use the same query, so they cannot disagree.
+- **A generated type is only as good as its source.** The API's document described the group as a number because a query string was the first place it met it. The fix was the order of two endpoints, not a cast in the browser.
+- **My notes:**
+
 ## 17.5 The eNamad's mark (نشان اینماد)
 
 - **A Content-Security-Policy fails in silence.** The public host allowed only its own files, so the mark's picture would have been missing on the server while every development page showed it. When something from another host is added, the policy opens for that one host and that one kind: `img-src`, not `default-src`.

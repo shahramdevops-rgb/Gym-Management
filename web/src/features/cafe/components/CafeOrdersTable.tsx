@@ -16,7 +16,7 @@ import { guestLabel } from "@/features/attendance/holder";
 import { PaymentStatusBadge } from "@/features/payments/components/PaymentStatusBadge";
 import { stateEdge } from "@/lib/edges";
 import { formatDate, formatDateTime, formatMoney, toPersianDigits } from "@/lib/format";
-import { isPositiveMoney, subtractMoney } from "@/lib/money";
+import { isPositiveMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 import type { CafeOrder } from "../api";
@@ -74,27 +74,6 @@ interface CafeOrderRowProps {
   showCustomer: boolean;
   columns: number;
   onDone: (message: string) => void;
-}
-
-/**
- * What a cancel did with the money. What was paid online goes back by the Owner's transfer (§17), so
- * the desk reads the two parts apart: one of them is still to be handed over, the other must not be.
- */
-function cancelledMessage({ netPaid, paidOnline }: CafeOrder): string {
-  if (!isPositiveMoney(netPaid)) {
-    return "سفارش لغو شد.";
-  }
-  if (!isPositiveMoney(paidOnline)) {
-    return "سفارش لغو شد و مبلغ پرداخت‌شده بازگردانده شد.";
-  }
-
-  const otherwise = subtractMoney(netPaid, paidOnline);
-  return [
-    isPositiveMoney(otherwise)
-      ? `سفارش لغو شد و ${formatMoney(otherwise)} بازگردانده شد.`
-      : "سفارش لغو شد.",
-    `${formatMoney(paidOnline)} آنلاین پرداخت شده بود و مدیر باید به کارت عضو واریز کند.`,
-  ].join(" ");
 }
 
 /**
@@ -230,11 +209,8 @@ function CafeOrderRow({ order, showCustomer, columns, onDone }: CafeOrderRowProp
             {action === "cancel" && (
               <CancelCafeOrderForm
                 orderId={order.id}
-                memberId={order.memberId}
                 netPaid={order.netPaid}
-                paidOnline={order.paidOnline}
-                refundWarning={isPositiveMoney(order.netPaid)}
-                onDone={() => done(cancelledMessage(order))}
+                onDone={(money) => done(`سفارش لغو شد. ${money}`.trim())}
                 onCancel={() => setAction(null)}
               />
             )}

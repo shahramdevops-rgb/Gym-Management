@@ -132,7 +132,9 @@ test("SiteSelfPick_TrainerAllows_StudentPicksAndTrainerConfirms", async ({ page,
   await shot(page, "5-waiting");
 
   // Its places are held while it waits (15.6g): the trainer sees them on the session's date.
+  // Next week's: the pattern starts tomorrow, so on a Monday this week has no Monday with a session.
   await trainerPage.goto(new URL("/timetable", trainerPage.url()).toString());
+  await trainerPage.getByRole("button", { name: "هفتهٔ بعد" }).click();
   const held = trainerPage.getByRole("button", { name: /^دوشنبه.*۱ در انتظار تأیید/ }).first();
   await expect(held).toContainText("۰ از ۱۰ نفر، ۱ در انتظار تأیید");
   await shot(trainerPage, "5b-trainer-timetable");

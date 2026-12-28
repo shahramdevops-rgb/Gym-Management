@@ -1,7 +1,6 @@
 using System.Text.Json.Serialization;
 
 using Gym.Domain.Payables;
-using Gym.Domain.Payments;
 
 namespace Gym.Application.Reports.GetNeedsAttention;
 
@@ -20,10 +19,6 @@ namespace Gym.Application.Reports.GetNeedsAttention;
 /// Pending cheques and instalments, dated within 7 days or already past their date, the earliest
 /// first (§9 <i>Cheques and instalments</i>).
 /// </param>
-/// <param name="RefundsToSend">
-/// Cancelled online plans whose money the Owner has not sent back to the member's card yet, the oldest
-/// cancel first (§17 <i>Cancelling and giving the money back</i>).
-/// </param>
 /// <param name="SignInCodeLimitReached">
 /// Today's 300 code SMS of the site's sign-in are used up, so nobody can get a code until tomorrow
 /// (§15). With the gym's few hundred members it means an attack, not a busy day.
@@ -36,7 +31,6 @@ public sealed record NeedsAttentionResponse(
     IReadOnlyList<OldDebtResponse> OldDebts,
     decimal OldDebtWithoutMember,
     IReadOnlyList<PayableDueResponse> PayablesDue,
-    IReadOnlyList<RefundToSendResponse> RefundsToSend,
     bool SignInCodeLimitReached);
 
 /// <param name="SessionsLeft">Zero when every session is used and the plan has not reached its end date.</param>
@@ -57,24 +51,6 @@ public sealed record AbsentResponse(
 /// <param name="OldestSaleOn">The day the oldest of those sales was recorded.</param>
 public sealed record OldDebtResponse(
     Guid MemberId, string FullName, string PhoneNumber, decimal Owed, DateOnly OldestSaleOn);
-
-/// <param name="OnlineRefundId">What the transfer is recorded on.</param>
-/// <param name="Source">What was cancelled: a plan or single visit, هوازی, or a cafe order.</param>
-/// <param name="CardNumber">The card it was paid with, its middle hidden; <c>null</c> if the gateway gave none.</param>
-/// <param name="ReferenceNumber">The bank's reference of the purchase, to find it in the gateway's own panel.</param>
-/// <param name="CancelledOn">The gym's day it was cancelled on: the money is due back within 7 working days of it.</param>
-/// <param name="DaysSince">Days since then, today being 0.</param>
-public sealed record RefundToSendResponse(
-    Guid OnlineRefundId,
-    [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentTargetKind>))] PaymentTargetKind Source,
-    Guid MemberId,
-    string FullName,
-    string PhoneNumber,
-    decimal Amount,
-    string? CardNumber,
-    string? ReferenceNumber,
-    DateOnly CancelledOn,
-    int DaysSince);
 
 /// <param name="DueDate">Before today means past its date and still not marked paid.</param>
 /// <param name="InstallmentNumber">The n of «قسط n از N»; null on a cheque.</param>

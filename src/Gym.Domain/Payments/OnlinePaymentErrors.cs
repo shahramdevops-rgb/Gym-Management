@@ -101,30 +101,7 @@ public static class OnlinePaymentErrors
         "OnlinePayments.GatewayUnavailable",
         "The payment gateway could not start the payment.");
 
-    /// <summary>The transfer is recorded once and not changed afterwards.</summary>
-    public static readonly Error RefundAlreadySent = Error.BusinessRule(
-        "OnlinePayments.RefundAlreadySent",
-        "The transfer of this refund is already recorded.");
-
-    public static readonly Error RefundTrackingNumberRequired = Error.Validation(
-        "OnlinePayments.RefundTrackingNumberRequired",
-        "The transfer's tracking number is required.");
-
-    public static readonly Error RefundTrackingNumberTooLong = Error.Validation(
-        "OnlinePayments.RefundTrackingNumberTooLong",
-        "The transfer's tracking number is too long.");
-
-    /// <summary>Two people recorded the same transfer at the same moment; the second is refused.</summary>
-    public static readonly Error ChangedConcurrently = Error.Conflict(
-        "OnlinePayments.ChangedConcurrently",
-        "It was changed by someone else at the same moment. Reload and try again.");
-
     public static readonly Error NotFound = Error.NotFound(
         "OnlinePayments.NotFound",
         "Online payment not found.");
-
-    /// <summary>§17 <i>Cancelling and giving the money back</i>: there is one only once something was cancelled.</summary>
-    public static readonly Error RefundNotFound = Error.NotFound(
-        "OnlinePayments.RefundNotFound",
-        "There is no such online refund to send back.");
 }

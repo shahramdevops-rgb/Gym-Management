@@ -23,7 +23,6 @@ import { toneStyle, type Tone } from "@/lib/tone";
 import { AbsenceSmsOverallBox } from "./AbsenceSmsOverallBox";
 import { Initial } from "./Initial";
 import { ListFrame } from "./ListFrame";
-import { RefundsToSendList } from "./RefundsToSendList";
 
 const lowSessions = toPersianDigits(reportThresholds.lowSessions);
 const expiringWithinDays = toPersianDigits(reportThresholds.expiringWithinDays);
@@ -199,7 +198,6 @@ export function NeedsAttentionPanel({
             </p>
           </Alert>
         )}
-        <RefundsToSendList rows={data.refundsToSend} />
         <AttentionList
           id="running-out"
           icon={Hourglass}

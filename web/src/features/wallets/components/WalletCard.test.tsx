@@ -490,7 +490,7 @@ describe("WalletCard", () => {
   it("GiveBack_ADeskMistakeOnAWalletChargedOnline_GoesTheWayTheOwnerPicks", async () => {
     const { api, form } = await openGiveBackOfAnOnlineWallet();
 
-    fireEvent.click(within(form).getByLabelText("اصلاح شارژی است که پذیرش اشتباه ثبت کرده"));
+    fireEvent.click(within(form).getByLabelText("اصلاح پولی است که پذیرش اشتباه ثبت کرده"));
     // No way is picked for them, and the number is not needed.
     expect(within(form).getByLabelText("روش پرداخت")).toHaveValue("");
     pickMethod(form, "Cash");

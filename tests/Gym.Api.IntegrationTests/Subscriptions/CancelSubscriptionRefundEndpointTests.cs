@@ -39,7 +39,7 @@ public sealed class CancelSubscriptionRefundEndpointTests(DatabaseFixture fixtur
     }
 
     [Fact]
-    public async Task Cancel_PaidInFull_RefundsTheWholeAmountWithTheReason()
+    public async Task Cancel_PaidInFull_PutsTheWholeAmountOnTheWalletWithTheReason()
     {
         var (owner, ownerToken) = await OwnerClientAsync();
         var sold = await SellAsync(owner, ownerToken);
@@ -50,13 +50,13 @@ public sealed class CancelSubscriptionRefundEndpointTests(DatabaseFixture fixtur
         cancelled.NetPaid.ShouldBe(0m);
         var refund = (await StoredPaymentsAsync(sold.Id)).Where(payment => payment.Kind == PaymentKind.Refund).ShouldHaveSingleItem();
         refund.Amount.ShouldBe(900_000m);
-        refund.Method.ShouldBe(PaymentMethod.Card);
+        (refund.Method, refund.ArrivedBy, refund.WalletMemberId).ShouldBe((PaymentMethod.Wallet, PaymentMethod.Card, sold.MemberId));
         refund.Reason.ShouldBe(Reason);
     }
 
     /// <summary>Money goes back the way it came: cash as cash, a card payment on the card.</summary>
     [Fact]
-    public async Task Cancel_PaidInCashAndByCard_RefundsEachMethodSeparately()
+    public async Task Cancel_PaidInCashAndByCard_KeepsWhatCameEachWay()
     {
         var (owner, ownerToken) = await OwnerClientAsync();
         var sold = await SellAsync(owner, ownerToken);
@@ -68,8 +68,8 @@ public sealed class CancelSubscriptionRefundEndpointTests(DatabaseFixture fixtur
 
         var refunds = (await StoredPaymentsAsync(sold.Id)).Where(payment => payment.Kind == PaymentKind.Refund).ToList();
         refunds.Count.ShouldBe(2);
-        refunds.Single(refund => refund.Method == PaymentMethod.Card).Amount.ShouldBe(600_000m);
-        refunds.Single(refund => refund.Method == PaymentMethod.Cash).Amount.ShouldBe(300_000m);
+        refunds.Single(refund => refund.ArrivedBy == PaymentMethod.Card).Amount.ShouldBe(600_000m);
+        refunds.Single(refund => refund.ArrivedBy == PaymentMethod.Cash).Amount.ShouldBe(300_000m);
     }
 
     [Fact]

@@ -268,9 +268,11 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   from the wallet) and again before the bank's money is accepted: every item still owed exactly as it was read. Each item
   gets a `Payment` of its own whose `SettlementId` is the online payment's id; what is no longer owed after the gym's yes
   becomes a charge of the wallet.
-- **Money to be sent back to a card is a row of `online_refunds`**, one per cancelled item, since one payment may pay
-  several. The three refunders (plan, هوازی, cafe) call `OnlineRefunds.OweAsync`, which does nothing for money paid any
-  other way. `ItemMoney.PaidOnline` tells the forms how much of an item came by the gateway, before they ask.
+- **Where the money of a cancelled thing goes is `CancelledMoney`** (roadmap 18.11), one place for a plan, a هوازی, a sale
+  and a cafe order: on the member's wallet, or back the way it came. The handler cancels, holds the member's lock, calls
+  `ReturnAsync` (`ReturnOrUndoAsync` where the Owner may say the money never came) and saves. `PreviewCancelHandler` answers the same question before the cancel, so no form works it out.
+- **`Handovers` finds everything that was handed over with one payment** (its settlement, or the payment alone) and undoes
+  it: for «این پول دریافت نشده بود», from the list of payments and from a cancel alike.
 - **Charging a wallet online is the same core (roadmap 18.6, ADR 0013):** an `OnlinePayment` with the purpose
   `WalletCharge` and no `SessionCount`, opened by the same `OnlinePaymentOpener` as a plan. The
   settler always accepts one and writes a `Payment` on the wallet whose `WalletRequestId` is the online payment's id, so
@@ -600,7 +602,9 @@ web/site/           The site app's page (index.html), entry (main.ts) and public
   (ADR 0002).
 - An enum in an `[AsParameters]` query record (`ListPaymentsQuery.Method`) binds from its name (`?method=Cash`), and
   the OpenAPI document points it at the same string-enum schema the responses use, so the generated types are the
-  usual string unions. A number binds too (`?method=7`), so the validator adds `IsInEnum()`.
+  usual string unions. A number binds too (`?method=7`), so the validator adds `IsInEnum()`. The document keeps the
+  first schema it meets: map the endpoint after one that *answers* with the enum, or the generated type is a number
+  (`GET /api/sms/broadcasts/audience`).
 - `AuditableEntityInterceptorTests` drive the interceptor without a database. To test a *modified* entity, start from
   `AddAndSaveAsync`, which accepts the changes; otherwise the entity is still `Added` and gets insert stamps again.
 - A use case that saves through both `UserManager` and `IAppDbContext` wraps them in `IAppDbContext.BeginTransactionAsync`;

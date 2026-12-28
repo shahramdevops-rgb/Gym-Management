@@ -120,8 +120,9 @@ export type SalesTotalsFilter = Omit<SalesHistoryFilter, "page">;
 export type PaymentTotalsFilter = Omit<PaymentHistoryFilter, "page">;
 
 /**
- * Query keys. Its own root, not under "payments" or "attendance": nothing on this page changes
- * anything, and a list here is fetched again whenever the page opens (the default `staleTime` of 0).
+ * Query keys. Its own root, not under "payments" or "attendance": a list here is fetched again whenever
+ * the page opens (the default `staleTime` of 0). The one thing done on the page itself, «این پول دریافت
+ * نشده بود», refreshes it with all else that money touches (`useMoneyRefresh`).
  */
 export const historyKeys = {
   all: ["history"] as const,

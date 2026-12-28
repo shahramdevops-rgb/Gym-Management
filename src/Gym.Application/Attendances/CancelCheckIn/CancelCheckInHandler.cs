@@ -1,5 +1,6 @@
 using Gym.Application.Cafe;
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Application.ServiceCharges;
 using Gym.Domain.Attendances;
 using Gym.Domain.Common;
@@ -44,7 +45,7 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
         var userId = currentUser.UserId
             ?? throw new InvalidOperationException("Cancel check-in was called without an authenticated user.");
 
-        // One transaction, taking the member's lock, because the purchases below are refunded from
+        // One transaction, taking the member's lock, because what leaves the purchases below is
         // what has been paid against them and a payment for this member may be committing right
         // now — the same lock registering that payment takes. A guest has no member row, so their
         // visit's own row is the lock, which a guest's order and its payments take too.
@@ -139,7 +140,7 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
 
     /// <summary>
     /// BUSINESS_RULES.md §7 <i>Gym services</i>: voided with the check-in's reason, and anything
-    /// already collected goes back the way it came, the part paid from the wallet to it (§5, §18).
+    /// already collected goes on the member's wallet, or back to a guest the way it came (§18).
     /// </summary>
     private async Task VoidCardioAsync(Guid attendanceId, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -159,7 +160,8 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
                     $"Voiding a service charge while cancelling a check-in failed: {voided.Error.Code}.");
             }
 
-            await ServiceChargeRefunder.RefundNetPaidAsync(db, charge, CancelReason, userId, now, cancellationToken);
+            await CancelledMoney.ReturnAsync(
+                db, CancelledItem.Of(charge), CancelReason, userId, now, cancellationToken);
         }
     }
 
@@ -205,7 +207,8 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
                     $"Voiding a sale while cancelling a check-in failed: {voided.Error.Code}.");
             }
 
-            await ServiceChargeRefunder.RefundNetPaidAsync(db, sale, CancelReason, userId, now, cancellationToken);
+            await CancelledMoney.ReturnAsync(
+                db, CancelledItem.Of(sale), CancelReason, userId, now, cancellationToken);
         }
 
         return Result.Success();
@@ -245,7 +248,8 @@ public sealed class CancelCheckInHandler(IAppDbContext db, IAttendancePolicy pol
                     $"Cancelling a cafe order while cancelling a check-in failed: {orderCancelled.Error.Code}.");
             }
 
-            await CafeOrderRefunder.RefundNetPaidAsync(db, order, userId, now, cancellationToken);
+            await CancelledMoney.ReturnAsync(
+                db, CancelledItem.Of(order), CancelReason, userId, now, cancellationToken);
         }
 
         return Result.Success();

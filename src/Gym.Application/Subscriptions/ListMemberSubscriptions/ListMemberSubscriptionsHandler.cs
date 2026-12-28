@@ -45,10 +45,10 @@ public sealed class ListMemberSubscriptionsHandler(IAppDbContext db, IGymCalenda
 
         // One grouped query for the whole page instead of one per row (N+1).
         var subscriptionIds = items.Select(s => s.Id).ToList();
-        var moneyById = await PaymentLedger.GetMoneyForSubscriptionsAsync(db, subscriptionIds, cancellationToken);
+        var paidById = await PaymentLedger.GetNetPaidForSubscriptionsAsync(db, subscriptionIds, cancellationToken);
 
         var responses = items
-            .Select(s => SubscriptionResponse.From(s, today, moneyById.GetValueOrDefault(s.Id) ?? ItemMoney.None))
+            .Select(s => SubscriptionResponse.From(s, today, paidById.GetValueOrDefault(s.Id)))
             .ToList();
 
         return new PagedResponse<SubscriptionResponse>(responses, query.Page, query.PageSize, totalCount);

@@ -3129,9 +3129,21 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("DiscountCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("discount_code_id");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
+
+                    b.Property<int?>("EndedWithinDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("ended_within_days");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3170,6 +3182,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_sms_broadcasts_created_at");
 
+                    b.HasIndex("DiscountCodeId")
+                        .HasDatabaseName("ix_sms_broadcasts_discount_code_id");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_sms_broadcasts_member_id");
+
                     b.HasIndex("Status")
                         .IsUnique()
                         .HasDatabaseName("ix_sms_broadcasts_one_sending")
@@ -3177,13 +3195,15 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("sms_broadcasts", null, t =>
                         {
-                            t.HasCheckConstraint("ck_sms_broadcasts_audience", "audience IN ('ActiveMembers', 'MembersWithUsablePlan')");
+                            t.HasCheckConstraint("ck_sms_broadcasts_audience", "audience IN ('ActiveMembers', 'MembersWithUsablePlan', 'PlanEnded', 'OneMember') AND (audience = 'PlanEnded') = (ended_within_days IS NOT NULL) AND (audience = 'OneMember') = (member_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_sms_broadcasts_ended_when_not_sending", "(status = 'Sending' AND ended_at IS NULL) OR (status <> 'Sending' AND ended_at IS NOT NULL)");
 
+                            t.HasCheckConstraint("ck_sms_broadcasts_ended_within_days", "ended_within_days BETWEEN 1 AND 3650");
+
                             t.HasCheckConstraint("ck_sms_broadcasts_status", "status IN ('Sending', 'Finished', 'Stopped')");
 
-                            t.HasCheckConstraint("ck_sms_broadcasts_stop_reason", "(status = 'Stopped' AND stop_reason IN ('CreditExhausted', 'OutsideSendingHours', 'TurnedOff', 'Error', 'TooLong')) OR (status <> 'Stopped' AND stop_reason IS NULL)");
+                            t.HasCheckConstraint("ck_sms_broadcasts_stop_reason", "(status = 'Stopped' AND stop_reason IN ('CreditExhausted', 'OutsideSendingHours', 'TurnedOff', 'Error', 'TooLong', 'CodeNotWorking')) OR (status <> 'Stopped' AND stop_reason IS NULL)");
 
                             t.HasCheckConstraint("ck_sms_broadcasts_text_not_blank", "btrim(text) <> ''");
                         });
@@ -3815,85 +3835,6 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Gym.Domain.Payments.OnlineRefund", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by");
-
-                    b.Property<Guid>("OnlinePaymentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("online_payment_id");
-
-                    b.Property<Guid>("PaymentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("payment_id");
-
-                    b.Property<Guid>("RefundPaymentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("refund_payment_id");
-
-                    b.Property<DateTimeOffset?>("SentAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("sent_at");
-
-                    b.Property<Guid?>("SentByUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("sent_by_user_id");
-
-                    b.Property<string>("TrackingNumber")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("tracking_number");
-
-                    b.Property<DateTimeOffset?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<Guid?>("UpdatedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("updated_by");
-
-                    b.Property<uint>("Version")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.HasKey("Id")
-                        .HasName("pk_online_refunds");
-
-                    b.HasIndex("OnlinePaymentId")
-                        .HasDatabaseName("ix_online_refunds_online_payment_id");
-
-                    b.HasIndex("PaymentId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_online_refunds_payment_id");
-
-                    b.HasIndex("RefundPaymentId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_online_refunds_refund_payment_id");
-
-                    b.HasIndex("SentByUserId")
-                        .HasDatabaseName("ix_online_refunds_sent_by_user_id");
-
-                    b.ToTable("online_refunds", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_online_refunds_sent", "num_nonnulls(tracking_number, sent_at, sent_by_user_id) IN (0, 3)");
-
-                            t.HasCheckConstraint("ck_online_refunds_two_payments", "refund_payment_id <> payment_id");
-                        });
-                });
-
             modelBuilder.Entity("Gym.Domain.Payments.Payment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3905,6 +3846,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
+
+                    b.Property<string>("ArrivedBy")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("arrived_by");
 
                     b.Property<Guid?>("CafeOrderId")
                         .HasColumnType("uuid")
@@ -3960,6 +3906,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("subscription_id");
 
+                    b.Property<Guid?>("UndoesPaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undoes_payment_id");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -3998,6 +3948,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("SubscriptionId")
                         .HasDatabaseName("ix_payments_subscription_id");
 
+                    b.HasIndex("UndoesPaymentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_undoes_payment_id")
+                        .HasFilter("undoes_payment_id IS NOT NULL");
+
                     b.HasIndex("WalletMemberId")
                         .HasDatabaseName("ix_payments_wallet_member_id")
                         .HasFilter("wallet_member_id IS NOT NULL");
@@ -4011,6 +3966,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
 
+                            t.HasCheckConstraint("ck_payments_arrived_by", "arrived_by IS NULL OR (kind = 'Refund' AND method = 'Wallet' AND arrived_by <> 'Wallet')");
+
+                            t.HasCheckConstraint("ck_payments_no_refund_online", "kind = 'Payment' OR method <> 'Online'");
+
                             t.HasCheckConstraint("ck_payments_one_target", "(num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1 AND (method = 'Wallet') = (wallet_member_id IS NOT NULL)) OR (num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0 AND wallet_member_id IS NOT NULL AND method <> 'Wallet' AND settlement_id IS NULL)");
 
                             t.HasCheckConstraint("ck_payments_received_by", "CASE WHEN received_by_user_id IS NULL THEN kind = 'Payment' AND (method = 'Online' OR (method = 'Wallet' AND (subscription_id IS NOT NULL OR settlement_id IS NOT NULL))) ELSE NOT (kind = 'Payment' AND method = 'Online') END");
@@ -4018,6 +3977,8 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_payments_refund_reason", "kind = 'Payment' OR reason IS NOT NULL");
 
                             t.HasCheckConstraint("ck_payments_settlement_payment_only", "settlement_id IS NULL OR kind = 'Payment'");
+
+                            t.HasCheckConstraint("ck_payments_undoes", "undoes_payment_id IS NULL OR (kind = 'Refund' AND method IN ('Cash', 'Card', 'BankTransfer') AND num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 1)");
 
                             t.HasCheckConstraint("ck_payments_wallet_request_only_for_wallet", "wallet_request_id IS NULL OR num_nonnulls(subscription_id, cafe_order_id, service_charge_id) = 0");
                         });
@@ -6190,6 +6151,21 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_notifications_trainer_links_trainer_link_id");
                 });
 
+            modelBuilder.Entity("Gym.Domain.Notifications.SmsBroadcast", b =>
+                {
+                    b.HasOne("Gym.Domain.Discounts.DiscountCode", null)
+                        .WithMany()
+                        .HasForeignKey("DiscountCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sms_broadcasts_discount_codes_discount_code_id");
+
+                    b.HasOne("Gym.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sms_broadcasts_members_member_id");
+                });
+
             modelBuilder.Entity("Gym.Domain.Payables.Payable", b =>
                 {
                     b.HasOne("Gym.Infrastructure.Identity.User", null)
@@ -6269,36 +6245,6 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_online_payment_items_subscriptions_subscription_id");
                 });
 
-            modelBuilder.Entity("Gym.Domain.Payments.OnlineRefund", b =>
-                {
-                    b.HasOne("Gym.Domain.Payments.OnlinePayment", null)
-                        .WithMany()
-                        .HasForeignKey("OnlinePaymentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_online_refunds_online_payments_online_payment_id");
-
-                    b.HasOne("Gym.Domain.Payments.Payment", null)
-                        .WithMany()
-                        .HasForeignKey("PaymentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_online_refunds_payments_payment_id");
-
-                    b.HasOne("Gym.Domain.Payments.Payment", null)
-                        .WithMany()
-                        .HasForeignKey("RefundPaymentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_online_refunds_payments_refund_payment_id");
-
-                    b.HasOne("Gym.Infrastructure.Identity.User", null)
-                        .WithMany()
-                        .HasForeignKey("SentByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_online_refunds_asp_net_users_sent_by_user_id");
-                });
-
             modelBuilder.Entity("Gym.Domain.Payments.Payment", b =>
                 {
                     b.HasOne("Gym.Domain.Cafe.CafeOrder", null)
@@ -6324,6 +6270,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SubscriptionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_payments_subscriptions_subscription_id");
+
+                    b.HasOne("Gym.Domain.Payments.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("UndoesPaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payments_payments_undoes_payment_id");
 
                     b.HasOne("Gym.Domain.Members.Member", null)
                         .WithMany()

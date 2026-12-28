@@ -12,10 +12,6 @@ namespace Gym.Application.Cafe;
 /// no member, and no walk-in either, because it may be unpaid. <c>null</c> otherwise.
 /// </param>
 /// <param name="NetPaid">Payments less refunds, calculated — there is no paid column.</param>
-/// <param name="PaidOnline">
-/// What of it its member paid at the gateway (§17 <i>Paying a debt</i>): a cancel sends that to their card,
-/// and the desk hands none of it back.
-/// </param>
 /// <param name="PaymentStatus">
 /// Unpaid, Partial or Paid, worked out from <see cref="TotalAmount"/> and <see cref="NetPaid"/>
 /// the same way a subscription's is.
@@ -36,14 +32,13 @@ public sealed record CafeOrderResponse(
     DateTimeOffset? CancelledAt,
     string? CancelReason,
     decimal NetPaid,
-    decimal PaidOnline,
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentStatus>))] PaymentStatus PaymentStatus,
     decimal Outstanding,
     uint Version,
     DateTimeOffset CreatedAt,
     IReadOnlyList<CafeOrderItemResponse> Items)
 {
-    public static CafeOrderResponse From(CafeOrder order, string? memberFullName, decimal netPaid, string? guestName = null, decimal paidOnline = 0m)
+    public static CafeOrderResponse From(CafeOrder order, string? memberFullName, decimal netPaid, string? guestName = null)
     {
         ArgumentNullException.ThrowIfNull(order);
 
@@ -59,7 +54,6 @@ public sealed record CafeOrderResponse(
             order.CancelledAt,
             order.CancelReason,
             netPaid,
-            paidOnline,
             PaymentStatusCalculator.Calculate(order.TotalAmount, netPaid),
             order.Outstanding(netPaid),
             order.Version,

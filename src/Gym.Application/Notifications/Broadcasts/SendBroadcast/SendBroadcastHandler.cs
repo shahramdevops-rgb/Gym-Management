@@ -16,8 +16,9 @@ namespace Gym.Application.Notifications.Broadcasts.SendBroadcast;
 /// (<c>RunBroadcastHandler</c>).
 /// </para>
 /// <para>
-/// <b>Checked in the order the Owner can do something about</b>: the text, then the switches and the
-/// hours, then the group, then whether another broadcast is still going.
+/// <b>Checked in the order the Owner can do something about</b>: the text, the group and the discount
+/// code, then the switches and the hours, then who is in the group, then whether another broadcast is
+/// still going.
 /// </para>
 /// </remarks>
 public sealed class SendBroadcastHandler(
@@ -30,7 +31,7 @@ public sealed class SendBroadcastHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var created = SmsBroadcast.Create(command.Text ?? string.Empty, command.Audience);
+        var created = await sending.DraftAsync(command, cancellationToken);
         if (created.IsFailure)
         {
             return Result.Failure<BroadcastResponse>(created.Error);
@@ -43,7 +44,8 @@ public sealed class SendBroadcastHandler(
             return Result.Failure<BroadcastResponse>(notNow);
         }
 
-        var group = await recipients.FindAsync(broadcast.Audience, calendar.Today(), withoutMessageOf: null, cancellationToken);
+        var group = await recipients.FindAsync(
+            broadcast.Group, broadcast.DiscountCodeId, calendar.Today(), withoutMessageOf: null, cancellationToken);
         if (group.Count == 0)
         {
             return Result.Failure<BroadcastResponse>(SmsBroadcastErrors.NoRecipients);
@@ -72,6 +74,6 @@ public sealed class SendBroadcastHandler(
 
         await sending.StartAsync(broadcast);
 
-        return BroadcastResponse.From(broadcast, []);
+        return await BroadcastReader.ReadAsync(db, broadcast, cancellationToken);
     }
 }

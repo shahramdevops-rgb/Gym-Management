@@ -189,7 +189,7 @@ test("Buy_CancelledAtTheBank_LeavesNothingAndCanBeTriedAgain", async ({ page }) 
   expect(written(canceller.stored)).toBe("0|0|0");
 });
 
-test("Cancel_PlanBoughtOnline_MoneyIsSentByTheOwnerAndReadInTheApp", async ({ browser }) => {
+test("Cancel_PlanBoughtOnline_MoneyGoesOnTheWalletAndBackByTransferOnly", async ({ browser }) => {
   test.setTimeout(90_000);
   const phone = {
     baseURL,
@@ -217,7 +217,6 @@ test("Cancel_PlanBoughtOnline_MoneyIsSentByTheOwnerAndReadInTheApp", async ({ br
   // Money of the gateway has a line of its own, and the drawer check says how much of it there is.
   await panel.goto("/dashboard");
   await expect(panel.getByText("درگاه", { exact: true }).first()).toBeVisible();
-  await expect(panel.getByText("پول برگشتی پرداخت آنلاین")).toHaveCount(0);
   await shot(panel, "1-dashboard-online", panel.getByText("درگاه", { exact: true }).first());
   await panel.goto("/history?tab=sales");
   await expect(panel.getByText("خرید آنلاین").first()).toBeVisible();
@@ -228,41 +227,44 @@ test("Cancel_PlanBoughtOnline_MoneyIsSentByTheOwnerAndReadInTheApp", async ({ br
   const memberId = queryValue(`select id from members where phone_number = '${refunded.stored}'`);
   await panel.goto(`/members/${memberId}`);
   await panel.getByRole("button", { name: /^لغو اشتراک / }).click();
-  await expect(panel.getByText(/درگاه پول را خودش برنمی‌گرداند/)).toBeVisible();
+  await expect(panel.getByText(/به کیف پول عضو می‌رود؛ چیزی به او ندهید/)).toBeVisible();
+  // The bank has confirmed it, so there is no "it never came" to tick.
+  await expect(panel.getByLabel(/این پول دریافت نشده بود/)).toHaveCount(0);
   await panel.getByLabel("دلیل لغو").fill("پشیمان شد");
   await shot(panel, "3-cancel-form");
   await panel.getByRole("button", { name: "تأیید لغو" }).click();
-  await expect(panel.getByText(/را به کارت عضو واریز کنید و شماره پیگیری/)).toBeVisible();
+  await expect(panel.getByText("۱٬۴۴۰٬۰۰۰ تومان به کیف پول عضو رفت.")).toBeVisible();
   await shot(panel, "4-cancelled");
 
   await app.goto(siteURL);
   await app.getByRole("tab", { name: "پرداخت‌ها" }).click();
-  await expect(app.getByText(/حداکثر تا ۷ روز کاری به کارت شما/)).toBeVisible();
-  await shot(app, "5-app-waiting");
+  await expect(app.getByText("به کیف پول شما")).toBeVisible();
+  await shot(app, "5-app-on-the-wallet");
 
-  await panel.goto("/dashboard");
-  const waiting = panel.getByRole("region", { name: "پول برگشتی پرداخت آنلاین" });
-  await expect(waiting).toContainText("۱٬۴۴۰٬۰۰۰ تومان");
-  await expect(waiting).toContainText("پلن، امروز لغو شد");
-  await waiting.getByRole("button", { name: `ثبت واریز به ${refunded.fullName}` }).click();
-  await waiting.getByLabel("شماره پیگیری واریز").fill("۱۴۰۵۱۰۰۴");
-  await shot(panel, "6-refund-to-send");
-  await waiting.getByRole("button", { name: "ثبت واریز" }).click();
-  await expect(panel.getByRole("dialog", { name: "آیا پول را واریز کردید؟" })).toBeVisible();
-  await shot(panel, "7-refund-question");
-  await panel.getByRole("button", { name: "بله، واریز کردم" }).click();
-  await expect(waiting).toContainText("ثبت شد");
-  await shot(panel, "8-refund-recorded");
+  // The wallet was never switched on, and still holds it: from there it leaves as the gateway's money
+  // does, by bank transfer with its number (§18 *Money back*).
+  await expect(panel.getByLabel("موجودی کیف پول")).toHaveText("۱٬۴۴۰٬۰۰۰ تومان");
+  await panel.getByRole("button", { name: "پس دادن موجودی" }).click();
+  const giveBack = panel.getByRole("form", { name: "پس دادن موجودی" });
+  await expect(giveBack.getByLabel("روش پرداخت")).toHaveCount(0);
+  await giveBack.getByLabel("دلیل").fill("پشیمان شد");
+  await giveBack.getByLabel("شماره پیگیری انتقال").fill("۱۴۰۵۱۰۰۴");
+  await shot(panel, "6-give-back", giveBack);
+  await giveBack.getByRole("button", { name: "تأیید پس دادن" }).click();
+  await panel.getByRole("dialog").getByRole("button", { name: "بله، پس داده شد" }).click();
+  await expect(panel.getByText("۱٬۴۴۰٬۰۰۰ تومان به عضو پس داده شد.")).toBeVisible();
 
-  await panel.goto("/history?tab=payments&method=Online");
-  const sentNote = panel.getByText(/به کارت عضو واریز شد/);
-  await expect(sentNote).toBeVisible();
-  await shot(panel, "9-payments", sentNote);
+  await panel.goto("/history?tab=payments");
+  const onWallet = panel.getByText("پرداخت شده بود: درگاه");
+  await expect(onWallet).toBeVisible();
+  await expect(panel.getByText("رفته به کیف پول")).toBeVisible();
+  await shot(panel, "7-payments", onWallet);
+  await shot(panel, "8-payments-totals", panel.getByText("رفته به کیف پول"));
 
   await app.goto(siteURL);
   await app.getByRole("tab", { name: "پرداخت‌ها" }).click();
-  await expect(app.getByText(/به کارت شما واریز شد .* پیگیری ۱۴۰۵۱۰۰۴/)).toBeVisible();
-  await shot(app, "10-app-sent");
+  await expect(app.getByText("پس دادن موجودی کیف پول")).toBeVisible();
+  await shot(app, "9-app-given-back");
 
   await memberContext.close();
   await ownerContext.close();

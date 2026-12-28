@@ -9,10 +9,6 @@ namespace Gym.Application.ServiceCharges;
 /// One service charge as the front desk sees it (BUSINESS_RULES.md §7 <i>Gym services</i>).
 /// </summary>
 /// <param name="NetPaid">Payments minus refunds against this charge, so the screen can show what is left.</param>
-/// <param name="PaidOnline">
-/// What of it its member paid at the gateway (§17 <i>Paying a debt</i>): voiding it sends that to their
-/// card, and the desk hands none of it back.
-/// </param>
 /// <param name="PaymentStatus">
 /// Calculated the same way a subscription's is (<see cref="PaymentStatusCalculator"/>): a charge
 /// is one more thing that can be unpaid, partly paid or settled.
@@ -39,7 +35,6 @@ public sealed record ServiceChargeResponse(
     DateTimeOffset? VoidedAt,
     string? VoidReason,
     decimal NetPaid,
-    decimal PaidOnline,
     [property: JsonConverter(typeof(JsonStringEnumConverter<PaymentStatus>))] PaymentStatus PaymentStatus,
     bool CanChangeAmount,
     DateTimeOffset CreatedAt)
@@ -49,7 +44,7 @@ public sealed record ServiceChargeResponse(
     /// the caller — which loaded that row to decide whether the charge was allowed at all —
     /// passes it in rather than this mapping fetching it again.
     /// </param>
-    public static ServiceChargeResponse From(ServiceCharge charge, decimal netPaid, bool visitIsOpen, decimal paidOnline = 0m)
+    public static ServiceChargeResponse From(ServiceCharge charge, decimal netPaid, bool visitIsOpen)
     {
         ArgumentNullException.ThrowIfNull(charge);
 
@@ -67,7 +62,6 @@ public sealed record ServiceChargeResponse(
             charge.VoidedAt,
             charge.VoidReason,
             netPaid,
-            paidOnline,
             PaymentStatusCalculator.Calculate(charge.Amount, netPaid),
             visitIsOpen && !charge.IsVoided && netPaid == 0 && !charge.IsSale,
             charge.CreatedAt);

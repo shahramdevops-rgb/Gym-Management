@@ -20,6 +20,9 @@ public sealed class AddDebtPaymentsOnlineMigrationTests(DatabaseFixture fixture)
 {
     private const string MigrationBefore = "20261227013101_AddDiscountCodes";
 
+    /// <summary>No further than its own: the table it makes for the refunds is gone again since 18.11.</summary>
+    private const string TheMigration = "20261227115839_AddDebtPaymentsOnline";
+
     private const string PurchasesBefore =
         "SELECT to_jsonb(online_payments)::text FROM online_payments ORDER BY id";
 
@@ -61,7 +64,7 @@ public sealed class AddDebtPaymentsOnlineMigrationTests(DatabaseFixture fixture)
         var before = await RowsAsync(connectionString, PurchasesBefore);
         before.Count.ShouldBe(5);
 
-        await migrator.MigrateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await migrator.MigrateAsync(TheMigration, cancellationToken: TestContext.Current.CancellationToken);
 
         (await RowsAsync(connectionString, "SELECT id || '|' || purpose FROM online_payments")).ShouldBe(
             [

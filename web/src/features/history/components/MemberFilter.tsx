@@ -1,5 +1,5 @@
 import { Search, X } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,8 @@ export function MemberFilter({
   label = "عضو",
   everyone = true,
 }: MemberFilterProps) {
+  // Two may be on one page: a code's form, and the SMS for another code over it (17.10).
+  const inputId = useId();
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedCallback(
@@ -66,7 +68,9 @@ export function MemberFilter({
           <span className="truncate font-medium">
             {chosen.isSuccess ? chosen.data.fullName : chosen.isError ? "عضو پیدا نشد" : "…"}
           </span>
+          {/* type="button": it also sits inside forms, which it must not send. */}
           <Button
+            type="button"
             size="sm"
             variant="ghost"
             onClick={() => {
@@ -85,14 +89,14 @@ export function MemberFilter({
 
   return (
     <div className="relative space-y-2">
-      <Label htmlFor="history-member">{label}</Label>
+      <Label htmlFor={inputId}>{label}</Label>
       <div className="relative">
         <Search
           className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden
         />
         <Input
-          id="history-member"
+          id={inputId}
           type="search"
           placeholder={everyone ? "همهٔ اعضا — یا نام یا موبایل…" : "نام یا موبایل…"}
           className={cn("ps-9", filterEdge)}

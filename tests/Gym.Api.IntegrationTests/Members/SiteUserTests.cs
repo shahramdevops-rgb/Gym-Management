@@ -111,7 +111,7 @@ public sealed class SiteUserTests(DatabaseFixture fixture) : DatabaseTestBase(fi
 
         await using var scope = Fixture.CreateScope();
         var recipients = await scope.ServiceProvider.GetRequiredService<BroadcastRecipients>()
-            .FindAsync(audience, new DateOnly(2026, 11, 10), withoutMessageOf: null, TestContext.Current.CancellationToken);
+            .FindAsync(BroadcastGroup.Create(audience).Value, discountCodeId: null, new DateOnly(2026, 11, 10), withoutMessageOf: null, TestContext.Current.CancellationToken);
 
         recipients.ShouldNotContain(recipient => recipient.FullName == "سارا محمدی");
         if (audience == BroadcastAudience.ActiveMembers)

@@ -1,3 +1,4 @@
+using Gym.Domain.Discounts;
 using Gym.Domain.Notifications;
 
 namespace Gym.Domain.Tests.Notifications;
@@ -6,13 +7,15 @@ namespace Gym.Domain.Tests.Notifications;
 public sealed class SmsBroadcastTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 19, 8, 0, 0, TimeSpan.Zero);
+    private static readonly DateOnly Today = new(2026, 10, 19);
+    private static readonly Guid Reza = Guid.CreateVersion7();
 
     // ---- Creating ----
 
     [Fact]
     public void Create_Valid_IsSendingWithTheTrimmedText()
     {
-        var broadcast = SmsBroadcast.Create("  باشگاه فردا تعطیل است.  ", BroadcastAudience.ActiveMembers).Value;
+        var broadcast = SmsBroadcast.Create("  باشگاه فردا تعطیل است.  ", BroadcastGroup.ActiveMembers).Value;
 
         broadcast.Text.ShouldBe("باشگاه فردا تعطیل است.");
         broadcast.Audience.ShouldBe(BroadcastAudience.ActiveMembers);
@@ -24,7 +27,7 @@ public sealed class SmsBroadcastTests
     [Fact]
     public void Create_BrowserLineBreaks_AreWrittenAsOneCharacter()
     {
-        SmsBroadcast.Create("خط اول\r\nخط دوم\rخط سوم", BroadcastAudience.ActiveMembers).Value.Text
+        SmsBroadcast.Create("خط اول\r\nخط دوم\rخط سوم", BroadcastGroup.ActiveMembers).Value.Text
             .ShouldBe("خط اول\nخط دوم\nخط سوم");
     }
 
@@ -34,20 +37,48 @@ public sealed class SmsBroadcastTests
     [InlineData("\r\n\n")]
     public void Create_BlankText_IsRefused(string text)
     {
-        SmsBroadcast.Create(text, BroadcastAudience.ActiveMembers).Error.ShouldBe(SmsBroadcastErrors.TextRequired);
+        SmsBroadcast.Create(text, BroadcastGroup.ActiveMembers).Error.ShouldBe(SmsBroadcastErrors.TextRequired);
     }
 
     [Fact]
     public void Create_TextLongerThanTheColumn_IsRefused()
     {
-        SmsBroadcast.Create(new string('ب', SmsBroadcast.TextMaxLength + 1), BroadcastAudience.ActiveMembers)
+        SmsBroadcast.Create(new string('ب', SmsBroadcast.TextMaxLength + 1), BroadcastGroup.ActiveMembers)
             .Error.ShouldBe(SmsBroadcastErrors.TooLong);
     }
 
+    // ---- With a discount code (task 17.10) ----
+
     [Fact]
-    public void Create_UnknownAudience_IsRefused()
+    public void Create_WithACodeThatWorks_KeepsItAndItsGroup()
     {
-        SmsBroadcast.Create("متن", (BroadcastAudience)99).Error.ShouldBe(SmsBroadcastErrors.UnknownAudience);
+        var group = BroadcastGroup.Create(BroadcastAudience.PlanEnded, 90).Value;
+        var code = Code();
+
+        var broadcast = SmsBroadcast.Create("با کد YALDA بیایید", group, code, Today).Value;
+
+        broadcast.DiscountCodeId.ShouldBe(code.Id);
+        broadcast.Group.ShouldBe(group);
+    }
+
+    [Fact]
+    public void Create_OneMembersCode_GoesToThatMemberAlone()
+    {
+        var code = Code(memberId: Reza);
+
+        SmsBroadcast.Create("متن", BroadcastGroup.ActiveMembers, code, Today).Error.ShouldBe(SmsBroadcastErrors.CodeIsOneMembers);
+        SmsBroadcast.Create("متن", OnlyMember(Guid.CreateVersion7()), code, Today).Error.ShouldBe(SmsBroadcastErrors.CodeIsOneMembers);
+        SmsBroadcast.Create("متن", OnlyMember(Reza), code, Today).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Create_ACodeStoppedOrPastItsLastDay_IsRefused()
+    {
+        var stopped = Code();
+        stopped.Stop(Now);
+
+        SmsBroadcast.Create("متن", BroadcastGroup.ActiveMembers, stopped, Today).Error.ShouldBe(DiscountErrors.Stopped);
+        SmsBroadcast.Create("متن", BroadcastGroup.ActiveMembers, Code(), Today.AddDays(8)).Error.ShouldBe(DiscountErrors.Expired);
     }
 
     // ---- The 3 parts ----
@@ -138,5 +169,12 @@ public sealed class SmsBroadcastTests
         broadcast.Resume().Error.ShouldBe(SmsBroadcastErrors.NotStopped);
     }
 
-    private static SmsBroadcast New() => SmsBroadcast.Create("متن", BroadcastAudience.ActiveMembers).Value;
+    /// <summary>20% off, for a week from <see cref="Today"/>.</summary>
+    private static DiscountCode Code(Guid? memberId = null) =>
+        DiscountCode.Create("YALDA", DiscountKind.Percent, 20m, Today.AddDays(7), maxUses: null, memberId, Today).Value;
+
+    private static BroadcastGroup OnlyMember(Guid memberId) =>
+        BroadcastGroup.Create(BroadcastAudience.OneMember, memberId: memberId).Value;
+
+    private static SmsBroadcast New() => SmsBroadcast.Create("متن", BroadcastGroup.ActiveMembers).Value;
 }

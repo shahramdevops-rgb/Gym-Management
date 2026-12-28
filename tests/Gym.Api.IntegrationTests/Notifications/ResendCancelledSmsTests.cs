@@ -4,8 +4,10 @@ using Gym.Application.Common.Sms;
 using Gym.Application.Notifications.CheckSmsDelivery;
 using Gym.Application.Notifications.ResendCancelledSms;
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Members;
 using Gym.Domain.Notifications;
+using Gym.Domain.Subscriptions;
 using Gym.Infrastructure.Calendar;
 using Gym.Infrastructure.Jobs;
 using Gym.Infrastructure.Persistence;
@@ -188,6 +190,24 @@ public sealed class ResendCancelledSmsTests(DatabaseFixture fixture) : DatabaseT
         (await StoredAsync(id)).Delivery.ShouldBe(SmsDelivery.Cancelled);
     }
 
+    [Theory]
+    [InlineData(false, false, 1)]
+    [InlineData(true, false, 0)]
+    [InlineData(false, true, 0)]
+    public async Task Handle_BroadcastBringingACode_IsSentAgainOnlyWhileItIsOfUse(bool stopped, bool used, int expected)
+    {
+        // §10 With a discount code: the Owner stopped it, or its member bought with it, since the first try.
+        await TurnOnBirthdayAsync(birthday: false, broadcast: true);
+        var id = await AddCancelledBroadcastAsync(At(Today, 18, 0), stopped, used);
+        var sender = new ScriptedSmsSender();
+
+        var resent = await HandleAsync(sender);
+
+        resent.ShouldBe(expected);
+        sender.Requests.Count.ShouldBe(expected);
+        (await StoredAsync(id)).AutoResends.ShouldBe(expected);
+    }
+
     [Fact]
     public async Task Handle_FiveAutomaticResendsUsed_IsLeftForTheOwner()
     {
@@ -320,7 +340,7 @@ public sealed class ResendCancelledSmsTests(DatabaseFixture fixture) : DatabaseT
         return await handler.Handle(TestContext.Current.CancellationToken);
     }
 
-    private Task TurnOnBirthdayAsync(bool allSms = true, bool birthday = true) =>
+    private Task TurnOnBirthdayAsync(bool allSms = true, bool birthday = true, bool broadcast = false) =>
         SaveSettingsAsync(settings => settings.Update(
             allSms,
             SmsKindSettings.Off,
@@ -337,7 +357,7 @@ public sealed class ResendCancelledSmsTests(DatabaseFixture fixture) : DatabaseT
             debtReminder: SmsKindSettings.Off,
             debtReminderMinAmount: null,
             absence: SmsKindSettings.Off,
-            broadcastEnabled: false, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
+            broadcastEnabled: broadcast, trainerRequestEnabled: false, sessionCancelledEnabled: false, coachingPeriodEnding: SmsSettings.CoachingPeriodEndingAtStart,
             coachingWelcomeEnabled: false, renewalWelcomeEnabled: false, scheduleRequestEnabled: false, topStudentEnabled: false, walletChargeEnabled: false));
 
     private async Task SaveSettingsAsync(Func<SmsSettings, Result> update)
@@ -377,6 +397,38 @@ public sealed class ResendCancelledSmsTests(DatabaseFixture fixture) : DatabaseT
         await SaveAsync(notification);
 
         return (notification.Id, member.PhoneNumber);
+    }
+
+    /// <summary>
+    /// A broadcast's message to a new member, cancelled by the provider, which told them a code.
+    /// </summary>
+    /// <param name="used">They bought a plan with it since.</param>
+    private async Task<Guid> AddCancelledBroadcastAsync(DateTimeOffset sentAt, bool stopped, bool used)
+    {
+        var member = await AddMemberAsync();
+        var code = DiscountCode.Create("YALDA", DiscountKind.Percent, 20m, Today.AddDays(7), maxUses: null, memberId: null, Today).Value;
+        var broadcast = SmsBroadcast.Create("کد تخفیف YALDA برای شما", BroadcastGroup.ActiveMembers, code, Today).Value;
+        var notification = Notification.ForBroadcast(broadcast.Id, member.Id, member.PhoneNumber, Text);
+        Cancel(notification, sentAt);
+        if (stopped)
+        {
+            code.Stop(sentAt);
+        }
+
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.DiscountCodes.Add(code);
+        db.SmsBroadcasts.Add(broadcast);
+        db.Notifications.Add(notification);
+        if (used)
+        {
+            db.Subscriptions.Add(Subscription.CreateMembership(
+                member.Id, sessionCount: 10, sessionPrice: 90_000m, Today, code.ApplyTo(900_000m).Value).Value);
+        }
+
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        return notification.Id;
     }
 
     private static void Cancel(Notification notification, DateTimeOffset sentAt)

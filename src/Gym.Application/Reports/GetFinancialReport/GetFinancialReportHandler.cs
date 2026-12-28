@@ -29,6 +29,11 @@ namespace Gym.Application.Reports.GetFinancialReport;
 /// their wallet arrived with the charge, so those rows are set apart as soon as they are read: no
 /// figure of money received can count them by accident, and «از کیف پول» is added up from them.
 /// </para>
+/// <para>
+/// What a cancel puts on a wallet moves no money either, but the money is no longer the item's: by source it
+/// goes from the plan, هوازی or the cafe to «شارژ کیف پول», on the day of the cancel, and every other figure
+/// stays as it is until the Owner gives it back.
+/// </para>
 /// </remarks>
 public sealed class GetFinancialReportHandler(
     IAppDbContext db, IGymCalendar calendar, SaleRows saleRows, IUserNames users)
@@ -84,6 +89,7 @@ public sealed class GetFinancialReportHandler(
                 payment.Kind,
                 payment.Amount,
                 payment.Method,
+                payment.ArrivedBy,
                 payment.ReceivedByUserId,
                 IsSingleSession = db.Subscriptions
                     .Where(subscription => subscription.Id == payment.SubscriptionId)
@@ -179,7 +185,14 @@ public sealed class GetFinancialReportHandler(
             [RevenueSource.Cafe] = soldByKind.GetValueOrDefault(SaleSource.CafeOrder) ?? Sold.None,
         };
 
+        // Set apart first: none of these three may be taken for another.
+        var movedToWallets = payments
+            .Where(payment => payment.ArrivedBy is not null)
+            .Select(payment => new MovedToWallet(
+                RevenueSources.Of(payment.IsSingleSession, payment.ServiceKind, payment.IsCafeOrder), payment.Amount))
+            .ToList();
         var facts = payments
+            .Where(payment => payment.ArrivedBy is null)
             .Select(payment => new PaymentFact(
                 calendar.DayOf(payment.PaidAt),
                 payment.Kind == PaymentKind.Payment ? payment.Amount : 0m,
@@ -192,6 +205,7 @@ public sealed class GetFinancialReportHandler(
         return new RangeData(
             facts[false].ToList(),
             facts[true].ToList(),
+            movedToWallets,
             expenses,
             sales,
             salesPaid,
@@ -213,7 +227,7 @@ public sealed class GetFinancialReportHandler(
                 var sold = data.Sold.GetValueOrDefault(source) ?? Sold.None;
                 return new RevenueBySourceResponse(
                     source,
-                    Flow(data.Payments.Where(payment => payment.Source == source)),
+                    MoneyOf(source, data),
                     Flow(data.PaidFromWallets.Where(payment => payment.Source == source)).Net,
                     sold.Count,
                     sold.Amount,
@@ -274,6 +288,19 @@ public sealed class GetFinancialReportHandler(
             expenses,
             byCategory,
             ownRevenue - expenses);
+    }
+
+    /// <summary>
+    /// What came in and went out for one source, what cancels moved from it to a wallet included. Added up over
+    /// the sources they cancel out, so the sources still add up to the whole.
+    /// </summary>
+    private static MoneyFlowResponse MoneyOf(RevenueSource source, RangeData data)
+    {
+        var flow = Flow(data.Payments.Where(payment => payment.Source == source));
+        var toWallets = source == RevenueSource.WalletCharge ? data.MovedToWallets.Sum(moved => moved.Amount) : 0m;
+        var moved = data.MovedToWallets.Where(moved => moved.From == source).Sum(moved => moved.Amount);
+
+        return new MoneyFlowResponse(flow.Received + toWallets, flow.Refunded + moved, flow.Net + toWallets - moved);
     }
 
     /// <summary>Every method in <see cref="MethodOrder"/>, each with what came in and went back out.</summary>
@@ -337,16 +364,23 @@ public sealed class GetFinancialReportHandler(
         Guid? ReceivedByUserId,
         RevenueSource Source);
 
+    /// <summary>What a cancel put on a wallet that had not come from one (§18).</summary>
+    private sealed record MovedToWallet(RevenueSource From, decimal Amount);
+
     private sealed record ExpenseSum(DateOnly Date, Guid CategoryId, decimal Amount);
 
     /// <param name="Payments">The money that came in and went back out, wallets' charges included.</param>
     /// <param name="PaidFromWallets">
-    /// What was paid from a wallet or returned to one: it moved no money, so it is in no figure of
-    /// money received (§18).
+    /// What was paid from a wallet, and what of it was returned to one: it moved no money, so it is in no
+    /// figure of money received (§18).
+    /// </param>
+    /// <param name="MovedToWallets">
+    /// Money that had been paid some other way and went on a wallet when its item was cancelled.
     /// </param>
     private sealed record RangeData(
         List<PaymentFact> Payments,
         List<PaymentFact> PaidFromWallets,
+        List<MovedToWallet> MovedToWallets,
         List<ExpenseSum> Expenses,
         decimal Sales,
         decimal SalesPaid,

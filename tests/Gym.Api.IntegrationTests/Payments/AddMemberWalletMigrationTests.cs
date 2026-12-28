@@ -64,21 +64,22 @@ public sealed class AddMemberWalletMigrationTests(DatabaseFixture fixture)
 
         await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
-        // Every column that was there reads as it did; the wallet's two are empty on each.
+        // Every column that was there reads as it did; the wallet's own are empty on each.
         before.Count.ShouldBe(5);
         (await RowsAsync(connectionString)).ShouldBe(before);
         var payments = await db.Payments.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
         payments.Count.ShouldBe(5);
-        payments.ShouldAllBe(payment => payment.WalletMemberId == null && payment.WalletRequestId == null);
+        payments.ShouldAllBe(payment => payment.WalletMemberId == null && payment.WalletRequestId == null
+            && payment.ArrivedBy == null && payment.UndoesPaymentId == null);
     }
 
-    /// <summary>Each payment as JSON, whatever columns it has, without the two the wallet adds.</summary>
+    /// <summary>Each payment as JSON, whatever columns it has, without those the wallet adds.</summary>
     private static async Task<List<string>> RowsAsync(string connectionString)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = new NpgsqlCommand(
-            "SELECT (to_jsonb(payments) - 'wallet_member_id' - 'wallet_request_id')::text FROM payments ORDER BY id", connection);
+            "SELECT (to_jsonb(payments) - 'wallet_member_id' - 'wallet_request_id' - 'arrived_by' - 'undoes_payment_id')::text FROM payments ORDER BY id", connection);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
 
         var rows = new List<string>();

@@ -1,4 +1,5 @@
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 
 namespace Gym.Domain.Notifications;
 
@@ -43,6 +44,18 @@ public sealed class SmsBroadcast : Entity
 
     public BroadcastAudience Audience { get; private set; }
 
+    /// <summary>For <see cref="BroadcastAudience.PlanEnded"/> only (<see cref="BroadcastGroup"/>).</summary>
+    public int? EndedWithinDays { get; private set; }
+
+    /// <summary>For <see cref="BroadcastAudience.OneMember"/> only (<see cref="BroadcastGroup"/>).</summary>
+    public Guid? MemberId { get; private set; }
+
+    /// <summary>
+    /// The discount code the text brings (roadmap 17.10); <c>null</c> without one. Whoever has used it gets
+    /// no message, and the broadcast stops when it no longer works.
+    /// </summary>
+    public Guid? DiscountCodeId { get; private set; }
+
     public BroadcastStatus Status { get; private set; }
 
     /// <summary>Set only while <see cref="BroadcastStatus.Stopped"/>.</summary>
@@ -54,18 +67,22 @@ public sealed class SmsBroadcast : Entity
     /// <summary>Postgres <c>xmin</c>: two tabs continuing it at once cannot both start its job.</summary>
     public uint Version { get; private set; }
 
+    /// <summary>Who it goes to, as it was chosen.</summary>
+    public BroadcastGroup Group => BroadcastGroup.Create(Audience, EndedWithinDays, MemberId).Value;
+
+    /// <summary>One that brings no discount code.</summary>
+    public static Result<SmsBroadcast> Create(string text, BroadcastGroup group) => Create(text, group, code: null, today: default);
+
     /// <summary>
     /// A new broadcast, <see cref="BroadcastStatus.Sending"/>. Whether its text fits for the chosen
     /// recipients is <see cref="CheckLength"/>'s question, asked by the caller who knows them.
     /// </summary>
-    public static Result<SmsBroadcast> Create(string text, BroadcastAudience audience)
+    /// <param name="code">The code it brings, as it is now. Its uses are the caller's to count.</param>
+    /// <param name="today">Read only with a code.</param>
+    public static Result<SmsBroadcast> Create(string text, BroadcastGroup group, DiscountCode? code, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(text);
-
-        if (!Enum.IsDefined(audience))
-        {
-            return Result.Failure<SmsBroadcast>(SmsBroadcastErrors.UnknownAudience);
-        }
+        ArgumentNullException.ThrowIfNull(group);
 
         var normalized = NormalizeText(text);
         if (normalized.Length == 0)
@@ -78,10 +95,28 @@ public sealed class SmsBroadcast : Entity
             return Result.Failure<SmsBroadcast>(SmsBroadcastErrors.TooLong);
         }
 
+        if (code is not null)
+        {
+            if (code.MemberId is not null && code.MemberId != group.MemberId)
+            {
+                return Result.Failure<SmsBroadcast>(SmsBroadcastErrors.CodeIsOneMembers);
+            }
+
+            // Whose it is was asked above, so what is left is whether it still works: stopped, or past its day.
+            var usable = code.EnsureUsableBy(code.MemberId ?? Guid.Empty, today);
+            if (usable.IsFailure)
+            {
+                return Result.Failure<SmsBroadcast>(usable.Error);
+            }
+        }
+
         return new SmsBroadcast
         {
             Text = normalized,
-            Audience = audience,
+            Audience = group.Audience,
+            EndedWithinDays = group.EndedWithinDays,
+            MemberId = group.MemberId,
+            DiscountCodeId = code?.Id,
             Status = BroadcastStatus.Sending,
         };
     }

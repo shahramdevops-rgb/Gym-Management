@@ -34,6 +34,7 @@ public sealed class ListPaymentsHandler(
         var payments = paymentRows.Matching(query);
 
         var totalCount = await payments.CountAsync(cancellationToken);
+        var standing = Handovers.Standing(db);
 
         // The labels are correlated subqueries; at most one of each trio finds a row, since a
         // payment belongs to exactly one thing (§5). A wallet's charge is on none of the three and
@@ -105,10 +106,10 @@ public sealed class ListPaymentsHandler(
                 payment.Reason,
                 payment.PaidAt,
                 payment.ReceivedByUserId,
-                OnlineRefund = db.OnlineRefunds
-                    .Where(refund => refund.RefundPaymentId == payment.Id)
-                    .Select(refund => new OnlineRefundSummary(refund.TrackingNumber, refund.SentAt))
-                    .FirstOrDefault(),
+                payment.ArrivedBy,
+                NeverReceived = payment.UndoesPaymentId != null
+                    || db.Payments.Any(undo => undo.UndoesPaymentId == payment.Id),
+                CanBeUndone = standing.Any(row => row.Id == payment.Id),
                 payment.SettlementId,
                 // The whole handover's figures, whatever the filters let through. A CASE, so a
                 // payment taken on its own never runs the subqueries.
@@ -158,7 +159,9 @@ public sealed class ListPaymentsHandler(
                 row.Payment.PaidAt,
                 row.Payment.TargetUndone,
                 row.Payment.ReceivedByUserId is { } userId ? userNames.GetValueOrDefault(userId) : null,
-                row.Payment.OnlineRefund,
+                row.Payment.ArrivedBy,
+                row.Payment.NeverReceived,
+                row.Payment.CanBeUndone,
                 row.Payment.SettlementId is { } settlementId
                     ? new SettlementSummary(
                         settlementId, row.Payment.SettlementTotal!.Value, row.Payment.SettlementItemCount!.Value)

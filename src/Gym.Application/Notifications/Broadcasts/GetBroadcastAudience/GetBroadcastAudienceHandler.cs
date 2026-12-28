@@ -1,28 +1,33 @@
 using Gym.Application.Common;
+using Gym.Domain.Common;
 using Gym.Domain.Notifications;
 
 namespace Gym.Application.Notifications.Broadcasts.GetBroadcastAudience;
 
 /// <summary>
-/// <c>GET /api/sms/broadcasts/audiences</c>: the size of each group and its longest first name, read
-/// when the Owner opens «پیامک گروهی» (task 10.13). Owner only.
+/// <c>GET /api/sms/broadcasts/audience</c>: the size of one group and its longest first name, read as the
+/// Owner chooses it (tasks 10.13 and 17.10). Owner only.
 /// </summary>
 public sealed class GetBroadcastAudienceHandler(BroadcastRecipients recipients, IGymCalendar calendar)
 {
-    public async Task<BroadcastAudiencesResponse> Handle(CancellationToken cancellationToken)
+    public async Task<Result<BroadcastGroupResponse>> Handle(GetBroadcastAudienceQuery query, CancellationToken cancellationToken)
     {
-        var today = calendar.Today();
+        ArgumentNullException.ThrowIfNull(query);
 
-        return new BroadcastAudiencesResponse(
-            await GroupAsync(BroadcastAudience.ActiveMembers, today, cancellationToken),
-            await GroupAsync(BroadcastAudience.MembersWithUsablePlan, today, cancellationToken));
-    }
+        if (query.Audience is not { } audience)
+        {
+            return Result.Failure<BroadcastGroupResponse>(SmsBroadcastErrors.UnknownAudience);
+        }
 
-    private async Task<BroadcastGroupResponse> GroupAsync(
-        BroadcastAudience audience, DateOnly today, CancellationToken cancellationToken)
-    {
-        var group = await recipients.FindAsync(audience, today, withoutMessageOf: null, cancellationToken);
+        var group = BroadcastGroup.Create(audience, query.EndedWithinDays, query.MemberId);
+        if (group.IsFailure)
+        {
+            return Result.Failure<BroadcastGroupResponse>(group.Error);
+        }
 
-        return new BroadcastGroupResponse(group.Count, BroadcastRecipients.LongestFirstName(group));
+        var found = await recipients.FindAsync(
+            group.Value, query.DiscountCodeId, calendar.Today(), withoutMessageOf: null, cancellationToken);
+
+        return new BroadcastGroupResponse(found.Count, BroadcastRecipients.LongestFirstName(found));
     }
 }

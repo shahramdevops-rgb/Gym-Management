@@ -339,11 +339,14 @@ export function useCancelCheckIn() {
     onSuccess: () =>
       Promise.all([
         invalidateAttendance(queryClient),
-        // A cancelled purchase leaves the member's debt and may write refunds.
+        // A cancelled purchase leaves the member's debt, and its money may go on their wallet.
         queryClient.invalidateQueries({ queryKey: memberKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentKeys.all }),
         // `cafeKeys.all`, spelled out: the cafe's api module imports this one.
         queryClient.invalidateQueries({ queryKey: ["cafe"] }),
+        // `walletSettingsKeys.all`, for the same reason: the first cancel of something paid starts the
+        // gym's wallet (§18).
+        queryClient.invalidateQueries({ queryKey: ["walletSettings"] }),
       ]),
   });
 }

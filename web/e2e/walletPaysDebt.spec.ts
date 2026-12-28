@@ -155,7 +155,7 @@ test("PayDebt_OneFromTheWalletAndOneAtTheBank_LeavesNothingOwed", async ({ page 
   await expect(payDebt).toHaveCount(0);
 });
 
-test("PayDebt_AnOrderPaidAtTheBankAndCancelled_IsSentBackToTheCardByTheOwner", async ({ page }) => {
+test("PayDebt_AnOrderPaidAtTheBankAndCancelled_GoesOnTheMembersWallet", async ({ page }) => {
   await signIn(page, refunded);
   await page.getByRole("link", { name: "پرداخت بدهی" }).click();
   await page.getByRole("button", { name: "پرداخت ۱۴۰٬۰۰۰ تومان در درگاه بانکی" }).click();
@@ -177,29 +177,14 @@ test("PayDebt_AnOrderPaidAtTheBankAndCancelled_IsSentBackToTheCardByTheOwner", a
   await page.goto(`/members/${memberId}`);
   await page.getByRole("tab", { name: "خریدهای بوفه" }).click();
   await page.getByRole("button", { name: /^لغو سفارش/ }).click();
-  // Handed over at the desk as well, it would be given back twice.
-  await expect(page.getByText(/عضو آنلاین پرداخت کرده است؛ آن را به عضو ندهید/)).toBeVisible();
+  await expect(page.getByText(/به کیف پول عضو می‌رود؛ چیزی به او ندهید/)).toBeVisible();
   await page.getByLabel("دلیل لغو").fill("اشتباه ثبت شد");
   expect(await width(page)).toBeLessThanOrEqual(390);
   await shot(page, "8-cancel-order", page.getByLabel("دلیل لغو"));
   await page.getByRole("button", { name: "تأیید لغو" }).click();
-  await expect(page.getByText(/مدیر باید به کارت عضو واریز کند/)).toBeVisible();
-
-  await page.goto("/dashboard");
-  const waiting = page
-    .getByRole("region", { name: "پول برگشتی پرداخت آنلاین" })
-    .getByRole("listitem")
-    .filter({ hasText: refunded.fullName });
-  await expect(waiting).toContainText("۱۴۰٬۰۰۰ تومان");
-  await expect(waiting).toContainText("بوفه، امروز لغو شد");
-  await waiting.getByRole("button", { name: `ثبت واریز به ${refunded.fullName}` }).click();
-  await waiting.getByLabel("شماره پیگیری واریز").fill("۱۴۰۵۱۰۰۶");
-  expect(await width(page)).toBeLessThanOrEqual(390);
-  await shot(page, "9-to-send", waiting);
-  await waiting.getByRole("button", { name: "ثبت واریز" }).click();
-  await page.getByRole("button", { name: "بله، واریز کردم" }).click();
-  await expect(page.getByText(new RegExp(`به کارت ${refunded.fullName} ثبت شد`))).toBeVisible();
-  expect(queryValue("select count(*) from online_refunds where tracking_number = '14051006'")).toBe(
-    "1",
-  );
+  await expect(page.getByText(/۱۴۰٬۰۰۰ تومان به کیف پول عضو رفت/)).toBeVisible();
+  await expect(page.getByLabel("موجودی کیف پول")).toHaveText("۱۴۰٬۰۰۰ تومان");
+  expect(
+    queryValue("select method from payments where arrived_by = 'Online' and amount = 140000"),
+  ).toBe("Wallet");
 });

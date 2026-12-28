@@ -97,23 +97,13 @@ public sealed class PaymentTests
         Payment.RegisterForServiceCharge(id, 100m, PaymentMethod.Online, null, UserId, PaidAt, walletMemberId: null).Error.ShouldBe(PaymentErrors.MethodInvalid);
     }
 
-    [Fact]
-    public void RegisterRefundForSubscription_OfAnOnlinePayment_NamesTheStaffUser()
-    {
-        var refund = Payment.RegisterRefundForSubscription(
-            SubscriptionId, 1_800_000m, PaymentMethod.Online, null, "انصراف", UserId, PaidAt, walletMemberId: null).Value;
-
-        refund.Method.ShouldBe(PaymentMethod.Online);
-        refund.ReceivedByUserId.ShouldBe(UserId);
-    }
-
-    // ---- RegisterRefundForSubscription ----
+    // ---- GiveBack ----
 
     [Fact]
-    public void RegisterRefundForSubscription_PositiveAmountWithReason_SucceedsAsARefund()
+    public void GiveBack_PositiveAmountWithReason_SucceedsAsARefund()
     {
-        var registered = Payment.RegisterRefundForSubscription(
-            SubscriptionId, 300_000m, PaymentMethod.Cash, null, "اشتباه در ثبت مبلغ", UserId, PaidAt, walletMemberId: null);
+        var registered = Payment.GiveBack(
+            PaymentTargetKind.Subscription, SubscriptionId, 300_000m, PaymentMethod.Cash, "اشتباه در ثبت مبلغ", UserId, PaidAt);
 
         registered.IsSuccess.ShouldBeTrue();
         var refund = registered.Value;
@@ -125,27 +115,27 @@ public sealed class PaymentTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public void RegisterRefundForSubscription_BlankReason_FailsWithRefundReasonRequired(string reason)
+    public void GiveBack_BlankReason_FailsWithRefundReasonRequired(string reason)
     {
-        Payment.RegisterRefundForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, reason, UserId, PaidAt, walletMemberId: null)
+        Payment.GiveBack(PaymentTargetKind.Subscription, SubscriptionId, 100m, PaymentMethod.Cash, reason, UserId, PaidAt)
             .Error.ShouldBe(PaymentErrors.RefundReasonRequired);
     }
 
     [Fact]
-    public void RegisterRefundForSubscription_ReasonOver500Characters_FailsWithRefundReasonTooLong()
+    public void GiveBack_ReasonOver500Characters_FailsWithRefundReasonTooLong()
     {
         var reason = new string('د', Payment.ReasonMaxLength + 1);
 
-        Payment.RegisterRefundForSubscription(SubscriptionId, 100m, PaymentMethod.Cash, null, reason, UserId, PaidAt, walletMemberId: null)
+        Payment.GiveBack(PaymentTargetKind.Subscription, SubscriptionId, 100m, PaymentMethod.Cash, reason, UserId, PaidAt)
             .Error.ShouldBe(PaymentErrors.RefundReasonTooLong);
     }
 
     [Fact]
-    public void RegisterRefundForSubscription_ZeroAmount_FailsWithAmountNotPositive()
+    public void GiveBack_ZeroAmount_FailsWithAmountNotPositive()
     {
         // The amount and reference-number checks are shared with RegisterForSubscription
         // through the entity's private Create; one case here is enough to prove that.
-        Payment.RegisterRefundForSubscription(SubscriptionId, 0m, PaymentMethod.Cash, null, "دلیل", UserId, PaidAt, walletMemberId: null)
+        Payment.GiveBack(PaymentTargetKind.Subscription, SubscriptionId, 0m, PaymentMethod.Cash, "دلیل", UserId, PaidAt)
             .Error.ShouldBe(PaymentErrors.AmountNotPositive);
     }
 
@@ -170,8 +160,8 @@ public sealed class PaymentTests
     [Fact]
     public void JoinSettlement_ARefund_Throws()
     {
-        var refund = Payment.RegisterRefundForSubscription(
-            SubscriptionId, 100m, PaymentMethod.Cash, null, "mistake", UserId, PaidAt, walletMemberId: null).Value;
+        var refund = Payment.GiveBack(
+            PaymentTargetKind.Subscription, SubscriptionId, 100m, PaymentMethod.Cash, "mistake", UserId, PaidAt).Value;
 
         Should.Throw<InvalidOperationException>(() => refund.JoinSettlement(Guid.CreateVersion7()));
         refund.SettlementId.ShouldBeNull();

@@ -19,8 +19,8 @@ public sealed class GetSubscriptionHandler(IAppDbContext db, IGymCalendar calend
             return Result.Failure<SubscriptionResponse>(SubscriptionErrors.NotFound);
         }
 
-        var money = await PaymentLedger.GetSubscriptionMoneyAsync(db, id, cancellationToken);
+        var netPaid = await PaymentLedger.GetNetPaidAsync(db, id, cancellationToken);
 
-        return SubscriptionResponse.From(subscription, calendar.Today(), money);
+        return SubscriptionResponse.From(subscription, calendar.Today(), netPaid);
     }
 }

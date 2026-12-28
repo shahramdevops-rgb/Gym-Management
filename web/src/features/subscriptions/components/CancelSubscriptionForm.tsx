@@ -1,14 +1,18 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { TextareaField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { paymentKeys } from "@/features/payments/api";
-import { WalletReturnNote } from "@/features/wallets/components/WalletReturnNote";
-import { formatMoney } from "@/lib/format";
+import {
+  amountToUndo,
+  cancelledMoneyText,
+  useCancelPreview,
+} from "@/features/payments/cancelledMoney";
+import { CancelledMoneyNote } from "@/features/payments/components/CancelledMoneyNote";
+import { useMoneyRefresh } from "@/features/wallets/api";
 import { applyServerErrors, zodResolver } from "@/lib/forms";
-import { isPositiveMoney, subtractMoney } from "@/lib/money";
+import { isPositiveMoney } from "@/lib/money";
 import { normalizePersianText } from "@/lib/normalize";
 
 import { useCancelSubscription } from "../api";
@@ -21,33 +25,29 @@ const codeFields = {
 
 interface CancelSubscriptionFormProps {
   subscriptionId: string;
-  memberId: string;
-  /** What has been paid on it, all of which the cancel gives back. */
+  /** What has been paid on it, all of which goes on the member's wallet. */
   netPaid: number | string;
-  /**
-   * The part of it that came by the gateway, for the plan or later as a debt (§17): it goes back by a
-   * transfer the Owner makes, not by the gateway.
-   */
-  paidOnline: number | string;
-  onDone: () => void;
+  /** With what became of the money, empty when none was paid. */
+  onDone: (money: string) => void;
   onCancel: () => void;
 }
 
 /**
  * Opens under a subscription's row in the history table (BUSINESS_RULES.md §4 Cancel). Owner only.
- * Cancelling gives back everything paid on it, the way it was paid (roadmap 6.5.37), so the box
- * says how much before the Owner confirms, as the cafe's cancel does.
+ * Everything paid on it goes on the member's wallet (§18, roadmap 18.11), so the box says how much
+ * before the Owner confirms, as the cafe's cancel does.
  */
 export function CancelSubscriptionForm({
   subscriptionId,
-  memberId,
   netPaid,
-  paidOnline,
   onDone,
   onCancel,
 }: CancelSubscriptionFormProps) {
   const cancelSubscription = useCancelSubscription();
-  const queryClient = useQueryClient();
+  const refresh = useMoneyRefresh();
+  const paid = isPositiveMoney(netPaid);
+  const preview = useCancelPreview("Subscription", subscriptionId, { enabled: paid });
+  const [neverReceived, setNeverReceived] = useState(false);
 
   const form = useForm({
     resolver: zodResolver(cancelSubscriptionSchema),
@@ -59,18 +59,23 @@ export function CancelSubscriptionForm({
       await cancelSubscription.mutateAsync({
         id: subscriptionId,
         reason: normalizePersianText(values.reason),
+        neverReceivedAmount: amountToUndo(preview.data, neverReceived),
       });
-      // The refunds the cancel wrote belong in «پرداخت‌ها» too. Refreshed here, not in the hook,
-      // because payments/api already imports subscriptions/api.
-      await queryClient.invalidateQueries({ queryKey: paymentKeys.all });
-      onDone();
+      // Refreshed here, not in the hook, because the wallet's api already imports this feature's.
+      if (paid) {
+        await refresh();
+      }
+      onDone(cancelledMoneyText(preview.data, neverReceived));
     } catch (problem) {
       applyServerErrors(problem, form.setError, codeFields);
+      // The money may be what changed: the form shows it as it is now.
+      if (paid) {
+        void preview.refetch();
+      }
     }
   });
 
   const { errors, isSubmitting } = form.formState;
-  const otherwise = subtractMoney(netPaid, paidOnline);
 
   return (
     <form className="flex flex-wrap items-end gap-3" onSubmit={onSubmit} noValidate>
@@ -78,23 +83,14 @@ export function CancelSubscriptionForm({
         <Alert variant="destructive">{errors.root.server.message}</Alert>
       )}
 
-      {isPositiveMoney(netPaid) && (
-        <Alert className="basis-full">
-          {isPositiveMoney(paidOnline) && (
-            <p>
-              {formatMoney(paidOnline)} برای این اشتراک آنلاین پرداخت شده است. با لغو، همین حالا از
-              درآمد امروز کم می‌شود، ولی درگاه پول را خودش برنمی‌گرداند: آن را حداکثر تا ۷ روز کاری
-              خودتان به کارت عضو واریز کنید و شماره پیگیری‌اش را در «نیاز به اقدام» داشبورد بنویسید.
-            </p>
-          )}
-          {isPositiveMoney(otherwise) && (
-            <div>
-              {formatMoney(otherwise)} پرداخت‌شده برای این اشتراک، به همان روشی که پرداخت شده بود
-              بازگردانده می‌شود.
-              <WalletReturnNote memberId={memberId} />
-            </div>
-          )}
-        </Alert>
+      {paid && (
+        <div className="basis-full">
+          <CancelledMoneyNote
+            preview={preview}
+            neverReceived={neverReceived}
+            onNeverReceivedChange={setNeverReceived}
+          />
+        </div>
       )}
 
       <div className="min-w-64 flex-1">
@@ -104,7 +100,12 @@ export function CancelSubscriptionForm({
           {...form.register("reason")}
         />
       </div>
-      <Button type="submit" size="sm" variant="destructive" disabled={isSubmitting}>
+      <Button
+        type="submit"
+        size="sm"
+        variant="destructive"
+        disabled={isSubmitting || (paid && !preview.isSuccess)}
+      >
         تأیید لغو
       </Button>
       <Button type="button" size="sm" variant="ghost" onClick={onCancel}>

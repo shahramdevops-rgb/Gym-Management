@@ -449,15 +449,12 @@ public sealed class PayDebtInAppTests(DatabaseFixture fixture) : OnlinePaymentTe
 
         var sale = (await ItemsAsync(debtor, $"/api/sales?{TodayRange()}&Page=1&PageSize=10"))
             .Single(row => row.GetProperty("id").GetGuid() == debtor.Plan.Id);
-        var plan = (await ItemsAsync(debtor, $"/api/members/{debtor.Member.Id}/subscriptions?Page=1&PageSize=10")).ShouldHaveSingleItem();
         var payments = await ItemsAsync(debtor, $"/api/payments?{TodayRange()}&Page=1&PageSize=10");
 
         // The desk sold it, whoever paid it later.
         sale.GetProperty("boughtOnline").GetBoolean().ShouldBeFalse();
         sale.GetProperty("boughtFromWallet").GetBoolean().ShouldBeFalse();
         sale.GetProperty("recordedByFullName").GetString().ShouldNotBeNullOrEmpty();
-        // And yet a cancel sends the money to the card, so the profile says how much came that way.
-        plan.GetProperty("paidOnline").GetDecimal().ShouldBe(PlanPrice);
         var online = payments.Single(row => row.GetProperty("method").GetString() == "Online");
         var fromWallet = payments.Single(row => row.GetProperty("method").GetString() == "Wallet");
         online.GetProperty("settlement").GetProperty("id").GetGuid().ShouldBe(id);
@@ -469,73 +466,48 @@ public sealed class PayDebtInAppTests(DatabaseFixture fixture) : OnlinePaymentTe
     }
 
     [Fact]
-    public async Task AuditLog_OfADebtPaidOnlineAndCancelled_NamesItsMember()
+    public async Task AuditLog_OfADebtPaidOnline_NamesItsMember()
     {
         var debtor = await DebtorAsync();
         await PayOnlineAsync(debtor, debtor.Order);
-        await CancelOrderAsync(debtor);
 
-        foreach (var type in new[] { "OnlinePaymentItem", "OnlineRefund" })
-        {
-            var rows = await ItemsAsync(debtor, $"/api/audit-logs?MemberId={debtor.Member.Id}&EntityType={type}&Page=1&PageSize=10");
-            rows.ShouldHaveSingleItem(type).GetProperty("memberFullName").GetString().ShouldBe("علی کریمی");
-        }
+        var rows = await ItemsAsync(debtor, $"/api/audit-logs?MemberId={debtor.Member.Id}&EntityType=OnlinePaymentItem&Page=1&PageSize=10");
+
+        rows.ShouldHaveSingleItem().GetProperty("memberFullName").GetString().ShouldBe("علی کریمی");
     }
 
     /// <summary>The boxes that ask before an order or a هوازی is cancelled say what the desk must not hand back.</summary>
     [Fact]
-    public async Task OrderAndCardio_PaidOnlineOrFromTheWallet_SayWhatCameByTheGateway()
-    {
-        var debtor = await DebtorAsync(balance: OrderPrice);
-        await PayOnlineAsync(debtor, debtor.Cardio);
-        await PostOkAsync(debtor.Site, debtor.Token, FromWalletPath, Body(debtor.Order));
-
-        var visit = (await GetOkAsync(debtor.Desk, debtor.DeskToken, "/api/attendance/currently-inside")).GetProperty("items")
-            .EnumerateArray().ShouldHaveSingleItem();
-        var orderAlone = await GetOkAsync(debtor.Desk, debtor.DeskToken, $"/api/cafe/orders/{debtor.Order.Id}");
-        var cardio = visit.GetProperty("serviceCharges").EnumerateArray()
-            .Single(charge => charge.GetProperty("id").GetGuid() == debtor.Cardio.Id);
-
-        (cardio.GetProperty("netPaid").GetDecimal(), cardio.GetProperty("paidOnline").GetDecimal()).ShouldBe((CardioPrice, CardioPrice));
-        foreach (var order in new[] { visit.GetProperty("cafeOrders").EnumerateArray().ShouldHaveSingleItem(), orderAlone })
-        {
-            (order.GetProperty("netPaid").GetDecimal(), order.GetProperty("paidOnline").GetDecimal()).ShouldBe((OrderPrice, 0m));
-        }
-    }
-
-    // ---- Giving it back ----
-
-    /// <summary>One payment at the bank for three things, cancelled one by one: each is a transfer of its own.</summary>
-    [Fact]
-    public async Task Cancel_WhatWasPaidOnline_ListsEachToBeSentToTheCard()
+    public async Task Cancel_WhatWasPaidOnline_IsOnTheWalletAndLeavesItByBankTransferOnly()
     {
         var debtor = await DebtorAsync();
         var plan = await SellAnotherPlanAsync(debtor);
         await PayOnlineAsync(debtor, plan, debtor.Cardio, debtor.Order);
 
         await CancelOrderAsync(debtor);
-        (await RefundsToSendAsync(debtor)).ShouldHaveSingleItem().GetProperty("source").GetString().ShouldBe("CafeOrder");
         await PostOkAsync(debtor.Desk, debtor.DeskToken, $"/api/service-charges/{debtor.Cardio.Id}/void", new { reason = "انصراف" });
         await PostOkAsync(debtor.Desk, debtor.DeskToken, $"/api/subscriptions/{plan.Id}/cancel", new { reason = "انصراف" });
 
-        var owed = await RefundsToSendAsync(debtor);
-        owed.ToDictionary(row => row.GetProperty("source").GetString()!, row => row.GetProperty("amount").GetDecimal()).ShouldBe(
-            new Dictionary<string, decimal> { ["CafeOrder"] = OrderPrice, ["ServiceCharge"] = CardioPrice, ["Subscription"] = PlanPrice },
-            ignoreOrder: true);
-        owed.ShouldAllBe(row => row.GetProperty("cardNumber").GetString() == FakePaymentGateway.CardNumber);
+        const decimal all = OrderPrice + CardioPrice + PlanPrice;
         (await PaymentsAsync()).Where(payment => payment.Kind == PaymentKind.Refund)
-            .ShouldAllBe(refund => refund.Method == PaymentMethod.Online);
+            .Select(refund => (refund.Method, refund.ArrivedBy, refund.Amount)).ShouldBe(
+            [
+                (PaymentMethod.Wallet, PaymentMethod.Online, OrderPrice),
+                (PaymentMethod.Wallet, PaymentMethod.Online, CardioPrice),
+                (PaymentMethod.Wallet, PaymentMethod.Online, PlanPrice),
+            ],
+            ignoreOrder: true);
+        (await TestWallets.BalanceAsync(debtor.Desk, debtor.DeskToken, debtor.Member.Id)).ShouldBe(all);
 
-        // One transfer recorded leaves the other two to be made.
-        var order = owed.Single(row => row.GetProperty("source").GetString() == "CafeOrder").GetProperty("onlineRefundId").GetGuid();
-        using var sent = await SendAsync(
-            debtor.Desk, debtor.DeskToken, HttpMethod.Post, $"/api/online-refunds/{order}/sent", new { trackingNumber = "123" });
-        sent.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await RefundsToSendAsync(debtor)).Select(row => row.GetProperty("source").GetString())
-            .ShouldBe(["ServiceCharge", "Subscription"], ignoreOrder: true);
-        var refund = (await ItemsAsync(debtor, $"/api/payments?{TodayRange()}&Page=1&PageSize=10"))
-            .Single(row => row.GetProperty("kind").GetString() == "Refund" && row.GetProperty("amount").GetDecimal() == OrderPrice);
-        refund.GetProperty("onlineRefund").GetProperty("trackingNumber").GetString().ShouldBe("123");
+        // Nobody ever charged this wallet, and yet its money came by a card: cash would turn one into the other.
+        using var inCash = await GiveBackAsync(debtor, all, "Cash", referenceNumber: null);
+        await ShouldFailAsync(inCash, HttpStatusCode.UnprocessableEntity, "Wallet.BankTransferOnly");
+        using var byTransfer = await GiveBackAsync(debtor, all, "BankTransfer", "140510");
+        byTransfer.IsSuccessStatusCode.ShouldBeTrue(await byTransfer.Content.ReadAsStringAsync(Ct));
+
+        // The member reads in the app that it left, and by which number.
+        var movements = await GetOkAsync(debtor.Site, debtor.Token, "/api/site/me/wallet/movements?Page=1&PageSize=10");
+        movements.GetProperty("items")[0].GetProperty("referenceNumber").GetString().ShouldBe("140510");
     }
 
     /// <summary>
@@ -543,7 +515,7 @@ public sealed class PayDebtInAppTests(DatabaseFixture fixture) : OnlinePaymentTe
     /// twice: 40,000, then the 20,000 it had grown by. Each goes back to the card it came from.
     /// </summary>
     [Fact]
-    public async Task Cancel_ACardioPaidOnlineInTwoGoes_ListsBothToBeSentBack()
+    public async Task Cancel_ACardioPaidOnlineInTwoGoes_PutsBothOnTheWalletAtOnce()
     {
         var debtor = await DebtorAsync();
         var (id, authority) = await StartOkAsync(debtor, debtor.Cardio);
@@ -557,15 +529,12 @@ public sealed class PayDebtInAppTests(DatabaseFixture fixture) : OnlinePaymentTe
 
         await PostOkAsync(debtor.Desk, debtor.DeskToken, $"/api/service-charges/{debtor.Cardio.Id}/void", new { reason = "انصراف" });
 
-        (await RefundsToSendAsync(debtor)).Select(row => row.GetProperty("amount").GetDecimal())
-            .ShouldBe([CardioPrice, 20_000m], ignoreOrder: true);
-        (await PaymentsAsync()).Where(payment => payment.Kind == PaymentKind.Refund)
-            .Select(refund => (refund.Method, refund.Amount))
-            .ShouldBe([(PaymentMethod.Online, CardioPrice), (PaymentMethod.Online, 20_000m)], ignoreOrder: true);
+        var refund = (await PaymentsAsync()).Where(payment => payment.Kind == PaymentKind.Refund).ShouldHaveSingleItem();
+        (refund.ArrivedBy, refund.Amount).ShouldBe((PaymentMethod.Online, CardioPrice + 20_000m));
     }
 
     [Fact]
-    public async Task Cancel_APlanPartInCashAndTheRestOnline_GivesEachBackItsOwnWay()
+    public async Task Cancel_APlanPartInCashAndTheRestOnline_KeepsHowEachCame()
     {
         var debtor = await DebtorAsync();
         var plan = await SellAnotherPlanAsync(debtor);
@@ -575,9 +544,8 @@ public sealed class PayDebtInAppTests(DatabaseFixture fixture) : OnlinePaymentTe
         await PostOkAsync(debtor.Desk, debtor.DeskToken, $"/api/subscriptions/{plan.Id}/cancel", new { reason = "انصراف" });
 
         (await PaymentsAsync()).Where(payment => payment.Kind == PaymentKind.Refund)
-            .ToDictionary(refund => refund.Method, refund => refund.Amount)
+            .ToDictionary(refund => refund.ArrivedBy!.Value, refund => refund.Amount)
             .ShouldBe(new Dictionary<PaymentMethod, decimal> { [PaymentMethod.Cash] = 500_000m, [PaymentMethod.Online] = 1_000_000m }, ignoreOrder: true);
-        (await RefundsToSendAsync(debtor)).ShouldHaveSingleItem().GetProperty("amount").GetDecimal().ShouldBe(1_000_000m);
     }
 
     [Fact]
@@ -589,7 +557,6 @@ public sealed class PayDebtInAppTests(DatabaseFixture fixture) : OnlinePaymentTe
         await CancelOrderAsync(debtor);
 
         (await TestWallets.BalanceAsync(debtor.Desk, debtor.DeskToken, debtor.Member.Id)).ShouldBe(100_000m);
-        (await RefundsToSendAsync(debtor)).ShouldBeEmpty();
     }
 
     // ---- The database's own guards ----
@@ -694,8 +661,9 @@ public sealed class PayDebtInAppTests(DatabaseFixture fixture) : OnlinePaymentTe
         [.. (await GetOkAsync(debtor.Site, debtor.Token, DebtPath)).GetProperty("items").EnumerateArray()
             .Select(item => item.GetProperty("id").GetGuid())];
 
-    private static async Task<List<JsonElement>> RefundsToSendAsync(Debtor debtor) =>
-        [.. (await GetOkAsync(debtor.Desk, debtor.DeskToken, "/api/reports/needs-attention")).GetProperty("refundsToSend").EnumerateArray()];
+    private static Task<HttpResponseMessage> GiveBackAsync(Debtor debtor, decimal amount, string method, string? referenceNumber) =>
+        SendAsync(debtor.Desk, debtor.DeskToken, HttpMethod.Post, $"/api/members/{debtor.Member.Id}/wallet/withdrawals",
+            new { amount, method, referenceNumber, reason = "درخواست عضو", requestId = Guid.CreateVersion7() });
 
     private static async Task<List<JsonElement>> ItemsAsync(Debtor debtor, string path) =>
         [.. (await GetOkAsync(debtor.Desk, debtor.DeskToken, path)).GetProperty("items").EnumerateArray()];

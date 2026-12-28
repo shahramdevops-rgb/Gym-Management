@@ -118,7 +118,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
         await SaveAsync(
             Charge(member.Id, 1_000_000m, PaymentMethod.Cash, userId),
             PlanFromWallet(plan.Id, member.Id, 700_000m, userId),
-            Payment.RegisterRefundForSubscription(plan.Id, 700_000m, PaymentMethod.Wallet, null, "انصراف", userId, Now, member.Id).Value,
+            Payment.ReturnToWallet(PaymentTargetKind.Subscription, plan.Id, 700_000m, PaymentMethod.Wallet, "انصراف", userId, Now, member.Id).Value,
             Payment.RegisterWalletWithdrawal(member.Id, 400_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now, Guid.CreateVersion7()).Value);
 
         var current = (await FinancialOkAsync(owner, token, Today(), Today())).Current;
@@ -141,7 +141,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
         await SaveAsync(
             Charge(member.Id, 700_000m, PaymentMethod.Cash, userId, Yesterday),
             Payment.RegisterForSubscription(plan.Id, 700_000m, PaymentMethod.Wallet, null, userId, Yesterday, member.Id).Value,
-            Payment.RegisterRefundForSubscription(plan.Id, 700_000m, PaymentMethod.Wallet, null, "انصراف", userId, Now, member.Id).Value);
+            Payment.ReturnToWallet(PaymentTargetKind.Subscription, plan.Id, 700_000m, PaymentMethod.Wallet, "انصراف", userId, Now, member.Id).Value);
 
         var report = await FinancialOkAsync(owner, token, Today(), Today());
 
@@ -218,7 +218,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
             NetPaidWithPriorDebt: 100_000m,
             NetPaidWithPriorDebtOnline: 0m,
             FromWallet: 1_500_000m));
-        payments.ShouldBe(new PaymentTotalsResponse(Received: 100_000m, Refunded: 0m, Net: 100_000m, FromWallet: 1_500_000m));
+        payments.ShouldBe(new PaymentTotalsResponse(Received: 100_000m, Refunded: 0m, Net: 100_000m, FromWallet: 1_500_000m, ToWallet: 0m));
         // Why «از کیف پول» is there: with it the day's sales still explain the drawer.
         (sales.NetPaid + sales.PriorDebtPaid - sales.FromWallet).ShouldBe(sales.NetPaidWithPriorDebt);
         sales.NetPaidWithPriorDebt.ShouldBe(payments.Net);
@@ -235,7 +235,7 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
 
         (await SalesTotalsOkAsync(owner, token, TodayRange())).ShouldBe(new SalesTotalsResponse(0m, 0m, 0m, 0m, 0m, 0m, 0m));
         (await PaymentTotalsOkAsync(owner, token, TodayRange()))
-            .ShouldBe(new PaymentTotalsResponse(1_000_000m, 0m, 1_000_000m, 0m));
+            .ShouldBe(new PaymentTotalsResponse(1_000_000m, 0m, 1_000_000m, 0m, 0m));
     }
 
     [Fact]
@@ -296,15 +296,15 @@ public sealed class WalletFiguresTests(DatabaseFixture fixture) : DatabaseTestBa
         await SaveAsync(
             Charge(member.Id, 1_000_000m, PaymentMethod.Cash, userId),
             PlanFromWallet(plan.Id, member.Id, 800_000m, userId),
-            Payment.RegisterRefundForSubscription(plan.Id, 300_000m, PaymentMethod.Wallet, null, "انصراف", userId, Now, member.Id).Value,
+            Payment.ReturnToWallet(PaymentTargetKind.Subscription, plan.Id, 300_000m, PaymentMethod.Wallet, "انصراف", userId, Now, member.Id).Value,
             Payment.RegisterWalletWithdrawal(member.Id, 200_000m, PaymentMethod.Cash, null, "درخواست عضو", userId, Now, Guid.CreateVersion7()).Value);
 
         (await PaymentTotalsOkAsync(owner, token, TodayRange()))
-            .ShouldBe(new PaymentTotalsResponse(1_100_000m, 200_000m, 900_000m, 500_000m));
+            .ShouldBe(new PaymentTotalsResponse(1_100_000m, 200_000m, 900_000m, 500_000m, 0m));
         (await PaymentTotalsOkAsync(owner, token, TodayRange() + "&method=Wallet"))
-            .ShouldBe(new PaymentTotalsResponse(0m, 0m, 0m, 500_000m));
+            .ShouldBe(new PaymentTotalsResponse(0m, 0m, 0m, 500_000m, 0m));
         (await PaymentTotalsOkAsync(owner, token, TodayRange() + "&source=Wallet"))
-            .ShouldBe(new PaymentTotalsResponse(1_000_000m, 200_000m, 800_000m, 0m));
+            .ShouldBe(new PaymentTotalsResponse(1_000_000m, 200_000m, 800_000m, 0m, 0m));
 
         foreach (var filter in new[] { "", "&method=Wallet", "&method=Cash", "&source=Subscription", "&source=Wallet", $"&memberId={member.Id}" })
         {

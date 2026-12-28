@@ -1,6 +1,8 @@
 using Gym.Application.Common;
 using Gym.Application.Common.Sms;
+using Gym.Application.Discounts;
 using Gym.Domain.Common;
+using Gym.Domain.Discounts;
 using Gym.Domain.Notifications;
 
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +22,47 @@ public sealed partial class BroadcastSending(
     ILogger<BroadcastSending> logger)
 {
     private const NotificationKind Kind = NotificationKind.Broadcast;
+
+    /// <summary>
+    /// The broadcast as it was written, not saved: its text, its group and the discount code it brings are
+    /// right, and the code still works. The same for the confirmation's figures and for the send.
+    /// </summary>
+    public async Task<Result<SmsBroadcast>> DraftAsync(IBroadcastDraft draft, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        var group = BroadcastGroup.Create(draft.Audience, draft.EndedWithinDays, draft.MemberId);
+        if (group.IsFailure)
+        {
+            return Result.Failure<SmsBroadcast>(group.Error);
+        }
+
+        DiscountCode? code = null;
+        if (draft.DiscountCodeId is { } codeId)
+        {
+            code = await db.DiscountCodes.AsNoTracking().SingleOrDefaultAsync(row => row.Id == codeId, cancellationToken);
+            if (code is null)
+            {
+                return Result.Failure<SmsBroadcast>(DiscountErrors.CodeNotFound);
+            }
+        }
+
+        var created = SmsBroadcast.Create(draft.Text ?? string.Empty, group.Value, code, calendar.Today());
+
+        return created.IsSuccess && await CheckCodeAsync(created.Value, cancellationToken) is { } notWorking
+            ? Result.Failure<SmsBroadcast>(notWorking)
+            : created;
+    }
+
+    /// <summary>Why the code it brings no longer works; <c>null</c> when it does, or it brings none.</summary>
+    public async Task<Error?> CheckCodeAsync(SmsBroadcast broadcast, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(broadcast);
+
+        return broadcast.DiscountCodeId is { } codeId
+            ? await DiscountRules.WhyNotToTellAsync(db, codeId, calendar.Today(), cancellationToken)
+            : null;
+    }
 
     /// <summary>The switches, then the hours: <c>null</c> when a broadcast may go now.</summary>
     public async Task<Error?> CheckCanSendAsync(CancellationToken cancellationToken)

@@ -14,6 +14,7 @@ import {
   type Handler,
 } from "@/test/mockApi";
 import { renderApp } from "@/test/renderApp";
+import { sendingBroadcast, smsSettingsOn } from "@/test/sms";
 
 import type { DiscountCode } from "../api";
 
@@ -106,6 +107,93 @@ describe("DiscountCodesPage", () => {
     const row = (await screen.findByText("YALDA")).closest("tr")!;
     expect(within(row).getByText("مهلت گذشته")).toBeInTheDocument();
     expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  // ---- The SMS of a code (17.10) ----
+
+  const smsHandlers: Record<string, Handler> = {
+    "GET /api/sms/settings": () => json(200, smsSettingsOn),
+    "GET /api/sms/credit": () =>
+      json(200, { isTestMode: false, remainingToman: 125000, creditUsedUp: false }),
+    "GET /api/sms/broadcasts/audience": () =>
+      json(200, { recipients: 120, longestFirstName: "عبدالرحمن" }),
+    "POST /api/sms/broadcasts/preview": () =>
+      json(200, {
+        recipients: 120,
+        longestMessageParts: 2,
+        totalParts: 240,
+        estimatedCostToman: 32400,
+        sampleText: "نمونه",
+      }),
+    "POST /api/sms/broadcasts": () => json(200, sendingBroadcast),
+  };
+
+  it("DiscountCodes_SendSms_BeginsWithTheReadyTextAndSendsTheCodeWithIt", async () => {
+    const api = renderCodes(undefined, smsHandlers);
+
+    fireEvent.click(await screen.findByRole("button", { name: "ارسال پیامک کد YALDA" }));
+    // One that does not work now has nothing to be told.
+    expect(screen.queryByRole("button", { name: "ارسال پیامک کد REZA" })).not.toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "پیامک کد YALDA" });
+    const text = await within(dialog).findByLabelText("متن پیامک");
+    expect(text).toHaveValue(
+      "کد تخفیف YALDA برای شما: ۲۰٪ تخفیف پلن باشگاه تا ۱۴۰۵/۱۰/۲۰. کد را موقع خرید بگویید یا در اپ بزنید.",
+    );
+    // Used by 3 of 10: seven are left for 120 people.
+    expect(
+      await within(dialog).findByText(/فقط برای ۷ نفر دیگر جا دارد، ولی پیامک به ۱۲۰ نفر می‌رود/),
+    ).toBeInTheDocument();
+
+    fireEvent.change(text, { target: { value: "تخفیف داریم" } });
+    expect(within(dialog).getByText(/در متن نیست/)).toBeInTheDocument();
+    fireEvent.change(text, { target: { value: "با کد yalda بیایید" } });
+    expect(within(dialog).queryByText(/در متن نیست/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("radio", { name: /پلن تمام‌شده‌ها/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "بررسی و ارسال" }));
+    fireEvent.click(await screen.findByRole("button", { name: "بله، بفرست" }));
+
+    const link = await screen.findByRole("link", { name: "پیامک گروهی" });
+    expect(link).toHaveAttribute("href", "/sms-settings#broadcast");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const [request] = api.requestsTo("POST", "/api/sms/broadcasts");
+    expect(await request!.json()).toEqual({
+      text: "با کد yalda بیایید",
+      audience: "PlanEnded",
+      endedWithinDays: 90,
+      memberId: null,
+      discountCodeId: yalda.id,
+    });
+  });
+
+  it("DiscountCodes_SendSmsOfOneMembersCode_GoesToThemWithNoGroupToChoose", async () => {
+    const api = renderCodes([{ ...rezas, state: "Active" }], smsHandlers);
+
+    fireEvent.click(await screen.findByRole("button", { name: "ارسال پیامک کد REZA" }));
+    const dialog = await screen.findByRole("dialog", { name: "پیامک کد REZA" });
+    expect(await within(dialog).findByText(reza.fullName)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "بررسی و ارسال" }));
+
+    expect(await screen.findByText(/نفر \(رضا احمدی\) فرستاده می‌شود/)).toBeInTheDocument();
+    const [request] = api.requestsTo("POST", "/api/sms/broadcasts/preview");
+    expect(await request!.json()).toMatchObject({
+      audience: "OneMember",
+      memberId: reza.id,
+      discountCodeId: rezas.id,
+    });
+  });
+
+  it("DiscountCodes_SendSmsWhileTheBroadcastIsOff_SaysWhereToTurnItOn", async () => {
+    renderCodes(undefined, {
+      ...smsHandlers,
+      "GET /api/sms/settings": () => json(200, { ...smsSettingsOn, broadcast: { enabled: false } }),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "ارسال پیامک کد YALDA" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "پیامک کد YALDA" });
+    expect(await within(dialog).findByText(/پیامک گروهی خاموش است/)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("متن پیامک")).not.toBeInTheDocument();
   });
 
   it("DiscountCodes_NewPercentage_IsSentAsTheServerKeepsIt", async () => {

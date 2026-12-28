@@ -47,7 +47,6 @@ export function cardioCharge(
     voidedAt: null,
     voidReason: null,
     netPaid: 0,
-    paidOnline: 0,
     paymentStatus: "Unpaid",
     canChangeAmount: attendance.checkedOutAt === null,
     createdAt: "2026-09-18T07:05:00Z",

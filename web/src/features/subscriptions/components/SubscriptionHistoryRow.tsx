@@ -27,25 +27,6 @@ import { SubscriptionStatusBadge } from "./SubscriptionStatusBadge";
 
 type RowAction = "payment" | "cancel" | null;
 
-/**
- * What a cancel did with the money (§4 Cancel). What was paid online is not back yet: the Owner sends
- * it to the member's card, so the message says what is left to do (§17).
- */
-function cancelledMessage({ netPaid, paidOnline }: Subscription): string {
-  const otherwise = subtractMoney(netPaid, paidOnline);
-
-  return [
-    isPositiveMoney(otherwise)
-      ? `اشتراک لغو شد و ${formatMoney(otherwise)} بازگردانده شد.`
-      : "اشتراک لغو شد.",
-    ...(isPositiveMoney(paidOnline)
-      ? [
-          `${formatMoney(paidOnline)} را به کارت عضو واریز کنید و شماره پیگیری‌اش را در «نیاز به اقدام» داشبورد بنویسید.`,
-        ]
-      : []),
-  ].join(" ");
-}
-
 interface SubscriptionHistoryRowProps {
   subscription: Subscription;
   /** Waiting behind another plan, so its dates are provisional (see `isQueuedBehindAnother`). */
@@ -115,7 +96,7 @@ export function SubscriptionHistoryRow({
   // API would answer with: payment while anything is still owed, an ended plan included
   // (BUSINESS_RULES.md §5 Member debt), but never on a cancelled one, which owes nothing (§4 Cancel,
   // roadmap 6.5.43); cancel only while nobody has used it (§4). There is no refund button:
-  // cancelling gives back what was paid (§4 Cancel, roadmap 6.5.37).
+  // cancelling puts what was paid on the member's wallet (§18, roadmap 18.11).
   const unused = subscription.usedSessions === 0;
   const cancelled = subscription.status === "Cancelled";
   const canPay = !cancelled && subscription.paymentStatus !== "Paid";
@@ -273,10 +254,8 @@ export function SubscriptionHistoryRow({
             {action === "cancel" && (
               <CancelSubscriptionForm
                 subscriptionId={subscription.id}
-                memberId={subscription.memberId}
                 netPaid={subscription.netPaid}
-                paidOnline={subscription.paidOnline}
-                onDone={() => done(cancelledMessage(subscription))}
+                onDone={(money) => done(`اشتراک لغو شد. ${money}`.trim())}
                 onCancel={() => setAction(null)}
               />
             )}

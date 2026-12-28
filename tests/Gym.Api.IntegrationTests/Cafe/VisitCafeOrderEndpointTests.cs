@@ -195,7 +195,7 @@ public sealed class VisitCafeOrderEndpointTests(DatabaseFixture fixture) : Datab
         cancelled.CancelReason.ShouldBe("The check-in was cancelled.");
         var refund = (await StoredPaymentsAsync(ticked.Id)).Single(p => p.Kind == PaymentKind.Refund);
         refund.Amount.ShouldBe(10_000m);
-        refund.Method.ShouldBe(PaymentMethod.Card);
+        (refund.Method, refund.ArrivedBy, refund.WalletMemberId).ShouldBe((PaymentMethod.Wallet, PaymentMethod.Card, visit.MemberId));
 
         (await StoredOrderAsync(kept.Id)).CancelledAt.ShouldBeNull();
     }

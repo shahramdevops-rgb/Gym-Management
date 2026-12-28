@@ -6,7 +6,6 @@
     "Payment": "پرداخت",
     "OnlinePayment": "پرداخت آنلاین",
     "OnlinePaymentItem": "مورد پرداخت آنلاین",
-    "OnlineRefund": "پول برگشتی پرداخت آنلاین",
     "ServiceCharge": "خدمت",
     "CafeOrder": "سفارش بوفه",
     "CafeOrderItem": "قلم سفارش بوفه",
@@ -112,6 +111,8 @@
     "CafeOrderId": { "label": "سفارش بوفه", "format": "reference" },
     "WalletMemberId": { "label": "کیف پول", "format": "reference" },
     "WalletRequestId": { "format": "hidden" },
+    "ArrivedBy": { "label": "روشی که پول آمده بود", "format": "paymentMethod" },
+    "UndoesPaymentId": { "label": "پرداختی که دریافت نشده بود", "format": "reference" },
     "RoleId": { "label": "نقش", "format": "reference" },
 
     "UserId": { "label": "کاربر", "format": "user" },
@@ -304,13 +305,6 @@
     "OnlinePaymentItem": {
       "OnlinePaymentId": { "label": "پرداخت آنلاین", "format": "reference" }
     },
-    "OnlineRefund": {
-      "OnlinePaymentId": { "label": "پرداخت آنلاین", "format": "reference" },
-      "RefundPaymentId": { "label": "بازگشت وجه", "format": "reference" },
-      "TrackingNumber": { "label": "شماره پیگیری واریز به عضو" },
-      "SentAt": { "label": "زمان ثبت واریز به عضو" },
-      "SentByUserId": { "label": "ثبت‌کنندهٔ واریز به عضو", "format": "user" }
-    },
     "DiscountCode": {
       "Code": { "label": "کد" },
       "Kind": { "label": "نوع", "format": "discountKind" },
@@ -330,7 +324,10 @@
     "Payable": { "Kind": { "label": "نوع", "format": "payableKind" } },
     "ServiceCharge": { "Kind": { "label": "نوع", "format": "serviceChargeKind" } },
     "Notification": { "Kind": { "label": "نوع", "format": "notificationKind" } },
-    "SmsBroadcast": { "Status": { "label": "وضعیت", "format": "broadcastStatus" } },
+    "SmsBroadcast": {
+      "Status": { "label": "وضعیت", "format": "broadcastStatus" },
+      "EndedWithinDays": { "label": "پلن تا چند روز پیش تمام شده" }
+    },
     "Trainer": {
       "Title": { "label": "عنوان" },
       "Specialty": { "label": "تخصص" },

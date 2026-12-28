@@ -1,5 +1,7 @@
 import {
   broadcastMaxTextLength,
+  fitsBroadcast,
+  isSmsHour,
   broadcastMessage,
   normalizeBroadcastText,
   smsParts,
@@ -41,5 +43,19 @@ describe("broadcastText", () => {
     expect(broadcastMaxTextLength("علی")).toBe(185);
     expect(smsParts(broadcastMessage("علی", "ب".repeat(185)))).toBe(3);
     expect(smsParts(broadcastMessage("علی", "ب".repeat(186)))).toBe(4);
+  });
+
+  it("fitsBroadcast_ReadyText_LeavesRoomForALongFirstName", () => {
+    expect(fitsBroadcast("ب".repeat(173))).toBe(true);
+    expect(fitsBroadcast("ب".repeat(174))).toBe(false);
+  });
+
+  it.each([
+    ["2026-12-27T04:29:00Z", false], // ۷:۵۹ در تهران
+    ["2026-12-27T04:30:00Z", true],
+    ["2026-12-27T18:29:00Z", true],
+    ["2026-12-27T18:30:00Z", false], // ۲۲:۰۰
+  ])("isSmsHour_At %s_Is %s", (moment, expected) => {
+    expect(isSmsHour(new Date(moment))).toBe(expected);
   });
 });

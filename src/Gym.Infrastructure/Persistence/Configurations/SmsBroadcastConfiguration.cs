@@ -1,3 +1,5 @@
+using Gym.Domain.Discounts;
+using Gym.Domain.Members;
 using Gym.Domain.Notifications;
 
 using Microsoft.EntityFrameworkCore;
@@ -19,15 +21,23 @@ public sealed class SmsBroadcastConfiguration : IEntityTypeConfiguration<SmsBroa
         builder.ToTable("sms_broadcasts", table =>
         {
             table.HasCheckConstraint("ck_sms_broadcasts_text_not_blank", "btrim(text) <> ''");
+
+            // Each group keeps what it needs and nothing of the others, as an announcement's.
             table.HasCheckConstraint(
-                "ck_sms_broadcasts_audience", "audience IN ('ActiveMembers', 'MembersWithUsablePlan')");
+                "ck_sms_broadcasts_audience",
+                "audience IN ('ActiveMembers', 'MembersWithUsablePlan', 'PlanEnded', 'OneMember')"
+                + " AND (audience = 'PlanEnded') = (ended_within_days IS NOT NULL)"
+                + " AND (audience = 'OneMember') = (member_id IS NOT NULL)");
+            table.HasCheckConstraint(
+                "ck_sms_broadcasts_ended_within_days",
+                $"ended_within_days BETWEEN {BroadcastGroup.MinEndedWithinDays} AND {BroadcastGroup.MaxEndedWithinDays}");
             table.HasCheckConstraint(
                 "ck_sms_broadcasts_status", "status IN ('Sending', 'Finished', 'Stopped')");
 
             // A stopped one says why, and only a stopped one; one still sending has not ended.
             table.HasCheckConstraint(
                 "ck_sms_broadcasts_stop_reason",
-                "(status = 'Stopped' AND stop_reason IN ('CreditExhausted', 'OutsideSendingHours', 'TurnedOff', 'Error', 'TooLong')) " +
+                "(status = 'Stopped' AND stop_reason IN ('CreditExhausted', 'OutsideSendingHours', 'TurnedOff', 'Error', 'TooLong', 'CodeNotWorking')) " +
                 "OR (status <> 'Stopped' AND stop_reason IS NULL)");
             table.HasCheckConstraint(
                 "ck_sms_broadcasts_ended_when_not_sending",
@@ -38,6 +48,10 @@ public sealed class SmsBroadcastConfiguration : IEntityTypeConfiguration<SmsBroa
         builder.Property(broadcast => broadcast.Audience).HasConversion<string>().HasMaxLength(30);
         builder.Property(broadcast => broadcast.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(broadcast => broadcast.StopReason).HasConversion<string>().HasMaxLength(30);
+
+        // Restrict: neither a member nor a code is ever deleted.
+        builder.HasOne<Member>().WithMany().HasForeignKey(broadcast => broadcast.MemberId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DiscountCode>().WithMany().HasForeignKey(broadcast => broadcast.DiscountCodeId).OnDelete(DeleteBehavior.Restrict);
 
         // The status is the same in every row the filter keeps, so a second row is a duplicate.
         builder.HasIndex(broadcast => broadcast.Status)

@@ -1,4 +1,5 @@
 using Gym.Application.Common;
+using Gym.Application.Payments;
 using Gym.Domain.Cafe;
 using Gym.Domain.Common;
 
@@ -8,20 +9,15 @@ namespace Gym.Application.Cafe.CancelCafeOrder;
 
 /// <summary>
 /// Undoes a sale without erasing it (BUSINESS_RULES.md §8, §5: financial records are never
-/// deleted). The order stops counting toward the member's debt, and anything already paid on it
-/// is refunded in the same transaction.
+/// deleted). The order stops counting toward the member's debt, and anything already paid on it leaves it in
+/// the same transaction: a member's goes on their wallet (§18), a guest's and a walk-in's goes back the way
+/// it came (<see cref="CancelledMoney"/>).
 /// </summary>
 /// <remarks>
-/// <para>
 /// Staff or Owner, decided by the Owner 1405/07/03: the customer is still standing at the desk and
 /// the person who rang it up has to be able to take it back. The same exception §7 makes for
-/// voiding a service charge; the controls are the required reason and the audit log.
-/// </para>
-/// <para>
-/// <b>Money goes back the way it came</b>: one refund per payment method still in credit, the same
-/// as a voided service charge, so the screen never has to ask which method to use. Nothing is put
-/// back on a shelf, because the gym counts no stock.
-/// </para>
+/// voiding a service charge; the controls are the required reason and the audit log. Nothing is put back on
+/// a shelf, because the gym counts no stock.
 /// </remarks>
 public sealed class CancelCafeOrderHandler(IAppDbContext db, TimeProvider time, ICurrentUser currentUser)
 {
@@ -29,6 +25,12 @@ public sealed class CancelCafeOrderHandler(IAppDbContext db, TimeProvider time, 
         Guid id, CancelCafeOrderCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+
+        var mayUndo = CancelledMoney.CheckMayUndo(command.NeverReceivedAmount, currentUser);
+        if (mayUndo.IsFailure)
+        {
+            return Result.Failure<CafeOrderResponse>(mayUndo.Error);
+        }
 
         var order = await db.CafeOrders
             .Include(o => o.Items)
@@ -67,7 +69,12 @@ public sealed class CancelCafeOrderHandler(IAppDbContext db, TimeProvider time, 
             return Result.Failure<CafeOrderResponse>(cancelled.Error);
         }
 
-        await CafeOrderRefunder.RefundNetPaidAsync(db, order, userId, now, cancellationToken);
+        var returned = await CancelledMoney.ReturnOrUndoAsync(
+            db, CancelledItem.Of(order), order.CancelReason!, command.NeverReceivedAmount, userId, now, cancellationToken);
+        if (returned.IsFailure)
+        {
+            return Result.Failure<CafeOrderResponse>(returned.Error);
+        }
 
         try
         {

@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { attendanceKeys } from "@/features/attendance/api";
 import { cafeKeys } from "@/features/cafe/api";
+import { historyKeys } from "@/features/history/api";
 import { lockerKeys } from "@/features/lockers/api";
 import { memberKeys } from "@/features/members/api";
 import { paymentKeys } from "@/features/payments/api";
@@ -142,6 +143,31 @@ export function useWalletMovements(memberId: string, page: number) {
 }
 
 /**
+ * What to read again once money has moved between a wallet and anything it pays for: the member's
+ * balance, plans, visits, cafe orders, payments, the histories and the map, and whether the gym's wallet was ever used,
+ * since the first cancel of something paid starts it (§18), whatever its switch says.
+ */
+export function useMoneyRefresh(): () => Promise<void> {
+  const queryClient = useQueryClient();
+
+  return async () => {
+    await Promise.all(
+      [
+        memberKeys.all,
+        paymentKeys.all,
+        walletSettingsKeys.all,
+        subscriptionKeys.all,
+        attendanceKeys.all,
+        cafeKeys.all,
+        lockerKeys.all,
+        // Its payments can be undone on the page itself, with the totals above them (18.11).
+        historyKeys.all,
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
+  };
+}
+
+/**
  * A charge or a giving back changes the member's balance, their payments, and whether the gym's
  * wallet was ever used; and a charge pays what they owed, which their plans, visits, cafe orders and
  * the map's «بدهکار» show. After a failure the wallet alone is asked again: when the answer was lost the
@@ -150,20 +176,11 @@ export function useWalletMovements(memberId: string, page: number) {
  */
 function useWalletMutation<TArgs>(request: (args: TArgs) => Promise<WalletChange>) {
   const queryClient = useQueryClient();
+  const refresh = useMoneyRefresh();
 
   return useMutation({
     mutationFn: request,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: memberKeys.all }),
-        queryClient.invalidateQueries({ queryKey: paymentKeys.all }),
-        queryClient.invalidateQueries({ queryKey: walletSettingsKeys.all }),
-        queryClient.invalidateQueries({ queryKey: subscriptionKeys.all }),
-        queryClient.invalidateQueries({ queryKey: attendanceKeys.all }),
-        queryClient.invalidateQueries({ queryKey: cafeKeys.all }),
-        queryClient.invalidateQueries({ queryKey: lockerKeys.all }),
-      ]);
-    },
+    onSuccess: refresh,
     // Not waited for: the desk has to read what happened at once, not after these have failed too.
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: memberKeys.wallets });

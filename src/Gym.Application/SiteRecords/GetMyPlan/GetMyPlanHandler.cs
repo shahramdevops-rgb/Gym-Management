@@ -49,8 +49,8 @@ public sealed class GetMyPlanHandler(IAppDbContext db, IGymCalendar calendar)
 
     private async Task<SitePlanResponse> PlanAsync(Subscription subscription, DateOnly today, CancellationToken cancellationToken)
     {
-        var money = await PaymentLedger.GetSubscriptionMoneyAsync(db, subscription.Id, cancellationToken);
+        var netPaid = await PaymentLedger.GetNetPaidAsync(db, subscription.Id, cancellationToken);
 
-        return SitePlanResponse.From(SubscriptionResponse.From(subscription, today, money));
+        return SitePlanResponse.From(SubscriptionResponse.From(subscription, today, netPaid));
     }
 }

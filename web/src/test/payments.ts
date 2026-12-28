@@ -1,8 +1,9 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 
+import type { CancelPreview } from "@/features/payments/cancelledMoney";
 import type { Payment, PaymentHistoryItem, PaymentMethod } from "@/features/payments/api";
 
-import { json } from "./mockApi";
+import { json, type Handler } from "./mockApi";
 import { activeSubscription } from "./subscriptions";
 
 export const paymentOfActiveSubscription: Payment = {
@@ -36,13 +37,31 @@ export const paymentHistoryItem: PaymentHistoryItem = {
   receivedByUserId: "0199a000-0000-7000-8000-000000000002",
   reason: null,
   createdAt: "2026-09-05T09:00:00Z",
-  onlineRefund: null,
+  arrivedBy: null,
+  neverReceived: false,
+  canBeUndone: false,
   settlement: null,
 };
 
 /** One page of GET /api/members/{memberId}/payments. */
 export function paymentsPage(items: PaymentHistoryItem[], totalCount = items.length): Response {
   return json(200, { items, page: 1, pageSize: 10, totalCount });
+}
+
+/** Where the money of something would go if it were cancelled now (BUSINESS_RULES.md §18). */
+export function cancelPreview(preview: Partial<CancelPreview>): Record<string, Handler> {
+  return {
+    "GET /api/payments/cancel-preview": () =>
+      json(200, {
+        toWallet: 0,
+        givenBack: 0,
+        takenAtTheDesk: 0,
+        paidTogether: [],
+        toUndo: 0,
+        alreadyOnWallet: 0,
+        ...preview,
+      }),
+  };
 }
 
 /** Picks a payment method: every money form starts with none chosen (BUSINESS_RULES.md §5). */

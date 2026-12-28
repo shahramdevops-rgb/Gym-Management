@@ -85,3 +85,12 @@ export const emptyRegisterPaymentValues: DefaultValues<RegisterPaymentValues> = 
   amount: "",
   referenceNumber: "",
 };
+
+/** Why a payment is undone (BUSINESS_RULES.md §18): Payment.ReasonMaxLength. */
+export const undoPaymentSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, message("Payments.RefundReasonRequired"))
+    .max(500, message("Payments.RefundReasonTooLong")),
+});
